@@ -318,6 +318,9 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
     var maxStopsEnabled by remember(profile) { mutableStateOf(profile.maxStopsEnabled) }
     var maxStopsText by remember(profile) { mutableStateOf(profile.maxStops.toString()) }
     var maxMinPerMileText by remember(profile) { mutableStateOf(profile.maxMinutesPerMile.toString()) }
+    var rescuePayText by remember(profile) { mutableStateOf(profile.highValueRescueMinPayout.toString()) }
+    var rescueRatioText by remember(profile) { mutableStateOf(profile.highValueRescueMinDollarsPerMile.toString()) }
+    var rescueHourlyText by remember(profile) { mutableStateOf(profile.highValueRescueMinDollarsPerHour.toString()) }
     var minTipText by remember(profile) { mutableStateOf(profile.minEstimatedTipDollars.toString()) }
     var maxShopItemsText by remember(profile) { mutableStateOf(profile.maxShopItems.toString()) }
     var unicornPayText by remember(profile) { mutableStateOf(profile.unicornMinPayout.toString()) }
@@ -489,8 +492,8 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                     }
 
                     ParameterHelpRow(
-                        formalName = "Máximo de Paradas y Ritmo por Milla",
-                        helpText = "Función: Limita la cantidad de paradas y los minutos máximos por milla. Finalidad: Detectar rutas lentas o con tráfico pesado antes de aceptar.",
+                        formalName = "Máximo de Paradas",
+                        helpText = "Función: Limita la cantidad máxima de entregas en una misma oferta. Finalidad: Evitar rutas con demasiadas paradas.",
                         colors = colors
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -500,12 +503,57 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             onValueChange = { maxStopsText = it },
                             label = { Text("Paradas máx") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Regla Cuello de Botella (Máx min/mi)",
+                        helpText = "Función: Activa o desactiva el rechazo por minutos altos por milla. Finalidad: Si lo desactivas, no rechazará órdenes rentables como $18.47 por 5.0 mi en 34 min (6.8 min/mi).",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(
+                            checked = uiState.toggles.bottleneckMaxMinPerMileEnabled,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateToggles(
+                                    uiState.toggles.copy(bottleneckMaxMinPerMileEnabled = it)
+                                )
+                            }
                         )
                         OutlinedTextField(
                             value = maxMinPerMileText,
                             onValueChange = { maxMinPerMileText = it },
                             label = { Text("Máx min/mi") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Rescate de Órdenes Rentables (Pago, $/mi y $/h)",
+                        helpText = "Función: Acepta automáticamente ofertas que superan el pago, $/milla y $/hora configurados aunque tarden varios minutos. Finalidad: No perder órdenes muy buenas por ritmo lento.",
+                        colors = colors
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = rescuePayText,
+                            onValueChange = { rescuePayText = it },
+                            label = { Text("Pago ($)", fontSize = 11.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = rescueRatioText,
+                            onValueChange = { rescueRatioText = it },
+                            label = { Text("Mín $/mi", fontSize = 11.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = rescueHourlyText,
+                            onValueChange = { rescueHourlyText = it },
+                            label = { Text("Mín $/h", fontSize = 11.sp) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -680,6 +728,9 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                                     gateRadiusMeters = (gateRadiusText.toDoubleOrNull() ?: profile.gateRadiusMeters).coerceAtLeast(15.0),
                                     googleRoutesApiKey = routesApiKeyText.trim(),
                                     maxMinutesPerMile = maxMinPerMileText.toDoubleOrNull() ?: profile.maxMinutesPerMile,
+                                    highValueRescueMinPayout = rescuePayText.toDoubleOrNull() ?: profile.highValueRescueMinPayout,
+                                    highValueRescueMinDollarsPerMile = rescueRatioText.toDoubleOrNull() ?: profile.highValueRescueMinDollarsPerMile,
+                                    highValueRescueMinDollarsPerHour = rescueHourlyText.toDoubleOrNull() ?: profile.highValueRescueMinDollarsPerHour,
                                     safeHomeZoneKeyword = safeZoneText.trim(),
                                     homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
                                     blockedMerchantsOrZones = blockedZonesText

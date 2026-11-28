@@ -112,6 +112,8 @@ object DashPilotStorage {
             put("endOfShiftStrictEnabled", toggles.endOfShiftStrictEnabled)
             put("merchantZoneFilterEnabled", toggles.merchantZoneFilterEnabled)
             put("bottleneckDetectorEnabled", toggles.bottleneckDetectorEnabled)
+            put("bottleneckMaxMinPerMileEnabled", toggles.bottleneckMaxMinPerMileEnabled)
+            put("highValueOrderRescueEnabled", toggles.highValueOrderRescueEnabled)
             put("hiddenTipDetectorEnabled", toggles.hiddenTipDetectorEnabled)
             put("arStreakShieldEnabled", toggles.arStreakShieldEnabled)
             put("mazeComplexAlertEnabled", toggles.mazeComplexAlertEnabled)
@@ -173,6 +175,8 @@ object DashPilotStorage {
                 endOfShiftStrictEnabled = obj.optBoolean("endOfShiftStrictEnabled", false),
                 merchantZoneFilterEnabled = obj.optBoolean("merchantZoneFilterEnabled", false),
                 bottleneckDetectorEnabled = obj.optBoolean("bottleneckDetectorEnabled", true),
+                bottleneckMaxMinPerMileEnabled = obj.optBoolean("bottleneckMaxMinPerMileEnabled", false),
+                highValueOrderRescueEnabled = obj.optBoolean("highValueOrderRescueEnabled", true),
                 hiddenTipDetectorEnabled = obj.optBoolean("hiddenTipDetectorEnabled", true),
                 arStreakShieldEnabled = obj.optBoolean("arStreakShieldEnabled", true),
                 mazeComplexAlertEnabled = obj.optBoolean("mazeComplexAlertEnabled", true),
@@ -211,6 +215,9 @@ object DashPilotStorage {
                 put("maxStopsEnabled", p.maxStopsEnabled)
                 put("maxStops", p.maxStops)
                 put("maxMinutesPerMile", p.maxMinutesPerMile)
+                put("highValueRescueMinDollarsPerMile", p.highValueRescueMinDollarsPerMile)
+                put("highValueRescueMinDollarsPerHour", p.highValueRescueMinDollarsPerHour)
+                put("highValueRescueMinPayout", p.highValueRescueMinPayout)
                 put("deadheadPenaltyFactor", p.deadheadPenaltyFactor)
                 put("minNetDollarsPerMile", p.minNetDollarsPerMile)
                 put("slowMerchantsList", p.slowMerchantsList)
@@ -301,6 +308,9 @@ object DashPilotStorage {
                         maxStopsEnabled = obj.optBoolean("maxStopsEnabled", true),
                         maxStops = obj.optInt("maxStops", 4),
                         maxMinutesPerMile = obj.optDouble("maxMinutesPerMile", 6.5),
+                        highValueRescueMinDollarsPerMile = obj.optDouble("highValueRescueMinDollarsPerMile", 2.50),
+                        highValueRescueMinDollarsPerHour = obj.optDouble("highValueRescueMinDollarsPerHour", 24.0),
+                        highValueRescueMinPayout = obj.optDouble("highValueRescueMinPayout", 12.00),
                         deadheadPenaltyFactor = obj.optDouble("deadheadPenaltyFactor", 0.45),
                         minNetDollarsPerMile = obj.optDouble("minNetDollarsPerMile", 1.40),
                         slowMerchantsList = obj.optString("slowMerchantsList", "Wingstop,Pecan Lodge,Cane Rosso"),

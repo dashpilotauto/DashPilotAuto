@@ -101,6 +101,29 @@ object FilterEngine {
             )
         }
 
+        val isStrongHighValueOrder = toggles.highValueOrderRescueEnabled &&
+            payout != null &&
+            ratio != null &&
+            payout >= profile.highValueRescueMinPayout &&
+            ratio >= profile.highValueRescueMinDollarsPerMile &&
+            ((hourly ?: profile.highValueRescueMinDollarsPerHour) >= profile.highValueRescueMinDollarsPerHour)
+
+        if (isStrongHighValueOrder) {
+            return if (canAutoAccept) {
+                EvaluationResult(
+                    decision = DecisionAction.AUTO_ACCEPT,
+                    reason = "Rescate Orden Rentable ($${"%.2f".format(payout)} • $${"%.2f".format(ratio)}/mi)",
+                    offer = offer
+                )
+            } else {
+                EvaluationResult(
+                    decision = DecisionAction.MANUAL_REVIEW,
+                    reason = "Orden rentable detectada (auto-aceptar apagado)",
+                    offer = offer
+                )
+            }
+        }
+
         if (toggles.instantUnicornEnabled && payout != null && ratio != null) {
             if (payout >= profile.unicornMinPayout && ratio >= profile.unicornMinDollarsPerMile) {
                 return if (canAutoAccept) {
@@ -217,7 +240,8 @@ object FilterEngine {
             )
         }
 
-        if (toggles.bottleneckDetectorEnabled && minPerMile != null) {
+        val bottleneckRuleActive = toggles.bottleneckDetectorEnabled && toggles.bottleneckMaxMinPerMileEnabled
+        if (bottleneckRuleActive && minPerMile != null) {
             val corridors = profile.bottleneckCorridors
                 .split(",")
                 .map { it.trim().lowercase(Locale.US) }
