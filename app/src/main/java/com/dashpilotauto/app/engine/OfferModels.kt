@@ -112,6 +112,7 @@ data class FilterProfile(
     val autoAcceptEnabled: Boolean = true,
     val autoDeclineEnabled: Boolean = true,
     val voiceAlertsEnabled: Boolean = true,
+    val bubbleBadgeDurationSeconds: Int = 4,
     val activeWindowLabel: String = "Todo el día"
 )
 

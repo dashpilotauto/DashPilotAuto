@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
@@ -15,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.dashpilotauto.app.R
@@ -31,7 +33,9 @@ import kotlin.math.hypot
 class FloatingBubbleService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private var bubbleView: FrameLayout? = null
+    private var overlayRoot: LinearLayout? = null
+    private var bubbleCircle: FrameLayout? = null
+    private var rightBadgeView: TextView? = null
     private var dismissTargetView: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
@@ -50,7 +54,7 @@ class FloatingBubbleService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        bubbleView?.let { runCatching { windowManager.removeView(it) } }
+        overlayRoot?.let { runCatching { windowManager.removeView(it) } }
         dismissTargetView?.let { runCatching { windowManager.removeView(it) } }
     }
 
@@ -106,17 +110,19 @@ class FloatingBubbleService : Service() {
     private fun createBubbleView() {
         val initialSizePx = dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
 
-        val badge = TextView(this).apply {
+        val badgeText = TextView(this).apply {
             id = View.generateViewId()
             text = "DP"
             textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
-        val container = FrameLayout(this).apply {
+        val circle = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(initialSizePx, initialSizePx)
             addView(
-                badge,
+                badgeText,
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
@@ -129,9 +135,36 @@ class FloatingBubbleService : Service() {
             }
         }
 
+        val sideTab = TextView(this).apply {
+            visibility = View.GONE
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(10).toFloat()
+                setColor(Color.parseColor("#16A34A"))
+            }
+        }
+
+        val rootContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(circle)
+            val sideLp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dpToPx(6)
+            }
+            addView(sideTab, sideLp)
+        }
+
         val layoutParams = WindowManager.LayoutParams(
-            initialSizePx,
-            initialSizePx,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
@@ -147,7 +180,7 @@ class FloatingBubbleService : Service() {
         var touchY = 0f
         var moved = false
 
-        container.setOnTouchListener { _, event ->
+        rootContainer.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = layoutParams.x
@@ -167,7 +200,7 @@ class FloatingBubbleService : Service() {
                     }
                     layoutParams.x = (initialX + dx).coerceAtLeast(0)
                     layoutParams.y = (initialY + dy).coerceAtLeast(0)
-                    windowManager.updateViewLayout(container, layoutParams)
+                    windowManager.updateViewLayout(rootContainer, layoutParams)
                     true
                 }
 
@@ -180,7 +213,7 @@ class FloatingBubbleService : Service() {
 
                     if (moved && nearBottomCenter) {
                         DashPilotStateHolder.setBubbleVisible(false)
-                        container.visibility = View.GONE
+                        rootContainer.visibility = View.GONE
                     } else if (!moved) {
                         val stateNow = DashPilotStateHolder.state.value
                         val topCode = stateNow.gateRecords.firstOrNull()?.gateCode
@@ -198,25 +231,31 @@ class FloatingBubbleService : Service() {
             }
         }
 
-        windowManager.addView(container, layoutParams)
-        bubbleView = container
+        windowManager.addView(rootContainer, layoutParams)
+        overlayRoot = rootContainer
+        bubbleCircle = circle
+        rightBadgeView = sideTab
         params = layoutParams
     }
 
     private fun observeState() {
         serviceScope.launch {
             DashPilotStateHolder.state.collectLatest { ui ->
-                val container = bubbleView ?: return@collectLatest
+                val rootContainer = overlayRoot ?: return@collectLatest
+                val circle = bubbleCircle ?: return@collectLatest
+                val sideTab = rightBadgeView ?: return@collectLatest
                 val lp = params ?: return@collectLatest
-                val badge = container.getChildAt(0) as? TextView
+                val badge = circle.getChildAt(0) as? TextView
 
-                container.visibility = if (ui.bubbleVisible) View.VISIBLE else View.GONE
+                rootContainer.visibility = if (ui.bubbleVisible) View.VISIBLE else View.GONE
 
                 val sizePx = dpToPx(ui.bubbleSizeDp)
-                if (lp.width != sizePx || lp.height != sizePx) {
-                    lp.width = sizePx
-                    lp.height = sizePx
-                    windowManager.updateViewLayout(container, lp)
+                val circleLp = circle.layoutParams as? LinearLayout.LayoutParams
+                if (circleLp != null && (circleLp.width != sizePx || circleLp.height != sizePx)) {
+                    circleLp.width = sizePx
+                    circleLp.height = sizePx
+                    circle.layoutParams = circleLp
+                    windowManager.updateViewLayout(rootContainer, lp)
                 }
 
                 val strokeColor = when (ui.verdictState) {
@@ -227,13 +266,55 @@ class FloatingBubbleService : Service() {
                     BubbleVerdictState.IDLE_LISTENING -> Color.parseColor("#38BDF8")
                 }
 
-                val bg = container.background as? GradientDrawable
+                val bg = circle.background as? GradientDrawable
                 bg?.setStroke(8, strokeColor)
 
-                badge?.text = when (ui.verdictState) {
-                    BubbleVerdictState.GATE_ALERT -> ui.gateRecords.firstOrNull()?.gateCode?.take(5) ?: "GATE"
-                    BubbleVerdictState.PAUSED_AMBER -> if (ui.isPausedByKillSwitch) "OFF" else "AR"
-                    else -> "DP"
+                when (ui.verdictState) {
+                    BubbleVerdictState.ACCEPTED_GREEN -> {
+                        badge?.text = "↗"
+                        badge?.setTextColor(Color.parseColor("#22C55E"))
+                        badge?.textSize = 22f
+                    }
+
+                    BubbleVerdictState.DECLINED_RED -> {
+                        badge?.text = "✕"
+                        badge?.setTextColor(Color.parseColor("#EF4444"))
+                        badge?.textSize = 22f
+                    }
+
+                    BubbleVerdictState.GATE_ALERT -> {
+                        badge?.text = ui.gateRecords.firstOrNull()?.gateCode?.take(5) ?: "GATE"
+                        badge?.setTextColor(Color.WHITE)
+                        badge?.textSize = 14f
+                    }
+
+                    BubbleVerdictState.PAUSED_AMBER -> {
+                        badge?.text = if (ui.isPausedByKillSwitch) "OFF" else "AR"
+                        badge?.setTextColor(Color.WHITE)
+                        badge?.textSize = 15f
+                    }
+
+                    BubbleVerdictState.IDLE_LISTENING -> {
+                        badge?.text = "DP"
+                        badge?.setTextColor(Color.WHITE)
+                        badge?.textSize = 16f
+                    }
+                }
+
+                val badgeLabel = ui.rightBadgeText
+                if (!badgeLabel.isNullOrBlank()) {
+                    sideTab.text = badgeLabel
+                    sideTab.visibility = View.VISIBLE
+                    val tabBg = sideTab.background as? GradientDrawable
+                    tabBg?.setColor(
+                        if (ui.rightBadgeIsAccepted == true) {
+                            Color.parseColor("#16A34A")
+                        } else {
+                            Color.parseColor("#DC2626")
+                        }
+                    )
+                } else {
+                    sideTab.visibility = View.GONE
                 }
             }
         }

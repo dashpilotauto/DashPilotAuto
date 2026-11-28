@@ -16,8 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -401,7 +401,7 @@ private fun SimuladorDoorDashTab() {
                         Icon(
                             imageVector = if (sim.resultIsAccepted) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
                             contentDescription = null,
-                            tint = if (sim.resultIsAccepted) Color(0xFF22C55E) else Color(0xFFFACC15),
+                            tint = if (sim.resultIsAccepted) Color(0xFF22C55E) else Color(0xFFEF4444),
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -447,6 +447,7 @@ private fun FiltrosYArTab() {
     var maxStopsText by remember(profile.id) { mutableStateOf(profile.maxStops.toString()) }
     var aptExtraText by remember(profile.id) { mutableStateOf(profile.apartmentExtraDollars.toString()) }
     var arFloorText by remember(profile.id) { mutableStateOf(profile.arFloorPercent.toString()) }
+    var badgeDurationText by remember(profile.id) { mutableStateOf(profile.bubbleBadgeDurationSeconds.toString()) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -550,6 +551,13 @@ private fun FiltrosYArTab() {
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    OutlinedTextField(
+                        value = badgeDurationText,
+                        onValueChange = { badgeDurationText = it },
+                        label = { Text("Duración pestaña derecha en burbuja (seg, 1–500+)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -611,7 +619,8 @@ private fun FiltrosYArTab() {
                                     maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
                                     maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
                                     apartmentExtraDollars = aptExtraText.toDoubleOrNull() ?: profile.apartmentExtraDollars,
-                                    arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent
+                                    arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent,
+                                    bubbleBadgeDurationSeconds = (badgeDurationText.toIntOrNull() ?: profile.bubbleBadgeDurationSeconds).coerceAtLeast(1)
                                 )
                             )
                         },

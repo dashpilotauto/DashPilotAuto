@@ -14,6 +14,7 @@ import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
 import com.dashpilotauto.app.engine.MockOrderSimulator
+import com.dashpilotauto.app.engine.ParsedOffer
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,12 +25,14 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.1",
-    val versionCode: Int = 2,
+    val versionName: String = "v0.1.2",
+    val versionCode: Int = 3,
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val bubbleVisible: Boolean = true,
     val bubbleSizeDp: Int = 64,
+    val rightBadgeText: String? = null,
+    val rightBadgeIsAccepted: Boolean? = null,
     val lastArCurrentPercent: Int? = null,
     val lastArProjectedPercent: Int? = null,
     val lastStatusText: String = "Listo para escuchar ofertas de DoorDash",
@@ -61,6 +64,7 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         maxStops = 4,
         apartmentExtraDollars = 2.00,
         arFloorPercent = 25,
+        bubbleBadgeDurationSeconds = 4,
         activeWindowLabel = "11:00–14:00 / 17:00–21:30"
     ),
     FilterProfile(
@@ -76,6 +80,7 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         maxStops = 500,
         apartmentExtraDollars = 0.0,
         arFloorPercent = 10,
+        bubbleBadgeDurationSeconds = 4,
         activeWindowLabel = "Personalizado"
     )
 )
@@ -91,6 +96,20 @@ object DashPilotStateHolder {
     private var ttsReady = false
     private var initializedFromStorage = false
     private var simulationSequenceIndex = 0
+
+    private val hideBadgeRunnable = Runnable {
+        _state.update {
+            it.copy(
+                rightBadgeText = null,
+                rightBadgeIsAccepted = null,
+                verdictState = if (it.isPausedByKillSwitch || !it.autoPilotEnabled) {
+                    BubbleVerdictState.PAUSED_AMBER
+                } else {
+                    BubbleVerdictState.IDLE_LISTENING
+                }
+            )
+        }
+    }
 
     private val stepRunnable = object : Runnable {
         override fun run() {
@@ -143,6 +162,18 @@ object DashPilotStateHolder {
         val current = _state.value
         if (!current.activeProfile.voiceAlertsEnabled || !ttsReady) return
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+    }
+
+    private fun triggerRightBadge(label: String, accepted: Boolean) {
+        val seconds = _state.value.activeProfile.bubbleBadgeDurationSeconds.coerceAtLeast(1)
+        _state.update {
+            it.copy(
+                rightBadgeText = label,
+                rightBadgeIsAccepted = accepted
+            )
+        }
+        handler.removeCallbacks(hideBadgeRunnable)
+        handler.postDelayed(hideBadgeRunnable, seconds * 1000L)
     }
 
     fun startSimulationLoop() {
@@ -208,13 +239,11 @@ object DashPilotStateHolder {
 
                 val eval = FilterEngine.evaluateOffer(offer, current.activeProfile)
                 if (eval.decision == DecisionAction.AUTO_ACCEPT) {
-                    recordAccepted(eval.reason)
-                    val payStr = offer.totalPayout?.let { "$${"%.2f".format(it)}" } ?: ""
-                    speak("Aceptada $payStr")
+                    recordAccepted(eval.reason, offer)
                     showResultAndScheduleNext(
                         accepted = true,
-                        title = "Orden Auto-Aceptada",
-                        detail = "${offer.merchantName} • $payStr • ${eval.reason}"
+                        title = "Orden Auto-Aceptada ✓",
+                        detail = "${offer.merchantName} • $${"%.2f".format(offer.totalPayout ?: 0.0)} • ${"%.1f".format(offer.totalMiles ?: 0.0)} mi • ${offer.estimatedMinutes ?: 0} min"
                     )
                 } else {
                     val currAr = offer.simulatedCurrentAr ?: 34
@@ -261,11 +290,10 @@ object DashPilotStateHolder {
         val arGate = FilterEngine.evaluateDeclineArGate(projection, current.activeProfile, evalOffer.reason)
 
         if (arGate.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
-            recordDeclined(arGate.reason, currAr, projAr)
-            speak("Rechazada")
+            recordDeclined(arGate.reason, currAr, projAr, offer)
             showResultAndScheduleNext(
                 accepted = false,
-                title = "Doble Rechazo Completado",
+                title = "Doble Rechazo Completado ✕",
                 detail = "${offer.merchantName} • ${arGate.reason}"
             )
         } else {
@@ -351,28 +379,39 @@ object DashPilotStateHolder {
         }
     }
 
-    fun recordAccepted(reason: String) {
+    fun recordAccepted(reason: String, offer: ParsedOffer? = null) {
+        val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "sin dato"
+        val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "sin millas"
+        val minsText = offer?.estimatedMinutes?.let { "$it minutos" } ?: "sin tiempo"
+
         _state.update { current ->
             current.copy(
                 acceptedCount = current.acceptedCount + 1,
                 verdictState = BubbleVerdictState.ACCEPTED_GREEN,
-                lastStatusText = "AUTO-ACEPTADA",
+                lastStatusText = "Aceptada",
                 lastDecisionReason = reason
             )
         }
+        triggerRightBadge("Aceptada", accepted = true)
+        speak("Aceptada, precio $priceText, $milesText, $minsText")
     }
 
-    fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?) {
+    fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?, offer: ParsedOffer? = null) {
+        val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "precio"
+        val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "millas"
+
         _state.update { current ->
             current.copy(
                 declinedCount = current.declinedCount + 1,
                 lastArCurrentPercent = currentAr ?: current.lastArCurrentPercent,
                 lastArProjectedPercent = projectedAr ?: current.lastArProjectedPercent,
                 verdictState = BubbleVerdictState.DECLINED_RED,
-                lastStatusText = "AUTO-RECHAZADA (DOBLE TOQUE)",
+                lastStatusText = "Rechazada",
                 lastDecisionReason = reason
             )
         }
+        triggerRightBadge("Rechazada", accepted = false)
+        speak("Rechazada por precio y millas ($priceText, $milesText)")
     }
 
     fun recordArProjection(currentAr: Int?, projectedAr: Int?, reason: String) {

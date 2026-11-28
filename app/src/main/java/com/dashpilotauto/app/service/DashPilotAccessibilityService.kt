@@ -12,6 +12,7 @@ import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DoorDashParser
 import com.dashpilotauto.app.engine.FilterEngine
+import com.dashpilotauto.app.engine.ParsedOffer
 import java.util.Locale
 
 class DashPilotAccessibilityService : AccessibilityService() {
@@ -19,6 +20,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastProcessedOfferFingerprint: String? = null
     private var lastActionTimestampMs: Long = 0L
+    private var pendingDeclineOffer: ParsedOffer? = null
     private var pendingDeclineReason: String? = null
     private var waitingSecondDeclineTap: Boolean = false
 
@@ -66,10 +68,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         retriesLeft = 2,
                         reason = arDecision.reason,
                         currentAr = arProjection.currentPercent,
-                        projectedAr = arProjection.projectedAfterDeclinePercent
+                        projectedAr = arProjection.projectedAfterDeclinePercent,
+                        offer = pendingDeclineOffer
                     )
                 } else {
                     waitingSecondDeclineTap = false
+                    pendingDeclineOffer = null
                     pendingDeclineReason = null
                     DashPilotStateHolder.speak("Protección de aceptación activada")
                 }
@@ -95,14 +99,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     keywords = listOf("accept", "aceptar")
                 ) { clicked ->
                     if (clicked) {
-                        DashPilotStateHolder.recordAccepted(evaluation.reason)
-                        val payText = parsedOffer.totalPayout?.let { "$${"%.2f".format(it)}" } ?: ""
-                        DashPilotStateHolder.speak("Aceptada $payText")
+                        DashPilotStateHolder.recordAccepted(evaluation.reason, parsedOffer)
                     }
                 }
             }
 
             DecisionAction.AUTO_DECLINE_DOUBLE_TAP -> {
+                pendingDeclineOffer = parsedOffer
                 pendingDeclineReason = evaluation.reason
                 clickMatchingButton(
                     root = root,
@@ -117,7 +120,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                                 retriesLeft = 2,
                                 reason = evaluation.reason,
                                 currentAr = DashPilotStateHolder.state.value.lastArCurrentPercent,
-                                projectedAr = DashPilotStateHolder.state.value.lastArProjectedPercent
+                                projectedAr = DashPilotStateHolder.state.value.lastArProjectedPercent,
+                                offer = parsedOffer
                             )
                         }, 450L)
                     }
@@ -136,31 +140,34 @@ class DashPilotAccessibilityService : AccessibilityService() {
         retriesLeft: Int,
         reason: String,
         currentAr: Int?,
-        projectedAr: Int?
+        projectedAr: Int?,
+        offer: ParsedOffer?
     ) {
         val currentRoot = rootInActiveWindow
         if (currentRoot != null) {
             clickMatchingButton(root = currentRoot, keywords = keywords) { secondClicked ->
                 if (secondClicked) {
                     waitingSecondDeclineTap = false
+                    pendingDeclineOffer = null
                     pendingDeclineReason = null
-                    DashPilotStateHolder.recordDeclined(reason, currentAr, projectedAr)
-                    DashPilotStateHolder.speak("Rechazada")
+                    DashPilotStateHolder.recordDeclined(reason, currentAr, projectedAr, offer)
                 } else if (retriesLeft > 0) {
                     mainHandler.postDelayed({
-                        attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr)
+                        attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr, offer)
                     }, 350L)
                 } else {
                     waitingSecondDeclineTap = false
+                    pendingDeclineOffer = null
                     pendingDeclineReason = null
                 }
             }
         } else if (retriesLeft > 0) {
             mainHandler.postDelayed({
-                attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr)
+                attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr, offer)
             }, 350L)
         } else {
             waitingSecondDeclineTap = false
+            pendingDeclineOffer = null
             pendingDeclineReason = null
         }
     }
