@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.ui
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,9 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PersonPinCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.PersonPinCircle
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -234,6 +238,7 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
+    val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
     val isActiveNow = uiState.autoPilotEnabled && !uiState.isPausedByKillSwitch
 
@@ -319,13 +324,15 @@ private fun InicioTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Modo Lluvia / Noche (+$${"%.2f".format(uiState.activeProfile.rainNightExtraDollars)})", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Sube mínimo de pago, exige mayor $/milla y evita apartamentos", color = colors.secondaryText, fontSize = 12.sp)
+                        Text("Abrir DoorDash al llegar ¡Nueva entrega!", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Salta desde cualquier app al recibir notificación aunque estés en silencio", color = colors.secondaryText, fontSize = 12.sp)
                     }
                     Switch(
-                        checked = uiState.toggles.rainNightModeEnabled,
+                        checked = uiState.toggles.autoOpenDoorDashOnNotificationEnabled,
                         onCheckedChange = {
-                            DashPilotStateHolder.updateToggles(uiState.toggles.copy(rainNightModeEnabled = it))
+                            DashPilotStateHolder.updateToggles(
+                                uiState.toggles.copy(autoOpenDoorDashOnNotificationEnabled = it)
+                            )
                         }
                     )
                 }
@@ -343,7 +350,19 @@ private fun InicioTab(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Accesibilidad", color = Color.White, fontSize = 12.sp)
+                    Text("Accesibilidad", color = Color.White, fontSize = 11.sp)
+                }
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
+                    },
+                    shape = RoundedCornerShape(colors.buttonCorner),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Notificaciones", color = Color.White, fontSize = 11.sp)
                 }
                 Button(
                     onClick = onRequestOverlayAndStartBubble,
@@ -351,7 +370,7 @@ private fun InicioTab(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Iniciar Burbuja", color = Color.White, fontSize = 12.sp)
+                    Text("Burbuja", color = Color.White, fontSize = 11.sp)
                 }
             }
         }
@@ -406,7 +425,6 @@ private fun DoorDashRealisticMapCanvas(
             val w = size.width
             val h = size.height
 
-            // Cuadrícula de calles de Dallas / Plano
             val gridColor = Color(0xFFD1D5DB)
             for (i in 1..8) {
                 val x = (w / 9f) * i
@@ -417,11 +435,9 @@ private fun DoorDashRealisticMapCanvas(
                 drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 2f)
             }
 
-            // Autopistas principales (US-75 / I-635)
             drawLine(Color(0xFFFDE68A), Offset(w * 0.25f, 0f), Offset(w * 0.65f, h), strokeWidth = 7f)
             drawLine(Color(0xFFFCD34D), Offset(0f, h * 0.45f), Offset(w, h * 0.35f), strokeWidth = 6f)
 
-            // Polígono rojo semitransparente de zona con mucha demanda (idéntico al capture de DoorDash)
             val surgePolygon = Path().apply {
                 moveTo(w * 0.08f, h * 0.35f)
                 lineTo(w * 0.48f, h * 0.25f)
@@ -433,7 +449,6 @@ private fun DoorDashRealisticMapCanvas(
             drawPath(surgePolygon, color = Color(0x38DC2626))
             drawPath(surgePolygon, color = Color(0xFFDC2626), style = Stroke(width = 3f))
 
-            // Ruta negra desde ubicación actual -> tienda -> cliente
             val driverPos = Offset(w * 0.56f, h * 0.36f)
             val storePos = Offset(w * 0.68f, h * 0.32f)
             val elbowPos = Offset(w * 0.68f, h * 0.66f)
@@ -451,20 +466,16 @@ private fun DoorDashRealisticMapCanvas(
                 style = Stroke(width = 7f, cap = StrokeCap.Round)
             )
 
-            // Punto azul de ubicación del Dasher
             drawCircle(Color.White, radius = 14f, center = driverPos)
             drawCircle(Color(0xFF2563EB), radius = 10f, center = driverPos)
 
-            // Pin negro de tienda
             drawCircle(Color(0xFF0F172A), radius = 22f, center = storePos)
             drawCircle(Color.White, radius = 6f, center = Offset(storePos.x, storePos.y + 24f))
 
-            // Pin negro de cliente
             drawCircle(Color(0xFF0F172A), radius = 22f, center = customerPos)
             drawCircle(Color.White, radius = 6f, center = Offset(customerPos.x, customerPos.y + 24f))
         }
 
-        // Etiquetas de barrios Dallas/Plano
         Text(
             text = zoneTitle,
             color = Color(0xFF475569),
@@ -475,7 +486,6 @@ private fun DoorDashRealisticMapCanvas(
                 .padding(start = 14.dp, top = 46.dp)
         )
 
-        // Barra superior estilo DoorDash: "¡Nueva entrega!" + botón blanco "Rechazar"
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -515,7 +525,6 @@ private fun DoorDashRealisticMapCanvas(
             }
         }
 
-        // Píldora roja "Con mucha demanda +$1.50" igual al capture de DoorDash
         if (!surgeLabel.isNullOrBlank()) {
             Box(
                 modifier = Modifier
@@ -541,98 +550,214 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
     val uiState by DashPilotStateHolder.state.collectAsState()
     val sim = uiState.simulation
     val offer = sim.currentOffer
+    val profile = uiState.activeProfile
+
     var waitSecInput by remember(sim.waitBetweenOrdersSeconds) { mutableStateOf(sim.waitBetweenOrdersSeconds.toString()) }
+    var simMinPayText by remember(profile.id, profile.minPayoutDollars) { mutableStateOf(profile.minPayoutDollars.toString()) }
+    var simMinRatioText by remember(profile.id, profile.minDollarsPerMile) { mutableStateOf(profile.minDollarsPerMile.toString()) }
+    var simMaxMilesText by remember(profile.id, profile.maxMiles) { mutableStateOf(profile.maxMiles.toString()) }
+    var simMaxMinsText by remember(profile.id, profile.maxMinutes) { mutableStateOf(profile.maxMinutes.toString()) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Controles de escenario y velocidad
+        // Barra compacta para ocultar o desplegar los parámetros y controles de simulación
         item {
-            Card(
-                shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Escenario de Simulación DoorDash", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SimulationScenario.entries.take(3).forEach { sc ->
-                            Button(
-                                onClick = { DashPilotStateHolder.setSimulationScenario(sc) },
-                                shape = RoundedCornerShape(colors.buttonCorner),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (sim.scenario == sc) colors.accent else colors.secondaryCardBackground
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = sc.label,
-                                    fontSize = 10.sp,
-                                    color = if (sim.scenario == sc) Color.White else colors.primaryText
-                                )
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SimulationScenario.entries.drop(3).forEach { sc ->
-                            Button(
-                                onClick = { DashPilotStateHolder.setSimulationScenario(sc) },
-                                shape = RoundedCornerShape(colors.buttonCorner),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (sim.scenario == sc) colors.accent else colors.secondaryCardBackground
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = sc.label,
-                                    fontSize = 10.sp,
-                                    color = if (sim.scenario == sc) Color.White else colors.primaryText
-                                )
-                            }
-                        }
-                    }
+                Button(
+                    onClick = { DashPilotStateHolder.toggleSimulationControlsExpanded() },
+                    shape = RoundedCornerShape(colors.buttonCorner),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.secondaryCardBackground),
+                    modifier = Modifier.weight(1.2f)
+                ) {
+                    Icon(
+                        imageVector = if (sim.controlsExpanded) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = null,
+                        tint = colors.primaryText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (sim.controlsExpanded) "Ocultar Filtros" else "Mostrar Filtros",
+                        color = colors.primaryText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = waitSecInput,
-                            onValueChange = {
-                                waitSecInput = it
-                                it.toIntOrNull()?.let { sec -> DashPilotStateHolder.setSimulationWaitSeconds(sec) }
-                            },
-                            label = { Text("Espera (seg)", fontSize = 11.sp) },
-                            singleLine = true,
-                            modifier = Modifier.weight(0.9f)
-                        )
-                        Button(
-                            onClick = {
-                                if (sim.isRunningLoop) {
-                                    DashPilotStateHolder.stopSimulationLoop()
-                                } else {
-                                    DashPilotStateHolder.startSimulationLoop()
+                Button(
+                    onClick = {
+                        if (sim.isRunningLoop) {
+                            DashPilotStateHolder.stopSimulationLoop()
+                        } else {
+                            DashPilotStateHolder.startSimulationLoop()
+                        }
+                    },
+                    shape = RoundedCornerShape(colors.buttonCorner),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (sim.isRunningLoop) Color(0xFFDC2626) else Color(0xFF16A34A)
+                    ),
+                    modifier = Modifier.weight(1.1f)
+                ) {
+                    Text(
+                        text = if (sim.isRunningLoop) "Detener" else "Bucle (${sim.waitBetweenOrdersSeconds}s)",
+                        color = Color.White,
+                        fontSize = 11.sp
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { DashPilotStateHolder.triggerNextSimulatedOffer() },
+                    shape = RoundedCornerShape(colors.buttonCorner),
+                    modifier = Modifier.weight(0.9f)
+                ) {
+                    Text("1 Orden", color = colors.primaryText, fontSize = 11.sp)
+                }
+            }
+        }
+
+        // Panel desplegable de escenarios y parámetros avanzados para la simulación
+        if (sim.controlsExpanded) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(colors.cardCorner),
+                    colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Escenario y Parámetros Avanzados de Simulación", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SimulationScenario.entries.take(3).forEach { sc ->
+                                Button(
+                                    onClick = { DashPilotStateHolder.setSimulationScenario(sc) },
+                                    shape = RoundedCornerShape(colors.buttonCorner),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (sim.scenario == sc) colors.accent else colors.secondaryCardBackground
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = sc.label,
+                                        fontSize = 10.sp,
+                                        color = if (sim.scenario == sc) Color.White else colors.primaryText
+                                    )
                                 }
-                            },
-                            shape = RoundedCornerShape(colors.buttonCorner),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (sim.isRunningLoop) Color(0xFFDC2626) else Color(0xFF16A34A)
-                            ),
-                            modifier = Modifier.weight(1.2f)
-                        ) {
-                            Text(
-                                text = if (sim.isRunningLoop) "Detener Bucle" else "Auto Bucle (${sim.waitBetweenOrdersSeconds}s)",
-                                color = Color.White,
-                                fontSize = 11.sp
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SimulationScenario.entries.drop(3).forEach { sc ->
+                                Button(
+                                    onClick = { DashPilotStateHolder.setSimulationScenario(sc) },
+                                    shape = RoundedCornerShape(colors.buttonCorner),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (sim.scenario == sc) colors.accent else colors.secondaryCardBackground
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = sc.label,
+                                        fontSize = 10.sp,
+                                        color = if (sim.scenario == sc) Color.White else colors.primaryText
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = simMinPayText,
+                                onValueChange = { simMinPayText = it },
+                                label = { Text("Pago mín ($)", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = simMinRatioText,
+                                onValueChange = { simMinRatioText = it },
+                                label = { Text("Mín $/mi", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = waitSecInput,
+                                onValueChange = {
+                                    waitSecInput = it
+                                    it.toIntOrNull()?.let { sec -> DashPilotStateHolder.setSimulationWaitSeconds(sec) }
+                                },
+                                label = { Text("Espera (s)", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(0.9f)
                             )
                         }
-                        OutlinedButton(
-                            onClick = { DashPilotStateHolder.triggerNextSimulatedOffer() },
-                            shape = RoundedCornerShape(colors.buttonCorner),
-                            modifier = Modifier.weight(1f)
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = simMaxMilesText,
+                                onValueChange = { simMaxMilesText = it },
+                                label = { Text("Millas máx", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = simMaxMinsText,
+                                onValueChange = { simMaxMinsText = it },
+                                label = { Text("Minutos máx", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    DashPilotStateHolder.updateActiveProfile(
+                                        profile.copy(
+                                            minPayoutDollars = simMinPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
+                                            minDollarsPerMile = simMinRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
+                                            maxMiles = simMaxMilesText.toDoubleOrNull() ?: profile.maxMiles,
+                                            maxMinutes = simMaxMinsText.toIntOrNull() ?: profile.maxMinutes
+                                        )
+                                    )
+                                },
+                                shape = RoundedCornerShape(colors.buttonCorner),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Aplicar", color = Color.White, fontSize = 11.sp)
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("1 Orden", color = colors.primaryText, fontSize = 11.sp)
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("No-Tip Shield", color = colors.primaryText, fontSize = 11.sp)
+                                Switch(
+                                    checked = uiState.toggles.noTipShieldEnabled,
+                                    onCheckedChange = {
+                                        DashPilotStateHolder.updateToggles(uiState.toggles.copy(noTipShieldEnabled = it))
+                                    }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Escudo AR", color = colors.primaryText, fontSize = 11.sp)
+                                Switch(
+                                    checked = uiState.toggles.arStreakShieldEnabled,
+                                    onCheckedChange = {
+                                        DashPilotStateHolder.updateToggles(uiState.toggles.copy(arStreakShieldEnabled = it))
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -656,7 +781,6 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                         )
 
                         if (sim.stage == SimulationStage.DECLINE_CONFIRM_MODAL) {
-                            // Pantalla idéntica a "¿Confirmas que quieres rechazar esta oferta?"
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -767,7 +891,6 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                                 }
                             }
                         } else {
-                            // Hoja blanca inferior idéntica a la oferta entrante de DoorDash
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -885,7 +1008,6 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
             }
         }
 
-        // Pantalla estilo "Buscando ofertas." con saldo "Este dash" y resultado de acción
         if (sim.stage == SimulationStage.IDLE || sim.stage == SimulationStage.RESULT_BANNER || sim.stage == SimulationStage.WAITING_NEXT_10S) {
             item {
                 Card(
@@ -1442,6 +1564,8 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
+        item { ToggleRow("Abrir DoorDash al llegar ¡Nueva entrega!", "Trae DoorDash al frente desde cualquier app aunque estés en silencio", t.autoOpenDoorDashOnNotificationEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOpenDoorDashOnNotificationEnabled = it)) } }
         item { ToggleRow("Escáner No-Tip / Tip-Bait Shield", "Rechaza órdenes cuya propina estimada es menor al mínimo", t.noTipShieldEnabled) { DashPilotStateHolder.updateToggles(t.copy(noTipShieldEnabled = it)) } }
         item { ToggleRow("Unicornio Instantáneo (Bypass)", "Acepta de inmediato ofertas élite de alto pago y ratio", t.instantUnicornEnabled) { DashPilotStateHolder.updateToggles(t.copy(instantUnicornEnabled = it)) } }
         item { ToggleRow("Filtro Shop & Deliver", "Filtra compras de supermercado por cantidad de artículos", t.shopAndDeliverFilterEnabled) { DashPilotStateHolder.updateToggles(t.copy(shopAndDeliverFilterEnabled = it)) } }

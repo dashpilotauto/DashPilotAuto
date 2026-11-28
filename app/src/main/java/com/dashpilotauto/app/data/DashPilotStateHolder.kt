@@ -22,6 +22,7 @@ import com.dashpilotauto.app.engine.ParsedOffer
 import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
+import com.dashpilotauto.app.service.DashPilotNotificationListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,8 +31,8 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.6",
-    val versionCode: Int = 7,
+    val versionName: String = "v0.1.8",
+    val versionCode: Int = 9,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
@@ -135,6 +136,7 @@ object DashPilotStateHolder {
     private var initializedFromStorage = false
     private var simulationSequenceIndex = 0
     private var lastMazeSpokenAddress: String? = null
+    private var lastAutoLaunchTimestampMs: Long = 0L
 
     private val hideBadgeRunnable = Runnable {
         _state.update {
@@ -201,6 +203,25 @@ object DashPilotStateHolder {
                 }
             }
         }
+    }
+
+    fun onDoorDashNewDeliveryNotification(context: Context, detectedPkg: String, notificationText: String) {
+        val current = _state.value
+        if (!current.autoPilotEnabled || current.isPausedByKillSwitch) return
+        if (!current.toggles.autoOpenDoorDashOnNotificationEnabled) return
+
+        val now = System.currentTimeMillis()
+        if ((now - lastAutoLaunchTimestampMs) < 4000L) return
+        lastAutoLaunchTimestampMs = now
+
+        _state.update {
+            it.copy(
+                lastStatusText = "Notificación Nueva Entrega → Abriendo DoorDash",
+                lastDecisionReason = notificationText.take(80)
+            )
+        }
+        speak("Nueva entrega, abriendo DoorDash")
+        DashPilotNotificationListener.launchDoorDashApp(context, detectedPkg)
     }
 
     fun updateTheme(updated: AppThemeConfig) {
@@ -315,6 +336,12 @@ object DashPilotStateHolder {
         _state.update { current ->
             appContext?.let { DashPilotStorage.saveHistory(it, emptyList()) }
             current.copy(decisionHistory = emptyList())
+        }
+    }
+
+    fun toggleSimulationControlsExpanded() {
+        _state.update {
+            it.copy(simulation = it.simulation.copy(controlsExpanded = !it.simulation.controlsExpanded))
         }
     }
 
@@ -634,6 +661,28 @@ object DashPilotStateHolder {
                 lastDecisionReason = reason
             )
         }
+    }
+
+    fun recordStoreArrivalMessageSent(customerName: String, message: String) {
+        _state.update { current ->
+            val summary = "Chat enviado a $customerName (Llegada a tienda)"
+            current.copy(
+                verdictState = BubbleVerdictState.ACCEPTED_GREEN,
+                lastStatusText = "Mensaje enviado a $customerName",
+                lastDecisionReason = "Llegué a tienda • Solicitud de calificación enviada",
+                lastOfferSummaryText = if (current.toggles.lastOfferSummaryEnabled) summary else current.lastOfferSummaryText
+            )
+        }
+        appendHistory(
+            merchant = "Chat Cliente: $customerName",
+            payout = null,
+            miles = null,
+            minutes = null,
+            actionLabel = "CHAT ENVIADO",
+            reason = message.take(90)
+        )
+        triggerRightBadge("Chat Enviado", accepted = true)
+        speak("Mensaje enviado a $customerName avisando que llegaste a la tienda")
     }
 
     fun saveExtractedDeliveryIntel(intel: ExtractedDeliveryIntel) {

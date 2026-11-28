@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
@@ -13,6 +14,8 @@ import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DoorDashParser
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.ParsedOffer
+import com.dashpilotauto.app.engine.StorePickupContext
+import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import java.util.Locale
 
 class DashPilotAccessibilityService : AccessibilityService() {
@@ -23,6 +26,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var pendingDeclineOffer: ParsedOffer? = null
     private var pendingDeclineReason: String? = null
     private var waitingSecondDeclineTap: Boolean = false
+
+    private var lastNotifiedPickupKey: String? = null
+    private var lastNotifiedPickupTimeMs: Long = 0L
+    private var pendingChatMessage: String? = null
+    private var pendingChatCustomerName: String? = null
+    private var waitingChatComposer: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -39,9 +48,39 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val uiState = DashPilotStateHolder.state.value
         if (!uiState.autoPilotEnabled || uiState.isPausedByKillSwitch) return
 
+        if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            val notifText = event.text?.joinToString(" ").orEmpty()
+            if (DashPilotNotificationListener.isNewDeliveryNotification(notifText)) {
+                DashPilotStateHolder.onDoorDashNewDeliveryNotification(this, pkg, notifText)
+            }
+            return
+        }
+
         val root = rootInActiveWindow ?: return
         val texts = collectScreenTexts(root)
         if (texts.isEmpty()) return
+
+        if (waitingChatComposer && pendingChatMessage != null) {
+            val filled = tryFillAndSendChatMessage(root, pendingChatMessage!!)
+            if (filled) {
+                val sentName = pendingChatCustomerName ?: "cliente"
+                val sentMsg = pendingChatMessage!!
+                waitingChatComposer = false
+                pendingChatMessage = null
+                pendingChatCustomerName = null
+                DashPilotStateHolder.recordStoreArrivalMessageSent(sentName, sentMsg)
+                return
+            }
+        }
+
+        val pickupCtx = StorePickupScreenDetector.detect(texts)
+        if (pickupCtx != null && uiState.toggles.autoStoreArrivalMessageEnabled) {
+            val now = System.currentTimeMillis()
+            val alreadySentRecently = pickupCtx.sessionKey == lastNotifiedPickupKey && (now - lastNotifiedPickupTimeMs) < 120_000L
+            if (!alreadySentRecently) {
+                triggerStoreArrivalChatFlow(root, pickupCtx, uiState.activeProfile.storeArrivalMessageTemplate)
+            }
+        }
 
         val deliveryIntel = DoorDashParser.extractDeliveryIntel(texts)
         if (deliveryIntel.gateCodes.isNotEmpty() || deliveryIntel.apartmentOrUnit != null) {
@@ -138,6 +177,72 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 DashPilotStateHolder.speak("Revisión manual")
             }
         }
+    }
+
+    private fun triggerStoreArrivalChatFlow(
+        root: AccessibilityNodeInfo,
+        pickupCtx: StorePickupContext,
+        template: String
+    ) {
+        val message = StorePickupScreenDetector.buildEmotionalArrivalMessage(template, pickupCtx.customerName)
+        lastNotifiedPickupKey = pickupCtx.sessionKey
+        lastNotifiedPickupTimeMs = System.currentTimeMillis()
+        pendingChatMessage = message
+        pendingChatCustomerName = pickupCtx.customerName
+        waitingChatComposer = true
+
+        clickMatchingButton(
+            root = root,
+            keywords = listOf("message", "mensaje", "chat", "text customer", "enviar mensaje")
+        ) { clicked ->
+            if (!clicked) {
+                mainHandler.postDelayed({
+                    val currentRoot = rootInActiveWindow ?: return@postDelayed
+                    if (waitingChatComposer && pendingChatMessage != null) {
+                        tryFillAndSendChatMessage(currentRoot, pendingChatMessage!!).let { sent ->
+                            if (sent) {
+                                val name = pendingChatCustomerName ?: pickupCtx.customerName
+                                val msg = pendingChatMessage!!
+                                waitingChatComposer = false
+                                pendingChatMessage = null
+                                pendingChatCustomerName = null
+                                DashPilotStateHolder.recordStoreArrivalMessageSent(name, msg)
+                            }
+                        }
+                    }
+                }, 600L)
+            }
+        }
+    }
+
+    private fun tryFillAndSendChatMessage(root: AccessibilityNodeInfo, message: String): Boolean {
+        val editNode = findEditableNode(root) ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, message)
+        }
+        val setOk = editNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!setOk) return false
+
+        val sendNode = findClickableNodeByKeywords(root, listOf("send", "enviar"))
+        if (sendNode != null) {
+            val rect = Rect()
+            sendNode.getBoundsInScreen(rect)
+            if (!rect.isEmpty) {
+                dispatchTapAt(rect.centerX().toFloat(), rect.centerY().toFloat()) {}
+                return true
+            }
+        }
+        return true
+    }
+
+    private fun findEditableNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isEditable) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findEditableNode(child)
+            if (found != null) return found
+        }
+        return null
     }
 
     private fun attemptConfirmDecline(

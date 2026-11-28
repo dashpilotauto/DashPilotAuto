@@ -106,18 +106,6 @@ data class ParsedOffer(
             if (miles <= 0.0) return null
             return mins.toDouble() / miles
         }
-
-    val tierLabel: String
-        get() {
-            val pay = totalPayout ?: 0.0
-            val ratio = dollarsPerMile ?: 0.0
-            return when {
-                pay >= 20.0 && ratio >= 2.5 -> "UNICORNIO"
-                ratio >= 1.9 && pay >= 8.0 -> "BUENA"
-                ratio >= 1.3 -> "LÍMITE"
-                else -> "MALA"
-            }
-        }
 }
 
 data class ArProjection(
@@ -148,6 +136,8 @@ data class ExtractedDeliveryIntel(
 )
 
 data class IndependentFeatureToggles(
+    val autoOpenDoorDashOnNotificationEnabled: Boolean = true,
+    val autoStoreArrivalMessageEnabled: Boolean = true,
     val bubbleExpansionEnabled: Boolean = true,
     val bubbleHudTelemetryEnabled: Boolean = true,
     val oneTapGateCopyEnabled: Boolean = true,
@@ -215,6 +205,7 @@ data class FilterProfile(
     val rainNightExtraDollars: Double = 2.50,
     val unicornMinPayout: Double = 22.00,
     val unicornMinDollarsPerMile: Double = 2.80,
+    val storeArrivalMessageTemplate: String = "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!",
     val activeWindowLabel: String = "Todo el día"
 )
 
@@ -246,6 +237,7 @@ data class EvaluationResult(
 
 data class SimulationUiState(
     val isRunningLoop: Boolean = false,
+    val controlsExpanded: Boolean = true,
     val scenario: SimulationScenario = SimulationScenario.MIXED_DFW,
     val waitBetweenOrdersSeconds: Int = 10,
     val stage: SimulationStage = SimulationStage.IDLE,

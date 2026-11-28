@@ -13,13 +13,16 @@ import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v016_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v018_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
     private const val KEY_TOGGLES = "saved_toggles_json"
     private const val KEY_HISTORY = "saved_history_json"
     private const val KEY_THEME = "saved_theme_json"
+
+    private const val DEFAULT_ARRIVAL_MSG =
+        "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!"
 
     fun saveTheme(context: Context, theme: AppThemeConfig) {
         val obj = JSONObject().apply {
@@ -58,6 +61,8 @@ object DashPilotStorage {
 
     fun saveToggles(context: Context, toggles: IndependentFeatureToggles) {
         val obj = JSONObject().apply {
+            put("autoOpenDoorDashOnNotificationEnabled", toggles.autoOpenDoorDashOnNotificationEnabled)
+            put("autoStoreArrivalMessageEnabled", toggles.autoStoreArrivalMessageEnabled)
             put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
             put("bubbleHudTelemetryEnabled", toggles.bubbleHudTelemetryEnabled)
             put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
@@ -96,6 +101,8 @@ object DashPilotStorage {
         return runCatching {
             val obj = JSONObject(raw)
             IndependentFeatureToggles(
+                autoOpenDoorDashOnNotificationEnabled = obj.optBoolean("autoOpenDoorDashOnNotificationEnabled", true),
+                autoStoreArrivalMessageEnabled = obj.optBoolean("autoStoreArrivalMessageEnabled", true),
                 bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
                 bubbleHudTelemetryEnabled = obj.optBoolean("bubbleHudTelemetryEnabled", true),
                 oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
@@ -168,6 +175,7 @@ object DashPilotStorage {
                 put("rainNightExtraDollars", p.rainNightExtraDollars)
                 put("unicornMinPayout", p.unicornMinPayout)
                 put("unicornMinDollarsPerMile", p.unicornMinDollarsPerMile)
+                put("storeArrivalMessageTemplate", p.storeArrivalMessageTemplate)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
             array.put(obj)
@@ -229,6 +237,7 @@ object DashPilotStorage {
                         rainNightExtraDollars = obj.optDouble("rainNightExtraDollars", 2.50),
                         unicornMinPayout = obj.optDouble("unicornMinPayout", 22.00),
                         unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.80),
+                        storeArrivalMessageTemplate = obj.optString("storeArrivalMessageTemplate", DEFAULT_ARRIVAL_MSG),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )
                 )
@@ -329,7 +338,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.1.6")
+            put("version", "0.1.8")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))
