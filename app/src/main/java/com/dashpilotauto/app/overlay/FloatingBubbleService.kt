@@ -24,6 +24,7 @@ import androidx.core.app.NotificationCompat
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.BubbleVerdictState
+import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -214,15 +215,17 @@ class FloatingBubbleService : Service() {
         }
 
         val msgBtn = Button(this).apply {
-            text = "Copiar Msg Cliente"
+            text = "Texto Rápido"
             textSize = 11f
             setOnClickListener {
-                DashPilotStateHolder.copyTextToClipboard(
-                    this@FloatingBubbleService,
-                    "DashPilotMsg",
-                    "Hola, bendiciones. Ya voy en camino con tu pedido."
+                val st = DashPilotStateHolder.state.value
+                val name = st.simulation.pickupCustomerName.ifBlank { "cliente" }
+                val text = StorePickupScreenDetector.buildEmotionalArrivalMessage(
+                    st.activeProfile.storeArrivalMessageTemplate,
+                    name
                 )
-                DashPilotStateHolder.speak("Mensaje copiado")
+                DashPilotStateHolder.copyTextToClipboard(this@FloatingBubbleService, "DashPilotQuickText", text)
+                DashPilotStateHolder.speak("Texto rápido copiado")
             }
         }
 
@@ -458,7 +461,7 @@ class FloatingBubbleService : Service() {
                 gateButton?.visibility = if (ui.toggles.oneTapGateCopyEnabled) View.VISIBLE else View.GONE
                 gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
 
-                quickMsgButton?.visibility = if (ui.toggles.quickTemplatesEnabled) View.VISIBLE else View.GONE
+                quickMsgButton?.visibility = if (ui.toggles.quickTemplatesEnabled && ui.toggles.bubbleQuickTextsButtonEnabled) View.VISIBLE else View.GONE
 
                 profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE
                 profileButton?.text = "Perfil: ${ui.activeProfile.name}"

@@ -158,9 +158,11 @@ data class IndependentFeatureToggles(
     val smartCallKeyboardPauseEnabled: Boolean = true,
     val liveRoutesTrafficEnabled: Boolean = false,
     val gpsGateRadiusAlertEnabled: Boolean = true,
+    val autoGateCaptureEnabled: Boolean = true,
     val autoPauseStoreOnConsecutiveDeclinesEnabled: Boolean = true,
     val autoArFarmingThresholdEnabled: Boolean = true,
     val bubbleExpansionEnabled: Boolean = true,
+    val bubbleQuickTextsButtonEnabled: Boolean = true,
     val bubbleHudTelemetryEnabled: Boolean = true,
     val oneTapGateCopyEnabled: Boolean = true,
     val quickTemplatesEnabled: Boolean = true,
@@ -242,6 +244,8 @@ data class FilterProfile(
     val unicornMinDollarsPerMile: Double = 2.80,
     val storeArrivalMessageTemplate: String = "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!",
     val onTheWayMessageTemplate: String = "Hola {nombre}, bendiciones. Ya retiré tu orden de la tienda y voy en camino hacia tu ubicación. ¡Cualquier detalle estoy pendiente!",
+    val delayWaitMessageTemplate: String = "Hola {nombre}, bendiciones. Sigo aquí en la tienda cuidando que preparen tu orden completa y en buen estado; te aviso en cuanto salga.",
+    val deliveredBlessingsMessageTemplate: String = "Hola {nombre}, bendiciones. Tu orden ya quedó entregada con mucho cuidado. Si me apoyas con una buena calificación te lo agradeceré de corazón.",
     val activeWindowLabel: String = "Todo el día"
 )
 

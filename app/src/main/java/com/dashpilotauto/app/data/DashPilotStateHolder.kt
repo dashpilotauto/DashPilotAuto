@@ -36,8 +36,8 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.2.1",
-    val versionCode: Int = 12,
+    val versionName: String = "v0.2.2",
+    val versionCode: Int = 13,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
@@ -274,6 +274,7 @@ object DashPilotStateHolder {
         val match = GeoGateManager.findNearestWithinRadius(lat, lng, st.gateRecords, st.activeProfile.gateRadiusMeters)
         if (match != null && lastGpsAlertGateId != match.record.id) {
             lastGpsAlertGateId = match.record.id
+            appContext?.let { copyGateCodeToClipboard(it, match.record.gateCode) }
             _state.update {
                 it.copy(
                     verdictState = BubbleVerdictState.GATE_ALERT,
@@ -281,7 +282,7 @@ object DashPilotStateHolder {
                     lastDecisionReason = "Complejo cercano (${match.record.address})"
                 )
             }
-            speak("Portón cercano a ${match.distanceMeters.toInt()} metros, código ${match.record.gateCode}")
+            speak("Portón cercano a ${match.distanceMeters.toInt()} metros, código ${match.record.gateCode} copiado")
         }
     }
 
@@ -928,6 +929,7 @@ object DashPilotStateHolder {
     }
 
     fun saveExtractedDeliveryIntel(intel: ExtractedDeliveryIntel) {
+        if (!_state.value.toggles.autoGateCaptureEnabled) return
         if (intel.fullAddress.isNullOrBlank() && intel.gateCodes.isEmpty() && intel.deliveryNotes.isNullOrBlank()) {
             return
         }
@@ -961,7 +963,12 @@ object DashPilotStateHolder {
                 )
             }
 
-            appContext?.let { DashPilotStorage.saveGateRecords(it, updatedList) }
+            appContext?.let { ctx ->
+                DashPilotStorage.saveGateRecords(ctx, updatedList)
+                if (primaryCode != "Sin código" && primaryCode != "N/A" && current.toggles.oneTapGateCopyEnabled) {
+                    copyGateCodeToClipboard(ctx, primaryCode)
+                }
+            }
 
             if (current.toggles.mazeComplexAlertEnabled && intel.isApartmentOrMazeBuilding && lastMazeSpokenAddress != addressLabel) {
                 lastMazeSpokenAddress = addressLabel

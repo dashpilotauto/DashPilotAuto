@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -73,6 +74,7 @@ import com.dashpilotauto.app.engine.AccentPalette
 import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
+import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import com.dashpilotauto.app.engine.UiDesignStyle
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -141,8 +143,9 @@ fun DashPilotBrandHeader(versionLabel: String, colors: ResolvedThemeColors, styl
             painter = painterResource(id = R.drawable.ic_dashpilot_logo),
             contentDescription = "Logo DashPilot",
             modifier = Modifier
-                .size(52.dp)
+                .size(54.dp)
                 .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF991B1B))
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -174,6 +177,7 @@ fun DashPilotScreen(
         "Inicio",
         "Simulador DD",
         "Filtros y AR",
+        "Textos Rápidos",
         "Acciones y Toggles",
         "Temas y Colores",
         "Portones",
@@ -184,7 +188,8 @@ fun DashPilotScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(14.dp)
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         DashPilotBrandHeader(
             versionLabel = "${uiState.versionName} (Build ${uiState.versionCode})",
@@ -227,16 +232,149 @@ fun DashPilotScreen(
 
             1 -> SimuladorDoorDashTab(colors = colors)
             2 -> FiltrosYArTab(colors = colors)
-            3 -> AccionesYTogglesTab(colors = colors)
-            4 -> TemasYColoresTab(colors = colors)
-            5 -> PortonesTab(
+            3 -> TextosRapidosTab(colors = colors)
+            4 -> AccionesYTogglesTab(colors = colors)
+            5 -> TemasYColoresTab(colors = colors)
+            6 -> PortonesTab(
                 colors = colors,
                 onCopyCode = { code ->
                     DashPilotStateHolder.copyGateCodeToClipboard(context, code)
                 }
             )
 
-            6 -> HistorialTab(colors = colors)
+            7 -> HistorialTab(colors = colors)
+        }
+    }
+}
+
+@Composable
+private fun TextosRapidosTab(colors: ResolvedThemeColors) {
+    val context = LocalContext.current
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val profile = uiState.activeProfile
+    val t = uiState.toggles
+
+    var sampleName by remember { mutableStateOf("Anna M") }
+    var arrivalTpl by remember(profile.id) { mutableStateOf(profile.storeArrivalMessageTemplate) }
+    var wayTpl by remember(profile.id) { mutableStateOf(profile.onTheWayMessageTemplate) }
+    var delayTpl by remember(profile.id) { mutableStateOf(profile.delayWaitMessageTemplate) }
+    var deliveredTpl by remember(profile.id) { mutableStateOf(profile.deliveredBlessingsMessageTemplate) }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Botón en Burbuja Extendida", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Muestra o esconde el botón de Texto Rápido al expandir la burbuja", color = colors.secondaryText, fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = t.bubbleQuickTextsButtonEnabled,
+                        onCheckedChange = {
+                            DashPilotStateHolder.updateToggles(t.copy(bubbleQuickTextsButtonEnabled = it))
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Textos Predeterminados y Ajustes Avanzados", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    OutlinedTextField(
+                        value = sampleName,
+                        onValueChange = { sampleName = it },
+                        label = { Text("Nombre de prueba ({nombre})") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = arrivalTpl,
+                        onValueChange = { arrivalTpl = it },
+                        label = { Text("1. Llegada a tienda (Bendiciones + Calificación)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            val built = StorePickupScreenDetector.buildEmotionalArrivalMessage(arrivalTpl, sampleName)
+                            DashPilotStateHolder.copyTextToClipboard(context, "ArrivalMsg", built)
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.secondaryCardBackground),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar Texto 1 (Llegada Tienda)", color = colors.primaryText, fontSize = 12.sp)
+                    }
+
+                    OutlinedTextField(
+                        value = wayTpl,
+                        onValueChange = { wayTpl = it },
+                        label = { Text("2. En camino tras Comenzar retiro") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            val built = StorePickupScreenDetector.buildEmotionalArrivalMessage(wayTpl, sampleName)
+                            DashPilotStateHolder.copyTextToClipboard(context, "OnWayMsg", built)
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.secondaryCardBackground),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar Texto 2 (En Camino)", color = colors.primaryText, fontSize = 12.sp)
+                    }
+
+                    OutlinedTextField(
+                        value = delayTpl,
+                        onValueChange = { delayTpl = it },
+                        label = { Text("3. Espera en tienda / preparación") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = deliveredTpl,
+                        onValueChange = { deliveredTpl = it },
+                        label = { Text("4. Entrega completada (Bendiciones)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            DashPilotStateHolder.updateActiveProfile(
+                                profile.copy(
+                                    storeArrivalMessageTemplate = arrivalTpl.ifBlank { profile.storeArrivalMessageTemplate },
+                                    onTheWayMessageTemplate = wayTpl.ifBlank { profile.onTheWayMessageTemplate },
+                                    delayWaitMessageTemplate = delayTpl.ifBlank { profile.delayWaitMessageTemplate },
+                                    deliveredBlessingsMessageTemplate = deliveredTpl.ifBlank { profile.deliveredBlessingsMessageTemplate }
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Guardar Textos Predeterminados", color = Color.White)
+                    }
+                }
+            }
         }
     }
 }
@@ -1430,8 +1568,6 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
     var safeZoneText by remember(profile.id) { mutableStateOf(profile.safeHomeZoneKeyword) }
     var homeRatioText by remember(profile.id) { mutableStateOf(profile.homeReturnMinDollarsPerMile.toString()) }
     var blockedZonesText by remember(profile.id) { mutableStateOf(profile.blockedMerchantsOrZones) }
-    var chatMsgText by remember(profile.id) { mutableStateOf(profile.storeArrivalMessageTemplate) }
-    var onTheWayMsgText by remember(profile.id) { mutableStateOf(profile.onTheWayMessageTemplate) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1666,20 +1802,6 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = chatMsgText,
-                        onValueChange = { chatMsgText = it },
-                        label = { Text("Mensaje llegada tienda ({nombre} dinámico)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = onTheWayMsgText,
-                        onValueChange = { onTheWayMsgText = it },
-                        label = { Text("Segundo mensaje al tocar Comenzar retiro") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
                     Button(
                         onClick = {
                             DashPilotStateHolder.updateActiveProfile(
@@ -1712,9 +1834,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                                     maxMinutesPerMile = maxMinPerMileText.toDoubleOrNull() ?: profile.maxMinutesPerMile,
                                     safeHomeZoneKeyword = safeZoneText.trim(),
                                     homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
-                                    blockedMerchantsOrZones = blockedZonesText,
-                                    storeArrivalMessageTemplate = chatMsgText.ifBlank { profile.storeArrivalMessageTemplate },
-                                    onTheWayMessageTemplate = onTheWayMsgText.ifBlank { profile.onTheWayMessageTemplate }
+                                    blockedMerchantsOrZones = blockedZonesText
                                 )
                             )
                         },
@@ -1763,10 +1883,12 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        item { ToggleRow("Captura y Copia Auto de Portones", "Lee, guarda y copia automáticamente códigos de portón y edificios", t.autoGateCaptureEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoGateCaptureEnabled = it)) } }
+        item { ToggleRow("Botón Texto Rápido en Burbuja", "Muestra el botón de Texto Rápido dentro de la burbuja extendida", t.bubbleQuickTextsButtonEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleQuickTextsButtonEnabled = it)) } }
         item { ToggleRow("Guardia Anti-Mal-Pulsación", "Valida botones, áreas seguras y enfriamiento para evitar toques erróneos", t.antiMisTapGuardEnabled) { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) } }
         item { ToggleRow("Pausa Inteligente Llamada / Teclado", "Pausa gestos automáticos si hay llamada telefónica o escritura manual", t.smartCallKeyboardPauseEnabled) { DashPilotStateHolder.updateToggles(t.copy(smartCallKeyboardPauseEnabled = it)) } }
         item { ToggleRow("Google Routes API Tráfico Real", "Consulta tráfico en vivo por coordenadas o corredores congestionados", t.liveRoutesTrafficEnabled) { DashPilotStateHolder.updateToggles(t.copy(liveRoutesTrafficEnabled = it)) } }
-        item { ToggleRow("Alerta GPS Portón (Radio 150m)", "Avisa por voz cuando entras al radio GPS de un portón guardado", t.gpsGateRadiusAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(gpsGateRadiusAlertEnabled = it)) } }
+        item { ToggleRow("Alerta GPS Portón (Radio 150m)", "Avisa por voz y copia código cuando entras al radio GPS de un portón", t.gpsGateRadiusAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(gpsGateRadiusAlertEnabled = it)) } }
         item { ToggleRow("Segundo Mensaje al Comenzar Retiro", "Envía mensaje corto al pasar de recogida en tienda a entrega en camino", t.autoOnTheWayMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOnTheWayMessageEnabled = it)) } }
         item { ToggleRow("Auto-Pausa Tienda tras N Rechazos", "Activa pausa de tienda automáticamente al rechazar N veces seguidas", t.autoPauseStoreOnConsecutiveDeclinesEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoPauseStoreOnConsecutiveDeclinesEnabled = it)) } }
         item { ToggleRow("Farming de AR Automático por Umbral", "Enciende y apaga Farming AR solo según tu porcentaje AR configurado", t.autoArFarmingThresholdEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoArFarmingThresholdEnabled = it)) } }
@@ -1785,7 +1907,7 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         item { ToggleRow("Detector de Hidden Tip", "Rescata órdenes cortas de tiendas de ticket alto", t.hiddenTipDetectorEnabled) { DashPilotStateHolder.updateToggles(t.copy(hiddenTipDetectorEnabled = it)) } }
         item { ToggleRow("Alerta Complejo Laberinto y Portones", "Avisa por voz y captura códigos de edificios/portones", t.mazeComplexAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(mazeComplexAlertEnabled = it)) } }
         item { ToggleRow("HUD Telemetría en Burbuja", "Muestra ganancia Este Dash y AR100 al expandir burbuja", t.bubbleHudTelemetryEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleHudTelemetryEnabled = it)) } }
-        item { ToggleRow("Plantillas Rápidas en Burbuja", "Botón en burbuja para copiar mensaje al cliente en 1 toque", t.quickTemplatesEnabled) { DashPilotStateHolder.updateToggles(t.copy(quickTemplatesEnabled = it)) } }
+        item { ToggleRow("Plantillas Rápidas en Burbuja", "Habilita textos rápidos desde la burbuja", t.quickTemplatesEnabled) { DashPilotStateHolder.updateToggles(t.copy(quickTemplatesEnabled = it)) } }
         item { ToggleRow("Sincronización con DashIntelligence", "Envía cada decisión, ganancia y millas a DashIntelligence", t.dashIntelligenceSyncEnabled) { DashPilotStateHolder.updateToggles(t.copy(dashIntelligenceSyncEnabled = it)) } }
         item { ToggleRow("Expansión interactiva de burbuja", "Permite expandir panel rápido desde la burbuja", t.bubbleExpansionEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleExpansionEnabled = it)) } }
         item { ToggleRow("Copia en 1 toque de código de portón", "Copia el código al portapapeles con 1 toque", t.oneTapGateCopyEnabled) { DashPilotStateHolder.updateToggles(t.copy(oneTapGateCopyEnabled = it)) } }

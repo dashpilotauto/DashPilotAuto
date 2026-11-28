@@ -16,7 +16,7 @@ import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v021_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v022_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -29,6 +29,12 @@ object DashPilotStorage {
 
     private const val DEFAULT_ON_THE_WAY_MSG =
         "Hola {nombre}, bendiciones. Ya retiré tu orden de la tienda y voy en camino hacia tu ubicación. ¡Cualquier detalle estoy pendiente!"
+
+    private const val DEFAULT_DELAY_MSG =
+        "Hola {nombre}, bendiciones. Sigo aquí en la tienda cuidando que preparen tu orden completa y en buen estado; te aviso en cuanto salga."
+
+    private const val DEFAULT_DELIVERED_MSG =
+        "Hola {nombre}, bendiciones. Tu orden ya quedó entregada con mucho cuidado. Si me apoyas con una buena calificación te lo agradeceré de corazón."
 
     fun saveTheme(context: Context, theme: AppThemeConfig) {
         val obj = JSONObject().apply {
@@ -76,9 +82,11 @@ object DashPilotStorage {
             put("smartCallKeyboardPauseEnabled", toggles.smartCallKeyboardPauseEnabled)
             put("liveRoutesTrafficEnabled", toggles.liveRoutesTrafficEnabled)
             put("gpsGateRadiusAlertEnabled", toggles.gpsGateRadiusAlertEnabled)
+            put("autoGateCaptureEnabled", toggles.autoGateCaptureEnabled)
             put("autoPauseStoreOnConsecutiveDeclinesEnabled", toggles.autoPauseStoreOnConsecutiveDeclinesEnabled)
             put("autoArFarmingThresholdEnabled", toggles.autoArFarmingThresholdEnabled)
             put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
+            put("bubbleQuickTextsButtonEnabled", toggles.bubbleQuickTextsButtonEnabled)
             put("bubbleHudTelemetryEnabled", toggles.bubbleHudTelemetryEnabled)
             put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
             put("quickTemplatesEnabled", toggles.quickTemplatesEnabled)
@@ -125,9 +133,11 @@ object DashPilotStorage {
                 smartCallKeyboardPauseEnabled = obj.optBoolean("smartCallKeyboardPauseEnabled", true),
                 liveRoutesTrafficEnabled = obj.optBoolean("liveRoutesTrafficEnabled", false),
                 gpsGateRadiusAlertEnabled = obj.optBoolean("gpsGateRadiusAlertEnabled", true),
+                autoGateCaptureEnabled = obj.optBoolean("autoGateCaptureEnabled", true),
                 autoPauseStoreOnConsecutiveDeclinesEnabled = obj.optBoolean("autoPauseStoreOnConsecutiveDeclinesEnabled", true),
                 autoArFarmingThresholdEnabled = obj.optBoolean("autoArFarmingThresholdEnabled", true),
                 bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
+                bubbleQuickTextsButtonEnabled = obj.optBoolean("bubbleQuickTextsButtonEnabled", true),
                 bubbleHudTelemetryEnabled = obj.optBoolean("bubbleHudTelemetryEnabled", true),
                 oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
                 quickTemplatesEnabled = obj.optBoolean("quickTemplatesEnabled", true),
@@ -214,6 +224,8 @@ object DashPilotStorage {
                 put("unicornMinDollarsPerMile", p.unicornMinDollarsPerMile)
                 put("storeArrivalMessageTemplate", p.storeArrivalMessageTemplate)
                 put("onTheWayMessageTemplate", p.onTheWayMessageTemplate)
+                put("delayWaitMessageTemplate", p.delayWaitMessageTemplate)
+                put("deliveredBlessingsMessageTemplate", p.deliveredBlessingsMessageTemplate)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
             array.put(obj)
@@ -290,6 +302,8 @@ object DashPilotStorage {
                         unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.80),
                         storeArrivalMessageTemplate = obj.optString("storeArrivalMessageTemplate", DEFAULT_ARRIVAL_MSG),
                         onTheWayMessageTemplate = obj.optString("onTheWayMessageTemplate", DEFAULT_ON_THE_WAY_MSG),
+                        delayWaitMessageTemplate = obj.optString("delayWaitMessageTemplate", DEFAULT_DELAY_MSG),
+                        deliveredBlessingsMessageTemplate = obj.optString("deliveredBlessingsMessageTemplate", DEFAULT_DELIVERED_MSG),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )
                 )
@@ -394,7 +408,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.2.1")
+            put("version", "0.2.2")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))
