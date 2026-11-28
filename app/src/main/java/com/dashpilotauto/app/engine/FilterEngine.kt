@@ -7,11 +7,28 @@ object FilterEngine {
         val miles = offer.totalMiles
         val minutes = offer.estimatedMinutes
         val ratio = offer.dollarsPerMile
+        val hourly = offer.estimatedDollarsPerHour
 
         val requiredPayout = if (offer.hasApartmentOrBuilding) {
             profile.minPayoutDollars + profile.apartmentExtraDollars
         } else {
             profile.minPayoutDollars
+        }
+
+        if (profile.requireBoostOrPlatinum && offer.badgeLabel.isNullOrBlank()) {
+            return EvaluationResult(
+                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Requiere badge Platinum o alta demanda",
+                offer = offer
+            )
+        }
+
+        if (offer.stopsCount > profile.maxStops) {
+            return EvaluationResult(
+                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Paradas (${offer.stopsCount}) superan máx (${profile.maxStops})",
+                offer = offer
+            )
         }
 
         if (offer.hasApartmentOrBuilding && profile.rejectApartmentOrders) {
@@ -54,6 +71,14 @@ object FilterEngine {
             )
         }
 
+        if (hourly != null && hourly < profile.minDollarsPerHour) {
+            return EvaluationResult(
+                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "$${"%.0f".format(hourly)}/h estimado menor a $${"%.0f".format(profile.minDollarsPerHour)}/h",
+                offer = offer
+            )
+        }
+
         if (offer.isStacked && profile.rejectBadStackLegs) {
             val badLeg = offer.legs.firstOrNull { leg ->
                 val legPay = leg.payout
@@ -77,7 +102,7 @@ object FilterEngine {
             val ratioLabel = ratio?.let { "$${"%.2f".format(it)}/mi" } ?: "cumple filtros"
             EvaluationResult(
                 decision = DecisionAction.AUTO_ACCEPT,
-                reason = "Cumple perfil (${ratioLabel})",
+                reason = "Cumple perfil ($ratioLabel)",
                 offer = offer
             )
         } else {
@@ -106,7 +131,7 @@ object FilterEngine {
             val curr = projection.currentPercent ?: 0
             return EvaluationResult(
                 decision = DecisionAction.AUTO_DECLINE_DOUBLE_TAP,
-                reason = "$originalReason • AR se mantiene en $curr%",
+                reason = "$originalReason • No reduce índice ($curr%)",
                 offer = null
             )
         }

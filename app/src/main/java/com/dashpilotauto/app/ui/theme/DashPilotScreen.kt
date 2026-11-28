@@ -15,14 +15,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
+import com.dashpilotauto.app.engine.SimulationStage
 
 @Composable
 fun DashPilotBrandHeader(versionLabel: String) {
@@ -85,7 +91,7 @@ fun DashPilotScreen(
     val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Filtros y AR", "Portones")
+    val tabs = listOf("Inicio", "Simulador DD", "Filtros y AR", "Portones")
 
     Column(
         modifier = Modifier
@@ -103,7 +109,7 @@ fun DashPilotScreen(
             contentColor = Color.White
         ) {
             tabs.forEachIndexed { index, title ->
-                androidx.compose.material3.Tab(
+                Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
                     text = { Text(title, fontSize = 13.sp) }
@@ -119,8 +125,9 @@ fun DashPilotScreen(
                 onRequestOverlayAndStartBubble = onRequestOverlayAndStartBubble
             )
 
-            1 -> FiltrosYArTab()
-            2 -> PortonesTab(onCopyCode = { code ->
+            1 -> SimuladorDoorDashTab()
+            2 -> FiltrosYArTab()
+            3 -> PortonesTab(onCopyCode = { code ->
                 DashPilotStateHolder.copyGateCodeToClipboard(context, code)
             })
         }
@@ -239,15 +246,205 @@ private fun InicioTab(
 }
 
 @Composable
+private fun SimuladorDoorDashTab() {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val sim = uiState.simulation
+    val offer = sim.currentOffer
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (sim.isRunningLoop) {
+                            DashPilotStateHolder.stopSimulationLoop()
+                        } else {
+                            DashPilotStateHolder.startSimulationLoop()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (sim.isRunningLoop) Color(0xFFDC2626) else Color(0xFF16A34A)
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (sim.isRunningLoop) "Detener Bucle (10s)" else "Iniciar Bucle (10s)",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedButton(
+                    onClick = { DashPilotStateHolder.triggerNextSimulatedOffer() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Simular 1 Orden", color = Color.White, fontSize = 12.sp)
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Órdenes simuladas: ${sim.simulatedOrdersCount}" +
+                        if (sim.stage == SimulationStage.WAITING_NEXT_10S) " • Próxima en ${sim.countdownSeconds}s" else "",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
+        }
+
+        if (offer != null && (sim.stage == SimulationStage.OFFER_RINGING || sim.stage == SimulationStage.DECLINE_CONFIRM_MODAL)) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!offer.badgeLabel.isNullOrBlank()) {
+                            Text(
+                                text = "★ ${offer.badgeLabel}",
+                                color = Color(0xFF1D4ED8),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Text(
+                            text = "$${"%.2f".format(offer.totalPayout ?: 0.0)} incl. propinas",
+                            color = Color(0xFF0F172A),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 24.sp
+                        )
+                        Text(
+                            text = "${offer.stopsCount} paradas (${"%.1f".format(offer.totalMiles ?: 0.0)} mi) • ${offer.estimatedMinutes ?: 0} min",
+                            color = Color(0xFF334155),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "${offer.merchantName} — ${offer.addressLine}",
+                            color = Color(0xFF475569),
+                            fontSize = 13.sp
+                        )
+
+                        if (sim.stage == SimulationStage.DECLINE_CONFIRM_MODAL) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2))) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "¿Confirmas que quieres rechazar esta oferta?",
+                                        color = Color(0xFF111827),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = sim.declineProjectionText,
+                                        color = Color(0xFFB91C1C),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { DashPilotStateHolder.confirmSimulatedDecline() },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Rechazar oferta (2do toque)", color = Color.White)
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { DashPilotStateHolder.confirmSimulatedDecline() },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Rechazar", color = Color(0xFFDC2626))
+                                }
+                                Button(
+                                    onClick = { DashPilotStateHolder.triggerNextSimulatedOffer() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Aceptar", color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sim.stage == SimulationStage.RESULT_BANNER || sim.stage == SimulationStage.WAITING_NEXT_10S) {
+            item {
+                val containerBg = if (sim.resultIsAccepted) Color(0xFF052E16) else Color(0xFF1E293B)
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = containerBg)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (sim.resultIsAccepted) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                            contentDescription = null,
+                            tint = if (sim.resultIsAccepted) Color(0xFF22C55E) else Color(0xFFFACC15),
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = sim.resultTitle,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = sim.resultDetail,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 12.sp
+                            )
+                            if (sim.stage == SimulationStage.WAITING_NEXT_10S) {
+                                Text(
+                                    text = "Esperando 10s para siguiente orden... (${sim.countdownSeconds}s)",
+                                    color = Color(0xFF38BDF8),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FiltrosYArTab() {
     val uiState by DashPilotStateHolder.state.collectAsState()
     val profile = uiState.activeProfile
 
     var minPayText by remember(profile.id) { mutableStateOf(profile.minPayoutDollars.toString()) }
     var minRatioText by remember(profile.id) { mutableStateOf(profile.minDollarsPerMile.toString()) }
+    var minHourlyText by remember(profile.id) { mutableStateOf(profile.minDollarsPerHour.toString()) }
     var minMilesText by remember(profile.id) { mutableStateOf(profile.minMiles.toString()) }
     var maxMilesText by remember(profile.id) { mutableStateOf(profile.maxMiles.toString()) }
     var maxMinsText by remember(profile.id) { mutableStateOf(profile.maxMinutes.toString()) }
+    var maxStopsText by remember(profile.id) { mutableStateOf(profile.maxStops.toString()) }
     var aptExtraText by remember(profile.id) { mutableStateOf(profile.apartmentExtraDollars.toString()) }
     var arFloorText by remember(profile.id) { mutableStateOf(profile.arFloorPercent.toString()) }
 
@@ -289,13 +486,22 @@ private fun FiltrosYArTab() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = minRatioText,
-                        onValueChange = { minRatioText = it },
-                        label = { Text("Mínimo $/milla", color = Color.LightGray) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = minRatioText,
+                            onValueChange = { minRatioText = it },
+                            label = { Text("Mín $/milla", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = minHourlyText,
+                            onValueChange = { minHourlyText = it },
+                            label = { Text("Mín $/hora (1–500+)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = minMilesText,
@@ -321,20 +527,45 @@ private fun FiltrosYArTab() {
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
+                            value = maxStopsText,
+                            onValueChange = { maxStopsText = it },
+                            label = { Text("Paradas máx (1–500+)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
                             value = aptExtraText,
                             onValueChange = { aptExtraText = it },
                             label = { Text("Extra Apt ($)", color = Color.LightGray) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                        OutlinedTextField(
+                            value = arFloorText,
+                            onValueChange = { arFloorText = it },
+                            label = { Text("Piso AR (%)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    OutlinedTextField(
-                        value = arFloorText,
-                        onValueChange = { arFloorText = it },
-                        label = { Text("Piso AR Protección (%)", color = Color.LightGray) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Exigir Platinum / Alta demanda", color = Color.White, fontSize = 13.sp)
+                        Switch(
+                            checked = profile.requireBoostOrPlatinum,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateActiveProfile(
+                                    profile.copy(requireBoostOrPlatinum = it)
+                                )
+                            }
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -374,9 +605,11 @@ private fun FiltrosYArTab() {
                                 profile.copy(
                                     minPayoutDollars = minPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
                                     minDollarsPerMile = minRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
+                                    minDollarsPerHour = minHourlyText.toDoubleOrNull() ?: profile.minDollarsPerHour,
                                     minMiles = minMilesText.toDoubleOrNull() ?: profile.minMiles,
                                     maxMiles = maxMilesText.toDoubleOrNull() ?: profile.maxMiles,
                                     maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
+                                    maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
                                     apartmentExtraDollars = aptExtraText.toDoubleOrNull() ?: profile.apartmentExtraDollars,
                                     arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent
                                 )

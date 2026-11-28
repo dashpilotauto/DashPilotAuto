@@ -3,11 +3,19 @@ package com.dashpilotauto.app.data
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import com.dashpilotauto.app.engine.ArProjection
 import com.dashpilotauto.app.engine.BubbleVerdictState
+import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.ExtractedDeliveryIntel
+import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
+import com.dashpilotauto.app.engine.MockOrderSimulator
+import com.dashpilotauto.app.engine.SimulationStage
+import com.dashpilotauto.app.engine.SimulationUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +40,8 @@ data class DashPilotUiState(
     val gateRecords: List<GateRecord> = emptyList(),
     val latestIntel: ExtractedDeliveryIntel? = null,
     val acceptedCount: Int = 0,
-    val declinedCount: Int = 0
+    val declinedCount: Int = 0,
+    val simulation: SimulationUiState = SimulationUiState()
 ) {
     val activeProfile: FilterProfile
         get() = profiles.getOrElse(activeProfileIndex) { profiles.first() }
@@ -44,10 +53,12 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         name = "Hora Pico DFW",
         minPayoutDollars = 8.00,
         minDollarsPerMile = 1.90,
+        minDollarsPerHour = 18.0,
         minMiles = 1.0,
         maxMiles = 15.0,
         minMinutes = 1,
         maxMinutes = 40,
+        maxStops = 4,
         apartmentExtraDollars = 2.00,
         arFloorPercent = 25,
         activeWindowLabel = "11:00–14:00 / 17:00–21:30"
@@ -57,10 +68,12 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         name = "Rango Abierto 1–500",
         minPayoutDollars = 6.00,
         minDollarsPerMile = 1.50,
+        minDollarsPerHour = 10.0,
         minMiles = 1.0,
         maxMiles = 500.0,
         minMinutes = 1,
         maxMinutes = 500,
+        maxStops = 500,
         apartmentExtraDollars = 0.0,
         arFloorPercent = 10,
         activeWindowLabel = "Personalizado"
@@ -72,10 +85,32 @@ object DashPilotStateHolder {
     private val _state = MutableStateFlow(DashPilotUiState())
     val state: StateFlow<DashPilotUiState> = _state.asStateFlow()
 
+    private val handler = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var initializedFromStorage = false
+    private var simulationSequenceIndex = 0
+
+    private val stepRunnable = object : Runnable {
+        override fun run() {
+            stepSimulationAutomatically()
+        }
+    }
+
+    private val countdownRunnable = object : Runnable {
+        override fun run() {
+            val sim = _state.value.simulation
+            if (!sim.isRunningLoop || sim.stage != SimulationStage.WAITING_NEXT_10S) return
+            if (sim.countdownSeconds > 1) {
+                _state.update { it.copy(simulation = it.simulation.copy(countdownSeconds = sim.countdownSeconds - 1)) }
+                handler.postDelayed(this, 1000L)
+            } else {
+                _state.update { it.copy(simulation = it.simulation.copy(countdownSeconds = 0)) }
+                triggerNextSimulatedOffer()
+            }
+        }
+    }
 
     fun initContext(context: Context) {
         val ctx = context.applicationContext
@@ -108,6 +143,159 @@ object DashPilotStateHolder {
         val current = _state.value
         if (!current.activeProfile.voiceAlertsEnabled || !ttsReady) return
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+    }
+
+    fun startSimulationLoop() {
+        handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(countdownRunnable)
+        _state.update { it.copy(simulation = it.simulation.copy(isRunningLoop = true)) }
+        triggerNextSimulatedOffer()
+    }
+
+    fun stopSimulationLoop() {
+        handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(countdownRunnable)
+        _state.update {
+            it.copy(
+                simulation = it.simulation.copy(
+                    isRunningLoop = false,
+                    stage = SimulationStage.IDLE,
+                    countdownSeconds = 0
+                )
+            )
+        }
+    }
+
+    fun triggerNextSimulatedOffer() {
+        handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(countdownRunnable)
+        val offer = MockOrderSimulator.generateNextOffer(simulationSequenceIndex++)
+        val isLoop = _state.value.simulation.isRunningLoop
+
+        _state.update { current ->
+            current.copy(
+                simulation = current.simulation.copy(
+                    isRunningLoop = isLoop,
+                    stage = SimulationStage.OFFER_RINGING,
+                    currentOffer = offer,
+                    declineProjectionText = "",
+                    resultTitle = "",
+                    resultDetail = "",
+                    countdownSeconds = 0,
+                    simulatedOrdersCount = current.simulation.simulatedOrdersCount + 1
+                )
+            )
+        }
+
+        handler.postDelayed(stepRunnable, 1200L)
+    }
+
+    private fun stepSimulationAutomatically() {
+        val current = _state.value
+        val sim = current.simulation
+        val offer = sim.currentOffer ?: return
+
+        when (sim.stage) {
+            SimulationStage.OFFER_RINGING -> {
+                if (!current.autoPilotEnabled || current.isPausedByKillSwitch) {
+                    showResultAndScheduleNext(
+                        accepted = false,
+                        title = "En pausa / Piloto apagado",
+                        detail = "Activa el piloto automático para ejecutar acción"
+                    )
+                    return
+                }
+
+                val eval = FilterEngine.evaluateOffer(offer, current.activeProfile)
+                if (eval.decision == DecisionAction.AUTO_ACCEPT) {
+                    recordAccepted(eval.reason)
+                    val payStr = offer.totalPayout?.let { "$${"%.2f".format(it)}" } ?: ""
+                    speak("Aceptada $payStr")
+                    showResultAndScheduleNext(
+                        accepted = true,
+                        title = "Orden Auto-Aceptada",
+                        detail = "${offer.merchantName} • $payStr • ${eval.reason}"
+                    )
+                } else {
+                    val currAr = offer.simulatedCurrentAr ?: 34
+                    val projAr = offer.simulatedProjectedAr ?: currAr
+                    val projText = if (currAr == projAr) {
+                        "No reduce el índice de aceptación • $currAr%"
+                    } else {
+                        "Reduce el índice de aceptación • $currAr% -> $projAr%"
+                    }
+                    _state.update {
+                        it.copy(
+                            lastArCurrentPercent = currAr,
+                            lastArProjectedPercent = projAr,
+                            simulation = it.simulation.copy(
+                                stage = SimulationStage.DECLINE_CONFIRM_MODAL,
+                                declineProjectionText = projText
+                            )
+                        )
+                    }
+                    handler.postDelayed(stepRunnable, 1100L)
+                }
+            }
+
+            SimulationStage.DECLINE_CONFIRM_MODAL -> {
+                confirmSimulatedDecline()
+            }
+
+            else -> Unit
+        }
+    }
+
+    fun confirmSimulatedDecline() {
+        handler.removeCallbacks(stepRunnable)
+        val current = _state.value
+        val offer = current.simulation.currentOffer ?: return
+        val currAr = offer.simulatedCurrentAr ?: 34
+        val projAr = offer.simulatedProjectedAr ?: currAr
+        val projection = ArProjection(
+            currentPercent = currAr,
+            projectedAfterDeclinePercent = projAr,
+            rawText = current.simulation.declineProjectionText
+        )
+        val evalOffer = FilterEngine.evaluateOffer(offer, current.activeProfile)
+        val arGate = FilterEngine.evaluateDeclineArGate(projection, current.activeProfile, evalOffer.reason)
+
+        if (arGate.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
+            recordDeclined(arGate.reason, currAr, projAr)
+            speak("Rechazada")
+            showResultAndScheduleNext(
+                accepted = false,
+                title = "Doble Rechazo Completado",
+                detail = "${offer.merchantName} • ${arGate.reason}"
+            )
+        } else {
+            recordArProjection(currAr, projAr, arGate.reason)
+            speak("Protección de aceptación activada")
+            showResultAndScheduleNext(
+                accepted = false,
+                title = "Rechazo Frenado por Protección AR",
+                detail = arGate.reason
+            )
+        }
+    }
+
+    private fun showResultAndScheduleNext(accepted: Boolean, title: String, detail: String) {
+        val isLoop = _state.value.simulation.isRunningLoop
+        _state.update {
+            it.copy(
+                simulation = it.simulation.copy(
+                    stage = if (isLoop) SimulationStage.WAITING_NEXT_10S else SimulationStage.RESULT_BANNER,
+                    resultIsAccepted = accepted,
+                    resultTitle = title,
+                    resultDetail = detail,
+                    countdownSeconds = if (isLoop) 10 else 0
+                )
+            )
+        }
+        if (isLoop) {
+            handler.removeCallbacks(countdownRunnable)
+            handler.postDelayed(countdownRunnable, 1000L)
+        }
     }
 
     fun setAutoPilotEnabled(enabled: Boolean) {

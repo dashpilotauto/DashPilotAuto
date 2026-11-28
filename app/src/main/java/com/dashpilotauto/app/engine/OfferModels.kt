@@ -15,6 +15,14 @@ enum class BubbleVerdictState {
     GATE_ALERT
 }
 
+enum class SimulationStage {
+    IDLE,
+    OFFER_RINGING,
+    DECLINE_CONFIRM_MODAL,
+    RESULT_BANNER,
+    WAITING_NEXT_10S
+}
+
 data class OfferLeg(
     val merchantName: String?,
     val payout: Double?,
@@ -31,7 +39,13 @@ data class ParsedOffer(
     val isStacked: Boolean,
     val legs: List<OfferLeg>,
     val hasApartmentOrBuilding: Boolean,
-    val rawTexts: List<String>
+    val rawTexts: List<String>,
+    val merchantName: String = "Comercio DoorDash",
+    val addressLine: String = "Dallas, TX",
+    val stopsCount: Int = 1,
+    val badgeLabel: String? = null,
+    val simulatedCurrentAr: Int? = null,
+    val simulatedProjectedAr: Int? = null
 ) {
     val dollarsPerMile: Double?
         get() {
@@ -39,6 +53,14 @@ data class ParsedOffer(
             val miles = totalMiles ?: return null
             if (miles <= 0.0) return null
             return payout / miles
+        }
+
+    val estimatedDollarsPerHour: Double?
+        get() {
+            val payout = totalPayout ?: return null
+            val mins = estimatedMinutes ?: return null
+            if (mins <= 0) return null
+            return (payout / mins) * 60.0
         }
 }
 
@@ -74,13 +96,16 @@ data class FilterProfile(
     val name: String,
     val minPayoutDollars: Double = 7.50,
     val minDollarsPerMile: Double = 1.80,
+    val minDollarsPerHour: Double = 18.0,
     val minMiles: Double = 1.0,
     val maxMiles: Double = 500.0,
     val minMinutes: Int = 1,
     val maxMinutes: Int = 500,
+    val maxStops: Int = 500,
     val apartmentExtraDollars: Double = 2.00,
     val rejectApartmentOrders: Boolean = false,
     val rejectBadStackLegs: Boolean = true,
+    val requireBoostOrPlatinum: Boolean = false,
     val arFloorPercent: Int = 25,
     val blockDeclineIfArDropsBelowFloor: Boolean = true,
     val allowDeclineWhenArStaysSame: Boolean = true,
@@ -102,4 +127,16 @@ data class EvaluationResult(
     val decision: DecisionAction,
     val reason: String,
     val offer: ParsedOffer?
+)
+
+data class SimulationUiState(
+    val isRunningLoop: Boolean = false,
+    val stage: SimulationStage = SimulationStage.IDLE,
+    val currentOffer: ParsedOffer? = null,
+    val declineProjectionText: String = "",
+    val resultTitle: String = "",
+    val resultDetail: String = "",
+    val resultIsAccepted: Boolean = false,
+    val countdownSeconds: Int = 0,
+    val simulatedOrdersCount: Int = 0
 )
