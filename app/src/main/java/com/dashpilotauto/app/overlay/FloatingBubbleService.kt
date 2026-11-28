@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
@@ -44,6 +45,7 @@ class FloatingBubbleService : Service() {
     private var summaryTextView: TextView? = null
     private var gateButton: Button? = null
     private var quickMsgButton: Button? = null
+    private var simAutoButton: Button? = null
     private var profileButton: Button? = null
     private var dismissTargetView: TextView? = null
     private var params: WindowManager.LayoutParams? = null
@@ -70,6 +72,7 @@ class FloatingBubbleService : Service() {
                 if (!topCode.isNullOrBlank() && topCode != "N/A") {
                     DashPilotStateHolder.copyGateCodeToClipboard(this, topCode)
                     DashPilotStateHolder.speak("Portón $topCode copiado")
+                    Toast.makeText(this, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -109,7 +112,7 @@ class FloatingBubbleService : Service() {
         val topGate = st.gateRecords.firstOrNull()?.gateCode ?: "N/A"
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("DashPilotAuto • ${if (st.isPausedByKillSwitch) "Pausado" else "Activo"}")
-            .setContentText("Lluvia/Noche: ${if (st.toggles.rainNightModeEnabled) "ON" else "OFF"} • Último portón: $topGate")
+            .setContentText("Aceptado hoy: $${"%.2f".format(st.dailyAutoAcceptedEarnings)} • Portón: $topGate")
             .setSmallIcon(R.drawable.ic_dashpilot_logo)
             .addAction(0, "Pausa/On", actionPendingIntent(ACTION_TOGGLE_PILOT, 201))
             .addAction(0, "Lluvia", actionPendingIntent(ACTION_TOGGLE_RAIN, 202))
@@ -153,7 +156,7 @@ class FloatingBubbleService : Service() {
         val iconView = TextView(this).apply {
             id = View.generateViewId()
             text = "▶"
-            textSize = 18f
+            textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -170,8 +173,8 @@ class FloatingBubbleService : Service() {
             )
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#D91B24"))
-                setStroke(8, Color.parseColor("#22C55E"))
+                setColor(Color.parseColor("#111827"))
+                setStroke(9, Color.parseColor("#22C55E"))
             }
         }
 
@@ -184,7 +187,7 @@ class FloatingBubbleService : Service() {
             setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(10).toFloat()
+                cornerRadius = dpToPx(12).toFloat()
                 setColor(Color.parseColor("#16A34A"))
             }
         }
@@ -193,7 +196,7 @@ class FloatingBubbleService : Service() {
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#38BDF8"))
-            text = "Dash: $15.20 • AR 34%"
+            text = "Aceptado: $0.00 • AR100: 34%"
         }
 
         val summaryTv = TextView(this).apply {
@@ -210,7 +213,7 @@ class FloatingBubbleService : Service() {
                 if (!topCode.isNullOrBlank() && topCode != "N/A") {
                     DashPilotStateHolder.copyGateCodeToClipboard(this@FloatingBubbleService, topCode)
                     DashPilotStateHolder.speak("Código $topCode copiado")
-                    android.widget.Toast.makeText(this@FloatingBubbleService, "Portón $topCode copiado", android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@FloatingBubbleService, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -227,6 +230,16 @@ class FloatingBubbleService : Service() {
                 )
                 DashPilotStateHolder.copyTextToClipboard(this@FloatingBubbleService, "DashPilotQuickText", text)
                 DashPilotStateHolder.speak("Texto rápido copiado")
+                Toast.makeText(this@FloatingBubbleService, "Texto rápido copiado", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val simAutoBtn = Button(this).apply {
+            text = "Auto Sim: ON"
+            textSize = 11f
+            setOnClickListener {
+                val curr = DashPilotStateHolder.state.value.simulationAutomationEnabled
+                DashPilotStateHolder.setSimulationAutomationEnabled(!curr)
             }
         }
 
@@ -251,17 +264,18 @@ class FloatingBubbleService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
+            setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpToPx(14).toFloat()
-                setColor(Color.parseColor("#E60F172A"))
-                setStroke(3, Color.parseColor("#38BDF8"))
+                cornerRadius = dpToPx(18).toFloat()
+                setColor(Color.parseColor("#F0090D16"))
+                setStroke(4, Color.parseColor("#38BDF8"))
             }
             addView(hudTv)
             addView(summaryTv)
             addView(gateBtn)
             addView(msgBtn)
+            addView(simAutoBtn)
             addView(profBtn)
             addView(pauseBtn)
         }
@@ -366,6 +380,7 @@ class FloatingBubbleService : Service() {
         summaryTextView = summaryTv
         gateButton = gateBtn
         quickMsgButton = msgBtn
+        simAutoButton = simAutoBtn
         profileButton = profBtn
         params = layoutParams
     }
@@ -400,25 +415,25 @@ class FloatingBubbleService : Service() {
                 }
 
                 val bg = circle.background as? GradientDrawable
-                bg?.setStroke(8, strokeColor)
+                bg?.setStroke(9, strokeColor)
 
                 when (ui.verdictState) {
                     BubbleVerdictState.ACCEPTED_GREEN -> {
                         iconTv?.text = "✓"
                         iconTv?.setTextColor(Color.parseColor("#22C55E"))
-                        iconTv?.textSize = 22f
+                        iconTv?.textSize = 23f
                     }
 
                     BubbleVerdictState.DECLINED_RED -> {
                         iconTv?.text = "✕"
                         iconTv?.setTextColor(Color.parseColor("#EF4444"))
-                        iconTv?.textSize = 22f
+                        iconTv?.textSize = 23f
                     }
 
                     BubbleVerdictState.PAUSED_AMBER -> {
                         iconTv?.text = "❚❚"
                         iconTv?.setTextColor(Color.parseColor("#FACC15"))
-                        iconTv?.textSize = 16f
+                        iconTv?.textSize = 17f
                     }
 
                     BubbleVerdictState.GATE_ALERT,
@@ -426,11 +441,11 @@ class FloatingBubbleService : Service() {
                         if (isPausedOrOff) {
                             iconTv?.text = "❚❚"
                             iconTv?.setTextColor(Color.parseColor("#FACC15"))
-                            iconTv?.textSize = 16f
+                            iconTv?.textSize = 17f
                         } else {
                             iconTv?.text = "▶"
                             iconTv?.setTextColor(Color.WHITE)
-                            iconTv?.textSize = 18f
+                            iconTv?.textSize = 19f
                         }
                     }
                 }
@@ -452,10 +467,10 @@ class FloatingBubbleService : Service() {
                 }
 
                 panel.visibility = if (ui.bubbleExpanded && ui.toggles.bubbleExpansionEnabled) View.VISIBLE else View.GONE
-                hudTextView?.visibility = if (ui.toggles.bubbleHudTelemetryEnabled) View.VISIBLE else View.GONE
-                hudTextView?.text = "Dash: $${"%.2f".format(ui.dashEarningsDollars)} • AR100: ${ui.rolling100ArPercent}%"
+                hudTextView?.visibility = if (ui.toggles.bubbleHudTelemetryEnabled && !ui.toggles.bubbleCompactPanelEnabled) View.VISIBLE else View.GONE
+                hudTextView?.text = "Aceptado: $${"%.2f".format(ui.dailyAutoAcceptedEarnings)} • AR100: ${ui.rolling100ArPercent}%"
 
-                summaryTextView?.visibility = if (ui.toggles.lastOfferSummaryEnabled) View.VISIBLE else View.GONE
+                summaryTextView?.visibility = if (ui.toggles.lastOfferSummaryEnabled && !ui.toggles.bubbleCompactPanelEnabled) View.VISIBLE else View.GONE
                 summaryTextView?.text = ui.lastOfferSummaryText
 
                 val topCode = ui.gateRecords.firstOrNull()?.gateCode
@@ -463,6 +478,7 @@ class FloatingBubbleService : Service() {
                 gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
 
                 quickMsgButton?.visibility = if (ui.toggles.quickTemplatesEnabled && ui.toggles.bubbleQuickTextsButtonEnabled) View.VISIBLE else View.GONE
+                simAutoButton?.text = if (ui.simulationAutomationEnabled) "Auto Sim: ON" else "Auto Sim: OFF"
 
                 profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE
                 profileButton?.text = "Perfil: ${ui.activeProfile.name}"

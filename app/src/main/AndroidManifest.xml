@@ -58,6 +58,17 @@
             </intent-filter>
         </service>
 
+            <receiver
+            android:name=".widget.DashPilotAcceptedWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.dashpilotauto.app.action.REFRESH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dashpilot_accepted_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

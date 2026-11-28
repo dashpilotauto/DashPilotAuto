@@ -1562,7 +1562,23 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                     modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Escenario y Parámetros Avanzados de Simulación", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Automatización en Simulación",
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp
+                            )
+                            Switch(
+                                checked = uiState.simulationAutomationEnabled,
+                                onCheckedChange = { DashPilotStateHolder.setSimulationAutomationEnabled(it) }
+                            )
+                        }
+                        Text("Escenario y Parámetros Avanzados de Simulación", color = colors.secondaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             SimulationScenario.entries.take(3).forEach { sc ->
                                 Button(
@@ -2227,6 +2243,86 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
                                 Text("Activo", color = Color(palette.hexColor), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(colors.cardCorner))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Widgets de Pantalla (Total y Listado de Aceptadas)",
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = "Elige tema tipo iPhone o Samsung One UI 9 para el widget de escritorio con monto total y órdenes aceptadas.",
+                        color = colors.secondaryText,
+                        fontSize = 12.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UiDesignStyle.entries.forEach { wStyle ->
+                            val activeW = theme.widgetDesignStyle == wStyle
+                            Button(
+                                onClick = {
+                                    DashPilotStateHolder.updateTheme(theme.copy(widgetDesignStyle = wStyle))
+                                    DashPilotStateHolder.refreshWidgetsNow()
+                                },
+                                shape = RoundedCornerShape(colors.buttonCorner),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (activeW) colors.accent else colors.secondaryCardBackground
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "Widget ${wStyle.label}",
+                                    color = if (activeW) Color.White else colors.primaryText,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Mostrar listado de órdenes aceptadas", color = colors.primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = theme.widgetShowList,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateTheme(theme.copy(widgetShowList = it))
+                                DashPilotStateHolder.refreshWidgetsNow()
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Modo compacto (3 vs 5 órdenes en widget)", color = colors.primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = theme.widgetCompactMode,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateTheme(theme.copy(widgetCompactMode = it))
+                                DashPilotStateHolder.refreshWidgetsNow()
+                            }
+                        )
+                    }
+                    Button(
+                        onClick = { DashPilotStateHolder.refreshWidgetsNow() },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Sincronizar / Actualizar Widget Ahora", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

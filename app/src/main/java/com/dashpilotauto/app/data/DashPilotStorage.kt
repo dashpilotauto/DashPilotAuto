@@ -16,7 +16,7 @@ import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v024_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v028_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -40,6 +40,10 @@ object DashPilotStorage {
         val obj = JSONObject().apply {
             put("isLightMode", theme.isLightMode)
             put("designStyle", theme.designStyle.name)
+            put("widgetDesignStyle", theme.widgetDesignStyle.name)
+            put("widgetShowList", theme.widgetShowList)
+            put("widgetCompactMode", theme.widgetCompactMode)
+            put("widgetAutoRefreshEnabled", theme.widgetAutoRefreshEnabled)
             put("accentPalette", theme.accentPalette.name)
             put("customButtonHex", theme.customButtonHex)
             put("customCardHex", theme.customCardHex)
@@ -61,9 +65,16 @@ object DashPilotStorage {
             val palette = runCatching {
                 AccentPalette.valueOf(obj.optString("accentPalette", AccentPalette.DASH_RED.name))
             }.getOrDefault(AccentPalette.DASH_RED)
+            val wStyle = runCatching {
+                UiDesignStyle.valueOf(obj.optString("widgetDesignStyle", style.name))
+            }.getOrDefault(style)
             AppThemeConfig(
                 isLightMode = obj.optBoolean("isLightMode", true),
                 designStyle = style,
+                widgetDesignStyle = wStyle,
+                widgetShowList = obj.optBoolean("widgetShowList", true),
+                widgetCompactMode = obj.optBoolean("widgetCompactMode", false),
+                widgetAutoRefreshEnabled = obj.optBoolean("widgetAutoRefreshEnabled", true),
                 accentPalette = palette,
                 customButtonHex = obj.optLong("customButtonHex", palette.hexColor),
                 customCardHex = obj.optLong("customCardHex", if (obj.optBoolean("isLightMode", true)) 0xFFFFFFFF else 0xFF1E293B)
@@ -113,6 +124,9 @@ object DashPilotStorage {
             put("merchantZoneFilterEnabled", toggles.merchantZoneFilterEnabled)
             put("bottleneckDetectorEnabled", toggles.bottleneckDetectorEnabled)
             put("bottleneckMaxMinPerMileEnabled", toggles.bottleneckMaxMinPerMileEnabled)
+            put("highValueOrderRescueEnabled", toggles.highValueOrderRescueEnabled)
+            put("dropoffProximityAlertEnabled", toggles.dropoffProximityAlertEnabled)
+            put("bubbleCompactPanelEnabled", toggles.bubbleCompactPanelEnabled)
             put("highValueOrderRescueEnabled", toggles.highValueOrderRescueEnabled)
             put("hiddenTipDetectorEnabled", toggles.hiddenTipDetectorEnabled)
             put("arStreakShieldEnabled", toggles.arStreakShieldEnabled)
@@ -462,7 +476,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.2.4")
+            put("version", "0.2.8")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))

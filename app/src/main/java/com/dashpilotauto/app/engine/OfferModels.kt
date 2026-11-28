@@ -58,6 +58,10 @@ enum class AccentPalette(val label: String, val hexColor: Long) {
 data class AppThemeConfig(
     val isLightMode: Boolean = true,
     val designStyle: UiDesignStyle = UiDesignStyle.ONE_UI_9,
+    val widgetDesignStyle: UiDesignStyle = UiDesignStyle.ONE_UI_9,
+    val widgetShowList: Boolean = true,
+    val widgetCompactMode: Boolean = false,
+    val widgetAutoRefreshEnabled: Boolean = true,
     val accentPalette: AccentPalette = AccentPalette.DASH_RED,
     val customButtonHex: Long = 0xFFD91B24,
     val customCardHex: Long = 0xFFFFFFFF
@@ -167,6 +171,7 @@ data class IndependentFeatureToggles(
     val merchantWaitPenaltyEnabled: Boolean = false,
     val perStopAuditorEnabled: Boolean = true,
     val vehicleCostDeductionEnabled: Boolean = true,
+    val dropoffProximityAlertEnabled: Boolean = true,
     val liveRoutesTrafficEnabled: Boolean = false,
     val gpsGateRadiusAlertEnabled: Boolean = true,
     val autoGateCaptureEnabled: Boolean = true,
@@ -175,6 +180,7 @@ data class IndependentFeatureToggles(
     val bubbleExpansionEnabled: Boolean = true,
     val bubbleQuickTextsButtonEnabled: Boolean = true,
     val bubbleHudTelemetryEnabled: Boolean = true,
+    val bubbleCompactPanelEnabled: Boolean = false,
     val oneTapGateCopyEnabled: Boolean = true,
     val quickTemplatesEnabled: Boolean = true,
     val lastOfferSummaryEnabled: Boolean = true,

@@ -26,6 +26,7 @@ import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
 import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import com.dashpilotauto.app.service.DashPilotNotificationListener
+import com.dashpilotauto.app.widget.DashPilotAcceptedWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,7 @@ data class DashPilotUiState(
     val versionCode: Int = 15,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
+    val simulationAutomationEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val isPhoneCallActive: Boolean = false,
     val isManualTypingActive: Boolean = false,
@@ -618,6 +620,14 @@ object DashPilotStateHolder {
 
         when (sim.stage) {
             SimulationStage.OFFER_RINGING -> {
+                if (!current.simulationAutomationEnabled) {
+                    showResultAndScheduleNext(
+                        accepted = false,
+                        title = "Automatización de Simulación Desactivada",
+                        detail = "Activa 'Auto Simulación' para que auto-acepte o auto-rechace esta orden"
+                    )
+                    return
+                }
                 if (isGestureSafetyPaused()) {
                     showResultAndScheduleNext(
                         accepted = false,
@@ -770,6 +780,7 @@ object DashPilotStateHolder {
                 lastStatusText = if (nextPaused) "Pausado desde burbuja" else "Reanudado desde burbuja"
             )
         }
+        refreshWidgetsNow()
     }
 
     fun toggleRainNightMode() {
@@ -854,6 +865,7 @@ object DashPilotStateHolder {
         )
         triggerRightBadge("Aceptada", accepted = true)
         speak("Aceptada, precio $priceText, $milesText, $minsText")
+        refreshWidgetsNow()
     }
 
     fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?, offer: ParsedOffer? = null) {
@@ -1058,5 +1070,22 @@ object DashPilotStateHolder {
     fun copyGateCodeToClipboard(context: Context, code: String) {
         if (!_state.value.toggles.oneTapGateCopyEnabled) return
         copyTextToClipboard(context, "DashPilotGateCode", code)
+    }
+
+    fun setSimulationAutomationEnabled(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                simulationAutomationEnabled = enabled,
+                lastStatusText = if (enabled) "Automatización de simulación ACTIVADA" else "Automatización de simulación DESACTIVADA"
+            )
+        }
+        refreshWidgetsNow()
+    }
+
+    fun refreshWidgetsNow() {
+        val ctx = appContext ?: return
+        if (_state.value.theme.widgetAutoRefreshEnabled) {
+            DashPilotAcceptedWidgetProvider.triggerGlobalUpdate(ctx)
+        }
     }
 }
