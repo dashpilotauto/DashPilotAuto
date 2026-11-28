@@ -1,6 +1,9 @@
 package com.dashpilotauto.app.data
 
+import com.dashpilotauto.app.engine.IndependentFeatureToggles
+
 import android.content.Context
+import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
 import org.json.JSONArray
@@ -8,10 +11,53 @@ import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v011_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v013_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
+    private const val KEY_TOGGLES = "saved_toggles_json"
+    private const val KEY_HISTORY = "saved_history_json"
+
+    fun saveToggles(context: Context, toggles: IndependentFeatureToggles) {
+        val obj = JSONObject().apply {
+            put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
+            put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
+            put("lastOfferSummaryEnabled", toggles.lastOfferSummaryEnabled)
+            put("quickProfileSwitchEnabled", toggles.quickProfileSwitchEnabled)
+            put("rightBadgeEnabled", toggles.rightBadgeEnabled)
+            put("voiceAlertsEnabled", toggles.voiceAlertsEnabled)
+            put("autoAcceptEnabled", toggles.autoAcceptEnabled)
+            put("autoDeclineEnabled", toggles.autoDeclineEnabled)
+            put("safeHomeZoneEnabled", toggles.safeHomeZoneEnabled)
+            put("autoScheduleEnabled", toggles.autoScheduleEnabled)
+            put("merchantZoneFilterEnabled", toggles.merchantZoneFilterEnabled)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TOGGLES, obj.toString())
+            .apply()
+    }
+
+    fun loadToggles(context: Context): IndependentFeatureToggles {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_TOGGLES, null) ?: return IndependentFeatureToggles()
+        return runCatching {
+            val obj = JSONObject(raw)
+            IndependentFeatureToggles(
+                bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
+                oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
+                lastOfferSummaryEnabled = obj.optBoolean("lastOfferSummaryEnabled", true),
+                quickProfileSwitchEnabled = obj.optBoolean("quickProfileSwitchEnabled", true),
+                rightBadgeEnabled = obj.optBoolean("rightBadgeEnabled", true),
+                voiceAlertsEnabled = obj.optBoolean("voiceAlertsEnabled", true),
+                autoAcceptEnabled = obj.optBoolean("autoAcceptEnabled", true),
+                autoDeclineEnabled = obj.optBoolean("autoDeclineEnabled", true),
+                safeHomeZoneEnabled = obj.optBoolean("safeHomeZoneEnabled", false),
+                autoScheduleEnabled = obj.optBoolean("autoScheduleEnabled", false),
+                merchantZoneFilterEnabled = obj.optBoolean("merchantZoneFilterEnabled", false)
+            )
+        }.getOrDefault(IndependentFeatureToggles())
+    }
 
     fun saveProfiles(context: Context, profiles: List<FilterProfile>, activeIndex: Int) {
         val array = JSONArray()
@@ -21,19 +67,27 @@ object DashPilotStorage {
                 put("name", p.name)
                 put("minPayoutDollars", p.minPayoutDollars)
                 put("minDollarsPerMile", p.minDollarsPerMile)
+                put("minDollarsPerHour", p.minDollarsPerHour)
                 put("minMiles", p.minMiles)
                 put("maxMiles", p.maxMiles)
                 put("minMinutes", p.minMinutes)
                 put("maxMinutes", p.maxMinutes)
+                put("maxStops", p.maxStops)
                 put("apartmentExtraDollars", p.apartmentExtraDollars)
                 put("rejectApartmentOrders", p.rejectApartmentOrders)
                 put("rejectBadStackLegs", p.rejectBadStackLegs)
+                put("requireBoostOrPlatinum", p.requireBoostOrPlatinum)
                 put("arFloorPercent", p.arFloorPercent)
                 put("blockDeclineIfArDropsBelowFloor", p.blockDeclineIfArDropsBelowFloor)
                 put("allowDeclineWhenArStaysSame", p.allowDeclineWhenArStaysSame)
                 put("autoAcceptEnabled", p.autoAcceptEnabled)
                 put("autoDeclineEnabled", p.autoDeclineEnabled)
                 put("voiceAlertsEnabled", p.voiceAlertsEnabled)
+                put("bubbleBadgeDurationSeconds", p.bubbleBadgeDurationSeconds)
+                put("safeHomeZoneKeyword", p.safeHomeZoneKeyword)
+                put("scheduleStartHour", p.scheduleStartHour)
+                put("scheduleEndHour", p.scheduleEndHour)
+                put("blockedMerchantsOrZones", p.blockedMerchantsOrZones)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
             array.put(obj)
@@ -60,19 +114,27 @@ object DashPilotStorage {
                         name = obj.optString("name", "Perfil ${i + 1}"),
                         minPayoutDollars = obj.optDouble("minPayoutDollars", 7.50),
                         minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.80),
+                        minDollarsPerHour = obj.optDouble("minDollarsPerHour", 18.0),
                         minMiles = obj.optDouble("minMiles", 1.0),
                         maxMiles = obj.optDouble("maxMiles", 500.0),
                         minMinutes = obj.optInt("minMinutes", 1),
                         maxMinutes = obj.optInt("maxMinutes", 500),
+                        maxStops = obj.optInt("maxStops", 500),
                         apartmentExtraDollars = obj.optDouble("apartmentExtraDollars", 2.00),
                         rejectApartmentOrders = obj.optBoolean("rejectApartmentOrders", false),
                         rejectBadStackLegs = obj.optBoolean("rejectBadStackLegs", true),
+                        requireBoostOrPlatinum = obj.optBoolean("requireBoostOrPlatinum", false),
                         arFloorPercent = obj.optInt("arFloorPercent", 25),
                         blockDeclineIfArDropsBelowFloor = obj.optBoolean("blockDeclineIfArDropsBelowFloor", true),
                         allowDeclineWhenArStaysSame = obj.optBoolean("allowDeclineWhenArStaysSame", true),
                         autoAcceptEnabled = obj.optBoolean("autoAcceptEnabled", true),
                         autoDeclineEnabled = obj.optBoolean("autoDeclineEnabled", true),
                         voiceAlertsEnabled = obj.optBoolean("voiceAlertsEnabled", true),
+                        bubbleBadgeDurationSeconds = obj.optInt("bubbleBadgeDurationSeconds", 4),
+                        safeHomeZoneKeyword = obj.optString("safeHomeZoneKeyword", "Plano"),
+                        scheduleStartHour = obj.optInt("scheduleStartHour", 11),
+                        scheduleEndHour = obj.optInt("scheduleEndHour", 22),
+                        blockedMerchantsOrZones = obj.optString("blockedMerchantsOrZones", ""),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )
                 )
@@ -114,6 +176,52 @@ object DashPilotStorage {
                         address = obj.optString("address", "Sin dirección"),
                         gateCode = obj.optString("gateCode", "N/A"),
                         notes = obj.optString("notes", ""),
+                        timestampMillis = obj.optLong("timestampMillis", 0L)
+                    )
+                )
+            }
+            list
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveHistory(context: Context, entries: List<DecisionHistoryEntry>) {
+        val array = JSONArray()
+        entries.take(100).forEach { e ->
+            val obj = JSONObject().apply {
+                put("id", e.id)
+                put("merchantName", e.merchantName)
+                put("payout", e.payout ?: JSONObject.NULL)
+                put("miles", e.miles ?: JSONObject.NULL)
+                put("minutes", e.minutes ?: JSONObject.NULL)
+                put("actionLabel", e.actionLabel)
+                put("reason", e.reason)
+                put("timestampMillis", e.timestampMillis)
+            }
+            array.put(obj)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HISTORY, array.toString())
+            .apply()
+    }
+
+    fun loadHistory(context: Context): List<DecisionHistoryEntry> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_HISTORY, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            val list = ArrayList<DecisionHistoryEntry>(array.length())
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                list.add(
+                    DecisionHistoryEntry(
+                        id = obj.optString("id", "hist_$i"),
+                        merchantName = obj.optString("merchantName", "DoorDash"),
+                        payout = if (obj.isNull("payout")) null else obj.optDouble("payout"),
+                        miles = if (obj.isNull("miles")) null else obj.optDouble("miles"),
+                        minutes = if (obj.isNull("minutes")) null else obj.optInt("minutes"),
+                        actionLabel = obj.optString("actionLabel", "DECISIÓN"),
+                        reason = obj.optString("reason", ""),
                         timestampMillis = obj.optLong("timestampMillis", 0L)
                     )
                 )

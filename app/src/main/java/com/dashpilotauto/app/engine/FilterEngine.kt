@@ -1,8 +1,28 @@
 package com.dashpilotauto.app.engine
 
+import java.util.Calendar
+import java.util.Locale
+
 object FilterEngine {
 
-    fun evaluateOffer(offer: ParsedOffer, profile: FilterProfile): EvaluationResult {
+    fun isWithinSchedule(profile: FilterProfile, hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
+        val start = profile.scheduleStartHour.coerceIn(0, 23)
+        val end = profile.scheduleEndHour.coerceIn(0, 23)
+        return if (start <= end) {
+            hourOfDay24 in start..end
+        } else {
+            hourOfDay24 >= start || hourOfDay24 <= end
+        }
+    }
+
+    fun evaluateOffer(
+        offer: ParsedOffer,
+        profile: FilterProfile,
+        toggles: IndependentFeatureToggles = IndependentFeatureToggles()
+    ): EvaluationResult {
+        val canAutoAccept = toggles.autoAcceptEnabled && profile.autoAcceptEnabled
+        val canAutoDecline = toggles.autoDeclineEnabled && profile.autoDeclineEnabled
+
         val payout = offer.totalPayout
         val miles = offer.totalMiles
         val minutes = offer.estimatedMinutes
@@ -15,9 +35,37 @@ object FilterEngine {
             profile.minPayoutDollars
         }
 
+        if (toggles.merchantZoneFilterEnabled && profile.blockedMerchantsOrZones.isNotBlank()) {
+            val blockedTokens = profile.blockedMerchantsOrZones
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}".lowercase(Locale.US)
+            val matchedBlocked = blockedTokens.firstOrNull { hayText.contains(it) }
+            if (matchedBlocked != null) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Bloqueado por zona/comercio ($matchedBlocked)",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.safeHomeZoneEnabled && profile.safeHomeZoneKeyword.isNotBlank()) {
+            val zoneKey = profile.safeHomeZoneKeyword.trim().lowercase(Locale.US)
+            val destinationText = "${offer.addressLine} ${offer.rawTexts.joinToString(" ")}".lowercase(Locale.US)
+            if (!destinationText.contains(zoneKey)) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Fuera de Zona Segura / Regreso a casa (${profile.safeHomeZoneKeyword})",
+                    offer = offer
+                )
+            }
+        }
+
         if (profile.requireBoostOrPlatinum && offer.badgeLabel.isNullOrBlank()) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Requiere badge Platinum o alta demanda",
                 offer = offer
             )
@@ -25,7 +73,7 @@ object FilterEngine {
 
         if (offer.stopsCount > profile.maxStops) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Paradas (${offer.stopsCount}) superan máx (${profile.maxStops})",
                 offer = offer
             )
@@ -33,7 +81,7 @@ object FilterEngine {
 
         if (offer.hasApartmentOrBuilding && profile.rejectApartmentOrders) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Apartamento/edificio bloqueado por filtro",
                 offer = offer
             )
@@ -41,7 +89,7 @@ object FilterEngine {
 
         if (payout != null && payout < requiredPayout) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Pago $${"%.2f".format(payout)} menor a $${"%.2f".format(requiredPayout)}",
                 offer = offer
             )
@@ -49,7 +97,7 @@ object FilterEngine {
 
         if (miles != null && (miles < profile.minMiles || miles > profile.maxMiles)) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Distancia ${"%.1f".format(miles)} mi fuera de ${profile.minMiles}–${profile.maxMiles} mi",
                 offer = offer
             )
@@ -57,7 +105,7 @@ object FilterEngine {
 
         if (minutes != null && (minutes < profile.minMinutes || minutes > profile.maxMinutes)) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Tiempo $minutes min fuera de ${profile.minMinutes}–${profile.maxMinutes} min",
                 offer = offer
             )
@@ -65,7 +113,7 @@ object FilterEngine {
 
         if (ratio != null && ratio < profile.minDollarsPerMile) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "$${"%.2f".format(ratio)}/mi menor a $${"%.2f".format(profile.minDollarsPerMile)}/mi",
                 offer = offer
             )
@@ -73,7 +121,7 @@ object FilterEngine {
 
         if (hourly != null && hourly < profile.minDollarsPerHour) {
             return EvaluationResult(
-                decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "$${"%.0f".format(hourly)}/h estimado menor a $${"%.0f".format(profile.minDollarsPerHour)}/h",
                 offer = offer
             )
@@ -91,14 +139,14 @@ object FilterEngine {
             }
             if (badLeg != null) {
                 return EvaluationResult(
-                    decision = if (profile.autoDeclineEnabled) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                     reason = "Tramo débil en stack detectado",
                     offer = offer
                 )
             }
         }
 
-        return if (profile.autoAcceptEnabled) {
+        return if (canAutoAccept) {
             val ratioLabel = ratio?.let { "$${"%.2f".format(it)}/mi" } ?: "cumple filtros"
             EvaluationResult(
                 decision = DecisionAction.AUTO_ACCEPT,
@@ -108,7 +156,7 @@ object FilterEngine {
         } else {
             EvaluationResult(
                 decision = DecisionAction.MANUAL_REVIEW,
-                reason = "Auto-aceptar desactivado en perfil",
+                reason = "Auto-aceptar desactivado",
                 offer = offer
             )
         }

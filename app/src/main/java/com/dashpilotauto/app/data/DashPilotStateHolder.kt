@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.data
 
+import com.dashpilotauto.app.engine.IndependentFeatureToggles
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -9,6 +11,7 @@ import android.speech.tts.TextToSpeech
 import com.dashpilotauto.app.engine.ArProjection
 import com.dashpilotauto.app.engine.BubbleVerdictState
 import com.dashpilotauto.app.engine.DecisionAction
+import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.ExtractedDeliveryIntel
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.FilterProfile
@@ -25,11 +28,12 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.2",
-    val versionCode: Int = 3,
+    val versionName: String = "v0.1.3",
+    val versionCode: Int = 4,
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val bubbleVisible: Boolean = true,
+    val bubbleExpanded: Boolean = false,
     val bubbleSizeDp: Int = 64,
     val rightBadgeText: String? = null,
     val rightBadgeIsAccepted: Boolean? = null,
@@ -37,10 +41,13 @@ data class DashPilotUiState(
     val lastArProjectedPercent: Int? = null,
     val lastStatusText: String = "Listo para escuchar ofertas de DoorDash",
     val lastDecisionReason: String = "Sin decisiones aún",
+    val lastOfferSummaryText: String = "Sin oferta reciente",
     val verdictState: BubbleVerdictState = BubbleVerdictState.IDLE_LISTENING,
+    val toggles: IndependentFeatureToggles = IndependentFeatureToggles(),
     val activeProfileIndex: Int = 0,
     val profiles: List<FilterProfile> = defaultProfiles(),
     val gateRecords: List<GateRecord> = emptyList(),
+    val decisionHistory: List<DecisionHistoryEntry> = emptyList(),
     val latestIntel: ExtractedDeliveryIntel? = null,
     val acceptedCount: Int = 0,
     val declinedCount: Int = 0,
@@ -65,7 +72,11 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         apartmentExtraDollars = 2.00,
         arFloorPercent = 25,
         bubbleBadgeDurationSeconds = 4,
-        activeWindowLabel = "11:00–14:00 / 17:00–21:30"
+        safeHomeZoneKeyword = "Plano",
+        scheduleStartHour = 11,
+        scheduleEndHour = 22,
+        blockedMerchantsOrZones = "",
+        activeWindowLabel = "11:00–22:00"
     ),
     FilterProfile(
         id = "custom_open",
@@ -81,6 +92,10 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         apartmentExtraDollars = 0.0,
         arFloorPercent = 10,
         bubbleBadgeDurationSeconds = 4,
+        safeHomeZoneKeyword = "Dallas",
+        scheduleStartHour = 0,
+        scheduleEndHour = 23,
+        blockedMerchantsOrZones = "",
         activeWindowLabel = "Personalizado"
     )
 )
@@ -136,13 +151,17 @@ object DashPilotStateHolder {
         appContext = ctx
 
         if (!initializedFromStorage) {
+            val loadedToggles = DashPilotStorage.loadToggles(ctx)
             val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
             val loadedGates = DashPilotStorage.loadGateRecords(ctx)
+            val loadedHistory = DashPilotStorage.loadHistory(ctx)
             _state.update {
                 it.copy(
+                    toggles = loadedToggles,
                     profiles = loadedProfiles,
                     activeProfileIndex = loadedIdx,
-                    gateRecords = loadedGates
+                    gateRecords = loadedGates,
+                    decisionHistory = loadedHistory
                 )
             }
             initializedFromStorage = true
@@ -158,13 +177,37 @@ object DashPilotStateHolder {
         }
     }
 
+    fun updateToggles(updated: IndependentFeatureToggles) {
+        _state.update { current ->
+            appContext?.let { DashPilotStorage.saveToggles(it, updated) }
+            current.copy(
+                toggles = updated,
+                bubbleExpanded = if (!updated.bubbleExpansionEnabled) false else current.bubbleExpanded
+            )
+        }
+    }
+
+    fun toggleBubbleExpanded(forceState: Boolean? = null) {
+        _state.update { current ->
+            if (!current.toggles.bubbleExpansionEnabled) {
+                return@update current.copy(bubbleExpanded = false)
+            }
+            val next = forceState ?: !current.bubbleExpanded
+            current.copy(bubbleExpanded = next)
+        }
+    }
+
     fun speak(message: String) {
         val current = _state.value
-        if (!current.activeProfile.voiceAlertsEnabled || !ttsReady) return
+        if (!current.toggles.voiceAlertsEnabled || !current.activeProfile.voiceAlertsEnabled || !ttsReady) return
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
     }
 
     private fun triggerRightBadge(label: String, accepted: Boolean) {
+        if (!_state.value.toggles.rightBadgeEnabled) {
+            _state.update { it.copy(rightBadgeText = null, rightBadgeIsAccepted = null) }
+            return
+        }
         val seconds = _state.value.activeProfile.bubbleBadgeDurationSeconds.coerceAtLeast(1)
         _state.update {
             it.copy(
@@ -174,6 +217,38 @@ object DashPilotStateHolder {
         }
         handler.removeCallbacks(hideBadgeRunnable)
         handler.postDelayed(hideBadgeRunnable, seconds * 1000L)
+    }
+
+    private fun appendHistory(
+        merchant: String,
+        payout: Double?,
+        miles: Double?,
+        minutes: Int?,
+        actionLabel: String,
+        reason: String
+    ) {
+        val entry = DecisionHistoryEntry(
+            id = UUID.randomUUID().toString(),
+            merchantName = merchant,
+            payout = payout,
+            miles = miles,
+            minutes = minutes,
+            actionLabel = actionLabel,
+            reason = reason,
+            timestampMillis = System.currentTimeMillis()
+        )
+        _state.update { current ->
+            val updated = (listOf(entry) + current.decisionHistory).take(100)
+            appContext?.let { DashPilotStorage.saveHistory(it, updated) }
+            current.copy(decisionHistory = updated)
+        }
+    }
+
+    fun clearHistory() {
+        _state.update { current ->
+            appContext?.let { DashPilotStorage.saveHistory(it, emptyList()) }
+            current.copy(decisionHistory = emptyList())
+        }
     }
 
     fun startSimulationLoop() {
@@ -237,7 +312,7 @@ object DashPilotStateHolder {
                     return
                 }
 
-                val eval = FilterEngine.evaluateOffer(offer, current.activeProfile)
+                val eval = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
                 if (eval.decision == DecisionAction.AUTO_ACCEPT) {
                     recordAccepted(eval.reason, offer)
                     showResultAndScheduleNext(
@@ -286,7 +361,7 @@ object DashPilotStateHolder {
             projectedAfterDeclinePercent = projAr,
             rawText = current.simulation.declineProjectionText
         )
-        val evalOffer = FilterEngine.evaluateOffer(offer, current.activeProfile)
+        val evalOffer = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
         val arGate = FilterEngine.evaluateDeclineArGate(projection, current.activeProfile, evalOffer.reason)
 
         if (arGate.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
@@ -298,6 +373,14 @@ object DashPilotStateHolder {
             )
         } else {
             recordArProjection(currAr, projAr, arGate.reason)
+            appendHistory(
+                merchant = offer.merchantName,
+                payout = offer.totalPayout,
+                miles = offer.totalMiles,
+                minutes = offer.estimatedMinutes,
+                actionLabel = "PROTEGIDA AR",
+                reason = arGate.reason
+            )
             speak("Protección de aceptación activada")
             showResultAndScheduleNext(
                 accepted = false,
@@ -383,15 +466,25 @@ object DashPilotStateHolder {
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "sin dato"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "sin millas"
         val minsText = offer?.estimatedMinutes?.let { "$it minutos" } ?: "sin tiempo"
+        val summary = "${offer?.merchantName ?: "Oferta"} • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
 
         _state.update { current ->
             current.copy(
                 acceptedCount = current.acceptedCount + 1,
                 verdictState = BubbleVerdictState.ACCEPTED_GREEN,
                 lastStatusText = "Aceptada",
-                lastDecisionReason = reason
+                lastDecisionReason = reason,
+                lastOfferSummaryText = if (current.toggles.lastOfferSummaryEnabled) summary else "Resumen desactivado"
             )
         }
+        appendHistory(
+            merchant = offer?.merchantName ?: "DoorDash",
+            payout = offer?.totalPayout,
+            miles = offer?.totalMiles,
+            minutes = offer?.estimatedMinutes,
+            actionLabel = "ACEPTADA",
+            reason = reason
+        )
         triggerRightBadge("Aceptada", accepted = true)
         speak("Aceptada, precio $priceText, $milesText, $minsText")
     }
@@ -399,6 +492,7 @@ object DashPilotStateHolder {
     fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?, offer: ParsedOffer? = null) {
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "precio"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "millas"
+        val summary = "${offer?.merchantName ?: "Oferta"} • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
 
         _state.update { current ->
             current.copy(
@@ -407,9 +501,18 @@ object DashPilotStateHolder {
                 lastArProjectedPercent = projectedAr ?: current.lastArProjectedPercent,
                 verdictState = BubbleVerdictState.DECLINED_RED,
                 lastStatusText = "Rechazada",
-                lastDecisionReason = reason
+                lastDecisionReason = reason,
+                lastOfferSummaryText = if (current.toggles.lastOfferSummaryEnabled) summary else "Resumen desactivado"
             )
         }
+        appendHistory(
+            merchant = offer?.merchantName ?: "DoorDash",
+            payout = offer?.totalPayout,
+            miles = offer?.totalMiles,
+            minutes = offer?.estimatedMinutes,
+            actionLabel = "RECHAZADA",
+            reason = reason
+        )
         triggerRightBadge("Rechazada", accepted = false)
         speak("Rechazada por precio y millas ($priceText, $milesText)")
     }
@@ -488,6 +591,7 @@ object DashPilotStateHolder {
     }
 
     fun copyGateCodeToClipboard(context: Context, code: String) {
+        if (!_state.value.toggles.oneTapGateCopyEnabled) return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText("DashPilotGateCode", code))
         _state.update {

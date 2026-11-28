@@ -91,7 +91,7 @@ fun DashPilotScreen(
     val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Simulador DD", "Filtros y AR", "Portones")
+    val tabs = listOf("Inicio", "Simulador DD", "Filtros y AR", "Acciones y Toggles", "Portones", "Historial")
 
     Column(
         modifier = Modifier
@@ -112,7 +112,7 @@ fun DashPilotScreen(
                 Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
-                    text = { Text(title, fontSize = 13.sp) }
+                    text = { Text(title, fontSize = 12.sp) }
                 )
             }
         }
@@ -127,9 +127,12 @@ fun DashPilotScreen(
 
             1 -> SimuladorDoorDashTab()
             2 -> FiltrosYArTab()
-            3 -> PortonesTab(onCopyCode = { code ->
+            3 -> AccionesYTogglesTab()
+            4 -> PortonesTab(onCopyCode = { code ->
                 DashPilotStateHolder.copyGateCodeToClipboard(context, code)
             })
+
+            5 -> HistorialTab()
         }
     }
 }
@@ -174,6 +177,13 @@ private fun InicioTab(
                         color = Color(0xFFCBD5E1),
                         fontSize = 12.sp
                     )
+                    if (uiState.toggles.lastOfferSummaryEnabled) {
+                        Text(
+                            text = "Última oferta: ${uiState.lastOfferSummaryText}",
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 12.sp
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Aceptadas: ${uiState.acceptedCount}  |  Rechazadas: ${uiState.declinedCount}",
@@ -228,14 +238,12 @@ private fun InicioTab(
                     )
                 }
                 OutlinedButton(
-                    onClick = {
-                        DashPilotStateHolder.setBubbleVisible(!uiState.bubbleVisible)
-                        onRequestOverlayAndStartBubble()
-                    },
+                    onClick = { DashPilotStateHolder.toggleBubbleExpanded() },
+                    enabled = uiState.toggles.bubbleExpansionEnabled,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = if (uiState.bubbleVisible) "Ocultar Burbuja" else "Mostrar Burbuja",
+                        text = if (uiState.bubbleExpanded) "Contraer Burbuja" else "Expandir Burbuja",
                         color = Color.White,
                         fontSize = 12.sp
                     )
@@ -291,7 +299,7 @@ private fun SimuladorDoorDashTab() {
         item {
             Text(
                 text = "Órdenes simuladas: ${sim.simulatedOrdersCount}" +
-                        if (sim.stage == SimulationStage.WAITING_NEXT_10S) " • Próxima en ${sim.countdownSeconds}s" else "",
+                    if (sim.stage == SimulationStage.WAITING_NEXT_10S) " • Próxima en ${sim.countdownSeconds}s" else "",
                 color = Color(0xFF94A3B8),
                 fontSize = 12.sp
             )
@@ -448,6 +456,10 @@ private fun FiltrosYArTab() {
     var aptExtraText by remember(profile.id) { mutableStateOf(profile.apartmentExtraDollars.toString()) }
     var arFloorText by remember(profile.id) { mutableStateOf(profile.arFloorPercent.toString()) }
     var badgeDurationText by remember(profile.id) { mutableStateOf(profile.bubbleBadgeDurationSeconds.toString()) }
+    var safeZoneText by remember(profile.id) { mutableStateOf(profile.safeHomeZoneKeyword) }
+    var startHourText by remember(profile.id) { mutableStateOf(profile.scheduleStartHour.toString()) }
+    var endHourText by remember(profile.id) { mutableStateOf(profile.scheduleEndHour.toString()) }
+    var blockedZonesText by remember(profile.id) { mutableStateOf(profile.blockedMerchantsOrZones) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,7 +487,7 @@ private fun FiltrosYArTab() {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Parámetros Libres (acepta cualquier número o 1–500)",
+                        text = "Parámetros Libres (1–500+ o número libre)",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
@@ -558,6 +570,36 @@ private fun FiltrosYArTab() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = safeZoneText,
+                        onValueChange = { safeZoneText = it },
+                        label = { Text("Regreso a casa / Zona segura (ej. Plano)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = startHourText,
+                            onValueChange = { startHourText = it },
+                            label = { Text("Hora inicio (0–23)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = endHourText,
+                            onValueChange = { endHourText = it },
+                            label = { Text("Hora fin (0–23)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = blockedZonesText,
+                        onValueChange = { blockedZonesText = it },
+                        label = { Text("Zonas/Comercios bloqueados (separados por coma)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -620,7 +662,11 @@ private fun FiltrosYArTab() {
                                     maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
                                     apartmentExtraDollars = aptExtraText.toDoubleOrNull() ?: profile.apartmentExtraDollars,
                                     arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent,
-                                    bubbleBadgeDurationSeconds = (badgeDurationText.toIntOrNull() ?: profile.bubbleBadgeDurationSeconds).coerceAtLeast(1)
+                                    bubbleBadgeDurationSeconds = (badgeDurationText.toIntOrNull() ?: profile.bubbleBadgeDurationSeconds).coerceAtLeast(1),
+                                    safeHomeZoneKeyword = safeZoneText.trim(),
+                                    scheduleStartHour = (startHourText.toIntOrNull() ?: profile.scheduleStartHour).coerceIn(0, 23),
+                                    scheduleEndHour = (endHourText.toIntOrNull() ?: profile.scheduleEndHour).coerceIn(0, 23),
+                                    blockedMerchantsOrZones = blockedZonesText
                                 )
                             )
                         },
@@ -632,6 +678,49 @@ private fun FiltrosYArTab() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AccionesYTogglesTab() {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val t = uiState.toggles
+
+    @Composable
+    fun ToggleRow(title: String, subtitle: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(subtitle, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(checked = checked, onCheckedChange = onToggle)
+            }
+        }
+    }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item { ToggleRow("Expansión interactiva de burbuja", "Permite expandir panel rápido desde la burbuja", t.bubbleExpansionEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleExpansionEnabled = it)) } }
+        item { ToggleRow("Copia en 1 toque de código de portón", "Copia el código al portapapeles con 1 toque", t.oneTapGateCopyEnabled) { DashPilotStateHolder.updateToggles(t.copy(oneTapGateCopyEnabled = it)) } }
+        item { ToggleRow("Resumen de última oferta", "Muestra tienda, pago, millas y tiempo de la última orden", t.lastOfferSummaryEnabled) { DashPilotStateHolder.updateToggles(t.copy(lastOfferSummaryEnabled = it)) } }
+        item { ToggleRow("Acceso rápido a perfiles", "Permite cambiar perfil rápido desde la burbuja expandida", t.quickProfileSwitchEnabled) { DashPilotStateHolder.updateToggles(t.copy(quickProfileSwitchEnabled = it)) } }
+        item { ToggleRow("Pestaña derecha temporizada", "Despliega 'Aceptada' o 'Rechazada' a la derecha", t.rightBadgeEnabled) { DashPilotStateHolder.updateToggles(t.copy(rightBadgeEnabled = it)) } }
+        item { ToggleRow("Alertas de voz (TTS)", "Anuncia aceptaciones y rechazos por voz", t.voiceAlertsEnabled) { DashPilotStateHolder.updateToggles(t.copy(voiceAlertsEnabled = it)) } }
+        item { ToggleRow("Auto-Aceptar órdenes", "Acepta automáticamente las órdenes que cumplen filtros", t.autoAcceptEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoAcceptEnabled = it)) } }
+        item { ToggleRow("Auto-Rechazar (Doble toque)", "Rechaza y confirma automáticamente las órdenes no rentables", t.autoDeclineEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoDeclineEnabled = it)) } }
+        item { ToggleRow("Regreso a casa / Zona segura", "Filtra o exige coincidencia con zona segura configurada", t.safeHomeZoneEnabled) { DashPilotStateHolder.updateToggles(t.copy(safeHomeZoneEnabled = it)) } }
+        item { ToggleRow("Perfil automático por horario", "Aplica franja horaria configurada en el perfil", t.autoScheduleEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoScheduleEnabled = it)) } }
+        item { ToggleRow("Filtro de zonas / comercios", "Bloquea tiendas o zonas listadas en el perfil", t.merchantZoneFilterEnabled) { DashPilotStateHolder.updateToggles(t.copy(merchantZoneFilterEnabled = it)) } }
     }
 }
 
@@ -713,10 +802,77 @@ private fun PortonesTab(onCopyCode: (String) -> Unit) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { onCopyCode(record.gateCode) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                        enabled = uiState.toggles.oneTapGateCopyEnabled
                     ) {
                         Text("Copiar", color = Color.White, fontSize = 12.sp)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistorialTab() {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val total = uiState.decisionHistory.size
+    val accepted = uiState.acceptedCount
+    val declined = uiState.declinedCount
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Métricas de Sesión", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            text = "Total: $total • Aceptadas: $accepted • Rechazadas: $declined",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 12.sp
+                        )
+                    }
+                    OutlinedButton(onClick = { DashPilotStateHolder.clearHistory() }) {
+                        Text("Limpiar", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        items(uiState.decisionHistory, key = { it.id }) { entry ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(entry.merchantName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            text = entry.actionLabel,
+                            color = if (entry.actionLabel == "ACEPTADA") Color(0xFF22C55E) else Color(0xFFEF4444),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = "Pago: ${entry.payout?.let { "$${"%.2f".format(it)}" } ?: "--"} • ${entry.miles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${entry.minutes ?: 0} min",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "Motivo: ${entry.reason}",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
                 }
             }
         }

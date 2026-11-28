@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -36,6 +37,10 @@ class FloatingBubbleService : Service() {
     private var overlayRoot: LinearLayout? = null
     private var bubbleCircle: FrameLayout? = null
     private var rightBadgeView: TextView? = null
+    private var expandedPanel: LinearLayout? = null
+    private var summaryTextView: TextView? = null
+    private var gateButton: Button? = null
+    private var profileButton: Button? = null
     private var dismissTargetView: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
@@ -149,6 +154,58 @@ class FloatingBubbleService : Service() {
             }
         }
 
+        val summaryTv = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            text = "Sin oferta reciente"
+        }
+
+        val gateBtn = Button(this).apply {
+            text = "Copiar Portón"
+            textSize = 11f
+            setOnClickListener {
+                val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                if (!topCode.isNullOrBlank() && topCode != "N/A") {
+                    DashPilotStateHolder.copyGateCodeToClipboard(this@FloatingBubbleService, topCode)
+                    DashPilotStateHolder.speak("Código $topCode copiado")
+                }
+            }
+        }
+
+        val profBtn = Button(this).apply {
+            text = "Cambiar Perfil"
+            textSize = 11f
+            setOnClickListener {
+                val st = DashPilotStateHolder.state.value
+                val nextIdx = (st.activeProfileIndex + 1) % st.profiles.size
+                DashPilotStateHolder.selectProfile(nextIdx)
+            }
+        }
+
+        val pauseBtn = Button(this).apply {
+            text = "Pausa/On"
+            textSize = 11f
+            setOnClickListener {
+                DashPilotStateHolder.toggleKillSwitchPause()
+            }
+        }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(14).toFloat()
+                setColor(Color.parseColor("#E60F172A"))
+                setStroke(3, Color.parseColor("#38BDF8"))
+            }
+            addView(summaryTv)
+            addView(gateBtn)
+            addView(profBtn)
+            addView(pauseBtn)
+        }
+
         val rootContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -160,6 +217,13 @@ class FloatingBubbleService : Service() {
                 marginStart = dpToPx(6)
             }
             addView(sideTab, sideLp)
+            val panelLp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dpToPx(6)
+            }
+            addView(panel, panelLp)
         }
 
         val layoutParams = WindowManager.LayoutParams(
@@ -180,7 +244,7 @@ class FloatingBubbleService : Service() {
         var touchY = 0f
         var moved = false
 
-        rootContainer.setOnTouchListener { _, event ->
+        circle.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = layoutParams.x
@@ -217,9 +281,11 @@ class FloatingBubbleService : Service() {
                     } else if (!moved) {
                         val stateNow = DashPilotStateHolder.state.value
                         val topCode = stateNow.gateRecords.firstOrNull()?.gateCode
-                        if (stateNow.verdictState == BubbleVerdictState.GATE_ALERT && !topCode.isNullOrBlank() && topCode != "N/A") {
+                        if (stateNow.verdictState == BubbleVerdictState.GATE_ALERT && !topCode.isNullOrBlank() && topCode != "N/A" && stateNow.toggles.oneTapGateCopyEnabled) {
                             DashPilotStateHolder.copyGateCodeToClipboard(this, topCode)
                             DashPilotStateHolder.speak("Código $topCode copiado")
+                        } else if (stateNow.toggles.bubbleExpansionEnabled) {
+                            DashPilotStateHolder.toggleBubbleExpanded()
                         } else {
                             DashPilotStateHolder.toggleKillSwitchPause()
                         }
@@ -235,6 +301,10 @@ class FloatingBubbleService : Service() {
         overlayRoot = rootContainer
         bubbleCircle = circle
         rightBadgeView = sideTab
+        expandedPanel = panel
+        summaryTextView = summaryTv
+        gateButton = gateBtn
+        profileButton = profBtn
         params = layoutParams
     }
 
@@ -244,6 +314,7 @@ class FloatingBubbleService : Service() {
                 val rootContainer = overlayRoot ?: return@collectLatest
                 val circle = bubbleCircle ?: return@collectLatest
                 val sideTab = rightBadgeView ?: return@collectLatest
+                val panel = expandedPanel ?: return@collectLatest
                 val lp = params ?: return@collectLatest
                 val badge = circle.getChildAt(0) as? TextView
 
@@ -255,7 +326,6 @@ class FloatingBubbleService : Service() {
                     circleLp.width = sizePx
                     circleLp.height = sizePx
                     circle.layoutParams = circleLp
-                    windowManager.updateViewLayout(rootContainer, lp)
                 }
 
                 val strokeColor = when (ui.verdictState) {
@@ -302,7 +372,7 @@ class FloatingBubbleService : Service() {
                 }
 
                 val badgeLabel = ui.rightBadgeText
-                if (!badgeLabel.isNullOrBlank()) {
+                if (ui.toggles.rightBadgeEnabled && !badgeLabel.isNullOrBlank()) {
                     sideTab.text = badgeLabel
                     sideTab.visibility = View.VISIBLE
                     val tabBg = sideTab.background as? GradientDrawable
@@ -316,6 +386,19 @@ class FloatingBubbleService : Service() {
                 } else {
                     sideTab.visibility = View.GONE
                 }
+
+                panel.visibility = if (ui.bubbleExpanded && ui.toggles.bubbleExpansionEnabled) View.VISIBLE else View.GONE
+                summaryTextView?.visibility = if (ui.toggles.lastOfferSummaryEnabled) View.VISIBLE else View.GONE
+                summaryTextView?.text = ui.lastOfferSummaryText
+
+                val topCode = ui.gateRecords.firstOrNull()?.gateCode
+                gateButton?.visibility = if (ui.toggles.oneTapGateCopyEnabled) View.VISIBLE else View.GONE
+                gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
+
+                profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE
+                profileButton?.text = "Perfil: ${ui.activeProfile.name}"
+
+                windowManager.updateViewLayout(rootContainer, lp)
             }
         }
     }

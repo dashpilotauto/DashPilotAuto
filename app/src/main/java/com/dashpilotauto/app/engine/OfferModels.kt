@@ -91,6 +91,20 @@ data class ExtractedDeliveryIntel(
     val isApartmentOrMazeBuilding: Boolean
 )
 
+data class IndependentFeatureToggles(
+    val bubbleExpansionEnabled: Boolean = true,
+    val oneTapGateCopyEnabled: Boolean = true,
+    val lastOfferSummaryEnabled: Boolean = true,
+    val quickProfileSwitchEnabled: Boolean = true,
+    val rightBadgeEnabled: Boolean = true,
+    val voiceAlertsEnabled: Boolean = true,
+    val autoAcceptEnabled: Boolean = true,
+    val autoDeclineEnabled: Boolean = true,
+    val safeHomeZoneEnabled: Boolean = false,
+    val autoScheduleEnabled: Boolean = false,
+    val merchantZoneFilterEnabled: Boolean = false
+)
+
 data class FilterProfile(
     val id: String,
     val name: String,
@@ -113,6 +127,10 @@ data class FilterProfile(
     val autoDeclineEnabled: Boolean = true,
     val voiceAlertsEnabled: Boolean = true,
     val bubbleBadgeDurationSeconds: Int = 4,
+    val safeHomeZoneKeyword: String = "Plano",
+    val scheduleStartHour: Int = 11,
+    val scheduleEndHour: Int = 22,
+    val blockedMerchantsOrZones: String = "",
     val activeWindowLabel: String = "Todo el día"
 )
 
@@ -121,6 +139,17 @@ data class GateRecord(
     val address: String,
     val gateCode: String,
     val notes: String,
+    val timestampMillis: Long
+)
+
+data class DecisionHistoryEntry(
+    val id: String,
+    val merchantName: String,
+    val payout: Double?,
+    val miles: Double?,
+    val minutes: Int?,
+    val actionLabel: String,
+    val reason: String,
     val timestampMillis: Long
 )
 

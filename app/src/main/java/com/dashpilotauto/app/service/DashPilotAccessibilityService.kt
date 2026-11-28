@@ -42,13 +42,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val texts = collectScreenTexts(root)
         if (texts.isEmpty()) return
 
-        // 1. Extraer dirección, notas y códigos de portón automáticamente antes de abrir Direcciones
         val deliveryIntel = DoorDashParser.extractDeliveryIntel(texts)
         if (deliveryIntel.gateCodes.isNotEmpty() || deliveryIntel.apartmentOrUnit != null) {
             DashPilotStateHolder.saveExtractedDeliveryIntel(deliveryIntel)
         }
 
-        // 2. Leer proyección de AR si DoorDash muestra porcentaje en pantalla
         val arProjection = DoorDashParser.parseArProjection(texts)
         if (arProjection != null) {
             DashPilotStateHolder.recordArProjection(
@@ -81,14 +79,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 3. Evaluar oferta entrante
         val parsedOffer = DoorDashParser.parseOffer(texts) ?: return
         val now = System.currentTimeMillis()
         if (parsedOffer.fingerprint == lastProcessedOfferFingerprint && (now - lastActionTimestampMs) < 3500L) {
             return
         }
 
-        val evaluation = FilterEngine.evaluateOffer(parsedOffer, uiState.activeProfile)
+        val evaluation = FilterEngine.evaluateOffer(parsedOffer, uiState.activeProfile, uiState.toggles)
         lastProcessedOfferFingerprint = parsedOffer.fingerprint
         lastActionTimestampMs = now
 
