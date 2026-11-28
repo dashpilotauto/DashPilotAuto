@@ -23,6 +23,37 @@ enum class SimulationStage {
     WAITING_NEXT_10S
 }
 
+enum class SimulationScenario(val label: String) {
+    MIXED_DFW("Mixto DFW Real"),
+    TRASH_RAIN("Lluvia Ofertas Basura"),
+    PLATINUM_STREAK("Racha Platinum"),
+    HIDDEN_TIP_HUNTER("Caza Hidden Tip"),
+    MULTI_STACK("Stacks 2–4 Paradas"),
+    AR_SHIELD_TEST("Prueba Escudo AR")
+}
+
+enum class UiDesignStyle(val label: String) {
+    ONE_UI_9("Samsung One UI 9"),
+    IPHONE_IOS("iPhone iOS")
+}
+
+enum class AccentPalette(val label: String, val hexColor: Long) {
+    DASH_RED("Rojo DashPilot", 0xFFD91B24),
+    SAMSUNG_BLUE("Azul One UI", 0xFF1D4ED8),
+    EMERALD_GREEN("Verde Esmeralda", 0xFF059669),
+    TURBO_ORANGE("Naranja Turbo", 0xFFEA580C),
+    PLATINUM_PURPLE("Morado Platinum", 0xFF7C3AED),
+    UNICORN_GOLD("Dorado Élite", 0xFFCA8A04)
+}
+
+data class AppThemeConfig(
+    val isLightMode: Boolean = true,
+    val designStyle: UiDesignStyle = UiDesignStyle.ONE_UI_9,
+    val accentPalette: AccentPalette = AccentPalette.DASH_RED,
+    val customButtonHex: Long = 0xFFD91B24,
+    val customCardHex: Long = 0xFFFFFFFF
+)
+
 data class OfferLeg(
     val merchantName: String?,
     val payout: Double?,
@@ -44,8 +75,13 @@ data class ParsedOffer(
     val addressLine: String = "Dallas, TX",
     val stopsCount: Int = 1,
     val badgeLabel: String? = null,
+    val isShopAndDeliver: Boolean = false,
+    val shopItemsCount: Int = 0,
+    val estimatedBasePay: Double = 2.50,
     val simulatedCurrentAr: Int? = null,
-    val simulatedProjectedAr: Int? = null
+    val simulatedProjectedAr: Int? = null,
+    val mapZoneTitle: String = "Lakewood / Highland Park",
+    val mapSurgeLabel: String? = "Con mucha demanda +$1.50"
 ) {
     val dollarsPerMile: Double?
         get() {
@@ -69,6 +105,18 @@ data class ParsedOffer(
             val miles = totalMiles ?: return null
             if (miles <= 0.0) return null
             return mins.toDouble() / miles
+        }
+
+    val tierLabel: String
+        get() {
+            val pay = totalPayout ?: 0.0
+            val ratio = dollarsPerMile ?: 0.0
+            return when {
+                pay >= 20.0 && ratio >= 2.5 -> "UNICORNIO"
+                ratio >= 1.9 && pay >= 8.0 -> "BUENA"
+                ratio >= 1.3 -> "LÍMITE"
+                else -> "MALA"
+            }
         }
 }
 
@@ -101,7 +149,9 @@ data class ExtractedDeliveryIntel(
 
 data class IndependentFeatureToggles(
     val bubbleExpansionEnabled: Boolean = true,
+    val bubbleHudTelemetryEnabled: Boolean = true,
     val oneTapGateCopyEnabled: Boolean = true,
+    val quickTemplatesEnabled: Boolean = true,
     val lastOfferSummaryEnabled: Boolean = true,
     val quickProfileSwitchEnabled: Boolean = true,
     val rightBadgeEnabled: Boolean = true,
@@ -116,7 +166,13 @@ data class IndependentFeatureToggles(
     val bottleneckDetectorEnabled: Boolean = true,
     val hiddenTipDetectorEnabled: Boolean = true,
     val arStreakShieldEnabled: Boolean = true,
-    val mazeComplexAlertEnabled: Boolean = true
+    val mazeComplexAlertEnabled: Boolean = true,
+    val noTipShieldEnabled: Boolean = true,
+    val shopAndDeliverFilterEnabled: Boolean = true,
+    val rainNightModeEnabled: Boolean = false,
+    val instantUnicornEnabled: Boolean = true,
+    val arFarmingModeEnabled: Boolean = false,
+    val dashIntelligenceSyncEnabled: Boolean = true
 )
 
 data class FilterProfile(
@@ -153,6 +209,12 @@ data class FilterProfile(
     val hiddenTipMerchants: String = "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory",
     val bottleneckCorridors: String = "Central Expy,LBJ,Northwest Hwy,I-35E",
     val blockedMerchantsOrZones: String = "",
+    val minEstimatedTipDollars: Double = 2.00,
+    val maxShopItems: Int = 12,
+    val shopExtraDollars: Double = 3.00,
+    val rainNightExtraDollars: Double = 2.50,
+    val unicornMinPayout: Double = 22.00,
+    val unicornMinDollarsPerMile: Double = 2.80,
     val activeWindowLabel: String = "Todo el día"
 )
 
@@ -161,6 +223,7 @@ data class GateRecord(
     val address: String,
     val gateCode: String,
     val notes: String,
+    val isBlacklisted: Boolean = false,
     val timestampMillis: Long
 )
 
@@ -183,12 +246,16 @@ data class EvaluationResult(
 
 data class SimulationUiState(
     val isRunningLoop: Boolean = false,
+    val scenario: SimulationScenario = SimulationScenario.MIXED_DFW,
+    val waitBetweenOrdersSeconds: Int = 10,
     val stage: SimulationStage = SimulationStage.IDLE,
     val currentOffer: ParsedOffer? = null,
     val declineProjectionText: String = "",
+    val pauseStoreSwitchChecked: Boolean = false,
     val resultTitle: String = "",
     val resultDetail: String = "",
     val resultIsAccepted: Boolean = false,
     val countdownSeconds: Int = 0,
+    val offerTimerSeconds: Int = 45,
     val simulatedOrdersCount: Int = 0
 )

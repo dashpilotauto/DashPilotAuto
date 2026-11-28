@@ -87,7 +87,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
-        val evaluation = FilterEngine.evaluateOffer(parsedOffer, uiState.activeProfile, uiState.toggles)
+        val blacklist = uiState.gateRecords.filter { it.isBlacklisted }.map { it.address }.toSet()
+        val evaluation = FilterEngine.evaluateOffer(
+            offer = parsedOffer,
+            profile = uiState.activeProfile,
+            toggles = uiState.toggles,
+            blacklistedAddresses = blacklist
+        )
         lastProcessedOfferFingerprint = parsedOffer.fingerprint
         lastActionTimestampMs = now
 

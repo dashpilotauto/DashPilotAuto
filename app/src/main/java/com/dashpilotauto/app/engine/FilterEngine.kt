@@ -31,6 +31,7 @@ object FilterEngine {
         offer: ParsedOffer,
         profile: FilterProfile,
         toggles: IndependentFeatureToggles = IndependentFeatureToggles(),
+        blacklistedAddresses: Set<String> = emptySet(),
         currentHour24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     ): EvaluationResult {
         val canAutoAccept = toggles.autoAcceptEnabled && profile.autoAcceptEnabled

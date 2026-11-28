@@ -38,8 +38,10 @@ class FloatingBubbleService : Service() {
     private var bubbleCircle: FrameLayout? = null
     private var rightBadgeView: TextView? = null
     private var expandedPanel: LinearLayout? = null
+    private var hudTextView: TextView? = null
     private var summaryTextView: TextView? = null
     private var gateButton: Button? = null
+    private var quickMsgButton: Button? = null
     private var profileButton: Button? = null
     private var dismissTargetView: TextView? = null
     private var params: WindowManager.LayoutParams? = null
@@ -154,6 +156,13 @@ class FloatingBubbleService : Service() {
             }
         }
 
+        val hudTv = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#38BDF8"))
+            text = "Dash: $15.20 • AR 34%"
+        }
+
         val summaryTv = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.WHITE)
@@ -172,6 +181,19 @@ class FloatingBubbleService : Service() {
             }
         }
 
+        val msgBtn = Button(this).apply {
+            text = "Copiar Msg Cliente"
+            textSize = 11f
+            setOnClickListener {
+                DashPilotStateHolder.copyTextToClipboard(
+                    this@FloatingBubbleService,
+                    "DashPilotMsg",
+                    "Hola, ya voy en camino con tu pedido de DoorDash."
+                )
+                DashPilotStateHolder.speak("Mensaje copiado")
+            }
+        }
+
         val profBtn = Button(this).apply {
             text = "Cambiar Perfil"
             textSize = 11f
@@ -183,7 +205,7 @@ class FloatingBubbleService : Service() {
         }
 
         val pauseBtn = Button(this).apply {
-            text = "Pausa/On"
+            text = "Pausa / Reanudar"
             textSize = 11f
             setOnClickListener {
                 DashPilotStateHolder.toggleKillSwitchPause()
@@ -200,8 +222,10 @@ class FloatingBubbleService : Service() {
                 setColor(Color.parseColor("#E60F172A"))
                 setStroke(3, Color.parseColor("#38BDF8"))
             }
+            addView(hudTv)
             addView(summaryTv)
             addView(gateBtn)
+            addView(msgBtn)
             addView(profBtn)
             addView(pauseBtn)
         }
@@ -273,7 +297,7 @@ class FloatingBubbleService : Service() {
                     val screenHeight = resources.displayMetrics.heightPixels
                     val screenWidth = resources.displayMetrics.widthPixels
                     val nearBottomCenter = event.rawY > (screenHeight * 0.78f) &&
-                            abs(event.rawX - screenWidth / 2f) < 180f
+                        abs(event.rawX - screenWidth / 2f) < 180f
 
                     if (moved && nearBottomCenter) {
                         DashPilotStateHolder.setBubbleVisible(false)
@@ -302,8 +326,10 @@ class FloatingBubbleService : Service() {
         bubbleCircle = circle
         rightBadgeView = sideTab
         expandedPanel = panel
+        hudTextView = hudTv
         summaryTextView = summaryTv
         gateButton = gateBtn
+        quickMsgButton = msgBtn
         profileButton = profBtn
         params = layoutParams
     }
@@ -390,12 +416,17 @@ class FloatingBubbleService : Service() {
                 }
 
                 panel.visibility = if (ui.bubbleExpanded && ui.toggles.bubbleExpansionEnabled) View.VISIBLE else View.GONE
+                hudTextView?.visibility = if (ui.toggles.bubbleHudTelemetryEnabled) View.VISIBLE else View.GONE
+                hudTextView?.text = "Dash: $${"%.2f".format(ui.dashEarningsDollars)} • AR100: ${ui.rolling100ArPercent}%"
+
                 summaryTextView?.visibility = if (ui.toggles.lastOfferSummaryEnabled) View.VISIBLE else View.GONE
                 summaryTextView?.text = ui.lastOfferSummaryText
 
                 val topCode = ui.gateRecords.firstOrNull()?.gateCode
                 gateButton?.visibility = if (ui.toggles.oneTapGateCopyEnabled) View.VISIBLE else View.GONE
                 gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
+
+                quickMsgButton?.visibility = if (ui.toggles.quickTemplatesEnabled) View.VISIBLE else View.GONE
 
                 profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE
                 profileButton?.text = "Perfil: ${ui.activeProfile.name}"

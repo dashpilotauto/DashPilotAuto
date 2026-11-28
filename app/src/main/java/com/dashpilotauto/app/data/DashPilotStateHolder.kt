@@ -3,9 +3,11 @@ package com.dashpilotauto.app.data
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.ArProjection
 import com.dashpilotauto.app.engine.BubbleVerdictState
 import com.dashpilotauto.app.engine.DecisionAction
@@ -17,6 +19,7 @@ import com.dashpilotauto.app.engine.GateRecord
 import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import com.dashpilotauto.app.engine.MockOrderSimulator
 import com.dashpilotauto.app.engine.ParsedOffer
+import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +30,9 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.5",
-    val versionCode: Int = 6,
+    val versionName: String = "v0.1.6",
+    val versionCode: Int = 7,
+    val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val bubbleVisible: Boolean = true,
@@ -37,8 +41,8 @@ data class DashPilotUiState(
     val dashEarningsDollars: Double = 15.20,
     val rightBadgeText: String? = null,
     val rightBadgeIsAccepted: Boolean? = null,
-    val lastArCurrentPercent: Int? = null,
-    val lastArProjectedPercent: Int? = null,
+    val lastArCurrentPercent: Int? = 34,
+    val lastArProjectedPercent: Int? = 33,
     val lastStatusText: String = "Listo para escuchar ofertas de DoorDash",
     val lastDecisionReason: String = "Sin decisiones aún",
     val lastOfferSummaryText: String = "Sin oferta reciente",
@@ -51,10 +55,19 @@ data class DashPilotUiState(
     val latestIntel: ExtractedDeliveryIntel? = null,
     val acceptedCount: Int = 0,
     val declinedCount: Int = 0,
+    val exportedBackupJson: String = "",
     val simulation: SimulationUiState = SimulationUiState()
 ) {
     val activeProfile: FilterProfile
         get() = profiles.getOrElse(activeProfileIndex) { profiles.first() }
+
+    val rolling100ArPercent: Int
+        get() {
+            val recent = decisionHistory.take(100)
+            if (recent.isEmpty()) return lastArCurrentPercent ?: 34
+            val acc = recent.count { it.actionLabel == "ACEPTADA" }
+            return ((acc * 100.0) / recent.size).toInt()
+        }
 }
 
 private fun defaultProfiles(): List<FilterProfile> = listOf(
@@ -81,7 +94,6 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         shiftEndHour = 22,
         endOfShiftMaxMiles = 5.0,
         hiddenTipMinPayout = 6.50,
-        blockedMerchantsOrZones = "",
         activeWindowLabel = "11:00–22:00"
     ),
     FilterProfile(
@@ -107,7 +119,6 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         shiftEndHour = 23,
         endOfShiftMaxMiles = 10.0,
         hiddenTipMinPayout = 6.00,
-        blockedMerchantsOrZones = "",
         activeWindowLabel = "Personalizado"
     )
 )
@@ -164,12 +175,14 @@ object DashPilotStateHolder {
         appContext = ctx
 
         if (!initializedFromStorage) {
+            val loadedTheme = DashPilotStorage.loadTheme(ctx)
             val loadedToggles = DashPilotStorage.loadToggles(ctx)
             val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
             val loadedGates = DashPilotStorage.loadGateRecords(ctx)
             val loadedHistory = DashPilotStorage.loadHistory(ctx)
             _state.update {
                 it.copy(
+                    theme = loadedTheme,
                     toggles = loadedToggles,
                     profiles = loadedProfiles,
                     activeProfileIndex = loadedIdx,
@@ -188,6 +201,19 @@ object DashPilotStateHolder {
                 }
             }
         }
+    }
+
+    fun updateTheme(updated: AppThemeConfig) {
+        _state.update { current ->
+            appContext?.let { DashPilotStorage.saveTheme(it, updated) }
+            current.copy(theme = updated)
+        }
+    }
+
+    fun generateBackupJson() {
+        val ctx = appContext ?: return
+        val json = DashPilotStorage.exportAllConfigJson(ctx)
+        _state.update { it.copy(exportedBackupJson = json, lastStatusText = "Respaldo JSON generado") }
     }
 
     fun applyAutoScheduleIfEnabled() {
@@ -241,6 +267,24 @@ object DashPilotStateHolder {
         handler.postDelayed(hideBadgeRunnable, seconds * 1000L)
     }
 
+    private fun syncWithDashIntelligence(entry: DecisionHistoryEntry) {
+        val ctx = appContext ?: return
+        if (!_state.value.toggles.dashIntelligenceSyncEnabled) return
+        runCatching {
+            val intent = Intent("com.dashintelligence.app.SYNC_DECISION").apply {
+                setPackage("com.dashintelligence.app")
+                putExtra("merchant", entry.merchantName)
+                putExtra("payout", entry.payout ?: 0.0)
+                putExtra("miles", entry.miles ?: 0.0)
+                putExtra("minutes", entry.minutes ?: 0)
+                putExtra("action", entry.actionLabel)
+                putExtra("reason", entry.reason)
+                putExtra("timestamp", entry.timestampMillis)
+            }
+            ctx.sendBroadcast(intent)
+        }
+    }
+
     private fun appendHistory(
         merchant: String,
         payout: Double?,
@@ -264,6 +308,7 @@ object DashPilotStateHolder {
             appContext?.let { DashPilotStorage.saveHistory(it, updated) }
             current.copy(decisionHistory = updated)
         }
+        syncWithDashIntelligence(entry)
     }
 
     fun clearHistory() {
@@ -271,6 +316,19 @@ object DashPilotStateHolder {
             appContext?.let { DashPilotStorage.saveHistory(it, emptyList()) }
             current.copy(decisionHistory = emptyList())
         }
+    }
+
+    fun setSimulationScenario(scenario: SimulationScenario) {
+        _state.update { it.copy(simulation = it.simulation.copy(scenario = scenario)) }
+    }
+
+    fun setSimulationWaitSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(1, 500)
+        _state.update { it.copy(simulation = it.simulation.copy(waitBetweenOrdersSeconds = clamped)) }
+    }
+
+    fun toggleSimulationPauseStoreSwitch(checked: Boolean) {
+        _state.update { it.copy(simulation = it.simulation.copy(pauseStoreSwitchChecked = checked)) }
     }
 
     fun startSimulationLoop() {
@@ -298,25 +356,31 @@ object DashPilotStateHolder {
         applyAutoScheduleIfEnabled()
         handler.removeCallbacks(stepRunnable)
         handler.removeCallbacks(countdownRunnable)
-        val offer = MockOrderSimulator.generateNextOffer(simulationSequenceIndex++)
-        val isLoop = _state.value.simulation.isRunningLoop
+        val simNow = _state.value.simulation
+        val offer = MockOrderSimulator.generateNextOffer(simulationSequenceIndex++, simNow.scenario)
 
         _state.update { current ->
             current.copy(
                 simulation = current.simulation.copy(
-                    isRunningLoop = isLoop,
+                    isRunningLoop = simNow.isRunningLoop,
                     stage = SimulationStage.OFFER_RINGING,
                     currentOffer = offer,
                     declineProjectionText = "",
+                    pauseStoreSwitchChecked = false,
                     resultTitle = "",
                     resultDetail = "",
                     countdownSeconds = 0,
+                    offerTimerSeconds = 45,
                     simulatedOrdersCount = current.simulation.simulatedOrdersCount + 1
                 )
             )
         }
 
-        handler.postDelayed(stepRunnable, 1200L)
+        handler.postDelayed(stepRunnable, 1300L)
+    }
+
+    private fun blacklistedSet(): Set<String> {
+        return _state.value.gateRecords.filter { it.isBlacklisted }.map { it.address }.toSet()
     }
 
     private fun stepSimulationAutomatically() {
@@ -335,7 +399,12 @@ object DashPilotStateHolder {
                     return
                 }
 
-                val eval = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
+                val eval = FilterEngine.evaluateOffer(
+                    offer = offer,
+                    profile = current.activeProfile,
+                    toggles = current.toggles,
+                    blacklistedAddresses = blacklistedSet()
+                )
                 if (eval.decision == DecisionAction.AUTO_ACCEPT) {
                     recordAccepted(eval.reason, offer)
                     val payStr = offer.totalPayout?.let { "$${"%.2f".format(it)}" } ?: ""
@@ -348,9 +417,9 @@ object DashPilotStateHolder {
                     val currAr = offer.simulatedCurrentAr ?: 34
                     val projAr = offer.simulatedProjectedAr ?: currAr
                     val projText = if (currAr == projAr) {
-                        "No reduce el índice de aceptación • $currAr%"
+                        "No reduce el índice de aceptación\n$currAr%"
                     } else {
-                        "Reduce el índice de aceptación • $currAr% -> $projAr%"
+                        "Reduce el índice de aceptación\n$currAr% → $projAr%"
                     }
                     _state.update {
                         it.copy(
@@ -358,11 +427,12 @@ object DashPilotStateHolder {
                             lastArProjectedPercent = projAr,
                             simulation = it.simulation.copy(
                                 stage = SimulationStage.DECLINE_CONFIRM_MODAL,
-                                declineProjectionText = projText
+                                declineProjectionText = projText,
+                                offerTimerSeconds = 35
                             )
                         )
                     }
-                    handler.postDelayed(stepRunnable, 1100L)
+                    handler.postDelayed(stepRunnable, 1200L)
                 }
             }
 
@@ -385,7 +455,12 @@ object DashPilotStateHolder {
             projectedAfterDeclinePercent = projAr,
             rawText = current.simulation.declineProjectionText
         )
-        val evalOffer = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
+        val evalOffer = FilterEngine.evaluateOffer(
+            offer = offer,
+            profile = current.activeProfile,
+            toggles = current.toggles,
+            blacklistedAddresses = blacklistedSet()
+        )
         val arGate = FilterEngine.evaluateDeclineArGate(
             projection = projection,
             profile = current.activeProfile,
@@ -420,19 +495,20 @@ object DashPilotStateHolder {
     }
 
     private fun showResultAndScheduleNext(accepted: Boolean, title: String, detail: String) {
-        val isLoop = _state.value.simulation.isRunningLoop
+        val sim = _state.value.simulation
+        val waitSec = sim.waitBetweenOrdersSeconds.coerceAtLeast(1)
         _state.update {
             it.copy(
                 simulation = it.simulation.copy(
-                    stage = if (isLoop) SimulationStage.WAITING_NEXT_10S else SimulationStage.RESULT_BANNER,
+                    stage = if (sim.isRunningLoop) SimulationStage.WAITING_NEXT_10S else SimulationStage.RESULT_BANNER,
                     resultIsAccepted = accepted,
                     resultTitle = title,
                     resultDetail = detail,
-                    countdownSeconds = if (isLoop) 10 else 0
+                    countdownSeconds = if (sim.isRunningLoop) waitSec else 0
                 )
             )
         }
-        if (isLoop) {
+        if (sim.isRunningLoop) {
             handler.removeCallbacks(countdownRunnable)
             handler.postDelayed(countdownRunnable, 1000L)
         }
@@ -455,7 +531,7 @@ object DashPilotStateHolder {
             current.copy(
                 isPausedByKillSwitch = nextPaused,
                 verdictState = if (nextPaused) BubbleVerdictState.PAUSED_AMBER else BubbleVerdictState.IDLE_LISTENING,
-                lastStatusText = if (nextPaused) "Pausado desde burbuja (Kill-Switch)" else "Reanudado desde burbuja"
+                lastStatusText = if (nextPaused) "Pausado desde burbuja" else "Reanudado desde burbuja"
             )
         }
     }
@@ -611,7 +687,7 @@ object DashPilotStateHolder {
         }
     }
 
-    fun addManualGateRecord(address: String, code: String, notes: String) {
+    fun addManualGateRecord(address: String, code: String, notes: String, isBlacklisted: Boolean = false) {
         if (address.isBlank() && code.isBlank()) return
         _state.update { current ->
             val newRecord = GateRecord(
@@ -619,6 +695,7 @@ object DashPilotStateHolder {
                 address = address.trim().ifBlank { "Sin dirección" },
                 gateCode = code.trim().ifBlank { "N/A" },
                 notes = notes.trim(),
+                isBlacklisted = isBlacklisted,
                 timestampMillis = System.currentTimeMillis()
             )
             val updated = listOf(newRecord) + current.gateRecords
@@ -627,12 +704,26 @@ object DashPilotStateHolder {
         }
     }
 
+    fun toggleGateBlacklist(id: String) {
+        _state.update { current ->
+            val updated = current.gateRecords.map {
+                if (it.id == id) it.copy(isBlacklisted = !it.isBlacklisted) else it
+            }
+            appContext?.let { DashPilotStorage.saveGateRecords(it, updated) }
+            current.copy(gateRecords = updated)
+        }
+    }
+
+    fun copyTextToClipboard(context: Context, label: String, text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        _state.update {
+            it.copy(lastStatusText = "Copiado: $text")
+        }
+    }
+
     fun copyGateCodeToClipboard(context: Context, code: String) {
         if (!_state.value.toggles.oneTapGateCopyEnabled) return
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("DashPilotGateCode", code))
-        _state.update {
-            it.copy(lastStatusText = "Copiado al portapapeles: $code")
-        }
+        copyTextToClipboard(context, "DashPilotGateCode", code)
     }
 }

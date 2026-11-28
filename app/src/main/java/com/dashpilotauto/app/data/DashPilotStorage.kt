@@ -1,26 +1,67 @@
 package com.dashpilotauto.app.data
 
 import android.content.Context
+import com.dashpilotauto.app.engine.AccentPalette
+import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
 import com.dashpilotauto.app.engine.IndependentFeatureToggles
+import com.dashpilotauto.app.engine.UiDesignStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v015_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v016_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
     private const val KEY_TOGGLES = "saved_toggles_json"
     private const val KEY_HISTORY = "saved_history_json"
+    private const val KEY_THEME = "saved_theme_json"
+
+    fun saveTheme(context: Context, theme: AppThemeConfig) {
+        val obj = JSONObject().apply {
+            put("isLightMode", theme.isLightMode)
+            put("designStyle", theme.designStyle.name)
+            put("accentPalette", theme.accentPalette.name)
+            put("customButtonHex", theme.customButtonHex)
+            put("customCardHex", theme.customCardHex)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME, obj.toString())
+            .apply()
+    }
+
+    fun loadTheme(context: Context): AppThemeConfig {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_THEME, null) ?: return AppThemeConfig()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val style = runCatching {
+                UiDesignStyle.valueOf(obj.optString("designStyle", UiDesignStyle.ONE_UI_9.name))
+            }.getOrDefault(UiDesignStyle.ONE_UI_9)
+            val palette = runCatching {
+                AccentPalette.valueOf(obj.optString("accentPalette", AccentPalette.DASH_RED.name))
+            }.getOrDefault(AccentPalette.DASH_RED)
+            AppThemeConfig(
+                isLightMode = obj.optBoolean("isLightMode", true),
+                designStyle = style,
+                accentPalette = palette,
+                customButtonHex = obj.optLong("customButtonHex", palette.hexColor),
+                customCardHex = obj.optLong("customCardHex", if (obj.optBoolean("isLightMode", true)) 0xFFFFFFFF else 0xFF1E293B)
+            )
+        }.getOrDefault(AppThemeConfig())
+    }
 
     fun saveToggles(context: Context, toggles: IndependentFeatureToggles) {
         val obj = JSONObject().apply {
             put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
+            put("bubbleHudTelemetryEnabled", toggles.bubbleHudTelemetryEnabled)
             put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
+            put("quickTemplatesEnabled", toggles.quickTemplatesEnabled)
             put("lastOfferSummaryEnabled", toggles.lastOfferSummaryEnabled)
             put("quickProfileSwitchEnabled", toggles.quickProfileSwitchEnabled)
             put("rightBadgeEnabled", toggles.rightBadgeEnabled)
@@ -36,6 +77,12 @@ object DashPilotStorage {
             put("hiddenTipDetectorEnabled", toggles.hiddenTipDetectorEnabled)
             put("arStreakShieldEnabled", toggles.arStreakShieldEnabled)
             put("mazeComplexAlertEnabled", toggles.mazeComplexAlertEnabled)
+            put("noTipShieldEnabled", toggles.noTipShieldEnabled)
+            put("shopAndDeliverFilterEnabled", toggles.shopAndDeliverFilterEnabled)
+            put("rainNightModeEnabled", toggles.rainNightModeEnabled)
+            put("instantUnicornEnabled", toggles.instantUnicornEnabled)
+            put("arFarmingModeEnabled", toggles.arFarmingModeEnabled)
+            put("dashIntelligenceSyncEnabled", toggles.dashIntelligenceSyncEnabled)
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -50,7 +97,9 @@ object DashPilotStorage {
             val obj = JSONObject(raw)
             IndependentFeatureToggles(
                 bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
+                bubbleHudTelemetryEnabled = obj.optBoolean("bubbleHudTelemetryEnabled", true),
                 oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
+                quickTemplatesEnabled = obj.optBoolean("quickTemplatesEnabled", true),
                 lastOfferSummaryEnabled = obj.optBoolean("lastOfferSummaryEnabled", true),
                 quickProfileSwitchEnabled = obj.optBoolean("quickProfileSwitchEnabled", true),
                 rightBadgeEnabled = obj.optBoolean("rightBadgeEnabled", true),
@@ -65,7 +114,13 @@ object DashPilotStorage {
                 bottleneckDetectorEnabled = obj.optBoolean("bottleneckDetectorEnabled", true),
                 hiddenTipDetectorEnabled = obj.optBoolean("hiddenTipDetectorEnabled", true),
                 arStreakShieldEnabled = obj.optBoolean("arStreakShieldEnabled", true),
-                mazeComplexAlertEnabled = obj.optBoolean("mazeComplexAlertEnabled", true)
+                mazeComplexAlertEnabled = obj.optBoolean("mazeComplexAlertEnabled", true),
+                noTipShieldEnabled = obj.optBoolean("noTipShieldEnabled", true),
+                shopAndDeliverFilterEnabled = obj.optBoolean("shopAndDeliverFilterEnabled", true),
+                rainNightModeEnabled = obj.optBoolean("rainNightModeEnabled", false),
+                instantUnicornEnabled = obj.optBoolean("instantUnicornEnabled", true),
+                arFarmingModeEnabled = obj.optBoolean("arFarmingModeEnabled", false),
+                dashIntelligenceSyncEnabled = obj.optBoolean("dashIntelligenceSyncEnabled", true)
             )
         }.getOrDefault(IndependentFeatureToggles())
     }
@@ -107,6 +162,12 @@ object DashPilotStorage {
                 put("hiddenTipMerchants", p.hiddenTipMerchants)
                 put("bottleneckCorridors", p.bottleneckCorridors)
                 put("blockedMerchantsOrZones", p.blockedMerchantsOrZones)
+                put("minEstimatedTipDollars", p.minEstimatedTipDollars)
+                put("maxShopItems", p.maxShopItems)
+                put("shopExtraDollars", p.shopExtraDollars)
+                put("rainNightExtraDollars", p.rainNightExtraDollars)
+                put("unicornMinPayout", p.unicornMinPayout)
+                put("unicornMinDollarsPerMile", p.unicornMinDollarsPerMile)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
             array.put(obj)
@@ -159,15 +220,15 @@ object DashPilotStorage {
                         shiftEndHour = obj.optInt("shiftEndHour", 22),
                         endOfShiftMaxMiles = obj.optDouble("endOfShiftMaxMiles", 5.0),
                         hiddenTipMinPayout = obj.optDouble("hiddenTipMinPayout", 6.50),
-                        hiddenTipMerchants = obj.optString(
-                            "hiddenTipMerchants",
-                            "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory"
-                        ),
-                        bottleneckCorridors = obj.optString(
-                            "bottleneckCorridors",
-                            "Central Expy,LBJ,Northwest Hwy,I-35E"
-                        ),
+                        hiddenTipMerchants = obj.optString("hiddenTipMerchants", "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory"),
+                        bottleneckCorridors = obj.optString("bottleneckCorridors", "Central Expy,LBJ,Northwest Hwy,I-35E"),
                         blockedMerchantsOrZones = obj.optString("blockedMerchantsOrZones", ""),
+                        minEstimatedTipDollars = obj.optDouble("minEstimatedTipDollars", 2.00),
+                        maxShopItems = obj.optInt("maxShopItems", 12),
+                        shopExtraDollars = obj.optDouble("shopExtraDollars", 3.00),
+                        rainNightExtraDollars = obj.optDouble("rainNightExtraDollars", 2.50),
+                        unicornMinPayout = obj.optDouble("unicornMinPayout", 22.00),
+                        unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.80),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )
                 )
@@ -185,6 +246,7 @@ object DashPilotStorage {
                 put("address", r.address)
                 put("gateCode", r.gateCode)
                 put("notes", r.notes)
+                put("isBlacklisted", r.isBlacklisted)
                 put("timestampMillis", r.timestampMillis)
             }
             array.put(obj)
@@ -209,6 +271,7 @@ object DashPilotStorage {
                         address = obj.optString("address", "Sin dirección"),
                         gateCode = obj.optString("gateCode", "N/A"),
                         notes = obj.optString("notes", ""),
+                        isBlacklisted = obj.optBoolean("isBlacklisted", false),
                         timestampMillis = obj.optLong("timestampMillis", 0L)
                     )
                 )
@@ -261,5 +324,16 @@ object DashPilotStorage {
             }
             list
         }.getOrDefault(emptyList())
+    }
+
+    fun exportAllConfigJson(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return JSONObject().apply {
+            put("version", "0.1.6")
+            put("theme", prefs.getString(KEY_THEME, "{}"))
+            put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
+            put("profiles", prefs.getString(KEY_PROFILES, "[]"))
+            put("gates", prefs.getString(KEY_GATES, "[]"))
+        }.toString(2)
     }
 }
