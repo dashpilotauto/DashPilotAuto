@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v019_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v020_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -144,14 +144,21 @@ object DashPilotStorage {
             val obj = JSONObject().apply {
                 put("id", p.id)
                 put("name", p.name)
+                put("minPayoutEnabled", p.minPayoutEnabled)
                 put("minPayoutDollars", p.minPayoutDollars)
+                put("stackMinPayoutEnabled", p.stackMinPayoutEnabled)
                 put("minDollarsForStackedOrders", p.minDollarsForStackedOrders)
+                put("minDollarsPerMileEnabled", p.minDollarsPerMileEnabled)
                 put("minDollarsPerMile", p.minDollarsPerMile)
+                put("minDollarsPerHourEnabled", p.minDollarsPerHourEnabled)
                 put("minDollarsPerHour", p.minDollarsPerHour)
+                put("milesRangeEnabled", p.milesRangeEnabled)
                 put("minMiles", p.minMiles)
                 put("maxMiles", p.maxMiles)
+                put("minutesRangeEnabled", p.minutesRangeEnabled)
                 put("minMinutes", p.minMinutes)
                 put("maxMinutes", p.maxMinutes)
+                put("maxStopsEnabled", p.maxStopsEnabled)
                 put("maxStops", p.maxStops)
                 put("maxMinutesPerMile", p.maxMinutesPerMile)
                 put("apartmentExtraDollars", p.apartmentExtraDollars)
@@ -207,14 +214,21 @@ object DashPilotStorage {
                     FilterProfile(
                         id = obj.optString("id", "profile_$i"),
                         name = obj.optString("name", "Perfil ${i + 1}"),
+                        minPayoutEnabled = obj.optBoolean("minPayoutEnabled", true),
                         minPayoutDollars = obj.optDouble("minPayoutDollars", 7.50),
+                        stackMinPayoutEnabled = obj.optBoolean("stackMinPayoutEnabled", true),
                         minDollarsForStackedOrders = obj.optDouble("minDollarsForStackedOrders", 11.00),
+                        minDollarsPerMileEnabled = obj.optBoolean("minDollarsPerMileEnabled", true),
                         minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.80),
+                        minDollarsPerHourEnabled = obj.optBoolean("minDollarsPerHourEnabled", true),
                         minDollarsPerHour = obj.optDouble("minDollarsPerHour", 18.0),
+                        milesRangeEnabled = obj.optBoolean("milesRangeEnabled", true),
                         minMiles = obj.optDouble("minMiles", 1.0),
                         maxMiles = obj.optDouble("maxMiles", 500.0),
+                        minutesRangeEnabled = obj.optBoolean("minutesRangeEnabled", true),
                         minMinutes = obj.optInt("minMinutes", 1),
                         maxMinutes = obj.optInt("maxMinutes", 500),
+                        maxStopsEnabled = obj.optBoolean("maxStopsEnabled", true),
                         maxStops = obj.optInt("maxStops", 500),
                         maxMinutesPerMile = obj.optDouble("maxMinutesPerMile", 6.5),
                         apartmentExtraDollars = obj.optDouble("apartmentExtraDollars", 2.00),
@@ -299,7 +313,7 @@ object DashPilotStorage {
 
     fun saveHistory(context: Context, entries: List<DecisionHistoryEntry>) {
         val array = JSONArray()
-        entries.take(100).forEach { e ->
+        entries.take(250).forEach { e ->
             val obj = JSONObject().apply {
                 put("id", e.id)
                 put("merchantName", e.merchantName)
@@ -346,7 +360,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.1.9")
+            put("version", "0.2.0")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))

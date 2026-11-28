@@ -215,10 +215,15 @@ object FilterEngine {
             }
         }
 
-        var requiredPayout = if (offer.isStacked || offer.stopsCount >= 2) {
-            maxOf(profile.minPayoutDollars, profile.minDollarsForStackedOrders)
-        } else {
-            profile.minPayoutDollars
+        var requiredPayout = 0.0
+        if (profile.minPayoutEnabled) {
+            requiredPayout = if ((offer.isStacked || offer.stopsCount >= 2) && profile.stackMinPayoutEnabled) {
+                maxOf(profile.minPayoutDollars, profile.minDollarsForStackedOrders)
+            } else {
+                profile.minPayoutDollars
+            }
+        } else if ((offer.isStacked || offer.stopsCount >= 2) && profile.stackMinPayoutEnabled) {
+            requiredPayout = profile.minDollarsForStackedOrders
         }
         if (offer.hasApartmentOrBuilding) requiredPayout += profile.apartmentExtraDollars
         if (isShopOrder && toggles.shopAndDeliverFilterEnabled) requiredPayout += profile.shopExtraDollars
@@ -232,7 +237,7 @@ object FilterEngine {
             )
         }
 
-        if (offer.stopsCount > profile.maxStops) {
+        if (profile.maxStopsEnabled && offer.stopsCount > profile.maxStops) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Paradas (${offer.stopsCount}) superan máx (${profile.maxStops})",
@@ -248,7 +253,7 @@ object FilterEngine {
             )
         }
 
-        if (payout != null && payout < requiredPayout) {
+        if (requiredPayout > 0.0 && payout != null && payout < requiredPayout) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Pago $${"%.2f".format(payout)} menor a $${"%.2f".format(requiredPayout)}",
@@ -256,7 +261,7 @@ object FilterEngine {
             )
         }
 
-        if (miles != null && (miles < profile.minMiles || miles > profile.maxMiles)) {
+        if (profile.milesRangeEnabled && miles != null && (miles < profile.minMiles || miles > profile.maxMiles)) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Distancia ${"%.1f".format(miles)} mi fuera de ${profile.minMiles}–${profile.maxMiles} mi",
@@ -264,7 +269,7 @@ object FilterEngine {
             )
         }
 
-        if (minutes != null && (minutes < profile.minMinutes || minutes > profile.maxMinutes)) {
+        if (profile.minutesRangeEnabled && minutes != null && (minutes < profile.minMinutes || minutes > profile.maxMinutes)) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "Tiempo $minutes min fuera de ${profile.minMinutes}–${profile.maxMinutes} min",
@@ -273,7 +278,7 @@ object FilterEngine {
         }
 
         val effectiveMinRatio = if (toggles.rainNightModeEnabled) profile.minDollarsPerMile + 0.35 else profile.minDollarsPerMile
-        if (ratio != null && ratio < effectiveMinRatio) {
+        if (profile.minDollarsPerMileEnabled && ratio != null && ratio < effectiveMinRatio) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "$${"%.2f".format(ratio)}/mi menor a $${"%.2f".format(effectiveMinRatio)}/mi",
@@ -281,7 +286,7 @@ object FilterEngine {
             )
         }
 
-        if (hourly != null && hourly < profile.minDollarsPerHour) {
+        if (profile.minDollarsPerHourEnabled && hourly != null && hourly < profile.minDollarsPerHour) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
                 reason = "$${"%.0f".format(hourly)}/h estimado menor a $${"%.0f".format(profile.minDollarsPerHour)}/h",
@@ -289,7 +294,7 @@ object FilterEngine {
             )
         }
 
-        if (offer.isStacked && profile.rejectBadStackLegs) {
+        if (offer.isStacked && profile.rejectBadStackLegs && profile.minDollarsPerMileEnabled) {
             val badLeg = offer.legs.firstOrNull { leg ->
                 val legPay = leg.payout
                 val legMiles = leg.distanceMiles

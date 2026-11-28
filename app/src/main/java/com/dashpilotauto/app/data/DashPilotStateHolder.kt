@@ -23,17 +23,20 @@ import com.dashpilotauto.app.engine.ScreenContextType
 import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
+import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import com.dashpilotauto.app.service.DashPilotNotificationListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.9",
-    val versionCode: Int = 10,
+    val versionName: String = "v0.2.0",
+    val versionCode: Int = 11,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
@@ -41,6 +44,10 @@ data class DashPilotUiState(
     val bubbleExpanded: Boolean = false,
     val bubbleSizeDp: Int = 64,
     val dashEarningsDollars: Double = 15.20,
+    val dailyAutoAcceptedCount: Int = 0,
+    val dailyAutoAcceptedEarnings: Double = 0.0,
+    val dailyDeclinedCount: Int = 0,
+    val dailyDeclinedMissedPayout: Double = 0.0,
     val rightBadgeText: String? = null,
     val rightBadgeIsAccepted: Boolean? = null,
     val lastArCurrentPercent: Int? = 34,
@@ -187,6 +194,11 @@ object DashPilotStateHolder {
             val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
             val loadedGates = DashPilotStorage.loadGateRecords(ctx)
             val loadedHistory = DashPilotStorage.loadHistory(ctx)
+            val todayKey = todayDateKey()
+            val todayEntries = loadedHistory.filter { todayDateKey(it.timestampMillis) == todayKey }
+            val todayAccepted = todayEntries.filter { it.actionLabel == "ACEPTADA" }
+            val todayDeclined = todayEntries.filter { it.actionLabel == "RECHAZADA" }
+
             _state.update {
                 it.copy(
                     theme = loadedTheme,
@@ -194,7 +206,11 @@ object DashPilotStateHolder {
                     profiles = loadedProfiles,
                     activeProfileIndex = loadedIdx,
                     gateRecords = loadedGates,
-                    decisionHistory = loadedHistory
+                    decisionHistory = loadedHistory,
+                    dailyAutoAcceptedCount = todayAccepted.size,
+                    dailyAutoAcceptedEarnings = todayAccepted.sumOf { e -> e.payout ?: 0.0 },
+                    dailyDeclinedCount = todayDeclined.size,
+                    dailyDeclinedMissedPayout = todayDeclined.sumOf { e -> e.payout ?: 0.0 }
                 )
             }
             initializedFromStorage = true
@@ -207,6 +223,22 @@ object DashPilotStateHolder {
                     ttsReady = true
                 }
             }
+        }
+    }
+
+    private fun todayDateKey(millis: Long = System.currentTimeMillis()): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+    }
+
+    fun resetDailyCounters() {
+        _state.update {
+            it.copy(
+                dailyAutoAcceptedCount = 0,
+                dailyAutoAcceptedEarnings = 0.0,
+                dailyDeclinedCount = 0,
+                dailyDeclinedMissedPayout = 0.0,
+                lastStatusText = "Contadores diarios reiniciados"
+            )
         }
     }
 
@@ -357,7 +389,7 @@ object DashPilotStateHolder {
             timestampMillis = System.currentTimeMillis()
         )
         _state.update { current ->
-            val updated = (listOf(entry) + current.decisionHistory).take(100)
+            val updated = (listOf(entry) + current.decisionHistory).take(250)
             appContext?.let { DashPilotStorage.saveHistory(it, updated) }
             current.copy(decisionHistory = updated)
         }
@@ -388,6 +420,48 @@ object DashPilotStateHolder {
 
     fun toggleSimulationPauseStoreSwitch(checked: Boolean) {
         _state.update { it.copy(simulation = it.simulation.copy(pauseStoreSwitchChecked = checked)) }
+    }
+
+    fun simulateStorePickupScreen(customerName: String = "Anna M") {
+        handler.removeCallbacks(stepRunnable)
+        handler.removeCallbacks(countdownRunnable)
+        val template = _state.value.activeProfile.storeArrivalMessageTemplate
+        val previewMsg = StorePickupScreenDetector.buildEmotionalArrivalMessage(template, customerName)
+        _state.update { current ->
+            current.copy(
+                lastScreenContext = ScreenContextType.STORE_PICKUP,
+                simulation = current.simulation.copy(
+                    isRunningLoop = false,
+                    stage = SimulationStage.STORE_PICKUP_PREVIEW,
+                    pickupCustomerName = customerName,
+                    pickupDueTimeText = "Para llevar antes de 9:29 p.m.",
+                    pickupItemsCountText = "5 artículos",
+                    pickupHasVipTipNote = true,
+                    resultTitle = "Chat listo para $customerName",
+                    resultDetail = previewMsg,
+                    countdownSeconds = 0
+                )
+            )
+        }
+    }
+
+    fun sendSimulatedPickupChatMessage() {
+        val sim = _state.value.simulation
+        val msg = StorePickupScreenDetector.buildEmotionalArrivalMessage(
+            _state.value.activeProfile.storeArrivalMessageTemplate,
+            sim.pickupCustomerName
+        )
+        recordStoreArrivalMessageSent(sim.pickupCustomerName, msg)
+        _state.update {
+            it.copy(
+                simulation = it.simulation.copy(
+                    stage = SimulationStage.RESULT_BANNER,
+                    resultIsAccepted = true,
+                    resultTitle = "Mensaje enviado a ${sim.pickupCustomerName}",
+                    resultDetail = msg
+                )
+            )
+        }
     }
 
     fun startSimulationLoop() {
@@ -638,6 +712,8 @@ object DashPilotStateHolder {
         _state.update { current ->
             current.copy(
                 acceptedCount = current.acceptedCount + 1,
+                dailyAutoAcceptedCount = current.dailyAutoAcceptedCount + 1,
+                dailyAutoAcceptedEarnings = current.dailyAutoAcceptedEarnings + payoutVal,
                 dashEarningsDollars = current.dashEarningsDollars + payoutVal,
                 verdictState = BubbleVerdictState.ACCEPTED_GREEN,
                 lastStatusText = "Aceptada",
@@ -658,6 +734,7 @@ object DashPilotStateHolder {
     }
 
     fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?, offer: ParsedOffer? = null) {
+        val payoutVal = offer?.totalPayout ?: 0.0
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "precio"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "millas"
         val summary = "${offer?.merchantName ?: "Oferta"} • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
@@ -665,6 +742,8 @@ object DashPilotStateHolder {
         _state.update { current ->
             current.copy(
                 declinedCount = current.declinedCount + 1,
+                dailyDeclinedCount = current.dailyDeclinedCount + 1,
+                dailyDeclinedMissedPayout = current.dailyDeclinedMissedPayout + payoutVal,
                 lastArCurrentPercent = currentAr ?: current.lastArCurrentPercent,
                 lastArProjectedPercent = projectedAr ?: current.lastArProjectedPercent,
                 verdictState = BubbleVerdictState.DECLINED_RED,

@@ -19,15 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PersonPinCircle
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -71,6 +74,9 @@ import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.UiDesignStyle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class ResolvedThemeColors(
     val background: Color,
@@ -278,10 +284,10 @@ private fun InicioTab(
                         )
                     }
                     Text(
-                        text = "Estado: ${uiState.lastStatusText}",
+                        text = "Estado: ${uiState.lastStatusText} (${uiState.lastScreenContext.name})",
                         color = colors.accent,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
                     Text(
                         text = "Detalle: ${uiState.lastDecisionReason}",
@@ -297,13 +303,13 @@ private fun InicioTab(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Aceptadas: ${uiState.acceptedCount}  |  Rechazadas: ${uiState.declinedCount}  |  AR100: ${uiState.rolling100ArPercent}%",
+                        text = "Hoy Auto-Aceptadas: ${uiState.dailyAutoAcceptedCount} ($${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}) • Rechazadas: ${uiState.dailyDeclinedCount}",
                         color = colors.primaryText,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Último AR DoorDash: Actual ${uiState.lastArCurrentPercent?.let { "$it%" } ?: "--"}  |  Al rechazar ${uiState.lastArProjectedPercent?.let { "$it%" } ?: "--"}",
+                        text = "AR100: ${uiState.rolling100ArPercent}% • Último AR: ${uiState.lastArCurrentPercent?.let { "$it%" } ?: "--"} → ${uiState.lastArProjectedPercent?.let { "$it%" } ?: "--"}",
                         color = colors.accent,
                         fontSize = 12.sp
                     )
@@ -333,6 +339,32 @@ private fun InicioTab(
                             DashPilotStateHolder.updateToggles(
                                 uiState.toggles.copy(autoOpenDoorDashOnNotificationEnabled = it)
                             )
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Modo Lluvia / Noche (+$${"%.2f".format(uiState.activeProfile.rainNightExtraDollars)})", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Sube mínimo de pago, exige mayor $/milla y evita apartamentos", color = colors.secondaryText, fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = uiState.toggles.rainNightModeEnabled,
+                        onCheckedChange = {
+                            DashPilotStateHolder.updateToggles(uiState.toggles.copy(rainNightModeEnabled = it))
                         }
                     )
                 }
@@ -418,7 +450,7 @@ private fun DoorDashRealisticMapCanvas(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(225.dp)
+            .height(215.dp)
             .background(Color(0xFFE5E7EB))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -472,6 +504,7 @@ private fun DoorDashRealisticMapCanvas(
             drawCircle(Color(0xFF0F172A), radius = 22f, center = storePos)
             drawCircle(Color.White, radius = 6f, center = Offset(storePos.x, storePos.y + 24f))
 
+            drawCircle(Color(0xFF0F172A), radius = 22f, center = customerPos)
             drawCircle(Color(0xFF0F172A), radius = 22f, center = customerPos)
             drawCircle(Color.White, radius = 6f, center = Offset(customerPos.x, customerPos.y + 24f))
         }
@@ -562,28 +595,27 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Barra compacta para ocultar o desplegar los parámetros y controles de simulación
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = { DashPilotStateHolder.toggleSimulationControlsExpanded() },
                     shape = RoundedCornerShape(colors.buttonCorner),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.secondaryCardBackground),
-                    modifier = Modifier.weight(1.2f)
+                    modifier = Modifier.weight(1.1f)
                 ) {
                     Icon(
                         imageVector = if (sim.controlsExpanded) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                         contentDescription = null,
                         tint = colors.primaryText,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (sim.controlsExpanded) "Ocultar Filtros" else "Mostrar Filtros",
+                        text = if (sim.controlsExpanded) "Ocultar" else "Filtros",
                         color = colors.primaryText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -614,14 +646,21 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                 OutlinedButton(
                     onClick = { DashPilotStateHolder.triggerNextSimulatedOffer() },
                     shape = RoundedCornerShape(colors.buttonCorner),
-                    modifier = Modifier.weight(0.9f)
+                    modifier = Modifier.weight(0.85f)
                 ) {
-                    Text("1 Orden", color = colors.primaryText, fontSize = 11.sp)
+                    Text("Orden", color = colors.primaryText, fontSize = 11.sp)
+                }
+
+                OutlinedButton(
+                    onClick = { DashPilotStateHolder.simulateStorePickupScreen("Anna M") },
+                    shape = RoundedCornerShape(colors.buttonCorner),
+                    modifier = Modifier.weight(0.95f)
+                ) {
+                    Text("Recogida", color = colors.primaryText, fontSize = 11.sp)
                 }
             }
         }
 
-        // Panel desplegable de escenarios y parámetros avanzados para la simulación
         if (sim.controlsExpanded) {
             item {
                 Card(
@@ -750,11 +789,11 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Escudo AR", color = colors.primaryText, fontSize = 11.sp)
+                                Text("Chat Recogida", color = colors.primaryText, fontSize = 11.sp)
                                 Switch(
-                                    checked = uiState.toggles.arStreakShieldEnabled,
+                                    checked = uiState.toggles.autoStoreArrivalMessageEnabled,
                                     onCheckedChange = {
-                                        DashPilotStateHolder.updateToggles(uiState.toggles.copy(arStreakShieldEnabled = it))
+                                        DashPilotStateHolder.updateToggles(uiState.toggles.copy(autoStoreArrivalMessageEnabled = it))
                                     }
                                 )
                             }
@@ -764,7 +803,105 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
             }
         }
 
-        // Vista completa de la app de DoorDash cuando suena una orden o muestra confirmación de rechazo
+        // Simulación de pantalla de recogida en tienda (basada en el capture de Anna M)
+        if (sim.stage == SimulationStage.STORE_PICKUP_PREVIEW) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(24.dp))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = sim.pickupDueTimeText,
+                            color = Color(0xFF0F172A),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                        Text(
+                            text = "Llegaste a tiempo",
+                            color = Color(0xFF475569),
+                            fontSize = 13.sp
+                        )
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Orden para", color = Color(0xFFEB1700), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(sim.pickupCustomerName, color = Color(0xFF0F172A), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF1F5F9)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.Phone, contentDescription = "Llamar", tint = Color(0xFF0F172A))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFDCFCE7))
+                                        .clickable { DashPilotStateHolder.sendSimulatedPickupChatMessage() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.ChatBubble, contentDescription = "Mensaje", tint = Color(0xFF15803D))
+                                }
+                            }
+                        }
+
+                        if (sim.pickupHasVipTipNote) {
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFDCFCE7))
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "Haz que esta entrega cuente",
+                                        color = Color(0xFF14532D),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        text = "Este cliente tiende a dejar propinas y calificaciones más altas.",
+                                        color = Color(0xFF166534),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.ShoppingBag, contentDescription = null, tint = Color(0xFF0F172A), modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(sim.pickupItemsCountText, color = Color(0xFF0F172A), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+
+                        Text(
+                            text = "1× Dole® Lemonade (Bebida)\n1× Oven-Roasted Turkey • Hearty Multigrain",
+                            color = Color(0xFF334155),
+                            fontSize = 12.sp
+                        )
+
+                        Button(
+                            onClick = { DashPilotStateHolder.sendSimulatedPickupChatMessage() },
+                            shape = RoundedCornerShape(28.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEB1700)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Enviar Mensaje Auto (Bendiciones)", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
         if (offer != null && (sim.stage == SimulationStage.OFFER_RINGING || sim.stage == SimulationStage.DECLINE_CONFIRM_MODAL)) {
             item {
                 Card(
@@ -872,22 +1009,6 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                                             fontSize = 14.sp
                                         )
                                     }
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(28.dp))
-                                        .background(Color(0xFFF1F5F9))
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Ver detalles de la oferta",
-                                        color = Color(0xFF0F172A),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
                                 }
                             }
                         } else {
@@ -1247,12 +1368,21 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
     val uiState by DashPilotStateHolder.state.collectAsState()
     val profile = uiState.activeProfile
 
+    var minPayEnabled by remember(profile.id) { mutableStateOf(profile.minPayoutEnabled) }
     var minPayText by remember(profile.id) { mutableStateOf(profile.minPayoutDollars.toString()) }
+    var stackPayEnabled by remember(profile.id) { mutableStateOf(profile.stackMinPayoutEnabled) }
+    var stackPayText by remember(profile.id) { mutableStateOf(profile.minDollarsForStackedOrders.toString()) }
+    var minRatioEnabled by remember(profile.id) { mutableStateOf(profile.minDollarsPerMileEnabled) }
     var minRatioText by remember(profile.id) { mutableStateOf(profile.minDollarsPerMile.toString()) }
+    var minHourlyEnabled by remember(profile.id) { mutableStateOf(profile.minDollarsPerHourEnabled) }
     var minHourlyText by remember(profile.id) { mutableStateOf(profile.minDollarsPerHour.toString()) }
+    var milesRangeEnabled by remember(profile.id) { mutableStateOf(profile.milesRangeEnabled) }
     var minMilesText by remember(profile.id) { mutableStateOf(profile.minMiles.toString()) }
     var maxMilesText by remember(profile.id) { mutableStateOf(profile.maxMiles.toString()) }
+    var minsRangeEnabled by remember(profile.id) { mutableStateOf(profile.minutesRangeEnabled) }
+    var minMinsText by remember(profile.id) { mutableStateOf(profile.minMinutes.toString()) }
     var maxMinsText by remember(profile.id) { mutableStateOf(profile.maxMinutes.toString()) }
+    var maxStopsEnabled by remember(profile.id) { mutableStateOf(profile.maxStopsEnabled) }
     var maxStopsText by remember(profile.id) { mutableStateOf(profile.maxStops.toString()) }
     var maxMinPerMileText by remember(profile.id) { mutableStateOf(profile.maxMinutesPerMile.toString()) }
     var minTipText by remember(profile.id) { mutableStateOf(profile.minEstimatedTipDollars.toString()) }
@@ -1266,6 +1396,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
     var safeZoneText by remember(profile.id) { mutableStateOf(profile.safeHomeZoneKeyword) }
     var homeRatioText by remember(profile.id) { mutableStateOf(profile.homeReturnMinDollarsPerMile.toString()) }
     var blockedZonesText by remember(profile.id) { mutableStateOf(profile.blockedMerchantsOrZones) }
+    var chatMsgText by remember(profile.id) { mutableStateOf(profile.storeArrivalMessageTemplate) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1297,19 +1428,36 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Parámetros Libres y Filtros Avanzados (1–500+)",
+                        text = "Ajustar y Activar/Desactivar Cada Parámetro (1–500+)",
                         color = colors.primaryText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
-                    OutlinedTextField(
-                        value = minPayText,
-                        onValueChange = { minPayText = it },
-                        label = { Text("Pago mínimo ($)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = minPayEnabled, onCheckedChange = { minPayEnabled = it })
+                        OutlinedTextField(
+                            value = minPayText,
+                            onValueChange = { minPayText = it },
+                            label = { Text("Pago mín ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = stackPayEnabled, onCheckedChange = { stackPayEnabled = it })
+                        OutlinedTextField(
+                            value = stackPayText,
+                            onValueChange = { stackPayText = it },
+                            label = { Text("Pago mín Stacks ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = minRatioEnabled, onCheckedChange = { minRatioEnabled = it })
                         OutlinedTextField(
                             value = minRatioText,
                             onValueChange = { minRatioText = it },
@@ -1317,6 +1465,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                        Switch(checked = minHourlyEnabled, onCheckedChange = { minHourlyEnabled = it })
                         OutlinedTextField(
                             value = minHourlyText,
                             onValueChange = { minHourlyText = it },
@@ -1325,30 +1474,45 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Switch(checked = milesRangeEnabled, onCheckedChange = { milesRangeEnabled = it })
                         OutlinedTextField(
                             value = minMilesText,
                             onValueChange = { minMilesText = it },
-                            label = { Text("Millas mín") },
+                            label = { Text("Mi mín") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = maxMilesText,
                             onValueChange = { maxMilesText = it },
-                            label = { Text("Millas máx") },
+                            label = { Text("Mi máx") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Switch(checked = minsRangeEnabled, onCheckedChange = { minsRangeEnabled = it })
                         OutlinedTextField(
-                            value = maxMinsText,
-                            onValueChange = { maxMinsText = it },
-                            label = { Text("Minutos máx") },
+                            value = minMinsText,
+                            onValueChange = { minMinsText = it },
+                            label = { Text("Min mín") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                        OutlinedTextField(
+                            value = maxMinsText,
+                            onValueChange = { maxMinsText = it },
+                            label = { Text("Min máx") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = maxStopsEnabled, onCheckedChange = { maxStopsEnabled = it })
                         OutlinedTextField(
                             value = maxStopsText,
                             onValueChange = { maxStopsText = it },
@@ -1356,7 +1520,15 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                        OutlinedTextField(
+                            value = maxMinPerMileText,
+                            onValueChange = { maxMinPerMileText = it },
+                            label = { Text("Máx min/mi") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = minTipText,
@@ -1373,6 +1545,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             modifier = Modifier.weight(1f)
                         )
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = unicornPayText,
@@ -1389,14 +1562,8 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             modifier = Modifier.weight(1f)
                         )
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = maxMinPerMileText,
-                            onValueChange = { maxMinPerMileText = it },
-                            label = { Text("Máx min/milla") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
                         OutlinedTextField(
                             value = aptExtraText,
                             onValueChange = { aptExtraText = it },
@@ -1404,8 +1571,6 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = arFloorText,
                             onValueChange = { arFloorText = it },
@@ -1421,6 +1586,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             modifier = Modifier.weight(1f)
                         )
                     }
+
                     OutlinedTextField(
                         value = badgeDurationText,
                         onValueChange = { badgeDurationText = it },
@@ -1428,6 +1594,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = safeZoneText,
@@ -1444,6 +1611,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                             modifier = Modifier.weight(1f)
                         )
                     }
+
                     OutlinedTextField(
                         value = blockedZonesText,
                         onValueChange = { blockedZonesText = it },
@@ -1452,58 +1620,32 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Exigir Platinum / Alta demanda", color = colors.primaryText, fontSize = 13.sp)
-                        Switch(
-                            checked = profile.requireBoostOrPlatinum,
-                            onCheckedChange = {
-                                DashPilotStateHolder.updateActiveProfile(profile.copy(requireBoostOrPlatinum = it))
-                            }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Rechazar si AR baja del piso", color = colors.primaryText, fontSize = 13.sp)
-                        Switch(
-                            checked = profile.blockDeclineIfArDropsBelowFloor,
-                            onCheckedChange = {
-                                DashPilotStateHolder.updateActiveProfile(profile.copy(blockDeclineIfArDropsBelowFloor = it))
-                            }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Rechazar normal si AR se mantiene igual", color = colors.primaryText, fontSize = 13.sp)
-                        Switch(
-                            checked = profile.allowDeclineWhenArStaysSame,
-                            onCheckedChange = {
-                                DashPilotStateHolder.updateActiveProfile(profile.copy(allowDeclineWhenArStaysSame = it))
-                            }
-                        )
-                    }
+                    OutlinedTextField(
+                        value = chatMsgText,
+                        onValueChange = { chatMsgText = it },
+                        label = { Text("Mensaje llegada tienda ({nombre} dinámico)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Button(
                         onClick = {
                             DashPilotStateHolder.updateActiveProfile(
                                 profile.copy(
+                                    minPayoutEnabled = minPayEnabled,
                                     minPayoutDollars = minPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
+                                    stackMinPayoutEnabled = stackPayEnabled,
+                                    minDollarsForStackedOrders = stackPayText.toDoubleOrNull() ?: profile.minDollarsForStackedOrders,
+                                    minDollarsPerMileEnabled = minRatioEnabled,
                                     minDollarsPerMile = minRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
+                                    minDollarsPerHourEnabled = minHourlyEnabled,
                                     minDollarsPerHour = minHourlyText.toDoubleOrNull() ?: profile.minDollarsPerHour,
+                                    milesRangeEnabled = milesRangeEnabled,
                                     minMiles = minMilesText.toDoubleOrNull() ?: profile.minMiles,
                                     maxMiles = maxMilesText.toDoubleOrNull() ?: profile.maxMiles,
+                                    minutesRangeEnabled = minsRangeEnabled,
+                                    minMinutes = minMinsText.toIntOrNull() ?: profile.minMinutes,
                                     maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
+                                    maxStopsEnabled = maxStopsEnabled,
                                     maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
                                     minEstimatedTipDollars = minTipText.toDoubleOrNull() ?: profile.minEstimatedTipDollars,
                                     maxShopItems = maxShopItemsText.toIntOrNull() ?: profile.maxShopItems,
@@ -1516,7 +1658,8 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                                     bubbleBadgeDurationSeconds = (badgeDurationText.toIntOrNull() ?: profile.bubbleBadgeDurationSeconds).coerceAtLeast(1),
                                     safeHomeZoneKeyword = safeZoneText.trim(),
                                     homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
-                                    blockedMerchantsOrZones = blockedZonesText
+                                    blockedMerchantsOrZones = blockedZonesText,
+                                    storeArrivalMessageTemplate = chatMsgText.ifBlank { profile.storeArrivalMessageTemplate }
                                 )
                             )
                         },
@@ -1524,7 +1667,7 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Guardar Todos los Parámetros", color = Color.White)
+                        Text("Guardar Todos los Parámetros y Estados", color = Color.White)
                     }
                 }
             }
@@ -1564,10 +1707,10 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
         item { ToggleRow("Guardia Anti-Mal-Pulsación", "Valida botones, áreas seguras y enfriamiento para evitar toques erróneos", t.antiMisTapGuardEnabled) { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) } }
         item { ToggleRow("Contexto Estricto de Oferta", "Evita leer horas, artículos o detalles de recogida como si fueran ofertas", t.strictOfferScreenRequired) { DashPilotStateHolder.updateToggles(t.copy(strictOfferScreenRequired = it)) } }
         item { ToggleRow("Aviso de Bebidas y Faltantes", "Avisa por voz al entrar en recogida para revisar bebidas y artículos", t.pickupDrinkReminderEnabled) { DashPilotStateHolder.updateToggles(t.copy(pickupDrinkReminderEnabled = it)) } }
+        item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
         item { ToggleRow("Abrir DoorDash al llegar ¡Nueva entrega!", "Trae DoorDash al frente desde cualquier app aunque estés en silencio", t.autoOpenDoorDashOnNotificationEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOpenDoorDashOnNotificationEnabled = it)) } }
         item { ToggleRow("Escáner No-Tip / Tip-Bait Shield", "Rechaza órdenes cuya propina estimada es menor al mínimo", t.noTipShieldEnabled) { DashPilotStateHolder.updateToggles(t.copy(noTipShieldEnabled = it)) } }
         item { ToggleRow("Unicornio Instantáneo (Bypass)", "Acepta de inmediato ofertas élite de alto pago y ratio", t.instantUnicornEnabled) { DashPilotStateHolder.updateToggles(t.copy(instantUnicornEnabled = it)) } }
@@ -1656,7 +1799,7 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
             }
         }
 
-        items(uiState.gateRecords, key = { it.id }) { record ->
+        itemsIndexed(uiState.gateRecords, key = { _, item -> item.id }) { _, record ->
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
@@ -1705,84 +1848,122 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
 @Composable
 private fun HistorialTab(colors: ResolvedThemeColors) {
     val uiState by DashPilotStateHolder.state.collectAsState()
-    val total = uiState.decisionHistory.size
-    val accepted = uiState.acceptedCount
-    val declined = uiState.declinedCount
+    var filterMode by remember { mutableStateOf("TODAS") } // TODAS, ACEPTADA, RECHAZADA
+
+    val filteredEntries = remember(uiState.decisionHistory, filterMode) {
+        when (filterMode) {
+            "ACEPTADA" -> uiState.decisionHistory.filter { it.actionLabel == "ACEPTADA" }
+            "RECHAZADA" -> uiState.decisionHistory.filter { it.actionLabel == "RECHAZADA" }
+            else -> uiState.decisionHistory
+        }
+    }
+
     val acceptedEntries = uiState.decisionHistory.filter { it.actionLabel == "ACEPTADA" }
     val acceptedTotalPay = acceptedEntries.sumOf { it.payout ?: 0.0 }
     val acceptedTotalMins = acceptedEntries.sumOf { it.minutes ?: 0 }
     val avgHourly = if (acceptedTotalMins > 0) (acceptedTotalPay / acceptedTotalMins) * 60.0 else 0.0
-
-    val topReasons = uiState.decisionHistory
-        .groupingBy { it.reason.substringBefore("•").trim() }
-        .eachCount()
-        .entries
-        .sortedByDescending { it.value }
-        .take(3)
+    val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        // Control Diario de Auto-Aceptadas y Resumen de Rechazadas
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Métricas y Rendimiento Real", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(
-                                text = "Total: $total • Aceptadas: $accepted • Rechazadas: $declined • AR100: ${uiState.rolling100ArPercent}%",
-                                color = colors.accent,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = "Ganancia aceptada: $${"%.2f".format(acceptedTotalPay)} • Ritmo: $${"%.1f".format(avgHourly)}/h",
-                                color = Color(0xFF16A34A),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { DashPilotStateHolder.clearHistory() },
-                            shape = RoundedCornerShape(colors.buttonCorner)
-                        ) {
-                            Text("Limpiar", color = colors.primaryText, fontSize = 12.sp)
+                        Text("Control Diario Auto-Aceptar y Rechazar", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { DashPilotStateHolder.resetDailyCounters() },
+                                shape = RoundedCornerShape(colors.buttonCorner)
+                            ) {
+                                Text("Reset Día", color = colors.primaryText, fontSize = 11.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { DashPilotStateHolder.clearHistory() },
+                                shape = RoundedCornerShape(colors.buttonCorner)
+                            ) {
+                                Text("Limpiar", color = colors.primaryText, fontSize = 11.sp)
+                            }
                         }
                     }
-                    if (topReasons.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Principales motivos: " + topReasons.joinToString(" | ") { "${it.key} (${it.value})" },
-                            color = colors.secondaryText,
-                            fontSize = 11.sp
-                        )
+
+                    Text(
+                        text = "Auto-Aceptadas hoy: ${uiState.dailyAutoAcceptedCount} • Ganancia hoy: $${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}",
+                        color = Color(0xFF16A34A),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Rechazadas hoy: ${uiState.dailyDeclinedCount} • Suma descartada hoy: $${"%.2f".format(uiState.dailyDeclinedMissedPayout)}",
+                        color = Color(0xFFDC2626),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "Histórico: ${uiState.decisionHistory.size} órdenes • Ritmo aceptadas: $${"%.1f".format(avgHourly)}/h • AR100: ${uiState.rolling100ArPercent}%",
+                        color = colors.secondaryText,
+                        fontSize = 12.sp
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("TODAS" to "Todas", "ACEPTADA" to "Aceptadas", "RECHAZADA" to "Rechazadas").forEach { (mode, label) ->
+                            Button(
+                                onClick = { filterMode = mode },
+                                shape = RoundedCornerShape(colors.buttonCorner),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (filterMode == mode) colors.accent else colors.secondaryCardBackground
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (filterMode == mode) Color.White else colors.primaryText,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        items(uiState.decisionHistory, key = { it.id }) { entry ->
+        // Historial avanzado orden por orden individual
+        itemsIndexed(filteredEntries, key = { _, item -> item.id }) { idx, entry ->
+            val orderNumber = filteredEntries.size - idx
+            val ratioText = if (entry.payout != null && entry.miles != null && entry.miles > 0.0) {
+                "$${"%.2f".format(entry.payout / entry.miles)}/mi"
+            } else {
+                "--"
+            }
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(entry.merchantName, color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            text = "#$orderNumber • ${entry.merchantName}",
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
                         Text(
                             text = entry.actionLabel,
                             color = when (entry.actionLabel) {
-                                "ACEPTADA" -> Color(0xFF16A34A)
+                                "ACEPTADA", "CHAT ENVIADO" -> Color(0xFF16A34A)
                                 "PROTEGIDA AR" -> Color(0xFFD97706)
                                 else -> Color(0xFFDC2626)
                             },
@@ -1791,12 +1972,12 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
                         )
                     }
                     Text(
-                        text = "Pago: ${entry.payout?.let { "$${"%.2f".format(it)}" } ?: "--"} • ${entry.miles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${entry.minutes ?: 0} min",
+                        text = "Hora: ${timeFormatter.format(Date(entry.timestampMillis))} • Pago: ${entry.payout?.let { "$${"%.2f".format(it)}" } ?: "--"} • ${entry.miles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${entry.minutes ?: 0} min ($ratioText)",
                         color = colors.primaryText,
                         fontSize = 12.sp
                     )
                     Text(
-                        text = "Motivo: ${entry.reason}",
+                        text = "Motivo / Detalle: ${entry.reason}",
                         color = colors.secondaryText,
                         fontSize = 12.sp
                     )
