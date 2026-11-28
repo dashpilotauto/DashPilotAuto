@@ -792,7 +792,16 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Switch(checked = checked, onCheckedChange = onToggle)
+                    androidx.compose.material3.Switch(
+                        checked = checked,
+                        onCheckedChange = onToggle,
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = colors.accent,
+                            uncheckedThumbColor = colors.secondaryText,
+                            uncheckedTrackColor = colors.secondaryCardBackground
+                        )
+                    )
                 }
                 if (showHelp) {
                     Text(
@@ -2112,8 +2121,14 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
                             }
                         }
 
+                        DoorDashRealisticMapCanvas(
+                            zoneTitle = offer?.mapZoneTitle ?: "Plano / Richardson / Lakewood",
+                            surgeLabel = offer?.mapSurgeLabel ?: "Esperando orden en mapa",
+                            isDeclineModal = false,
+                            onDeclineClick = { DashPilotStateHolder.triggerNextSimulatedOffer() }
+                        )
                         Text(
-                            text = "Buscando ofertas.",
+                            text = "Buscando ofertas.", 
                             color = Color(0xFF0F172A),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 22.sp
