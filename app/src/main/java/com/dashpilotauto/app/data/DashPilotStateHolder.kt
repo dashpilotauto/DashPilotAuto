@@ -19,6 +19,7 @@ import com.dashpilotauto.app.engine.GateRecord
 import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import com.dashpilotauto.app.engine.MockOrderSimulator
 import com.dashpilotauto.app.engine.ParsedOffer
+import com.dashpilotauto.app.engine.ScreenContextType
 import com.dashpilotauto.app.engine.SimulationScenario
 import com.dashpilotauto.app.engine.SimulationStage
 import com.dashpilotauto.app.engine.SimulationUiState
@@ -31,8 +32,8 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.8",
-    val versionCode: Int = 9,
+    val versionName: String = "v0.1.9",
+    val versionCode: Int = 10,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
@@ -44,6 +45,7 @@ data class DashPilotUiState(
     val rightBadgeIsAccepted: Boolean? = null,
     val lastArCurrentPercent: Int? = 34,
     val lastArProjectedPercent: Int? = 33,
+    val lastScreenContext: ScreenContextType = ScreenContextType.OTHER_SCREEN,
     val lastStatusText: String = "Listo para escuchar ofertas de DoorDash",
     val lastDecisionReason: String = "Sin decisiones aún",
     val lastOfferSummaryText: String = "Sin oferta reciente",
@@ -76,6 +78,7 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         id = "peak_dfw",
         name = "Hora Pico DFW",
         minPayoutDollars = 8.00,
+        minDollarsForStackedOrders = 11.00,
         minDollarsPerMile = 1.90,
         minDollarsPerHour = 18.0,
         minMiles = 1.0,
@@ -101,6 +104,7 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         id = "custom_open",
         name = "Rango Abierto 1–500",
         minPayoutDollars = 6.00,
+        minDollarsForStackedOrders = 9.00,
         minDollarsPerMile = 1.50,
         minDollarsPerHour = 10.0,
         minMiles = 1.0,
@@ -137,6 +141,7 @@ object DashPilotStateHolder {
     private var simulationSequenceIndex = 0
     private var lastMazeSpokenAddress: String? = null
     private var lastAutoLaunchTimestampMs: Long = 0L
+    private var lastDrinkReminderKey: String? = null
 
     private val hideBadgeRunnable = Runnable {
         _state.update {
@@ -203,6 +208,33 @@ object DashPilotStateHolder {
                 }
             }
         }
+    }
+
+    fun updateScreenContext(contextType: ScreenContextType, detail: String? = null) {
+        _state.update { current ->
+            current.copy(
+                lastScreenContext = contextType,
+                lastStatusText = detail ?: when (contextType) {
+                    ScreenContextType.INCOMING_OFFER -> "Analizando oferta entrante"
+                    ScreenContextType.DECLINE_CONFIRMATION -> "Pantalla de confirmación de rechazo"
+                    ScreenContextType.STORE_PICKUP -> "Recogida en tienda detectada"
+                    ScreenContextType.CUSTOMER_CHAT -> "Chat con cliente activo"
+                    ScreenContextType.OTHER_SCREEN -> current.lastStatusText
+                }
+            )
+        }
+    }
+
+    fun notifyPickupDrinkOrItemsCheck(sessionKey: String, itemsSummary: String?) {
+        val current = _state.value
+        if (!current.toggles.pickupDrinkReminderEnabled) return
+        if (lastDrinkReminderKey == sessionKey) return
+        lastDrinkReminderKey = sessionKey
+        val extra = itemsSummary?.let { " ($it)" }.orEmpty()
+        _state.update {
+            it.copy(lastDecisionReason = "Revisa bebidas y artículos faltantes$extra antes de retirar")
+        }
+        speak("Revisa bien las bebidas y artículos de la orden antes de retirarte")
     }
 
     fun onDoorDashNewDeliveryNotification(context: Context, detectedPkg: String, notificationText: String) {
@@ -388,6 +420,7 @@ object DashPilotStateHolder {
 
         _state.update { current ->
             current.copy(
+                lastScreenContext = ScreenContextType.INCOMING_OFFER,
                 simulation = current.simulation.copy(
                     isRunningLoop = simNow.isRunningLoop,
                     stage = SimulationStage.OFFER_RINGING,
@@ -452,6 +485,7 @@ object DashPilotStateHolder {
                         it.copy(
                             lastArCurrentPercent = currAr,
                             lastArProjectedPercent = projAr,
+                            lastScreenContext = ScreenContextType.DECLINE_CONFIRMATION,
                             simulation = it.simulation.copy(
                                 stage = SimulationStage.DECLINE_CONFIRM_MODAL,
                                 declineProjectionText = projText,

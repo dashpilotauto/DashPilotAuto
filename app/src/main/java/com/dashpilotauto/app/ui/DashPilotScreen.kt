@@ -1565,6 +1565,9 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         modifier = Modifier.fillMaxSize()
     ) {
         item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
+        item { ToggleRow("Guardia Anti-Mal-Pulsación", "Valida botones, áreas seguras y enfriamiento para evitar toques erróneos", t.antiMisTapGuardEnabled) { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) } }
+        item { ToggleRow("Contexto Estricto de Oferta", "Evita leer horas, artículos o detalles de recogida como si fueran ofertas", t.strictOfferScreenRequired) { DashPilotStateHolder.updateToggles(t.copy(strictOfferScreenRequired = it)) } }
+        item { ToggleRow("Aviso de Bebidas y Faltantes", "Avisa por voz al entrar en recogida para revisar bebidas y artículos", t.pickupDrinkReminderEnabled) { DashPilotStateHolder.updateToggles(t.copy(pickupDrinkReminderEnabled = it)) } }
         item { ToggleRow("Abrir DoorDash al llegar ¡Nueva entrega!", "Trae DoorDash al frente desde cualquier app aunque estés en silencio", t.autoOpenDoorDashOnNotificationEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOpenDoorDashOnNotificationEnabled = it)) } }
         item { ToggleRow("Escáner No-Tip / Tip-Bait Shield", "Rechaza órdenes cuya propina estimada es menor al mínimo", t.noTipShieldEnabled) { DashPilotStateHolder.updateToggles(t.copy(noTipShieldEnabled = it)) } }
         item { ToggleRow("Unicornio Instantáneo (Bypass)", "Acepta de inmediato ofertas élite de alto pago y ratio", t.instantUnicornEnabled) { DashPilotStateHolder.updateToggles(t.copy(instantUnicornEnabled = it)) } }

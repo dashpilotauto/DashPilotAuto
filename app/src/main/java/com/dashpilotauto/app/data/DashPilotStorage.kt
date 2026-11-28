@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v018_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v019_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -63,6 +63,9 @@ object DashPilotStorage {
         val obj = JSONObject().apply {
             put("autoOpenDoorDashOnNotificationEnabled", toggles.autoOpenDoorDashOnNotificationEnabled)
             put("autoStoreArrivalMessageEnabled", toggles.autoStoreArrivalMessageEnabled)
+            put("pickupDrinkReminderEnabled", toggles.pickupDrinkReminderEnabled)
+            put("strictOfferScreenRequired", toggles.strictOfferScreenRequired)
+            put("antiMisTapGuardEnabled", toggles.antiMisTapGuardEnabled)
             put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
             put("bubbleHudTelemetryEnabled", toggles.bubbleHudTelemetryEnabled)
             put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
@@ -103,6 +106,9 @@ object DashPilotStorage {
             IndependentFeatureToggles(
                 autoOpenDoorDashOnNotificationEnabled = obj.optBoolean("autoOpenDoorDashOnNotificationEnabled", true),
                 autoStoreArrivalMessageEnabled = obj.optBoolean("autoStoreArrivalMessageEnabled", true),
+                pickupDrinkReminderEnabled = obj.optBoolean("pickupDrinkReminderEnabled", true),
+                strictOfferScreenRequired = obj.optBoolean("strictOfferScreenRequired", true),
+                antiMisTapGuardEnabled = obj.optBoolean("antiMisTapGuardEnabled", true),
                 bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
                 bubbleHudTelemetryEnabled = obj.optBoolean("bubbleHudTelemetryEnabled", true),
                 oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
@@ -139,6 +145,7 @@ object DashPilotStorage {
                 put("id", p.id)
                 put("name", p.name)
                 put("minPayoutDollars", p.minPayoutDollars)
+                put("minDollarsForStackedOrders", p.minDollarsForStackedOrders)
                 put("minDollarsPerMile", p.minDollarsPerMile)
                 put("minDollarsPerHour", p.minDollarsPerHour)
                 put("minMiles", p.minMiles)
@@ -201,6 +208,7 @@ object DashPilotStorage {
                         id = obj.optString("id", "profile_$i"),
                         name = obj.optString("name", "Perfil ${i + 1}"),
                         minPayoutDollars = obj.optDouble("minPayoutDollars", 7.50),
+                        minDollarsForStackedOrders = obj.optDouble("minDollarsForStackedOrders", 11.00),
                         minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.80),
                         minDollarsPerHour = obj.optDouble("minDollarsPerHour", 18.0),
                         minMiles = obj.optDouble("minMiles", 1.0),
@@ -338,7 +346,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.1.8")
+            put("version", "0.1.9")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))

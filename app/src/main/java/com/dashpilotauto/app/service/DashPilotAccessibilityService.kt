@@ -14,6 +14,8 @@ import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DoorDashParser
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.ParsedOffer
+import com.dashpilotauto.app.engine.ScreenContextClassifier
+import com.dashpilotauto.app.engine.ScreenContextType
 import com.dashpilotauto.app.engine.StorePickupContext
 import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import java.util.Locale
@@ -23,6 +25,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastProcessedOfferFingerprint: String? = null
     private var lastActionTimestampMs: Long = 0L
+    private var lastGestureDispatchMs: Long = 0L
     private var pendingDeclineOffer: ParsedOffer? = null
     private var pendingDeclineReason: String? = null
     private var waitingSecondDeclineTap: Boolean = false
@@ -32,6 +35,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var pendingChatMessage: String? = null
     private var pendingChatCustomerName: String? = null
     private var waitingChatComposer: Boolean = false
+
+    private val forbiddenButtonKeywords = listOf(
+        "artículos faltantes",
+        "missing items",
+        "ver detalles",
+        "view details",
+        "haz que esta entrega"
+    )
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -60,6 +71,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val texts = collectScreenTexts(root)
         if (texts.isEmpty()) return
 
+        val analysis = ScreenContextClassifier.analyze(texts)
+        DashPilotStateHolder.updateScreenContext(analysis.contextType)
+
         if (waitingChatComposer && pendingChatMessage != null) {
             val filled = tryFillAndSendChatMessage(root, pendingChatMessage!!)
             if (filled) {
@@ -74,12 +88,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val pickupCtx = StorePickupScreenDetector.detect(texts)
-        if (pickupCtx != null && uiState.toggles.autoStoreArrivalMessageEnabled) {
-            val now = System.currentTimeMillis()
-            val alreadySentRecently = pickupCtx.sessionKey == lastNotifiedPickupKey && (now - lastNotifiedPickupTimeMs) < 120_000L
-            if (!alreadySentRecently) {
-                triggerStoreArrivalChatFlow(root, pickupCtx, uiState.activeProfile.storeArrivalMessageTemplate)
+        if (pickupCtx != null && analysis.contextType == ScreenContextType.STORE_PICKUP) {
+            if (analysis.hasDrinkOrMissingItemsWarning) {
+                DashPilotStateHolder.notifyPickupDrinkOrItemsCheck(pickupCtx.sessionKey, pickupCtx.itemsSummaryText)
             }
+            if (uiState.toggles.autoStoreArrivalMessageEnabled) {
+                val now = System.currentTimeMillis()
+                val alreadySentRecently = pickupCtx.sessionKey == lastNotifiedPickupKey && (now - lastNotifiedPickupTimeMs) < 120_000L
+                if (!alreadySentRecently) {
+                    triggerStoreArrivalChatFlow(root, pickupCtx, uiState.activeProfile.storeArrivalMessageTemplate)
+                }
+            }
+            return
         }
 
         val deliveryIntel = DoorDashParser.extractDeliveryIntel(texts)
@@ -118,6 +138,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
                 return
             }
+        }
+
+        if (uiState.toggles.strictOfferScreenRequired && analysis.contextType != ScreenContextType.INCOMING_OFFER && !analysis.hasOfferSignals) {
+            return
         }
 
         val parsedOffer = DoorDashParser.parseOffer(texts) ?: return
@@ -227,7 +251,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (sendNode != null) {
             val rect = Rect()
             sendNode.getBoundsInScreen(rect)
-            if (!rect.isEmpty) {
+            if (isSafeTapRect(rect)) {
                 dispatchTapAt(rect.centerX().toFloat(), rect.centerY().toFloat()) {}
                 return true
             }
@@ -236,7 +260,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun findEditableNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        if (node.isEditable) return node
+        if (node.isEditable && node.isEnabled) return node
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             val found = findEditableNode(child)
@@ -302,16 +326,35 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return result
     }
 
+    private fun isSafeTapRect(rect: Rect): Boolean {
+        val antiMisTap = DashPilotStateHolder.state.value.toggles.antiMisTapGuardEnabled
+        if (!antiMisTap) return !rect.isEmpty
+        if (rect.isEmpty) return false
+        val width = rect.width()
+        val height = rect.height()
+        if (width < 24 || height < 24) return false
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
+        return rect.centerX() in 0..screenW && rect.centerY() in 0..screenH
+    }
+
     private fun clickMatchingButton(
         root: AccessibilityNodeInfo,
         keywords: List<String>,
         onResult: (Boolean) -> Unit
     ) {
+        val now = System.currentTimeMillis()
+        if (DashPilotStateHolder.state.value.toggles.antiMisTapGuardEnabled && (now - lastGestureDispatchMs) < 250L) {
+            onResult(false)
+            return
+        }
+
         val targetNode = findClickableNodeByKeywords(root, keywords)
-        if (targetNode != null) {
+        if (targetNode != null && targetNode.isEnabled) {
             val rect = Rect()
             targetNode.getBoundsInScreen(rect)
-            if (!rect.isEmpty) {
+            if (isSafeTapRect(rect)) {
+                lastGestureDispatchMs = now
                 dispatchTapAt(rect.centerX().toFloat(), rect.centerY().toFloat(), onResult)
                 return
             }
@@ -327,8 +370,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
             .lowercase(Locale.US)
             .trim()
 
-        val matches = text.isNotEmpty() && keywords.any { kw -> text.contains(kw) }
-        if (matches && node.isClickable) {
+        val isForbidden = forbiddenButtonKeywords.any { text.contains(it) }
+        val matches = !isForbidden && text.isNotEmpty() && keywords.any { kw -> text.contains(kw) }
+        if (matches && node.isClickable && node.isEnabled) {
             return node
         }
 
@@ -341,7 +385,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (matches) {
             var parent = node.parent
             while (parent != null) {
-                if (parent.isClickable) return parent
+                if (parent.isClickable && parent.isEnabled) return parent
                 parent = parent.parent
             }
         }

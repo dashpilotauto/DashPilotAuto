@@ -215,7 +215,11 @@ object FilterEngine {
             }
         }
 
-        var requiredPayout = profile.minPayoutDollars
+        var requiredPayout = if (offer.isStacked || offer.stopsCount >= 2) {
+            maxOf(profile.minPayoutDollars, profile.minDollarsForStackedOrders)
+        } else {
+            profile.minPayoutDollars
+        }
         if (offer.hasApartmentOrBuilding) requiredPayout += profile.apartmentExtraDollars
         if (isShopOrder && toggles.shopAndDeliverFilterEnabled) requiredPayout += profile.shopExtraDollars
         if (toggles.rainNightModeEnabled) requiredPayout += profile.rainNightExtraDollars

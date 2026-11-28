@@ -15,6 +15,14 @@ enum class BubbleVerdictState {
     GATE_ALERT
 }
 
+enum class ScreenContextType {
+    INCOMING_OFFER,
+    DECLINE_CONFIRMATION,
+    STORE_PICKUP,
+    CUSTOMER_CHAT,
+    OTHER_SCREEN
+}
+
 enum class SimulationStage {
     IDLE,
     OFFER_RINGING,
@@ -138,6 +146,9 @@ data class ExtractedDeliveryIntel(
 data class IndependentFeatureToggles(
     val autoOpenDoorDashOnNotificationEnabled: Boolean = true,
     val autoStoreArrivalMessageEnabled: Boolean = true,
+    val pickupDrinkReminderEnabled: Boolean = true,
+    val strictOfferScreenRequired: Boolean = true,
+    val antiMisTapGuardEnabled: Boolean = true,
     val bubbleExpansionEnabled: Boolean = true,
     val bubbleHudTelemetryEnabled: Boolean = true,
     val oneTapGateCopyEnabled: Boolean = true,
@@ -169,6 +180,7 @@ data class FilterProfile(
     val id: String,
     val name: String,
     val minPayoutDollars: Double = 7.50,
+    val minDollarsForStackedOrders: Double = 11.00,
     val minDollarsPerMile: Double = 1.80,
     val minDollarsPerHour: Double = 18.0,
     val minMiles: Double = 1.0,
