@@ -16,7 +16,7 @@ import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v022_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v023_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -76,10 +76,20 @@ object DashPilotStorage {
             put("autoOpenDoorDashOnNotificationEnabled", toggles.autoOpenDoorDashOnNotificationEnabled)
             put("autoStoreArrivalMessageEnabled", toggles.autoStoreArrivalMessageEnabled)
             put("autoOnTheWayMessageEnabled", toggles.autoOnTheWayMessageEnabled)
+            put("autoStoreDelayMessageEnabled", toggles.autoStoreDelayMessageEnabled)
+            put("autoDeliveredBlessingsMessageEnabled", toggles.autoDeliveredBlessingsMessageEnabled)
             put("pickupDrinkReminderEnabled", toggles.pickupDrinkReminderEnabled)
             put("strictOfferScreenRequired", toggles.strictOfferScreenRequired)
             put("antiMisTapGuardEnabled", toggles.antiMisTapGuardEnabled)
+            put("doubleReadLockEnabled", toggles.doubleReadLockEnabled)
+            put("safeTapBoundsEnabled", toggles.safeTapBoundsEnabled)
+            put("urgencyFastTrackEnabled", toggles.urgencyFastTrackEnabled)
             put("smartCallKeyboardPauseEnabled", toggles.smartCallKeyboardPauseEnabled)
+            put("pauseOnSplitScreenEnabled", toggles.pauseOnSplitScreenEnabled)
+            put("deadheadReturnEngineEnabled", toggles.deadheadReturnEngineEnabled)
+            put("merchantWaitPenaltyEnabled", toggles.merchantWaitPenaltyEnabled)
+            put("perStopAuditorEnabled", toggles.perStopAuditorEnabled)
+            put("vehicleCostDeductionEnabled", toggles.vehicleCostDeductionEnabled)
             put("liveRoutesTrafficEnabled", toggles.liveRoutesTrafficEnabled)
             put("gpsGateRadiusAlertEnabled", toggles.gpsGateRadiusAlertEnabled)
             put("autoGateCaptureEnabled", toggles.autoGateCaptureEnabled)
@@ -127,10 +137,20 @@ object DashPilotStorage {
                 autoOpenDoorDashOnNotificationEnabled = obj.optBoolean("autoOpenDoorDashOnNotificationEnabled", true),
                 autoStoreArrivalMessageEnabled = obj.optBoolean("autoStoreArrivalMessageEnabled", true),
                 autoOnTheWayMessageEnabled = obj.optBoolean("autoOnTheWayMessageEnabled", true),
+                autoStoreDelayMessageEnabled = obj.optBoolean("autoStoreDelayMessageEnabled", false),
+                autoDeliveredBlessingsMessageEnabled = obj.optBoolean("autoDeliveredBlessingsMessageEnabled", false),
                 pickupDrinkReminderEnabled = obj.optBoolean("pickupDrinkReminderEnabled", true),
                 strictOfferScreenRequired = obj.optBoolean("strictOfferScreenRequired", true),
                 antiMisTapGuardEnabled = obj.optBoolean("antiMisTapGuardEnabled", true),
+                doubleReadLockEnabled = obj.optBoolean("doubleReadLockEnabled", true),
+                safeTapBoundsEnabled = obj.optBoolean("safeTapBoundsEnabled", true),
+                urgencyFastTrackEnabled = obj.optBoolean("urgencyFastTrackEnabled", true),
                 smartCallKeyboardPauseEnabled = obj.optBoolean("smartCallKeyboardPauseEnabled", true),
+                pauseOnSplitScreenEnabled = obj.optBoolean("pauseOnSplitScreenEnabled", true),
+                deadheadReturnEngineEnabled = obj.optBoolean("deadheadReturnEngineEnabled", false),
+                merchantWaitPenaltyEnabled = obj.optBoolean("merchantWaitPenaltyEnabled", false),
+                perStopAuditorEnabled = obj.optBoolean("perStopAuditorEnabled", true),
+                vehicleCostDeductionEnabled = obj.optBoolean("vehicleCostDeductionEnabled", true),
                 liveRoutesTrafficEnabled = obj.optBoolean("liveRoutesTrafficEnabled", false),
                 gpsGateRadiusAlertEnabled = obj.optBoolean("gpsGateRadiusAlertEnabled", true),
                 autoGateCaptureEnabled = obj.optBoolean("autoGateCaptureEnabled", true),
@@ -176,6 +196,8 @@ object DashPilotStorage {
                 put("minPayoutDollars", p.minPayoutDollars)
                 put("stackMinPayoutEnabled", p.stackMinPayoutEnabled)
                 put("minDollarsForStackedOrders", p.minDollarsForStackedOrders)
+                put("minDollarsPerExtraStop", p.minDollarsPerExtraStop)
+                put("maxExtraMilesPerStop", p.maxExtraMilesPerStop)
                 put("minDollarsPerMileEnabled", p.minDollarsPerMileEnabled)
                 put("minDollarsPerMile", p.minDollarsPerMile)
                 put("minDollarsPerHourEnabled", p.minDollarsPerHourEnabled)
@@ -189,6 +211,16 @@ object DashPilotStorage {
                 put("maxStopsEnabled", p.maxStopsEnabled)
                 put("maxStops", p.maxStops)
                 put("maxMinutesPerMile", p.maxMinutesPerMile)
+                put("deadheadPenaltyFactor", p.deadheadPenaltyFactor)
+                put("minNetDollarsPerMile", p.minNetDollarsPerMile)
+                put("slowMerchantsList", p.slowMerchantsList)
+                put("slowMerchantExtraMinutes", p.slowMerchantExtraMinutes)
+                put("storeDelayMinutesThreshold", p.storeDelayMinutesThreshold)
+                put("vehicleCostPerMile", p.vehicleCostPerMile)
+                put("doubleReadDelayMs", p.doubleReadDelayMs)
+                put("topSafeBoundPercent", p.topSafeBoundPercent)
+                put("bottomSafeBoundPercent", p.bottomSafeBoundPercent)
+                put("urgencyRemainingSecondsThreshold", p.urgencyRemainingSecondsThreshold)
                 put("apartmentExtraDollars", p.apartmentExtraDollars)
                 put("rejectApartmentOrders", p.rejectApartmentOrders)
                 put("rejectBadStackLegs", p.rejectBadStackLegs)
@@ -254,6 +286,8 @@ object DashPilotStorage {
                         minPayoutDollars = obj.optDouble("minPayoutDollars", 7.50),
                         stackMinPayoutEnabled = obj.optBoolean("stackMinPayoutEnabled", true),
                         minDollarsForStackedOrders = obj.optDouble("minDollarsForStackedOrders", 11.00),
+                        minDollarsPerExtraStop = obj.optDouble("minDollarsPerExtraStop", 4.00),
+                        maxExtraMilesPerStop = obj.optDouble("maxExtraMilesPerStop", 3.5),
                         minDollarsPerMileEnabled = obj.optBoolean("minDollarsPerMileEnabled", true),
                         minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.80),
                         minDollarsPerHourEnabled = obj.optBoolean("minDollarsPerHourEnabled", true),
@@ -267,6 +301,16 @@ object DashPilotStorage {
                         maxStopsEnabled = obj.optBoolean("maxStopsEnabled", true),
                         maxStops = obj.optInt("maxStops", 500),
                         maxMinutesPerMile = obj.optDouble("maxMinutesPerMile", 6.5),
+                        deadheadPenaltyFactor = obj.optDouble("deadheadPenaltyFactor", 0.50),
+                        minNetDollarsPerMile = obj.optDouble("minNetDollarsPerMile", 1.35),
+                        slowMerchantsList = obj.optString("slowMerchantsList", "Wingstop,Popeyes,Five Guys,Chipotle"),
+                        slowMerchantExtraMinutes = obj.optInt("slowMerchantExtraMinutes", 6),
+                        storeDelayMinutesThreshold = obj.optInt("storeDelayMinutesThreshold", 7),
+                        vehicleCostPerMile = obj.optDouble("vehicleCostPerMile", 0.22),
+                        doubleReadDelayMs = obj.optLong("doubleReadDelayMs", 220L),
+                        topSafeBoundPercent = obj.optInt("topSafeBoundPercent", 6),
+                        bottomSafeBoundPercent = obj.optInt("bottomSafeBoundPercent", 6),
+                        urgencyRemainingSecondsThreshold = obj.optInt("urgencyRemainingSecondsThreshold", 8),
                         apartmentExtraDollars = obj.optDouble("apartmentExtraDollars", 2.00),
                         rejectApartmentOrders = obj.optBoolean("rejectApartmentOrders", false),
                         rejectBadStackLegs = obj.optBoolean("rejectBadStackLegs", true),
@@ -408,7 +452,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.2.2")
+            put("version", "0.2.3")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))

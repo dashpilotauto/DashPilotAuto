@@ -11,6 +11,7 @@ import android.os.Looper
 import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DoorDashParser
@@ -19,7 +20,6 @@ import com.dashpilotauto.app.engine.ParsedOffer
 import com.dashpilotauto.app.engine.RoutesTrafficClient
 import com.dashpilotauto.app.engine.ScreenContextClassifier
 import com.dashpilotauto.app.engine.ScreenContextType
-import com.dashpilotauto.app.engine.StorePickupContext
 import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import java.util.Locale
 
@@ -29,6 +29,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var lastProcessedOfferFingerprint: String? = null
     private var lastActionTimestampMs: Long = 0L
     private var lastGestureDispatchMs: Long = 0L
+    private var candidateOfferFingerprint: String? = null
+    private var candidateOfferTimestampMs: Long = 0L
     private var pendingDeclineOffer: ParsedOffer? = null
     private var pendingDeclineReason: String? = null
     private var waitingSecondDeclineTap: Boolean = false
@@ -62,9 +64,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         DashPilotStateHolder.initContext(this)
         DashPilotStateHolder.applyAutoScheduleIfEnabled()
-        syncCallAndLocationState()
+        syncDeviceStates()
 
-        val uiState = DashPilotStateHolder.state.value
         if (DashPilotStateHolder.isGestureSafetyPaused()) return
 
         if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
@@ -76,6 +77,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val root = rootInActiveWindow ?: return
+        val uiState = DashPilotStateHolder.state.value
         val hasEditableFocused = hasFocusedEditableNode(root)
         DashPilotStateHolder.setManualTypingActive(hasEditableFocused && !waitingChatComposer)
         if (hasEditableFocused && !waitingChatComposer && uiState.toggles.smartCallKeyboardPauseEnabled) {
@@ -118,7 +120,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 val alreadySentRecently = pickupCtx.sessionKey == lastNotifiedPickupKey && (now - lastNotifiedPickupTimeMs) < 120_000L
                 if (!alreadySentRecently) {
                     triggerChatFlow(
-                        root = root,
                         customerName = pickupCtx.customerName,
                         sessionKey = pickupCtx.sessionKey,
                         message = StorePickupScreenDetector.buildEmotionalArrivalMessage(
@@ -132,7 +133,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Detectar transición tras "Comenzar retiro" hacia entrega en ruta para enviar segundo mensaje corto
         val lowerJoined = texts.joinToString(" ").lowercase(Locale.US)
         val startedDelivery = lowerJoined.contains("direcciones") ||
             lowerJoined.contains("directions") ||
@@ -148,7 +148,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     custForRoute
                 )
                 triggerChatFlow(
-                    root = root,
                     customerName = custForRoute,
                     sessionKey = routeKey,
                     message = msg,
@@ -203,6 +202,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (parsedOffer.fingerprint == lastProcessedOfferFingerprint && (now - lastActionTimestampMs) < 3500L) {
             return
+        }
+
+        val isUrgentFastTrack = uiState.toggles.urgencyFastTrackEnabled &&
+            (parsedOffer.remainingSeconds ?: 99) <= uiState.activeProfile.urgencyRemainingSecondsThreshold
+
+        if (uiState.toggles.doubleReadLockEnabled && !isUrgentFastTrack) {
+            if (candidateOfferFingerprint != parsedOffer.fingerprint) {
+                candidateOfferFingerprint = parsedOffer.fingerprint
+                candidateOfferTimestampMs = now
+                return
+            }
+            if ((now - candidateOfferTimestampMs) < uiState.activeProfile.doubleReadDelayMs) {
+                return
+            }
         }
 
         if (uiState.toggles.liveRoutesTrafficEnabled) {
@@ -297,12 +310,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun syncCallAndLocationState() {
+    private fun syncDeviceStates() {
         val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+        @Suppress("DEPRECATION")
         val inCall = runCatching {
             tm?.callState == TelephonyManager.CALL_STATE_OFFHOOK || tm?.callState == TelephonyManager.CALL_STATE_RINGING
         }.getOrDefault(false)
         DashPilotStateHolder.setPhoneCallActive(inCall)
+
+        val splitActive = runCatching {
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
+                windows.count { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION } > 1
+        }.getOrDefault(false)
+        DashPilotStateHolder.setSplitScreenActive(splitActive)
 
         val lm = getSystemService(LOCATION_SERVICE) as? LocationManager
         val loc = runCatching {
@@ -324,7 +344,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun triggerChatFlow(
-        root: AccessibilityNodeInfo,
         customerName: String,
         sessionKey: String,
         message: String,
@@ -339,15 +358,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
         isSecondOnTheWayMessage = isSecondMessage
         waitingChatComposer = true
 
+        val currentRoot = rootInActiveWindow ?: return
         clickMatchingButton(
-            root = root,
+            root = currentRoot,
             keywords = listOf("message", "mensaje", "chat", "text customer", "enviar mensaje")
         ) { clicked ->
             if (!clicked) {
                 mainHandler.postDelayed({
-                    val currentRoot = rootInActiveWindow ?: return@postDelayed
+                    val latestRoot = rootInActiveWindow ?: return@postDelayed
                     if (waitingChatComposer && pendingChatMessage != null) {
-                        tryFillAndSendChatMessage(currentRoot, pendingChatMessage!!).let { sent ->
+                        tryFillAndSendChatMessage(latestRoot, pendingChatMessage!!).let { sent ->
                             if (sent) {
                                 val name = pendingChatCustomerName ?: customerName
                                 val msg = pendingChatMessage!!
@@ -457,15 +477,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun isSafeTapRect(rect: Rect): Boolean {
-        val antiMisTap = DashPilotStateHolder.state.value.toggles.antiMisTapGuardEnabled
-        if (!antiMisTap) return !rect.isEmpty
         if (rect.isEmpty) return false
-        val width = rect.width()
-        val height = rect.height()
-        if (width < 24 || height < 24) return false
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        return rect.centerX() in 0..screenW && rect.centerY() in 0..screenH
+        val centerX = rect.centerX()
+        val centerY = rect.centerY()
+        if (centerX !in 0..screenW || centerY !in 0..screenH) return false
+
+        val stateNow = DashPilotStateHolder.state.value
+        if (stateNow.toggles.safeTapBoundsEnabled) {
+            val topMinY = (screenH * (stateNow.activeProfile.topSafeBoundPercent / 100.0)).toInt()
+            val bottomMaxY = (screenH * (1.0 - (stateNow.activeProfile.bottomSafeBoundPercent / 100.0))).toInt()
+            if (centerY < topMinY || centerY > bottomMaxY) return false
+        }
+
+        if (stateNow.toggles.antiMisTapGuardEnabled) {
+            if (rect.width() < 24 || rect.height() < 24) return false
+        }
+        return true
     }
 
     private fun clickMatchingButton(

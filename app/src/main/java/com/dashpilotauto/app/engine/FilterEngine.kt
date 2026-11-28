@@ -53,13 +53,42 @@ object FilterEngine {
 
         val payout = offer.totalPayout
         val miles = offer.totalMiles
-        val minutes = offer.estimatedMinutes
-        val ratio = offer.dollarsPerMile
-        val hourly = offer.estimatedDollarsPerHour
-        val minPerMile = offer.minutesPerMile
-
+        val rawMinutes = offer.estimatedMinutes
         val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}"
             .lowercase(Locale.US)
+
+        val extraWaitMins = if (toggles.merchantWaitPenaltyEnabled) {
+            val slowList = profile.slowMerchantsList.split(",").map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }
+            if (slowList.any { hayText.contains(it) }) profile.slowMerchantExtraMinutes else 0
+        } else {
+            0
+        }
+        val effectiveMinutes = rawMinutes?.plus(extraWaitMins)
+
+        val deadheadMiles = if (toggles.deadheadReturnEngineEnabled && miles != null) {
+            (miles * profile.deadheadPenaltyFactor).coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        val totalEffectiveMiles = miles?.plus(deadheadMiles)
+
+        val ratio = if (payout != null && totalEffectiveMiles != null && totalEffectiveMiles > 0.0) {
+            payout / totalEffectiveMiles
+        } else {
+            offer.dollarsPerMile
+        }
+
+        val hourly = if (payout != null && effectiveMinutes != null && effectiveMinutes > 0) {
+            (payout / effectiveMinutes) * 60.0
+        } else {
+            offer.estimatedDollarsPerHour
+        }
+
+        val minPerMile = if (effectiveMinutes != null && totalEffectiveMiles != null && totalEffectiveMiles > 0.0) {
+            effectiveMinutes.toDouble() / totalEffectiveMiles
+        } else {
+            offer.minutesPerMile
+        }
 
         val hitBlacklist = blacklistedAddresses.firstOrNull { bad ->
             bad.isNotBlank() && hayText.contains(bad.trim().lowercase(Locale.US))
@@ -67,7 +96,7 @@ object FilterEngine {
         if (hitBlacklist != null) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Dirección en Lista Negra ($hitBlacklist)",
+                reason = "Regla Lista Negra ($hitBlacklist)",
                 offer = offer
             )
         }
@@ -77,7 +106,7 @@ object FilterEngine {
                 return if (canAutoAccept) {
                     EvaluationResult(
                         decision = DecisionAction.AUTO_ACCEPT,
-                        reason = "UNICORNIO Élite ($${"%.2f".format(payout)} • $${"%.2f".format(ratio)}/mi)",
+                        reason = "Regla Unicornio Élite ($${"%.2f".format(payout)} • $${"%.2f".format(ratio)}/mi)",
                         offer = offer
                     )
                 } else {
@@ -99,7 +128,7 @@ object FilterEngine {
             if (matchedBlocked != null) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Bloqueado por zona/comercio ($matchedBlocked)",
+                    reason = "Regla Zona/Comercio Bloqueado ($matchedBlocked)",
                     offer = offer
                 )
             }
@@ -110,7 +139,19 @@ object FilterEngine {
             if (estimatedTip < profile.minEstimatedTipDollars) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "No-Tip Shield: propina est. $${"%.2f".format(estimatedTip)} < $${"%.2f".format(profile.minEstimatedTipDollars)}",
+                    reason = "Regla No-Tip Shield ($${"%.2f".format(estimatedTip)} < $${"%.2f".format(profile.minEstimatedTipDollars)})",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.perStopAuditorEnabled && (offer.isStacked || offer.stopsCount >= 2) && payout != null) {
+            val extraStops = (offer.stopsCount - 1).coerceAtLeast(1)
+            val minExpectedForStops = profile.minPayoutDollars + (extraStops * profile.minDollarsPerExtraStop)
+            if (payout < minExpectedForStops) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Auditor Stack (${offer.stopsCount} paradas • $${"%.2f".format(payout)} < $${"%.2f".format(minExpectedForStops)})",
                     offer = offer
                 )
             }
@@ -123,7 +164,7 @@ object FilterEngine {
             if (offer.shopItemsCount > profile.maxShopItems) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Shop & Deliver: ${offer.shopItemsCount} artículos > máx ${profile.maxShopItems}",
+                    reason = "Regla Shop & Deliver (${offer.shopItemsCount} > ${profile.maxShopItems} ítems)",
                     offer = offer
                 )
             }
@@ -133,7 +174,7 @@ object FilterEngine {
             if (miles != null && miles > profile.endOfShiftMaxMiles) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Cierre de jornada: ${"%.1f".format(miles)} mi > máx ${profile.endOfShiftMaxMiles} mi",
+                    reason = "Regla Cierre de Jornada (${"%.1f".format(miles)} > ${profile.endOfShiftMaxMiles} mi)",
                     offer = offer
                 )
             }
@@ -145,7 +186,7 @@ object FilterEngine {
         if (toggles.safeHomeZoneEnabled && !toggles.homeReturnRescueEnabled && zoneKey.isNotEmpty() && !goesToSafeHomeZone) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Fuera de Zona Segura (${profile.safeHomeZoneKeyword})",
+                reason = "Regla Zona Segura (${profile.safeHomeZoneKeyword})",
                 offer = offer
             )
         }
@@ -162,10 +203,9 @@ object FilterEngine {
                 profile.maxMinutesPerMile
             }
             if (minPerMile > effectiveMaxMinPerMile) {
-                val corridorTag = if (hitsCorridor) " en corredor lento" else ""
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Cuello de botella$corridorTag (${"%.1f".format(minPerMile)} min/mi > ${"%.1f".format(effectiveMaxMinPerMile)})",
+                    reason = "Regla Cuello de Botella (${"%.1f".format(minPerMile)} > ${"%.1f".format(effectiveMaxMinPerMile)} min/mi)",
                     offer = offer
                 )
             }
@@ -177,7 +217,7 @@ object FilterEngine {
                 return if (canAutoAccept) {
                     EvaluationResult(
                         decision = DecisionAction.AUTO_ACCEPT,
-                        reason = "Rescate Zona Segura (${profile.safeHomeZoneKeyword} • $${"%.2f".format(ratio)}/mi)",
+                        reason = "Regla Rescate Zona Segura (${profile.safeHomeZoneKeyword} • $${"%.2f".format(ratio)}/mi)",
                         offer = offer
                     )
                 } else {
@@ -194,7 +234,7 @@ object FilterEngine {
             return if (canAutoAccept) {
                 EvaluationResult(
                     decision = DecisionAction.AUTO_ACCEPT,
-                    reason = "Farming AR: oferta corta (${"%.1f".format(miles)} mi) para subir índice",
+                    reason = "Regla Farming AR (${"%.1f".format(miles)} mi)",
                     offer = offer
                 )
             } else {
@@ -217,10 +257,9 @@ object FilterEngine {
             val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) } || historicalBoost >= 2.0
             if (isHighTicketMerchant && effectivePayoutForHiddenTip >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.50) {
                 return if (canAutoAccept) {
-                    val histTag = if (historicalBoost > 0.0) " +$${"%.2f".format(historicalBoost)} hist" else ""
                     EvaluationResult(
                         decision = DecisionAction.AUTO_ACCEPT,
-                        reason = "Potencial Hidden Tip (${offer.merchantName}$histTag • $${"%.2f".format(payout)})",
+                        reason = "Regla Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)})",
                         offer = offer
                     )
                 } else {
@@ -231,6 +270,14 @@ object FilterEngine {
                     )
                 }
             }
+        }
+
+        if (toggles.deadheadReturnEngineEnabled && ratio != null && ratio < profile.minNetDollarsPerMile) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Millas Muertas ($${"%.2f".format(ratio)}/mi < $${"%.2f".format(profile.minNetDollarsPerMile)}/mi neto)",
+                offer = offer
+            )
         }
 
         var requiredPayout = 0.0
@@ -250,7 +297,7 @@ object FilterEngine {
         if (profile.requireBoostOrPlatinum && offer.badgeLabel.isNullOrBlank()) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Requiere badge Platinum o alta demanda",
+                reason = "Regla Badge Platinum/Demanda",
                 offer = offer
             )
         }
@@ -258,7 +305,7 @@ object FilterEngine {
         if (profile.maxStopsEnabled && offer.stopsCount > profile.maxStops) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Paradas (${offer.stopsCount}) superan máx (${profile.maxStops})",
+                reason = "Regla Paradas Máx (${offer.stopsCount} > ${profile.maxStops})",
                 offer = offer
             )
         }
@@ -266,7 +313,7 @@ object FilterEngine {
         if (offer.hasApartmentOrBuilding && (profile.rejectApartmentOrders || toggles.rainNightModeEnabled)) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = if (toggles.rainNightModeEnabled) "Apartamento bloqueado por Modo Lluvia/Noche" else "Apartamento bloqueado por filtro",
+                reason = if (toggles.rainNightModeEnabled) "Regla Lluvia/Noche (Apartamento)" else "Regla Filtro Apartamento",
                 offer = offer
             )
         }
@@ -274,7 +321,7 @@ object FilterEngine {
         if (requiredPayout > 0.0 && payout != null && payout < requiredPayout) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Pago $${"%.2f".format(payout)} menor a $${"%.2f".format(requiredPayout)}",
+                reason = "Regla Pago Mínimo ($${"%.2f".format(payout)} < $${"%.2f".format(requiredPayout)})",
                 offer = offer
             )
         }
@@ -282,15 +329,15 @@ object FilterEngine {
         if (profile.milesRangeEnabled && miles != null && (miles < profile.minMiles || miles > profile.maxMiles)) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Distancia ${"%.1f".format(miles)} mi fuera de ${profile.minMiles}–${profile.maxMiles} mi",
+                reason = "Regla Rango Millas (${"%.1f".format(miles)} mi)",
                 offer = offer
             )
         }
 
-        if (profile.minutesRangeEnabled && minutes != null && (minutes < profile.minMinutes || minutes > profile.maxMinutes)) {
+        if (profile.minutesRangeEnabled && effectiveMinutes != null && (effectiveMinutes < profile.minMinutes || effectiveMinutes > profile.maxMinutes)) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Tiempo $minutes min fuera de ${profile.minMinutes}–${profile.maxMinutes} min",
+                reason = "Regla Rango Minutos ($effectiveMinutes min)",
                 offer = offer
             )
         }
@@ -299,7 +346,7 @@ object FilterEngine {
         if (profile.minDollarsPerMileEnabled && ratio != null && ratio < effectiveMinRatio) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "$${"%.2f".format(ratio)}/mi menor a $${"%.2f".format(effectiveMinRatio)}/mi",
+                reason = "Regla $/Milla ($${"%.2f".format(ratio)} < $${"%.2f".format(effectiveMinRatio)})",
                 offer = offer
             )
         }
@@ -307,7 +354,7 @@ object FilterEngine {
         if (profile.minDollarsPerHourEnabled && hourly != null && hourly < profile.minDollarsPerHour) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "$${"%.0f".format(hourly)}/h estimado menor a $${"%.0f".format(profile.minDollarsPerHour)}/h",
+                reason = "Regla $/Hora ($${"%.0f".format(hourly)} < $${"%.0f".format(profile.minDollarsPerHour)})",
                 offer = offer
             )
         }
@@ -325,7 +372,7 @@ object FilterEngine {
             if (badLeg != null) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Tramo débil en stack detectado",
+                    reason = "Regla Tramo Débil en Stack",
                     offer = offer
                 )
             }
@@ -333,9 +380,15 @@ object FilterEngine {
 
         return if (canAutoAccept) {
             val ratioLabel = ratio?.let { "$${"%.2f".format(it)}/mi" } ?: "cumple filtros"
+            val netNote = if (toggles.vehicleCostDeductionEnabled && payout != null && miles != null) {
+                val net = payout - (miles * profile.vehicleCostPerMile)
+                " • Neto est. $${"%.2f".format(net)}"
+            } else {
+                ""
+            }
             EvaluationResult(
                 decision = DecisionAction.AUTO_ACCEPT,
-                reason = "Cumple perfil ($ratioLabel)",
+                reason = "Cumple perfil ($ratioLabel$netNote)",
                 offer = offer
             )
         } else {

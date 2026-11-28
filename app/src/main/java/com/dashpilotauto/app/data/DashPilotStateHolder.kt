@@ -36,13 +36,14 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.2.2",
-    val versionCode: Int = 13,
+    val versionName: String = "v0.2.3",
+    val versionCode: Int = 14,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val isPhoneCallActive: Boolean = false,
     val isManualTypingActive: Boolean = false,
+    val isSplitScreenActive: Boolean = false,
     val bubbleVisible: Boolean = true,
     val bubbleExpanded: Boolean = false,
     val bubbleSizeDp: Int = 64,
@@ -81,6 +82,19 @@ data class DashPilotUiState(
             if (recent.isEmpty()) return lastArCurrentPercent ?: 34
             val acc = recent.count { it.actionLabel == "ACEPTADA" }
             return ((acc * 100.0) / recent.size).toInt()
+        }
+
+    val totalAcceptedMiles: Double
+        get() = decisionHistory.filter { it.actionLabel == "ACEPTADA" }.sumOf { it.miles ?: 0.0 }
+
+    val estimatedDailyNetProfit: Double
+        get() {
+            val cost = if (toggles.vehicleCostDeductionEnabled) {
+                totalAcceptedMiles * activeProfile.vehicleCostPerMile
+            } else {
+                0.0
+            }
+            return (dailyAutoAcceptedEarnings - cost).coerceAtLeast(0.0)
         }
 
     val historicalTipBoostByMerchant: Map<String, Double>
@@ -173,7 +187,7 @@ object DashPilotStateHolder {
             it.copy(
                 rightBadgeText = null,
                 rightBadgeIsAccepted = null,
-                verdictState = if (it.isPausedByKillSwitch || !it.autoPilotEnabled || it.isPhoneCallActive || it.isManualTypingActive) {
+                verdictState = if (isGestureSafetyPaused()) {
                     BubbleVerdictState.PAUSED_AMBER
                 } else {
                     BubbleVerdictState.IDLE_LISTENING
@@ -252,6 +266,7 @@ object DashPilotStateHolder {
         val st = _state.value
         if (!st.autoPilotEnabled || st.isPausedByKillSwitch) return true
         if (st.toggles.smartCallKeyboardPauseEnabled && (st.isPhoneCallActive || st.isManualTypingActive)) return true
+        if (st.toggles.pauseOnSplitScreenEnabled && st.isSplitScreenActive) return true
         return false
     }
 
@@ -266,6 +281,10 @@ object DashPilotStateHolder {
 
     fun setManualTypingActive(active: Boolean) {
         _state.update { it.copy(isManualTypingActive = active) }
+    }
+
+    fun setSplitScreenActive(active: Boolean) {
+        _state.update { it.copy(isSplitScreenActive = active) }
     }
 
     fun onDriverLocationChanged(lat: Double, lng: Double) {
@@ -603,7 +622,7 @@ object DashPilotStateHolder {
                     showResultAndScheduleNext(
                         accepted = false,
                         title = "En pausa / Seguridad activa",
-                        detail = "Piloto pausado o llamada/teclado activo"
+                        detail = "Piloto pausado o llamada/teclado/pantalla dividida activa"
                     )
                     return
                 }
