@@ -5,7 +5,10 @@ import java.util.Locale
 
 object FilterEngine {
 
-    fun isWithinSchedule(profile: FilterProfile, hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): Boolean {
+    fun isWithinSchedule(
+        profile: FilterProfile,
+        hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    ): Boolean {
         val start = profile.scheduleStartHour.coerceIn(0, 23)
         val end = profile.scheduleEndHour.coerceIn(0, 23)
         return if (start <= end) {
@@ -15,10 +18,20 @@ object FilterEngine {
         }
     }
 
+    fun isEndOfShiftWindow(
+        profile: FilterProfile,
+        hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    ): Boolean {
+        val end = profile.shiftEndHour.coerceIn(0, 23)
+        val prevHour = if (end == 0) 23 else end - 1
+        return hourOfDay24 == end || hourOfDay24 == prevHour
+    }
+
     fun evaluateOffer(
         offer: ParsedOffer,
         profile: FilterProfile,
-        toggles: IndependentFeatureToggles = IndependentFeatureToggles()
+        toggles: IndependentFeatureToggles = IndependentFeatureToggles(),
+        currentHour24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     ): EvaluationResult {
         val canAutoAccept = toggles.autoAcceptEnabled && profile.autoAcceptEnabled
         val canAutoDecline = toggles.autoDeclineEnabled && profile.autoDeclineEnabled
@@ -28,19 +41,16 @@ object FilterEngine {
         val minutes = offer.estimatedMinutes
         val ratio = offer.dollarsPerMile
         val hourly = offer.estimatedDollarsPerHour
+        val minPerMile = offer.minutesPerMile
 
-        val requiredPayout = if (offer.hasApartmentOrBuilding) {
-            profile.minPayoutDollars + profile.apartmentExtraDollars
-        } else {
-            profile.minPayoutDollars
-        }
+        val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}"
+            .lowercase(Locale.US)
 
         if (toggles.merchantZoneFilterEnabled && profile.blockedMerchantsOrZones.isNotBlank()) {
             val blockedTokens = profile.blockedMerchantsOrZones
                 .split(",")
                 .map { it.trim().lowercase(Locale.US) }
                 .filter { it.isNotEmpty() }
-            val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}".lowercase(Locale.US)
             val matchedBlocked = blockedTokens.firstOrNull { hayText.contains(it) }
             if (matchedBlocked != null) {
                 return EvaluationResult(
@@ -51,16 +61,94 @@ object FilterEngine {
             }
         }
 
-        if (toggles.safeHomeZoneEnabled && profile.safeHomeZoneKeyword.isNotBlank()) {
-            val zoneKey = profile.safeHomeZoneKeyword.trim().lowercase(Locale.US)
-            val destinationText = "${offer.addressLine} ${offer.rawTexts.joinToString(" ")}".lowercase(Locale.US)
-            if (!destinationText.contains(zoneKey)) {
+        if (toggles.endOfShiftStrictEnabled && isEndOfShiftWindow(profile, currentHour24)) {
+            if (miles != null && miles > profile.endOfShiftMaxMiles) {
                 return EvaluationResult(
                     decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                    reason = "Fuera de Zona Segura / Regreso a casa (${profile.safeHomeZoneKeyword})",
+                    reason = "Cierre de jornada: ${"%.1f".format(miles)} mi excede máx (${profile.endOfShiftMaxMiles} mi)",
                     offer = offer
                 )
             }
+        }
+
+        val zoneKey = profile.safeHomeZoneKeyword.trim().lowercase(Locale.US)
+        val goesToSafeHomeZone = zoneKey.isNotEmpty() && hayText.contains(zoneKey)
+
+        if (toggles.safeHomeZoneEnabled && !toggles.homeReturnRescueEnabled && zoneKey.isNotEmpty() && !goesToSafeHomeZone) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Fuera de Zona Segura (${profile.safeHomeZoneKeyword})",
+                offer = offer
+            )
+        }
+
+        if (toggles.bottleneckDetectorEnabled && minPerMile != null) {
+            val corridors = profile.bottleneckCorridors
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val hitsCorridor = corridors.any { hayText.contains(it) }
+            val effectiveMaxMinPerMile = if (hitsCorridor) {
+                profile.maxMinutesPerMile * 0.85
+            } else {
+                profile.maxMinutesPerMile
+            }
+            if (minPerMile > effectiveMaxMinPerMile) {
+                val corridorTag = if (hitsCorridor) " en corredor lento" else ""
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Cuello de botella$corridorTag (${"%.1f".format(minPerMile)} min/mi > ${"%.1f".format(effectiveMaxMinPerMile)})",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.homeReturnRescueEnabled && goesToSafeHomeZone) {
+            val minHomeRatio = profile.homeReturnMinDollarsPerMile
+            if (ratio != null && ratio >= minHomeRatio && (payout ?: 0.0) >= (profile.minPayoutDollars * 0.75)) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Rescate Zona Segura (${profile.safeHomeZoneKeyword} • $${"%.2f".format(ratio)}/mi)",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Cumple Rescate Zona Segura (auto-aceptar apagado)",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
+        if (toggles.hiddenTipDetectorEnabled && payout != null && miles != null && miles <= 4.5) {
+            val hiddenMerchants = profile.hiddenTipMerchants
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) }
+            if (isHighTicketMerchant && payout >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.50) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Potencial Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)} / ${"%.1f".format(miles)} mi)",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Potencial Hidden Tip detectado",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
+        val requiredPayout = if (offer.hasApartmentOrBuilding) {
+            profile.minPayoutDollars + profile.apartmentExtraDollars
+        } else {
+            profile.minPayoutDollars
         }
 
         if (profile.requireBoostOrPlatinum && offer.badgeLabel.isNullOrBlank()) {
@@ -165,7 +253,8 @@ object FilterEngine {
     fun evaluateDeclineArGate(
         projection: ArProjection?,
         profile: FilterProfile,
-        originalReason: String
+        originalReason: String,
+        toggles: IndependentFeatureToggles = IndependentFeatureToggles()
     ): EvaluationResult {
         if (projection == null) {
             return EvaluationResult(
@@ -189,6 +278,14 @@ object FilterEngine {
             return EvaluationResult(
                 decision = DecisionAction.HOLD_PROTECTED_AR,
                 reason = "Protección AR: bajaría a $projected% (< ${profile.arFloorPercent}%)",
+                offer = null
+            )
+        }
+
+        if (toggles.arStreakShieldEnabled && projection.dropsOnDecline && projected != null && projected < profile.arTargetLevelPercent) {
+            return EvaluationResult(
+                decision = DecisionAction.HOLD_PROTECTED_AR,
+                reason = "Escudo Racha AR: protege meta ${profile.arTargetLevelPercent}% (bajaría a $projected%)",
                 offer = null
             )
         }

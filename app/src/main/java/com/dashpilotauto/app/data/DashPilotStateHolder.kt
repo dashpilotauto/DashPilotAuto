@@ -1,7 +1,5 @@
 package com.dashpilotauto.app.data
 
-import com.dashpilotauto.app.engine.IndependentFeatureToggles
-
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -16,6 +14,7 @@ import com.dashpilotauto.app.engine.ExtractedDeliveryIntel
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
+import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import com.dashpilotauto.app.engine.MockOrderSimulator
 import com.dashpilotauto.app.engine.ParsedOffer
 import com.dashpilotauto.app.engine.SimulationStage
@@ -28,13 +27,14 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.3",
-    val versionCode: Int = 4,
+    val versionName: String = "v0.1.5",
+    val versionCode: Int = 6,
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val bubbleVisible: Boolean = true,
     val bubbleExpanded: Boolean = false,
     val bubbleSizeDp: Int = 64,
+    val dashEarningsDollars: Double = 15.20,
     val rightBadgeText: String? = null,
     val rightBadgeIsAccepted: Boolean? = null,
     val lastArCurrentPercent: Int? = null,
@@ -69,12 +69,18 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         minMinutes = 1,
         maxMinutes = 40,
         maxStops = 4,
+        maxMinutesPerMile = 6.5,
         apartmentExtraDollars = 2.00,
         arFloorPercent = 25,
+        arTargetLevelPercent = 30,
         bubbleBadgeDurationSeconds = 4,
         safeHomeZoneKeyword = "Plano",
+        homeReturnMinDollarsPerMile = 1.15,
         scheduleStartHour = 11,
         scheduleEndHour = 22,
+        shiftEndHour = 22,
+        endOfShiftMaxMiles = 5.0,
+        hiddenTipMinPayout = 6.50,
         blockedMerchantsOrZones = "",
         activeWindowLabel = "11:00–22:00"
     ),
@@ -89,12 +95,18 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         minMinutes = 1,
         maxMinutes = 500,
         maxStops = 500,
+        maxMinutesPerMile = 10.0,
         apartmentExtraDollars = 0.0,
         arFloorPercent = 10,
+        arTargetLevelPercent = 20,
         bubbleBadgeDurationSeconds = 4,
         safeHomeZoneKeyword = "Dallas",
+        homeReturnMinDollarsPerMile = 1.00,
         scheduleStartHour = 0,
         scheduleEndHour = 23,
+        shiftEndHour = 23,
+        endOfShiftMaxMiles = 10.0,
+        hiddenTipMinPayout = 6.00,
         blockedMerchantsOrZones = "",
         activeWindowLabel = "Personalizado"
     )
@@ -111,6 +123,7 @@ object DashPilotStateHolder {
     private var ttsReady = false
     private var initializedFromStorage = false
     private var simulationSequenceIndex = 0
+    private var lastMazeSpokenAddress: String? = null
 
     private val hideBadgeRunnable = Runnable {
         _state.update {
@@ -174,6 +187,15 @@ object DashPilotStateHolder {
                     ttsReady = true
                 }
             }
+        }
+    }
+
+    fun applyAutoScheduleIfEnabled() {
+        val current = _state.value
+        if (!current.toggles.autoScheduleEnabled || current.profiles.size < 2) return
+        val matchedIndex = current.profiles.indexOfFirst { FilterEngine.isWithinSchedule(it) }
+        if (matchedIndex >= 0 && matchedIndex != current.activeProfileIndex) {
+            selectProfile(matchedIndex)
         }
     }
 
@@ -273,6 +295,7 @@ object DashPilotStateHolder {
     }
 
     fun triggerNextSimulatedOffer() {
+        applyAutoScheduleIfEnabled()
         handler.removeCallbacks(stepRunnable)
         handler.removeCallbacks(countdownRunnable)
         val offer = MockOrderSimulator.generateNextOffer(simulationSequenceIndex++)
@@ -315,10 +338,11 @@ object DashPilotStateHolder {
                 val eval = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
                 if (eval.decision == DecisionAction.AUTO_ACCEPT) {
                     recordAccepted(eval.reason, offer)
+                    val payStr = offer.totalPayout?.let { "$${"%.2f".format(it)}" } ?: ""
                     showResultAndScheduleNext(
                         accepted = true,
-                        title = "Orden Auto-Aceptada ✓",
-                        detail = "${offer.merchantName} • $${"%.2f".format(offer.totalPayout ?: 0.0)} • ${"%.1f".format(offer.totalMiles ?: 0.0)} mi • ${offer.estimatedMinutes ?: 0} min"
+                        title = "Orden Auto-Aceptada",
+                        detail = "${offer.merchantName} • $payStr • ${"%.1f".format(offer.totalMiles ?: 0.0)} mi • ${offer.estimatedMinutes ?: 0} min (${eval.reason})"
                     )
                 } else {
                     val currAr = offer.simulatedCurrentAr ?: 34
@@ -362,13 +386,18 @@ object DashPilotStateHolder {
             rawText = current.simulation.declineProjectionText
         )
         val evalOffer = FilterEngine.evaluateOffer(offer, current.activeProfile, current.toggles)
-        val arGate = FilterEngine.evaluateDeclineArGate(projection, current.activeProfile, evalOffer.reason)
+        val arGate = FilterEngine.evaluateDeclineArGate(
+            projection = projection,
+            profile = current.activeProfile,
+            originalReason = evalOffer.reason,
+            toggles = current.toggles
+        )
 
         if (arGate.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
             recordDeclined(arGate.reason, currAr, projAr, offer)
             showResultAndScheduleNext(
                 accepted = false,
-                title = "Doble Rechazo Completado ✕",
+                title = "Doble Rechazo Completado",
                 detail = "${offer.merchantName} • ${arGate.reason}"
             )
         } else {
@@ -463,6 +492,7 @@ object DashPilotStateHolder {
     }
 
     fun recordAccepted(reason: String, offer: ParsedOffer? = null) {
+        val payoutVal = offer?.totalPayout ?: 0.0
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "sin dato"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "sin millas"
         val minsText = offer?.estimatedMinutes?.let { "$it minutos" } ?: "sin tiempo"
@@ -471,6 +501,7 @@ object DashPilotStateHolder {
         _state.update { current ->
             current.copy(
                 acceptedCount = current.acceptedCount + 1,
+                dashEarningsDollars = current.dashEarningsDollars + payoutVal,
                 verdictState = BubbleVerdictState.ACCEPTED_GREEN,
                 lastStatusText = "Aceptada",
                 lastDecisionReason = reason,
@@ -564,6 +595,12 @@ object DashPilotStateHolder {
             }
 
             appContext?.let { DashPilotStorage.saveGateRecords(it, updatedList) }
+
+            if (current.toggles.mazeComplexAlertEnabled && intel.isApartmentOrMazeBuilding && lastMazeSpokenAddress != addressLabel) {
+                lastMazeSpokenAddress = addressLabel
+                val codeInfo = if (primaryCode != "Sin código") "código $primaryCode" else "revisa notas"
+                speak("Complejo o edificio detectado, $codeInfo")
+            }
 
             current.copy(
                 latestIntel = intel,

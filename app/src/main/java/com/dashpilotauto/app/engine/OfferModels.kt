@@ -62,6 +62,14 @@ data class ParsedOffer(
             if (mins <= 0) return null
             return (payout / mins) * 60.0
         }
+
+    val minutesPerMile: Double?
+        get() {
+            val mins = estimatedMinutes ?: return null
+            val miles = totalMiles ?: return null
+            if (miles <= 0.0) return null
+            return mins.toDouble() / miles
+        }
 }
 
 data class ArProjection(
@@ -101,8 +109,14 @@ data class IndependentFeatureToggles(
     val autoAcceptEnabled: Boolean = true,
     val autoDeclineEnabled: Boolean = true,
     val safeHomeZoneEnabled: Boolean = false,
+    val homeReturnRescueEnabled: Boolean = true,
     val autoScheduleEnabled: Boolean = false,
-    val merchantZoneFilterEnabled: Boolean = false
+    val endOfShiftStrictEnabled: Boolean = false,
+    val merchantZoneFilterEnabled: Boolean = false,
+    val bottleneckDetectorEnabled: Boolean = true,
+    val hiddenTipDetectorEnabled: Boolean = true,
+    val arStreakShieldEnabled: Boolean = true,
+    val mazeComplexAlertEnabled: Boolean = true
 )
 
 data class FilterProfile(
@@ -116,11 +130,13 @@ data class FilterProfile(
     val minMinutes: Int = 1,
     val maxMinutes: Int = 500,
     val maxStops: Int = 500,
+    val maxMinutesPerMile: Double = 6.5,
     val apartmentExtraDollars: Double = 2.00,
     val rejectApartmentOrders: Boolean = false,
     val rejectBadStackLegs: Boolean = true,
     val requireBoostOrPlatinum: Boolean = false,
     val arFloorPercent: Int = 25,
+    val arTargetLevelPercent: Int = 30,
     val blockDeclineIfArDropsBelowFloor: Boolean = true,
     val allowDeclineWhenArStaysSame: Boolean = true,
     val autoAcceptEnabled: Boolean = true,
@@ -128,8 +144,14 @@ data class FilterProfile(
     val voiceAlertsEnabled: Boolean = true,
     val bubbleBadgeDurationSeconds: Int = 4,
     val safeHomeZoneKeyword: String = "Plano",
+    val homeReturnMinDollarsPerMile: Double = 1.15,
     val scheduleStartHour: Int = 11,
     val scheduleEndHour: Int = 22,
+    val shiftEndHour: Int = 22,
+    val endOfShiftMaxMiles: Double = 5.0,
+    val hiddenTipMinPayout: Double = 6.50,
+    val hiddenTipMerchants: String = "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory",
+    val bottleneckCorridors: String = "Central Expy,LBJ,Northwest Hwy,I-35E",
     val blockedMerchantsOrZones: String = "",
     val activeWindowLabel: String = "Todo el día"
 )

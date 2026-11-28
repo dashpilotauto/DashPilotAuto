@@ -115,10 +115,10 @@ class FloatingBubbleService : Service() {
     private fun createBubbleView() {
         val initialSizePx = dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
 
-        val badgeText = TextView(this).apply {
+        val iconView = TextView(this).apply {
             id = View.generateViewId()
-            text = "DP"
-            textSize = 16f
+            text = "▶"
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -127,7 +127,7 @@ class FloatingBubbleService : Service() {
         val circle = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(initialSizePx, initialSizePx)
             addView(
-                badgeText,
+                iconView,
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
@@ -136,7 +136,7 @@ class FloatingBubbleService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#D91B24"))
-                setStroke(8, Color.parseColor("#38BDF8"))
+                setStroke(8, Color.parseColor("#22C55E"))
             }
         }
 
@@ -316,7 +316,7 @@ class FloatingBubbleService : Service() {
                 val sideTab = rightBadgeView ?: return@collectLatest
                 val panel = expandedPanel ?: return@collectLatest
                 val lp = params ?: return@collectLatest
-                val badge = circle.getChildAt(0) as? TextView
+                val iconTv = circle.getChildAt(0) as? TextView
 
                 rootContainer.visibility = if (ui.bubbleVisible) View.VISIBLE else View.GONE
 
@@ -328,12 +328,13 @@ class FloatingBubbleService : Service() {
                     circle.layoutParams = circleLp
                 }
 
+                val isPausedOrOff = !ui.autoPilotEnabled || ui.isPausedByKillSwitch
                 val strokeColor = when (ui.verdictState) {
                     BubbleVerdictState.ACCEPTED_GREEN -> Color.parseColor("#22C55E")
                     BubbleVerdictState.DECLINED_RED -> Color.parseColor("#EF4444")
                     BubbleVerdictState.PAUSED_AMBER -> Color.parseColor("#F59E0B")
                     BubbleVerdictState.GATE_ALERT -> Color.parseColor("#FACC15")
-                    BubbleVerdictState.IDLE_LISTENING -> Color.parseColor("#38BDF8")
+                    BubbleVerdictState.IDLE_LISTENING -> if (isPausedOrOff) Color.parseColor("#F59E0B") else Color.parseColor("#22C55E")
                 }
 
                 val bg = circle.background as? GradientDrawable
@@ -341,33 +342,34 @@ class FloatingBubbleService : Service() {
 
                 when (ui.verdictState) {
                     BubbleVerdictState.ACCEPTED_GREEN -> {
-                        badge?.text = "↗"
-                        badge?.setTextColor(Color.parseColor("#22C55E"))
-                        badge?.textSize = 22f
+                        iconTv?.text = "✓"
+                        iconTv?.setTextColor(Color.parseColor("#22C55E"))
+                        iconTv?.textSize = 22f
                     }
 
                     BubbleVerdictState.DECLINED_RED -> {
-                        badge?.text = "✕"
-                        badge?.setTextColor(Color.parseColor("#EF4444"))
-                        badge?.textSize = 22f
-                    }
-
-                    BubbleVerdictState.GATE_ALERT -> {
-                        badge?.text = ui.gateRecords.firstOrNull()?.gateCode?.take(5) ?: "GATE"
-                        badge?.setTextColor(Color.WHITE)
-                        badge?.textSize = 14f
+                        iconTv?.text = "✕"
+                        iconTv?.setTextColor(Color.parseColor("#EF4444"))
+                        iconTv?.textSize = 22f
                     }
 
                     BubbleVerdictState.PAUSED_AMBER -> {
-                        badge?.text = if (ui.isPausedByKillSwitch) "OFF" else "AR"
-                        badge?.setTextColor(Color.WHITE)
-                        badge?.textSize = 15f
+                        iconTv?.text = "❚❚"
+                        iconTv?.setTextColor(Color.parseColor("#FACC15"))
+                        iconTv?.textSize = 16f
                     }
 
+                    BubbleVerdictState.GATE_ALERT,
                     BubbleVerdictState.IDLE_LISTENING -> {
-                        badge?.text = "DP"
-                        badge?.setTextColor(Color.WHITE)
-                        badge?.textSize = 16f
+                        if (isPausedOrOff) {
+                            iconTv?.text = "❚❚"
+                            iconTv?.setTextColor(Color.parseColor("#FACC15"))
+                            iconTv?.textSize = 16f
+                        } else {
+                            iconTv?.text = "▶"
+                            iconTv?.setTextColor(Color.WHITE)
+                            iconTv?.textSize = 18f
+                        }
                     }
                 }
 

@@ -1,17 +1,16 @@
 package com.dashpilotauto.app.data
 
-import com.dashpilotauto.app.engine.IndependentFeatureToggles
-
 import android.content.Context
 import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
+import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import org.json.JSONArray
 import org.json.JSONObject
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v013_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v015_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -29,8 +28,14 @@ object DashPilotStorage {
             put("autoAcceptEnabled", toggles.autoAcceptEnabled)
             put("autoDeclineEnabled", toggles.autoDeclineEnabled)
             put("safeHomeZoneEnabled", toggles.safeHomeZoneEnabled)
+            put("homeReturnRescueEnabled", toggles.homeReturnRescueEnabled)
             put("autoScheduleEnabled", toggles.autoScheduleEnabled)
+            put("endOfShiftStrictEnabled", toggles.endOfShiftStrictEnabled)
             put("merchantZoneFilterEnabled", toggles.merchantZoneFilterEnabled)
+            put("bottleneckDetectorEnabled", toggles.bottleneckDetectorEnabled)
+            put("hiddenTipDetectorEnabled", toggles.hiddenTipDetectorEnabled)
+            put("arStreakShieldEnabled", toggles.arStreakShieldEnabled)
+            put("mazeComplexAlertEnabled", toggles.mazeComplexAlertEnabled)
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -53,8 +58,14 @@ object DashPilotStorage {
                 autoAcceptEnabled = obj.optBoolean("autoAcceptEnabled", true),
                 autoDeclineEnabled = obj.optBoolean("autoDeclineEnabled", true),
                 safeHomeZoneEnabled = obj.optBoolean("safeHomeZoneEnabled", false),
+                homeReturnRescueEnabled = obj.optBoolean("homeReturnRescueEnabled", true),
                 autoScheduleEnabled = obj.optBoolean("autoScheduleEnabled", false),
-                merchantZoneFilterEnabled = obj.optBoolean("merchantZoneFilterEnabled", false)
+                endOfShiftStrictEnabled = obj.optBoolean("endOfShiftStrictEnabled", false),
+                merchantZoneFilterEnabled = obj.optBoolean("merchantZoneFilterEnabled", false),
+                bottleneckDetectorEnabled = obj.optBoolean("bottleneckDetectorEnabled", true),
+                hiddenTipDetectorEnabled = obj.optBoolean("hiddenTipDetectorEnabled", true),
+                arStreakShieldEnabled = obj.optBoolean("arStreakShieldEnabled", true),
+                mazeComplexAlertEnabled = obj.optBoolean("mazeComplexAlertEnabled", true)
             )
         }.getOrDefault(IndependentFeatureToggles())
     }
@@ -73,11 +84,13 @@ object DashPilotStorage {
                 put("minMinutes", p.minMinutes)
                 put("maxMinutes", p.maxMinutes)
                 put("maxStops", p.maxStops)
+                put("maxMinutesPerMile", p.maxMinutesPerMile)
                 put("apartmentExtraDollars", p.apartmentExtraDollars)
                 put("rejectApartmentOrders", p.rejectApartmentOrders)
                 put("rejectBadStackLegs", p.rejectBadStackLegs)
                 put("requireBoostOrPlatinum", p.requireBoostOrPlatinum)
                 put("arFloorPercent", p.arFloorPercent)
+                put("arTargetLevelPercent", p.arTargetLevelPercent)
                 put("blockDeclineIfArDropsBelowFloor", p.blockDeclineIfArDropsBelowFloor)
                 put("allowDeclineWhenArStaysSame", p.allowDeclineWhenArStaysSame)
                 put("autoAcceptEnabled", p.autoAcceptEnabled)
@@ -85,8 +98,14 @@ object DashPilotStorage {
                 put("voiceAlertsEnabled", p.voiceAlertsEnabled)
                 put("bubbleBadgeDurationSeconds", p.bubbleBadgeDurationSeconds)
                 put("safeHomeZoneKeyword", p.safeHomeZoneKeyword)
+                put("homeReturnMinDollarsPerMile", p.homeReturnMinDollarsPerMile)
                 put("scheduleStartHour", p.scheduleStartHour)
                 put("scheduleEndHour", p.scheduleEndHour)
+                put("shiftEndHour", p.shiftEndHour)
+                put("endOfShiftMaxMiles", p.endOfShiftMaxMiles)
+                put("hiddenTipMinPayout", p.hiddenTipMinPayout)
+                put("hiddenTipMerchants", p.hiddenTipMerchants)
+                put("bottleneckCorridors", p.bottleneckCorridors)
                 put("blockedMerchantsOrZones", p.blockedMerchantsOrZones)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
@@ -120,11 +139,13 @@ object DashPilotStorage {
                         minMinutes = obj.optInt("minMinutes", 1),
                         maxMinutes = obj.optInt("maxMinutes", 500),
                         maxStops = obj.optInt("maxStops", 500),
+                        maxMinutesPerMile = obj.optDouble("maxMinutesPerMile", 6.5),
                         apartmentExtraDollars = obj.optDouble("apartmentExtraDollars", 2.00),
                         rejectApartmentOrders = obj.optBoolean("rejectApartmentOrders", false),
                         rejectBadStackLegs = obj.optBoolean("rejectBadStackLegs", true),
                         requireBoostOrPlatinum = obj.optBoolean("requireBoostOrPlatinum", false),
                         arFloorPercent = obj.optInt("arFloorPercent", 25),
+                        arTargetLevelPercent = obj.optInt("arTargetLevelPercent", 30),
                         blockDeclineIfArDropsBelowFloor = obj.optBoolean("blockDeclineIfArDropsBelowFloor", true),
                         allowDeclineWhenArStaysSame = obj.optBoolean("allowDeclineWhenArStaysSame", true),
                         autoAcceptEnabled = obj.optBoolean("autoAcceptEnabled", true),
@@ -132,8 +153,20 @@ object DashPilotStorage {
                         voiceAlertsEnabled = obj.optBoolean("voiceAlertsEnabled", true),
                         bubbleBadgeDurationSeconds = obj.optInt("bubbleBadgeDurationSeconds", 4),
                         safeHomeZoneKeyword = obj.optString("safeHomeZoneKeyword", "Plano"),
+                        homeReturnMinDollarsPerMile = obj.optDouble("homeReturnMinDollarsPerMile", 1.15),
                         scheduleStartHour = obj.optInt("scheduleStartHour", 11),
                         scheduleEndHour = obj.optInt("scheduleEndHour", 22),
+                        shiftEndHour = obj.optInt("shiftEndHour", 22),
+                        endOfShiftMaxMiles = obj.optDouble("endOfShiftMaxMiles", 5.0),
+                        hiddenTipMinPayout = obj.optDouble("hiddenTipMinPayout", 6.50),
+                        hiddenTipMerchants = obj.optString(
+                            "hiddenTipMerchants",
+                            "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory"
+                        ),
+                        bottleneckCorridors = obj.optString(
+                            "bottleneckCorridors",
+                            "Central Expy,LBJ,Northwest Hwy,I-35E"
+                        ),
                         blockedMerchantsOrZones = obj.optString("blockedMerchantsOrZones", ""),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )

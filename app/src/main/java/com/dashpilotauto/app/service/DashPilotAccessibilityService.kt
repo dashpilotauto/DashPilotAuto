@@ -35,6 +35,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!isDoorDashPackage(pkg)) return
 
         DashPilotStateHolder.initContext(this)
+        DashPilotStateHolder.applyAutoScheduleIfEnabled()
         val uiState = DashPilotStateHolder.state.value
         if (!uiState.autoPilotEnabled || uiState.isPausedByKillSwitch) return
 
@@ -58,7 +59,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 val arDecision = FilterEngine.evaluateDeclineArGate(
                     projection = arProjection,
                     profile = uiState.activeProfile,
-                    originalReason = pendingDeclineReason ?: "Rechazo de oferta"
+                    originalReason = pendingDeclineReason ?: "Rechazo de oferta",
+                    toggles = uiState.toggles
                 )
                 if (arDecision.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
                     attemptConfirmDecline(
