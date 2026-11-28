@@ -210,6 +210,7 @@ class FloatingBubbleService : Service() {
                 if (!topCode.isNullOrBlank() && topCode != "N/A") {
                     DashPilotStateHolder.copyGateCodeToClipboard(this@FloatingBubbleService, topCode)
                     DashPilotStateHolder.speak("Código $topCode copiado")
+                    android.widget.Toast.makeText(this@FloatingBubbleService, "Portón $topCode copiado", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }

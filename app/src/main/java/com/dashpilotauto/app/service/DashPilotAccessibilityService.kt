@@ -92,6 +92,27 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (waitingChatComposer && pendingChatMessage != null) {
             val filled = tryFillAndSendChatMessage(root, pendingChatMessage!!)
+            if (!filled) {
+                mainHandler.postDelayed({
+                    val retryRoot = rootInActiveWindow ?: return@postDelayed
+                    if (waitingChatComposer && pendingChatMessage != null) {
+                        if (tryFillAndSendChatMessage(retryRoot, pendingChatMessage!!)) {
+                            val sentName = pendingChatCustomerName ?: "cliente"
+                            val sentMsg = pendingChatMessage!!
+                            val wasSecond = isSecondOnTheWayMessage
+                            waitingChatComposer = false
+                            pendingChatMessage = null
+                            pendingChatCustomerName = null
+                            isSecondOnTheWayMessage = false
+                            if (wasSecond) {
+                                DashPilotStateHolder.recordOnTheWayMessageSent(sentName, sentMsg)
+                            } else {
+                                DashPilotStateHolder.recordStoreArrivalMessageSent(sentName, sentMsg)
+                            }
+                        }
+                    }
+                }, 450L)
+            }
             if (filled) {
                 val sentName = pendingChatCustomerName ?: "cliente"
                 val sentMsg = pendingChatMessage!!
