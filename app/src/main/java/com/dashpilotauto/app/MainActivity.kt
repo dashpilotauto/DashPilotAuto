@@ -1,0 +1,41 @@
+package com.dashpilotauto.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.core.content.ContextCompat
+import com.dashpilotauto.app.data.DashPilotStateHolder
+import com.dashpilotauto.app.overlay.FloatingBubbleService
+import com.dashpilotauto.app.ui.DashPilotScreen
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        DashPilotStateHolder.initTts(this)
+
+        setContent {
+            DashPilotScreen(
+                onOpenAccessibilitySettings = {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+                onRequestOverlayAndStartBubble = {
+                    if (!Settings.canDrawOverlays(this)) {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                    } else {
+                        DashPilotStateHolder.setBubbleVisible(true)
+                        val serviceIntent = Intent(this, FloatingBubbleService::class.java)
+                        ContextCompat.startForegroundService(this, serviceIntent)
+                    }
+                }
+            )
+        }
+    }
+}

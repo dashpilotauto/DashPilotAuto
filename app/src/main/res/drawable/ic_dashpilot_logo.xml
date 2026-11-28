@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+
+    <!-- Fondo rojo intenso -->
+    <path
+        android:fillColor="#D91B24"
+        android:pathData="M0,0h192v192h-192z" />
+
+    <!-- Aro decorativo sutil -->
+    <path
+        android:fillColor="#FF3B30"
+        android:pathData="M96,18A78,78 0,1 1,96,174A78,78 0,1 1,96,18zM96,26A70,70 0,1 0,96,166A70,70 0,1 0,96,26z" />
+
+    <!-- Emblema de piloto / flecha radar en blanco -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,40L134,106L96,92L58,106L96,40Z" />
+
+    <!-- Línea base del indicador -->
+    <path
+        android:fillColor="#FFD60A"
+        android:pathData="M68,116h56v8h-56z" />
+</vector>

@@ -1,0 +1,482 @@
+package com.dashpilotauto.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dashpilotauto.app.R
+import com.dashpilotauto.app.data.DashPilotStateHolder
+
+@Composable
+fun DashPilotBrandHeader(versionLabel: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFD91B24))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_dashpilot_logo),
+            contentDescription = "Logo DashPilot",
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(12.dp))
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "DashPilot",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Auto-Piloto DoorDash • $versionLabel",
+                color = Color(0xFFFFE4E6),
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun DashPilotScreen(
+    onOpenAccessibilitySettings: () -> Unit,
+    onRequestOverlayAndStartBubble: () -> Unit
+) {
+    val context = LocalContext.current
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Inicio", "Filtros y AR", "Portones")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0F172A))
+            .padding(14.dp)
+    ) {
+        DashPilotBrandHeader(versionLabel = "${uiState.versionName} (Build ${uiState.versionCode})")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        ScrollableTabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = Color(0xFF1E293B),
+            contentColor = Color.White
+        ) {
+            tabs.forEachIndexed { index, title ->
+                androidx.compose.material3.Tab(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    text = { Text(title, fontSize = 13.sp) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        when (selectedTab) {
+            0 -> InicioTab(
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                onRequestOverlayAndStartBubble = onRequestOverlayAndStartBubble
+            )
+
+            1 -> FiltrosYArTab()
+            2 -> PortonesTab(onCopyCode = { code ->
+                DashPilotStateHolder.copyGateCodeToClipboard(context, code)
+            })
+        }
+    }
+}
+
+@Composable
+private fun InicioTab(
+    onOpenAccessibilitySettings: () -> Unit,
+    onRequestOverlayAndStartBubble: () -> Unit
+) {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Piloto Automático",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Switch(
+                            checked = uiState.autoPilotEnabled,
+                            onCheckedChange = { DashPilotStateHolder.setAutoPilotEnabled(it) }
+                        )
+                    }
+                    Text(
+                        text = "Estado: ${uiState.lastStatusText}",
+                        color = Color(0xFF38BDF8),
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Detalle: ${uiState.lastDecisionReason}",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Aceptadas: ${uiState.acceptedCount}  |  Rechazadas: ${uiState.declinedCount}",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Último AR DoorDash: Actual ${uiState.lastArCurrentPercent?.let { "$it%" } ?: "--"}  |  Al rechazar ${uiState.lastArProjectedPercent?.let { "$it%" } ?: "--"}",
+                        color = Color(0xFFFACC15),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onOpenAccessibilitySettings,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD91B24)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Accesibilidad", color = Color.White, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onRequestOverlayAndStartBubble,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Iniciar Burbuja", color = Color.White, fontSize = 12.sp)
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { DashPilotStateHolder.toggleKillSwitchPause() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (uiState.isPausedByKillSwitch) "Reanudar" else "Pausar (Kill-Switch)",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        DashPilotStateHolder.setBubbleVisible(!uiState.bubbleVisible)
+                        onRequestOverlayAndStartBubble()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (uiState.bubbleVisible) "Ocultar Burbuja" else "Mostrar Burbuja",
+                        color = Color.White,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FiltrosYArTab() {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val profile = uiState.activeProfile
+
+    var minPayText by remember(profile.id) { mutableStateOf(profile.minPayoutDollars.toString()) }
+    var minRatioText by remember(profile.id) { mutableStateOf(profile.minDollarsPerMile.toString()) }
+    var minMilesText by remember(profile.id) { mutableStateOf(profile.minMiles.toString()) }
+    var maxMilesText by remember(profile.id) { mutableStateOf(profile.maxMiles.toString()) }
+    var maxMinsText by remember(profile.id) { mutableStateOf(profile.maxMinutes.toString()) }
+    var aptExtraText by remember(profile.id) { mutableStateOf(profile.apartmentExtraDollars.toString()) }
+    var arFloorText by remember(profile.id) { mutableStateOf(profile.arFloorPercent.toString()) }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                uiState.profiles.forEachIndexed { idx, p ->
+                    Button(
+                        onClick = { DashPilotStateHolder.selectProfile(idx) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (idx == uiState.activeProfileIndex) Color(0xFFD91B24) else Color(0xFF334155)
+                        )
+                    ) {
+                        Text(p.name, fontSize = 12.sp, color = Color.White)
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Parámetros Libres (acepta cualquier número o 1–500)",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    OutlinedTextField(
+                        value = minPayText,
+                        onValueChange = { minPayText = it },
+                        label = { Text("Pago mínimo ($)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = minRatioText,
+                        onValueChange = { minRatioText = it },
+                        label = { Text("Mínimo $/milla", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = minMilesText,
+                            onValueChange = { minMilesText = it },
+                            label = { Text("Millas mín (1–500+)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxMilesText,
+                            onValueChange = { maxMilesText = it },
+                            label = { Text("Millas máx (1–500+)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = maxMinsText,
+                            onValueChange = { maxMinsText = it },
+                            label = { Text("Minutos máx (1–500+)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = aptExtraText,
+                            onValueChange = { aptExtraText = it },
+                            label = { Text("Extra Apt ($)", color = Color.LightGray) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = arFloorText,
+                        onValueChange = { arFloorText = it },
+                        label = { Text("Piso AR Protección (%)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Rechazar si AR baja del piso", color = Color.White, fontSize = 13.sp)
+                        Switch(
+                            checked = profile.blockDeclineIfArDropsBelowFloor,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateActiveProfile(
+                                    profile.copy(blockDeclineIfArDropsBelowFloor = it)
+                                )
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Rechazar normal si AR se mantiene igual", color = Color.White, fontSize = 13.sp)
+                        Switch(
+                            checked = profile.allowDeclineWhenArStaysSame,
+                            onCheckedChange = {
+                                DashPilotStateHolder.updateActiveProfile(
+                                    profile.copy(allowDeclineWhenArStaysSame = it)
+                                )
+                            }
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            DashPilotStateHolder.updateActiveProfile(
+                                profile.copy(
+                                    minPayoutDollars = minPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
+                                    minDollarsPerMile = minRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
+                                    minMiles = minMilesText.toDoubleOrNull() ?: profile.minMiles,
+                                    maxMiles = maxMilesText.toDoubleOrNull() ?: profile.maxMiles,
+                                    maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
+                                    apartmentExtraDollars = aptExtraText.toDoubleOrNull() ?: profile.apartmentExtraDollars,
+                                    arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent
+                                )
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD91B24)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Guardar Parámetros del Perfil", color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortonesTab(onCopyCode: (String) -> Unit) {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    var addressInput by remember { mutableStateOf("") }
+    var codeInput by remember { mutableStateOf("") }
+    var notesInput by remember { mutableStateOf("") }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Guardar Código de Portón / Nota",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = addressInput,
+                        onValueChange = { addressInput = it },
+                        label = { Text("Dirección o complejo", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = it },
+                        label = { Text("Código (#1234, *4589, 4+ dígitos)", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = notesInput,
+                        onValueChange = { notesInput = it },
+                        label = { Text("Nota de entrega", color = Color.LightGray) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            DashPilotStateHolder.addManualGateRecord(addressInput, codeInput, notesInput)
+                            addressInput = ""
+                            codeInput = ""
+                            notesInput = ""
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD91B24)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Guardar Portón", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        items(uiState.gateRecords, key = { it.id }) { record ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(record.address, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Código: ${record.gateCode}", color = Color(0xFFFACC15), fontSize = 13.sp)
+                        if (record.notes.isNotBlank()) {
+                            Text(record.notes, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onCopyCode(record.gateCode) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Copiar", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
