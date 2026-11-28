@@ -90,7 +90,11 @@ data class ParsedOffer(
     val simulatedCurrentAr: Int? = null,
     val simulatedProjectedAr: Int? = null,
     val mapZoneTitle: String = "Lakewood / Highland Park",
-    val mapSurgeLabel: String? = "Con mucha demanda +$1.50"
+    val mapSurgeLabel: String? = "Con mucha demanda +$1.50",
+    val originLat: Double? = null,
+    val originLng: Double? = null,
+    val destLat: Double? = null,
+    val destLng: Double? = null
 ) {
     val dollarsPerMile: Double?
         get() {
@@ -147,9 +151,15 @@ data class ExtractedDeliveryIntel(
 data class IndependentFeatureToggles(
     val autoOpenDoorDashOnNotificationEnabled: Boolean = true,
     val autoStoreArrivalMessageEnabled: Boolean = true,
+    val autoOnTheWayMessageEnabled: Boolean = true,
     val pickupDrinkReminderEnabled: Boolean = true,
     val strictOfferScreenRequired: Boolean = true,
     val antiMisTapGuardEnabled: Boolean = true,
+    val smartCallKeyboardPauseEnabled: Boolean = true,
+    val liveRoutesTrafficEnabled: Boolean = false,
+    val gpsGateRadiusAlertEnabled: Boolean = true,
+    val autoPauseStoreOnConsecutiveDeclinesEnabled: Boolean = true,
+    val autoArFarmingThresholdEnabled: Boolean = true,
     val bubbleExpansionEnabled: Boolean = true,
     val bubbleHudTelemetryEnabled: Boolean = true,
     val oneTapGateCopyEnabled: Boolean = true,
@@ -203,6 +213,11 @@ data class FilterProfile(
     val requireBoostOrPlatinum: Boolean = false,
     val arFloorPercent: Int = 25,
     val arTargetLevelPercent: Int = 30,
+    val arFarmingTriggerBelowPercent: Int = 22,
+    val arFarmingStopAtPercent: Int = 32,
+    val consecutiveDeclinesToPauseStore: Int = 3,
+    val gateRadiusMeters: Double = 150.0,
+    val googleRoutesApiKey: String = "",
     val blockDeclineIfArDropsBelowFloor: Boolean = true,
     val allowDeclineWhenArStaysSame: Boolean = true,
     val autoAcceptEnabled: Boolean = true,
@@ -226,6 +241,7 @@ data class FilterProfile(
     val unicornMinPayout: Double = 22.00,
     val unicornMinDollarsPerMile: Double = 2.80,
     val storeArrivalMessageTemplate: String = "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!",
+    val onTheWayMessageTemplate: String = "Hola {nombre}, bendiciones. Ya retiré tu orden de la tienda y voy en camino hacia tu ubicación. ¡Cualquier detalle estoy pendiente!",
     val activeWindowLabel: String = "Todo el día"
 )
 
@@ -234,6 +250,8 @@ data class GateRecord(
     val address: String,
     val gateCode: String,
     val notes: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val isBlacklisted: Boolean = false,
     val timestampMillis: Long
 )

@@ -3,6 +3,7 @@ package com.dashpilotauto.app.overlay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
@@ -59,10 +60,36 @@ class FloatingBubbleService : Service() {
         observeState()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_TOGGLE_PILOT -> DashPilotStateHolder.toggleKillSwitchPause()
+            ACTION_TOGGLE_RAIN -> DashPilotStateHolder.toggleRainNightMode()
+            ACTION_COPY_GATE -> {
+                val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                if (!topCode.isNullOrBlank() && topCode != "N/A") {
+                    DashPilotStateHolder.copyGateCodeToClipboard(this, topCode)
+                    DashPilotStateHolder.speak("Portón $topCode copiado")
+                }
+            }
+        }
+        startForegroundNotification()
+        return START_STICKY
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         overlayRoot?.let { runCatching { windowManager.removeView(it) } }
         dismissTargetView?.let { runCatching { windowManager.removeView(it) } }
+    }
+
+    private fun actionPendingIntent(actionName: String, reqCode: Int): PendingIntent {
+        val intent = Intent(this, FloatingBubbleService::class.java).apply { action = actionName }
+        return PendingIntent.getService(
+            this,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun startForegroundNotification() {
@@ -77,10 +104,15 @@ class FloatingBubbleService : Service() {
             manager.createNotificationChannel(channel)
         }
 
+        val st = DashPilotStateHolder.state.value
+        val topGate = st.gateRecords.firstOrNull()?.gateCode ?: "N/A"
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("DashPilotAuto Activo")
-            .setContentText("Burbuja flotante lista para ofertas y portones")
+            .setContentTitle("DashPilotAuto • ${if (st.isPausedByKillSwitch) "Pausado" else "Activo"}")
+            .setContentText("Lluvia/Noche: ${if (st.toggles.rainNightModeEnabled) "ON" else "OFF"} • Último portón: $topGate")
             .setSmallIcon(R.drawable.ic_dashpilot_logo)
+            .addAction(0, "Pausa/On", actionPendingIntent(ACTION_TOGGLE_PILOT, 201))
+            .addAction(0, "Lluvia", actionPendingIntent(ACTION_TOGGLE_RAIN, 202))
+            .addAction(0, "Portón", actionPendingIntent(ACTION_COPY_GATE, 203))
             .build()
 
         startForeground(1001, notification)
@@ -188,7 +220,7 @@ class FloatingBubbleService : Service() {
                 DashPilotStateHolder.copyTextToClipboard(
                     this@FloatingBubbleService,
                     "DashPilotMsg",
-                    "Hola, ya voy en camino con tu pedido de DoorDash."
+                    "Hola, bendiciones. Ya voy en camino con tu pedido."
                 )
                 DashPilotStateHolder.speak("Mensaje copiado")
             }
@@ -354,7 +386,7 @@ class FloatingBubbleService : Service() {
                     circle.layoutParams = circleLp
                 }
 
-                val isPausedOrOff = !ui.autoPilotEnabled || ui.isPausedByKillSwitch
+                val isPausedOrOff = DashPilotStateHolder.isGestureSafetyPaused()
                 val strokeColor = when (ui.verdictState) {
                     BubbleVerdictState.ACCEPTED_GREEN -> Color.parseColor("#22C55E")
                     BubbleVerdictState.DECLINED_RED -> Color.parseColor("#EF4444")
@@ -438,5 +470,11 @@ class FloatingBubbleService : Service() {
 
     private fun dpToPx(dp: Int): Int {
         return (dp * resources.displayMetrics.density).toInt()
+    }
+
+    companion object {
+        const val ACTION_TOGGLE_PILOT = "com.dashpilotauto.app.action.TOGGLE_PILOT"
+        const val ACTION_TOGGLE_RAIN = "com.dashpilotauto.app.action.TOGGLE_RAIN"
+        const val ACTION_COPY_GATE = "com.dashpilotauto.app.action.COPY_GATE"
     }
 }

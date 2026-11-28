@@ -16,6 +16,7 @@ import com.dashpilotauto.app.engine.ExtractedDeliveryIntel
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
+import com.dashpilotauto.app.engine.GeoGateManager
 import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import com.dashpilotauto.app.engine.MockOrderSimulator
 import com.dashpilotauto.app.engine.ParsedOffer
@@ -35,11 +36,13 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.2.0",
-    val versionCode: Int = 11,
+    val versionName: String = "v0.2.1",
+    val versionCode: Int = 12,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
+    val isPhoneCallActive: Boolean = false,
+    val isManualTypingActive: Boolean = false,
     val bubbleVisible: Boolean = true,
     val bubbleExpanded: Boolean = false,
     val bubbleSizeDp: Int = 64,
@@ -66,6 +69,7 @@ data class DashPilotUiState(
     val acceptedCount: Int = 0,
     val declinedCount: Int = 0,
     val exportedBackupJson: String = "",
+    val exportedCsvReport: String = "",
     val simulation: SimulationUiState = SimulationUiState()
 ) {
     val activeProfile: FilterProfile
@@ -77,6 +81,17 @@ data class DashPilotUiState(
             if (recent.isEmpty()) return lastArCurrentPercent ?: 34
             val acc = recent.count { it.actionLabel == "ACEPTADA" }
             return ((acc * 100.0) / recent.size).toInt()
+        }
+
+    val historicalTipBoostByMerchant: Map<String, Double>
+        get() {
+            return decisionHistory
+                .filter { it.actionLabel == "ACEPTADA" && (it.payout ?: 0.0) >= 8.5 }
+                .groupBy { it.merchantName.trim().lowercase(Locale.US) }
+                .mapValues { (_, list) ->
+                    val avg = list.mapNotNull { it.payout }.average()
+                    ((avg - 6.0) * 0.25).coerceIn(0.0, 5.0)
+                }
         }
 }
 
@@ -149,13 +164,16 @@ object DashPilotStateHolder {
     private var lastMazeSpokenAddress: String? = null
     private var lastAutoLaunchTimestampMs: Long = 0L
     private var lastDrinkReminderKey: String? = null
+    private var lastGpsAlertGateId: String? = null
+    private var lastConsecutiveMerchant: String? = null
+    private var consecutiveDeclinesCount: Int = 0
 
     private val hideBadgeRunnable = Runnable {
         _state.update {
             it.copy(
                 rightBadgeText = null,
                 rightBadgeIsAccepted = null,
-                verdictState = if (it.isPausedByKillSwitch || !it.autoPilotEnabled) {
+                verdictState = if (it.isPausedByKillSwitch || !it.autoPilotEnabled || it.isPhoneCallActive || it.isManualTypingActive) {
                     BubbleVerdictState.PAUSED_AMBER
                 } else {
                     BubbleVerdictState.IDLE_LISTENING
@@ -189,30 +207,7 @@ object DashPilotStateHolder {
         appContext = ctx
 
         if (!initializedFromStorage) {
-            val loadedTheme = DashPilotStorage.loadTheme(ctx)
-            val loadedToggles = DashPilotStorage.loadToggles(ctx)
-            val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
-            val loadedGates = DashPilotStorage.loadGateRecords(ctx)
-            val loadedHistory = DashPilotStorage.loadHistory(ctx)
-            val todayKey = todayDateKey()
-            val todayEntries = loadedHistory.filter { todayDateKey(it.timestampMillis) == todayKey }
-            val todayAccepted = todayEntries.filter { it.actionLabel == "ACEPTADA" }
-            val todayDeclined = todayEntries.filter { it.actionLabel == "RECHAZADA" }
-
-            _state.update {
-                it.copy(
-                    theme = loadedTheme,
-                    toggles = loadedToggles,
-                    profiles = loadedProfiles,
-                    activeProfileIndex = loadedIdx,
-                    gateRecords = loadedGates,
-                    decisionHistory = loadedHistory,
-                    dailyAutoAcceptedCount = todayAccepted.size,
-                    dailyAutoAcceptedEarnings = todayAccepted.sumOf { e -> e.payout ?: 0.0 },
-                    dailyDeclinedCount = todayDeclined.size,
-                    dailyDeclinedMissedPayout = todayDeclined.sumOf { e -> e.payout ?: 0.0 }
-                )
-            }
+            reloadFromStorage(ctx)
             initializedFromStorage = true
         }
 
@@ -223,6 +218,70 @@ object DashPilotStateHolder {
                     ttsReady = true
                 }
             }
+        }
+    }
+
+    private fun reloadFromStorage(ctx: Context) {
+        val loadedTheme = DashPilotStorage.loadTheme(ctx)
+        val loadedToggles = DashPilotStorage.loadToggles(ctx)
+        val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
+        val loadedGates = DashPilotStorage.loadGateRecords(ctx)
+        val loadedHistory = DashPilotStorage.loadHistory(ctx)
+        val todayKey = todayDateKey()
+        val todayEntries = loadedHistory.filter { todayDateKey(it.timestampMillis) == todayKey }
+        val todayAccepted = todayEntries.filter { it.actionLabel == "ACEPTADA" }
+        val todayDeclined = todayEntries.filter { it.actionLabel == "RECHAZADA" }
+
+        _state.update {
+            it.copy(
+                theme = loadedTheme,
+                toggles = loadedToggles,
+                profiles = loadedProfiles,
+                activeProfileIndex = loadedIdx,
+                gateRecords = loadedGates,
+                decisionHistory = loadedHistory,
+                dailyAutoAcceptedCount = todayAccepted.size,
+                dailyAutoAcceptedEarnings = todayAccepted.sumOf { e -> e.payout ?: 0.0 },
+                dailyDeclinedCount = todayDeclined.size,
+                dailyDeclinedMissedPayout = todayDeclined.sumOf { e -> e.payout ?: 0.0 }
+            )
+        }
+    }
+
+    fun isGestureSafetyPaused(): Boolean {
+        val st = _state.value
+        if (!st.autoPilotEnabled || st.isPausedByKillSwitch) return true
+        if (st.toggles.smartCallKeyboardPauseEnabled && (st.isPhoneCallActive || st.isManualTypingActive)) return true
+        return false
+    }
+
+    fun setPhoneCallActive(active: Boolean) {
+        _state.update {
+            it.copy(
+                isPhoneCallActive = active,
+                lastStatusText = if (active) "Pausado por llamada activa" else "Llamada finalizada • Activo"
+            )
+        }
+    }
+
+    fun setManualTypingActive(active: Boolean) {
+        _state.update { it.copy(isManualTypingActive = active) }
+    }
+
+    fun onDriverLocationChanged(lat: Double, lng: Double) {
+        val st = _state.value
+        if (!st.toggles.gpsGateRadiusAlertEnabled) return
+        val match = GeoGateManager.findNearestWithinRadius(lat, lng, st.gateRecords, st.activeProfile.gateRadiusMeters)
+        if (match != null && lastGpsAlertGateId != match.record.id) {
+            lastGpsAlertGateId = match.record.id
+            _state.update {
+                it.copy(
+                    verdictState = BubbleVerdictState.GATE_ALERT,
+                    lastStatusText = "A ${match.distanceMeters.toInt()}m de portón: ${match.record.gateCode}",
+                    lastDecisionReason = "Complejo cercano (${match.record.address})"
+                )
+            }
+            speak("Portón cercano a ${match.distanceMeters.toInt()} metros, código ${match.record.gateCode}")
         }
     }
 
@@ -271,7 +330,7 @@ object DashPilotStateHolder {
 
     fun onDoorDashNewDeliveryNotification(context: Context, detectedPkg: String, notificationText: String) {
         val current = _state.value
-        if (!current.autoPilotEnabled || current.isPausedByKillSwitch) return
+        if (isGestureSafetyPaused()) return
         if (!current.toggles.autoOpenDoorDashOnNotificationEnabled) return
 
         val now = System.currentTimeMillis()
@@ -299,6 +358,21 @@ object DashPilotStateHolder {
         val ctx = appContext ?: return
         val json = DashPilotStorage.exportAllConfigJson(ctx)
         _state.update { it.copy(exportedBackupJson = json, lastStatusText = "Respaldo JSON generado") }
+    }
+
+    fun importBackupJson(jsonText: String): Boolean {
+        val ctx = appContext ?: return false
+        val ok = DashPilotStorage.importAllConfigJson(ctx, jsonText)
+        if (ok) {
+            reloadFromStorage(ctx)
+            _state.update { it.copy(lastStatusText = "Respaldo JSON importado y aplicado") }
+        }
+        return ok
+    }
+
+    fun generateCsvReport() {
+        val csv = DashPilotStorage.buildCsvReport(_state.value.decisionHistory)
+        _state.update { it.copy(exportedCsvReport = csv, lastStatusText = "Reporte CSV generado") }
     }
 
     fun applyAutoScheduleIfEnabled() {
@@ -524,11 +598,11 @@ object DashPilotStateHolder {
 
         when (sim.stage) {
             SimulationStage.OFFER_RINGING -> {
-                if (!current.autoPilotEnabled || current.isPausedByKillSwitch) {
+                if (isGestureSafetyPaused()) {
                     showResultAndScheduleNext(
                         accepted = false,
-                        title = "En pausa / Piloto apagado",
-                        detail = "Activa el piloto automático para ejecutar acción"
+                        title = "En pausa / Seguridad activa",
+                        detail = "Piloto pausado o llamada/teclado activo"
                     )
                     return
                 }
@@ -537,7 +611,8 @@ object DashPilotStateHolder {
                     offer = offer,
                     profile = current.activeProfile,
                     toggles = current.toggles,
-                    blacklistedAddresses = blacklistedSet()
+                    blacklistedAddresses = blacklistedSet(),
+                    historicalTipBoostByMerchant = current.historicalTipBoostByMerchant
                 )
                 if (eval.decision == DecisionAction.AUTO_ACCEPT) {
                     recordAccepted(eval.reason, offer)
@@ -555,6 +630,10 @@ object DashPilotStateHolder {
                     } else {
                         "Reduce el índice de aceptación\n$currAr% → $projAr%"
                     }
+                    val shouldAutoPauseStore = current.toggles.autoPauseStoreOnConsecutiveDeclinesEnabled &&
+                        lastConsecutiveMerchant.equals(offer.merchantName, ignoreCase = true) &&
+                        consecutiveDeclinesCount >= (current.activeProfile.consecutiveDeclinesToPauseStore - 1).coerceAtLeast(1)
+
                     _state.update {
                         it.copy(
                             lastArCurrentPercent = currAr,
@@ -563,6 +642,7 @@ object DashPilotStateHolder {
                             simulation = it.simulation.copy(
                                 stage = SimulationStage.DECLINE_CONFIRM_MODAL,
                                 declineProjectionText = projText,
+                                pauseStoreSwitchChecked = shouldAutoPauseStore,
                                 offerTimerSeconds = 35
                             )
                         )
@@ -594,7 +674,8 @@ object DashPilotStateHolder {
             offer = offer,
             profile = current.activeProfile,
             toggles = current.toggles,
-            blacklistedAddresses = blacklistedSet()
+            blacklistedAddresses = blacklistedSet(),
+            historicalTipBoostByMerchant = current.historicalTipBoostByMerchant
         )
         val arGate = FilterEngine.evaluateDeclineArGate(
             projection = projection,
@@ -671,6 +752,12 @@ object DashPilotStateHolder {
         }
     }
 
+    fun toggleRainNightMode() {
+        val next = !_state.value.toggles.rainNightModeEnabled
+        updateToggles(_state.value.toggles.copy(rainNightModeEnabled = next))
+        speak(if (next) "Modo lluvia y noche activado" else "Modo lluvia y noche desactivado")
+    }
+
     fun setBubbleVisible(visible: Boolean) {
         _state.update { it.copy(bubbleVisible = visible) }
     }
@@ -703,6 +790,8 @@ object DashPilotStateHolder {
     }
 
     fun recordAccepted(reason: String, offer: ParsedOffer? = null) {
+        consecutiveDeclinesCount = 0
+        lastConsecutiveMerchant = null
         val payoutVal = offer?.totalPayout ?: 0.0
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "sin dato"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "sin millas"
@@ -710,11 +799,18 @@ object DashPilotStateHolder {
         val summary = "${offer?.merchantName ?: "Oferta"} • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
 
         _state.update { current ->
+            val nextCount = current.acceptedCount + 1
+            val updatedAr = ((current.lastArCurrentPercent ?: 34) + 1).coerceAtMost(100)
+            val farmToggle = FilterEngine.shouldAutoEnableFarming(updatedAr, current.activeProfile, current.toggles)
+            val nextToggles = if (farmToggle != null) current.toggles.copy(arFarmingModeEnabled = farmToggle) else current.toggles
+
             current.copy(
-                acceptedCount = current.acceptedCount + 1,
+                acceptedCount = nextCount,
                 dailyAutoAcceptedCount = current.dailyAutoAcceptedCount + 1,
                 dailyAutoAcceptedEarnings = current.dailyAutoAcceptedEarnings + payoutVal,
                 dashEarningsDollars = current.dashEarningsDollars + payoutVal,
+                lastArCurrentPercent = updatedAr,
+                toggles = nextToggles,
                 verdictState = BubbleVerdictState.ACCEPTED_GREEN,
                 lastStatusText = "Aceptada",
                 lastDecisionReason = reason,
@@ -734,18 +830,32 @@ object DashPilotStateHolder {
     }
 
     fun recordDeclined(reason: String, currentAr: Int?, projectedAr: Int?, offer: ParsedOffer? = null) {
+        val mName = offer?.merchantName ?: "DoorDash"
+        if (lastConsecutiveMerchant.equals(mName, ignoreCase = true)) {
+            consecutiveDeclinesCount += 1
+        } else {
+            lastConsecutiveMerchant = mName
+            consecutiveDeclinesCount = 1
+        }
+
         val payoutVal = offer?.totalPayout ?: 0.0
         val priceText = offer?.totalPayout?.let { "$${"%.2f".format(it)}" } ?: "precio"
         val milesText = offer?.totalMiles?.let { "${"%.1f".format(it)} millas" } ?: "millas"
-        val summary = "${offer?.merchantName ?: "Oferta"} • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
+        val summary = "$mName • $priceText • ${offer?.totalMiles?.let { "${"%.1f".format(it)} mi" } ?: "--"} • ${offer?.estimatedMinutes ?: 0} min"
 
         _state.update { current ->
+            val nextDeclined = current.declinedCount + 1
+            val resolvedCurrAr = projectedAr ?: currentAr ?: current.lastArCurrentPercent ?: 34
+            val farmToggle = FilterEngine.shouldAutoEnableFarming(resolvedCurrAr, current.activeProfile, current.toggles)
+            val nextToggles = if (farmToggle != null) current.toggles.copy(arFarmingModeEnabled = farmToggle) else current.toggles
+
             current.copy(
-                declinedCount = current.declinedCount + 1,
+                declinedCount = nextDeclined,
                 dailyDeclinedCount = current.dailyDeclinedCount + 1,
                 dailyDeclinedMissedPayout = current.dailyDeclinedMissedPayout + payoutVal,
-                lastArCurrentPercent = currentAr ?: current.lastArCurrentPercent,
+                lastArCurrentPercent = resolvedCurrAr,
                 lastArProjectedPercent = projectedAr ?: current.lastArProjectedPercent,
+                toggles = nextToggles,
                 verdictState = BubbleVerdictState.DECLINED_RED,
                 lastStatusText = "Rechazada",
                 lastDecisionReason = reason,
@@ -753,7 +863,7 @@ object DashPilotStateHolder {
             )
         }
         appendHistory(
-            merchant = offer?.merchantName ?: "DoorDash",
+            merchant = mName,
             payout = offer?.totalPayout,
             miles = offer?.totalMiles,
             minutes = offer?.estimatedMinutes,
@@ -796,6 +906,25 @@ object DashPilotStateHolder {
         )
         triggerRightBadge("Chat Enviado", accepted = true)
         speak("Mensaje enviado a $customerName avisando que llegaste a la tienda")
+    }
+
+    fun recordOnTheWayMessageSent(customerName: String, message: String) {
+        _state.update { current ->
+            current.copy(
+                verdictState = BubbleVerdictState.ACCEPTED_GREEN,
+                lastStatusText = "En camino avisado a $customerName",
+                lastDecisionReason = "Segundo mensaje en ruta enviado"
+            )
+        }
+        appendHistory(
+            merchant = "En Camino: $customerName",
+            payout = null,
+            miles = null,
+            minutes = null,
+            actionLabel = "EN CAMINO",
+            reason = message.take(90)
+        )
+        speak("Mensaje en camino enviado a $customerName")
     }
 
     fun saveExtractedDeliveryIntel(intel: ExtractedDeliveryIntel) {
@@ -849,7 +978,14 @@ object DashPilotStateHolder {
         }
     }
 
-    fun addManualGateRecord(address: String, code: String, notes: String, isBlacklisted: Boolean = false) {
+    fun addManualGateRecord(
+        address: String,
+        code: String,
+        notes: String,
+        lat: Double? = null,
+        lng: Double? = null,
+        isBlacklisted: Boolean = false
+    ) {
         if (address.isBlank() && code.isBlank()) return
         _state.update { current ->
             val newRecord = GateRecord(
@@ -857,6 +993,8 @@ object DashPilotStateHolder {
                 address = address.trim().ifBlank { "Sin dirección" },
                 gateCode = code.trim().ifBlank { "N/A" },
                 notes = notes.trim(),
+                latitude = lat,
+                longitude = lng,
                 isBlacklisted = isBlacklisted,
                 timestampMillis = System.currentTimeMillis()
             )

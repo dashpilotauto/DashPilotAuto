@@ -10,10 +10,13 @@ import com.dashpilotauto.app.engine.IndependentFeatureToggles
 import com.dashpilotauto.app.engine.UiDesignStyle
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v020_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v021_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -23,6 +26,9 @@ object DashPilotStorage {
 
     private const val DEFAULT_ARRIVAL_MSG =
         "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!"
+
+    private const val DEFAULT_ON_THE_WAY_MSG =
+        "Hola {nombre}, bendiciones. Ya retiré tu orden de la tienda y voy en camino hacia tu ubicación. ¡Cualquier detalle estoy pendiente!"
 
     fun saveTheme(context: Context, theme: AppThemeConfig) {
         val obj = JSONObject().apply {
@@ -63,9 +69,15 @@ object DashPilotStorage {
         val obj = JSONObject().apply {
             put("autoOpenDoorDashOnNotificationEnabled", toggles.autoOpenDoorDashOnNotificationEnabled)
             put("autoStoreArrivalMessageEnabled", toggles.autoStoreArrivalMessageEnabled)
+            put("autoOnTheWayMessageEnabled", toggles.autoOnTheWayMessageEnabled)
             put("pickupDrinkReminderEnabled", toggles.pickupDrinkReminderEnabled)
             put("strictOfferScreenRequired", toggles.strictOfferScreenRequired)
             put("antiMisTapGuardEnabled", toggles.antiMisTapGuardEnabled)
+            put("smartCallKeyboardPauseEnabled", toggles.smartCallKeyboardPauseEnabled)
+            put("liveRoutesTrafficEnabled", toggles.liveRoutesTrafficEnabled)
+            put("gpsGateRadiusAlertEnabled", toggles.gpsGateRadiusAlertEnabled)
+            put("autoPauseStoreOnConsecutiveDeclinesEnabled", toggles.autoPauseStoreOnConsecutiveDeclinesEnabled)
+            put("autoArFarmingThresholdEnabled", toggles.autoArFarmingThresholdEnabled)
             put("bubbleExpansionEnabled", toggles.bubbleExpansionEnabled)
             put("bubbleHudTelemetryEnabled", toggles.bubbleHudTelemetryEnabled)
             put("oneTapGateCopyEnabled", toggles.oneTapGateCopyEnabled)
@@ -106,9 +118,15 @@ object DashPilotStorage {
             IndependentFeatureToggles(
                 autoOpenDoorDashOnNotificationEnabled = obj.optBoolean("autoOpenDoorDashOnNotificationEnabled", true),
                 autoStoreArrivalMessageEnabled = obj.optBoolean("autoStoreArrivalMessageEnabled", true),
+                autoOnTheWayMessageEnabled = obj.optBoolean("autoOnTheWayMessageEnabled", true),
                 pickupDrinkReminderEnabled = obj.optBoolean("pickupDrinkReminderEnabled", true),
                 strictOfferScreenRequired = obj.optBoolean("strictOfferScreenRequired", true),
                 antiMisTapGuardEnabled = obj.optBoolean("antiMisTapGuardEnabled", true),
+                smartCallKeyboardPauseEnabled = obj.optBoolean("smartCallKeyboardPauseEnabled", true),
+                liveRoutesTrafficEnabled = obj.optBoolean("liveRoutesTrafficEnabled", false),
+                gpsGateRadiusAlertEnabled = obj.optBoolean("gpsGateRadiusAlertEnabled", true),
+                autoPauseStoreOnConsecutiveDeclinesEnabled = obj.optBoolean("autoPauseStoreOnConsecutiveDeclinesEnabled", true),
+                autoArFarmingThresholdEnabled = obj.optBoolean("autoArFarmingThresholdEnabled", true),
                 bubbleExpansionEnabled = obj.optBoolean("bubbleExpansionEnabled", true),
                 bubbleHudTelemetryEnabled = obj.optBoolean("bubbleHudTelemetryEnabled", true),
                 oneTapGateCopyEnabled = obj.optBoolean("oneTapGateCopyEnabled", true),
@@ -167,6 +185,11 @@ object DashPilotStorage {
                 put("requireBoostOrPlatinum", p.requireBoostOrPlatinum)
                 put("arFloorPercent", p.arFloorPercent)
                 put("arTargetLevelPercent", p.arTargetLevelPercent)
+                put("arFarmingTriggerBelowPercent", p.arFarmingTriggerBelowPercent)
+                put("arFarmingStopAtPercent", p.arFarmingStopAtPercent)
+                put("consecutiveDeclinesToPauseStore", p.consecutiveDeclinesToPauseStore)
+                put("gateRadiusMeters", p.gateRadiusMeters)
+                put("googleRoutesApiKey", p.googleRoutesApiKey)
                 put("blockDeclineIfArDropsBelowFloor", p.blockDeclineIfArDropsBelowFloor)
                 put("allowDeclineWhenArStaysSame", p.allowDeclineWhenArStaysSame)
                 put("autoAcceptEnabled", p.autoAcceptEnabled)
@@ -190,6 +213,7 @@ object DashPilotStorage {
                 put("unicornMinPayout", p.unicornMinPayout)
                 put("unicornMinDollarsPerMile", p.unicornMinDollarsPerMile)
                 put("storeArrivalMessageTemplate", p.storeArrivalMessageTemplate)
+                put("onTheWayMessageTemplate", p.onTheWayMessageTemplate)
                 put("activeWindowLabel", p.activeWindowLabel)
             }
             array.put(obj)
@@ -237,6 +261,11 @@ object DashPilotStorage {
                         requireBoostOrPlatinum = obj.optBoolean("requireBoostOrPlatinum", false),
                         arFloorPercent = obj.optInt("arFloorPercent", 25),
                         arTargetLevelPercent = obj.optInt("arTargetLevelPercent", 30),
+                        arFarmingTriggerBelowPercent = obj.optInt("arFarmingTriggerBelowPercent", 22),
+                        arFarmingStopAtPercent = obj.optInt("arFarmingStopAtPercent", 32),
+                        consecutiveDeclinesToPauseStore = obj.optInt("consecutiveDeclinesToPauseStore", 3),
+                        gateRadiusMeters = obj.optDouble("gateRadiusMeters", 150.0),
+                        googleRoutesApiKey = obj.optString("googleRoutesApiKey", ""),
                         blockDeclineIfArDropsBelowFloor = obj.optBoolean("blockDeclineIfArDropsBelowFloor", true),
                         allowDeclineWhenArStaysSame = obj.optBoolean("allowDeclineWhenArStaysSame", true),
                         autoAcceptEnabled = obj.optBoolean("autoAcceptEnabled", true),
@@ -260,6 +289,7 @@ object DashPilotStorage {
                         unicornMinPayout = obj.optDouble("unicornMinPayout", 22.00),
                         unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.80),
                         storeArrivalMessageTemplate = obj.optString("storeArrivalMessageTemplate", DEFAULT_ARRIVAL_MSG),
+                        onTheWayMessageTemplate = obj.optString("onTheWayMessageTemplate", DEFAULT_ON_THE_WAY_MSG),
                         activeWindowLabel = obj.optString("activeWindowLabel", "Todo el día")
                     )
                 )
@@ -277,6 +307,8 @@ object DashPilotStorage {
                 put("address", r.address)
                 put("gateCode", r.gateCode)
                 put("notes", r.notes)
+                put("latitude", r.latitude ?: JSONObject.NULL)
+                put("longitude", r.longitude ?: JSONObject.NULL)
                 put("isBlacklisted", r.isBlacklisted)
                 put("timestampMillis", r.timestampMillis)
             }
@@ -302,6 +334,8 @@ object DashPilotStorage {
                         address = obj.optString("address", "Sin dirección"),
                         gateCode = obj.optString("gateCode", "N/A"),
                         notes = obj.optString("notes", ""),
+                        latitude = if (obj.isNull("latitude")) null else obj.optDouble("latitude"),
+                        longitude = if (obj.isNull("longitude")) null else obj.optDouble("longitude"),
                         isBlacklisted = obj.optBoolean("isBlacklisted", false),
                         timestampMillis = obj.optLong("timestampMillis", 0L)
                     )
@@ -360,11 +394,37 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.2.0")
+            put("version", "0.2.1")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))
             put("gates", prefs.getString(KEY_GATES, "[]"))
         }.toString(2)
+    }
+
+    fun importAllConfigJson(context: Context, jsonText: String): Boolean {
+        return runCatching {
+            val root = JSONObject(jsonText)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            if (root.has("theme")) prefs.putString(KEY_THEME, root.optString("theme"))
+            if (root.has("toggles")) prefs.putString(KEY_TOGGLES, root.optString("toggles"))
+            if (root.has("profiles")) prefs.putString(KEY_PROFILES, root.optString("profiles"))
+            if (root.has("gates")) prefs.putString(KEY_GATES, root.optString("gates"))
+            prefs.apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    fun buildCsvReport(entries: List<DecisionHistoryEntry>): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        val sb = StringBuilder()
+        sb.appendLine("hora,comercio,accion,pago_usd,millas,minutos,motivo")
+        entries.forEach { e ->
+            val h = fmt.format(Date(e.timestampMillis))
+            val m = e.merchantName.replace(",", " ")
+            val r = e.reason.replace(",", " ")
+            sb.appendLine("$h,$m,${e.actionLabel},${e.payout ?: 0.0},${e.miles ?: 0.0},${e.minutes ?: 0},$r")
+        }
+        return sb.toString()
     }
 }

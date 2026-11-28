@@ -4,9 +4,11 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
+import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.DashPilotStateHolder
@@ -14,6 +16,7 @@ import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DoorDashParser
 import com.dashpilotauto.app.engine.FilterEngine
 import com.dashpilotauto.app.engine.ParsedOffer
+import com.dashpilotauto.app.engine.RoutesTrafficClient
 import com.dashpilotauto.app.engine.ScreenContextClassifier
 import com.dashpilotauto.app.engine.ScreenContextType
 import com.dashpilotauto.app.engine.StorePickupContext
@@ -32,8 +35,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private var lastNotifiedPickupKey: String? = null
     private var lastNotifiedPickupTimeMs: Long = 0L
+    private var lastPickupCustomerName: String? = null
+    private var lastOnTheWaySentKey: String? = null
     private var pendingChatMessage: String? = null
     private var pendingChatCustomerName: String? = null
+    private var isSecondOnTheWayMessage: Boolean = false
     private var waitingChatComposer: Boolean = false
 
     private val forbiddenButtonKeywords = listOf(
@@ -56,8 +62,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         DashPilotStateHolder.initContext(this)
         DashPilotStateHolder.applyAutoScheduleIfEnabled()
+        syncCallAndLocationState()
+
         val uiState = DashPilotStateHolder.state.value
-        if (!uiState.autoPilotEnabled || uiState.isPausedByKillSwitch) return
+        if (DashPilotStateHolder.isGestureSafetyPaused()) return
 
         if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             val notifText = event.text?.joinToString(" ").orEmpty()
@@ -68,6 +76,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val root = rootInActiveWindow ?: return
+        val hasEditableFocused = hasFocusedEditableNode(root)
+        DashPilotStateHolder.setManualTypingActive(hasEditableFocused && !waitingChatComposer)
+        if (hasEditableFocused && !waitingChatComposer && uiState.toggles.smartCallKeyboardPauseEnabled) {
+            return
+        }
+
         val texts = collectScreenTexts(root)
         if (texts.isEmpty()) return
 
@@ -79,16 +93,23 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (filled) {
                 val sentName = pendingChatCustomerName ?: "cliente"
                 val sentMsg = pendingChatMessage!!
+                val wasSecond = isSecondOnTheWayMessage
                 waitingChatComposer = false
                 pendingChatMessage = null
                 pendingChatCustomerName = null
-                DashPilotStateHolder.recordStoreArrivalMessageSent(sentName, sentMsg)
+                isSecondOnTheWayMessage = false
+                if (wasSecond) {
+                    DashPilotStateHolder.recordOnTheWayMessageSent(sentName, sentMsg)
+                } else {
+                    DashPilotStateHolder.recordStoreArrivalMessageSent(sentName, sentMsg)
+                }
                 return
             }
         }
 
         val pickupCtx = StorePickupScreenDetector.detect(texts)
         if (pickupCtx != null && analysis.contextType == ScreenContextType.STORE_PICKUP) {
+            lastPickupCustomerName = pickupCtx.customerName
             if (analysis.hasDrinkOrMissingItemsWarning) {
                 DashPilotStateHolder.notifyPickupDrinkOrItemsCheck(pickupCtx.sessionKey, pickupCtx.itemsSummaryText)
             }
@@ -96,10 +117,44 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 val now = System.currentTimeMillis()
                 val alreadySentRecently = pickupCtx.sessionKey == lastNotifiedPickupKey && (now - lastNotifiedPickupTimeMs) < 120_000L
                 if (!alreadySentRecently) {
-                    triggerStoreArrivalChatFlow(root, pickupCtx, uiState.activeProfile.storeArrivalMessageTemplate)
+                    triggerChatFlow(
+                        root = root,
+                        customerName = pickupCtx.customerName,
+                        sessionKey = pickupCtx.sessionKey,
+                        message = StorePickupScreenDetector.buildEmotionalArrivalMessage(
+                            uiState.activeProfile.storeArrivalMessageTemplate,
+                            pickupCtx.customerName
+                        ),
+                        isSecondMessage = false
+                    )
                 }
             }
             return
+        }
+
+        // Detectar transición tras "Comenzar retiro" hacia entrega en ruta para enviar segundo mensaje corto
+        val lowerJoined = texts.joinToString(" ").lowercase(Locale.US)
+        val startedDelivery = lowerJoined.contains("direcciones") ||
+            lowerJoined.contains("directions") ||
+            lowerJoined.contains("completar entrega") ||
+            lowerJoined.contains("complete delivery")
+        val custForRoute = lastPickupCustomerName
+        if (startedDelivery && !custForRoute.isNullOrBlank() && uiState.toggles.autoOnTheWayMessageEnabled) {
+            val routeKey = "route_${custForRoute.lowercase(Locale.US)}"
+            if (lastOnTheWaySentKey != routeKey) {
+                lastOnTheWaySentKey = routeKey
+                val msg = StorePickupScreenDetector.buildEmotionalArrivalMessage(
+                    uiState.activeProfile.onTheWayMessageTemplate,
+                    custForRoute
+                )
+                triggerChatFlow(
+                    root = root,
+                    customerName = custForRoute,
+                    sessionKey = routeKey,
+                    message = msg,
+                    isSecondMessage = true
+                )
+            }
         }
 
         val deliveryIntel = DoorDashParser.extractDeliveryIntel(texts)
@@ -150,12 +205,51 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (uiState.toggles.liveRoutesTrafficEnabled) {
+            val traffic = RoutesTrafficClient.estimateTrafficDelay(
+                apiKey = uiState.activeProfile.googleRoutesApiKey,
+                originLat = parsedOffer.originLat,
+                originLng = parsedOffer.originLng,
+                destLat = parsedOffer.destLat,
+                destLng = parsedOffer.destLng,
+                fallbackMinutes = parsedOffer.estimatedMinutes,
+                fallbackMiles = parsedOffer.totalMiles,
+                maxMinutesPerMile = uiState.activeProfile.maxMinutesPerMile,
+                corridorsCsv = uiState.activeProfile.bottleneckCorridors,
+                contextText = "${parsedOffer.merchantName} ${parsedOffer.addressLine}"
+            )
+            if (traffic.hasSevereBottleneck) {
+                lastProcessedOfferFingerprint = parsedOffer.fingerprint
+                lastActionTimestampMs = now
+                pendingDeclineOffer = parsedOffer
+                pendingDeclineReason = traffic.summary
+                clickMatchingButton(root = root, keywords = listOf("decline", "rechazar")) { clicked ->
+                    if (clicked) {
+                        waitingSecondDeclineTap = true
+                        mainHandler.postDelayed({
+                            if (!waitingSecondDeclineTap) return@postDelayed
+                            attemptConfirmDecline(
+                                keywords = listOf("confirm", "decline", "confirmar", "rechazar", "yes", "sí", "si"),
+                                retriesLeft = 2,
+                                reason = traffic.summary,
+                                currentAr = uiState.lastArCurrentPercent,
+                                projectedAr = uiState.lastArProjectedPercent,
+                                offer = parsedOffer
+                            )
+                        }, 450L)
+                    }
+                }
+                return
+            }
+        }
+
         val blacklist = uiState.gateRecords.filter { it.isBlacklisted }.map { it.address }.toSet()
         val evaluation = FilterEngine.evaluateOffer(
             offer = parsedOffer,
             profile = uiState.activeProfile,
             toggles = uiState.toggles,
-            blacklistedAddresses = blacklist
+            blacklistedAddresses = blacklist,
+            historicalTipBoostByMerchant = uiState.historicalTipBoostByMerchant
         )
         lastProcessedOfferFingerprint = parsedOffer.fingerprint
         lastActionTimestampMs = now
@@ -203,16 +297,46 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun triggerStoreArrivalChatFlow(
+    private fun syncCallAndLocationState() {
+        val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+        val inCall = runCatching {
+            tm?.callState == TelephonyManager.CALL_STATE_OFFHOOK || tm?.callState == TelephonyManager.CALL_STATE_RINGING
+        }.getOrDefault(false)
+        DashPilotStateHolder.setPhoneCallActive(inCall)
+
+        val lm = getSystemService(LOCATION_SERVICE) as? LocationManager
+        val loc = runCatching {
+            lm?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        }.getOrNull()
+        if (loc != null) {
+            DashPilotStateHolder.onDriverLocationChanged(loc.latitude, loc.longitude)
+        }
+    }
+
+    private fun hasFocusedEditableNode(node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+        if (node.isEditable && node.isFocused) return true
+        for (i in 0 until node.childCount) {
+            if (hasFocusedEditableNode(node.getChild(i))) return true
+        }
+        return false
+    }
+
+    private fun triggerChatFlow(
         root: AccessibilityNodeInfo,
-        pickupCtx: StorePickupContext,
-        template: String
+        customerName: String,
+        sessionKey: String,
+        message: String,
+        isSecondMessage: Boolean
     ) {
-        val message = StorePickupScreenDetector.buildEmotionalArrivalMessage(template, pickupCtx.customerName)
-        lastNotifiedPickupKey = pickupCtx.sessionKey
-        lastNotifiedPickupTimeMs = System.currentTimeMillis()
+        if (!isSecondMessage) {
+            lastNotifiedPickupKey = sessionKey
+            lastNotifiedPickupTimeMs = System.currentTimeMillis()
+        }
         pendingChatMessage = message
-        pendingChatCustomerName = pickupCtx.customerName
+        pendingChatCustomerName = customerName
+        isSecondOnTheWayMessage = isSecondMessage
         waitingChatComposer = true
 
         clickMatchingButton(
@@ -225,12 +349,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     if (waitingChatComposer && pendingChatMessage != null) {
                         tryFillAndSendChatMessage(currentRoot, pendingChatMessage!!).let { sent ->
                             if (sent) {
-                                val name = pendingChatCustomerName ?: pickupCtx.customerName
+                                val name = pendingChatCustomerName ?: customerName
                                 val msg = pendingChatMessage!!
+                                val wasSecond = isSecondOnTheWayMessage
                                 waitingChatComposer = false
                                 pendingChatMessage = null
                                 pendingChatCustomerName = null
-                                DashPilotStateHolder.recordStoreArrivalMessageSent(name, msg)
+                                isSecondOnTheWayMessage = false
+                                if (wasSecond) {
+                                    DashPilotStateHolder.recordOnTheWayMessageSent(name, msg)
+                                } else {
+                                    DashPilotStateHolder.recordStoreArrivalMessageSent(name, msg)
+                                }
                             }
                         }
                     }

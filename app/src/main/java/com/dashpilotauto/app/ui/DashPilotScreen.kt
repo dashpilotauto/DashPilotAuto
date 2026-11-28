@@ -87,39 +87,42 @@ data class ResolvedThemeColors(
     val accent: Color,
     val cardCorner: Dp,
     val buttonCorner: Dp,
-    val borderColor: Color
+    val borderColor: Color,
+    val isIosStyle: Boolean
 )
 
 @Composable
 private fun rememberResolvedTheme(theme: AppThemeConfig): ResolvedThemeColors {
     val accent = Color(theme.accentPalette.hexColor)
-    val isOneUi = theme.designStyle == UiDesignStyle.ONE_UI_9
-    val cardCorner = if (isOneUi) 24.dp else 14.dp
-    val buttonCorner = if (isOneUi) 22.dp else 12.dp
+    val isIos = theme.designStyle == UiDesignStyle.IPHONE_IOS
+    val cardCorner = if (isIos) 15.dp else 24.dp
+    val buttonCorner = if (isIos) 13.dp else 22.dp
 
     return if (theme.isLightMode) {
         ResolvedThemeColors(
-            background = Color(0xFFF3F4F6),
+            background = if (isIos) Color(0xFFF2F2F7) else Color(0xFFF3F4F6),
             cardBackground = Color(0xFFFFFFFF),
-            secondaryCardBackground = Color(0xFFE5E7EB),
+            secondaryCardBackground = if (isIos) Color(0xFFE5E5EA) else Color(0xFFE5E7EB),
             primaryText = Color(0xFF0F172A),
             secondaryText = Color(0xFF475569),
             accent = accent,
             cardCorner = cardCorner,
             buttonCorner = buttonCorner,
-            borderColor = Color(0xFFCBD5E1)
+            borderColor = if (isIos) Color(0xFFD1D1D6) else Color(0xFFCBD5E1),
+            isIosStyle = isIos
         )
     } else {
         ResolvedThemeColors(
-            background = Color(0xFF090D16),
-            cardBackground = Color(0xFF151C2C),
-            secondaryCardBackground = Color(0xFF1E293B),
+            background = if (isIos) Color(0xFF000000) else Color(0xFF090D16),
+            cardBackground = if (isIos) Color(0xFF1C1C1E) else Color(0xFF151C2C),
+            secondaryCardBackground = if (isIos) Color(0xFF2C2C2E) else Color(0xFF1E293B),
             primaryText = Color(0xFFF8FAFC),
             secondaryText = Color(0xFF94A3B8),
             accent = accent,
             cardCorner = cardCorner,
             buttonCorner = buttonCorner,
-            borderColor = Color(0xFF334155)
+            borderColor = if (isIos) Color(0xFF3A3A3C) else Color(0xFF334155),
+            isIosStyle = isIos
         )
     }
 }
@@ -138,7 +141,7 @@ fun DashPilotBrandHeader(versionLabel: String, colors: ResolvedThemeColors, styl
             painter = painterResource(id = R.drawable.ic_dashpilot_logo),
             contentDescription = "Logo DashPilot",
             modifier = Modifier
-                .size(54.dp)
+                .size(52.dp)
                 .clip(RoundedCornerShape(14.dp))
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -146,12 +149,12 @@ fun DashPilotBrandHeader(versionLabel: String, colors: ResolvedThemeColors, styl
             Text(
                 text = "DashPilot",
                 color = Color.White,
-                fontSize = 22.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = "$versionLabel • $styleLabel",
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color.White.copy(alpha = 0.92f),
                 fontSize = 12.sp
             )
         }
@@ -246,7 +249,7 @@ private fun InicioTab(
 ) {
     val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
-    val isActiveNow = uiState.autoPilotEnabled && !uiState.isPausedByKillSwitch
+    val isActiveNow = !DashPilotStateHolder.isGestureSafetyPaused()
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -255,7 +258,8 @@ private fun InicioTab(
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -290,7 +294,7 @@ private fun InicioTab(
                         fontSize = 12.sp
                     )
                     Text(
-                        text = "Detalle: ${uiState.lastDecisionReason}",
+                        text = "Regla / Detalle: ${uiState.lastDecisionReason}",
                         color = colors.secondaryText,
                         fontSize = 12.sp
                     )
@@ -301,7 +305,11 @@ private fun InicioTab(
                             fontSize = 12.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (colors.isIosStyle) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.borderColor)
+                    } else {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Text(
                         text = "Hoy Auto-Aceptadas: ${uiState.dailyAutoAcceptedCount} ($${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}) • Rechazadas: ${uiState.dailyDeclinedCount}",
                         color = colors.primaryText,
@@ -320,7 +328,8 @@ private fun InicioTab(
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Row(
                     modifier = Modifier
@@ -348,7 +357,8 @@ private fun InicioTab(
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Row(
                     modifier = Modifier
@@ -504,7 +514,6 @@ private fun DoorDashRealisticMapCanvas(
             drawCircle(Color(0xFF0F172A), radius = 22f, center = storePos)
             drawCircle(Color.White, radius = 6f, center = Offset(storePos.x, storePos.y + 24f))
 
-            drawCircle(Color(0xFF0F172A), radius = 22f, center = customerPos)
             drawCircle(Color(0xFF0F172A), radius = 22f, center = customerPos)
             drawCircle(Color.White, radius = 6f, center = Offset(customerPos.x, customerPos.y + 24f))
         }
@@ -665,7 +674,8 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
             item {
                 Card(
                     shape = RoundedCornerShape(colors.cardCorner),
-                    colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                    colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                    modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Escenario y Parámetros Avanzados de Simulación", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -803,7 +813,6 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
             }
         }
 
-        // Simulación de pantalla de recogida en tienda (basada en el capture de Anna M)
         if (sim.stage == SimulationStage.STORE_PICKUP_PREVIEW) {
             item {
                 Card(
@@ -1229,6 +1238,7 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
 private fun TemasYColoresTab(colors: ResolvedThemeColors) {
     val uiState by DashPilotStateHolder.state.collectAsState()
     val theme = uiState.theme
+    var importJsonInput by remember { mutableStateOf("") }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1237,7 +1247,8 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Fondo de la Aplicación", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1270,7 +1281,8 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Aspecto de Interfaz (Samsung One UI 9 vs. iPhone)", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1296,7 +1308,8 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Color Principal de Botones, Pestañas y Opciones", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1338,21 +1351,41 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Respaldo y Exportación JSON", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Exportar / Importar Respaldo JSON", color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Button(
                         onClick = { DashPilotStateHolder.generateBackupJson() },
                         shape = RoundedCornerShape(colors.buttonCorner),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Exportar Perfiles, Temas y Portones (JSON)", color = Color.White, fontSize = 12.sp)
+                        Text("Exportar Respaldo JSON", color = Color.White, fontSize = 12.sp)
+                    }
+                    OutlinedTextField(
+                        value = importJsonInput,
+                        onValueChange = { importJsonInput = it },
+                        label = { Text("Pegar JSON para restaurar") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            val targetJson = importJsonInput.ifBlank { uiState.exportedBackupJson }
+                            if (targetJson.isNotBlank()) {
+                                DashPilotStateHolder.importBackupJson(targetJson)
+                            }
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Importar y Restaurar JSON", color = Color.White, fontSize = 12.sp)
                     }
                     if (uiState.exportedBackupJson.isNotBlank()) {
                         Text(
-                            text = uiState.exportedBackupJson.take(360) + "...",
+                            text = uiState.exportedBackupJson.take(260) + "...",
                             color = colors.secondaryText,
                             fontSize = 11.sp
                         )
@@ -1389,14 +1422,16 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
     var maxShopItemsText by remember(profile.id) { mutableStateOf(profile.maxShopItems.toString()) }
     var unicornPayText by remember(profile.id) { mutableStateOf(profile.unicornMinPayout.toString()) }
     var unicornRatioText by remember(profile.id) { mutableStateOf(profile.unicornMinDollarsPerMile.toString()) }
-    var aptExtraText by remember(profile.id) { mutableStateOf(profile.apartmentExtraDollars.toString()) }
-    var arFloorText by remember(profile.id) { mutableStateOf(profile.arFloorPercent.toString()) }
-    var arTargetText by remember(profile.id) { mutableStateOf(profile.arTargetLevelPercent.toString()) }
-    var badgeDurationText by remember(profile.id) { mutableStateOf(profile.bubbleBadgeDurationSeconds.toString()) }
+    var arTriggerText by remember(profile.id) { mutableStateOf(profile.arFarmingTriggerBelowPercent.toString()) }
+    var arStopText by remember(profile.id) { mutableStateOf(profile.arFarmingStopAtPercent.toString()) }
+    var consecDeclinesText by remember(profile.id) { mutableStateOf(profile.consecutiveDeclinesToPauseStore.toString()) }
+    var gateRadiusText by remember(profile.id) { mutableStateOf(profile.gateRadiusMeters.toString()) }
+    var routesApiKeyText by remember(profile.id) { mutableStateOf(profile.googleRoutesApiKey) }
     var safeZoneText by remember(profile.id) { mutableStateOf(profile.safeHomeZoneKeyword) }
     var homeRatioText by remember(profile.id) { mutableStateOf(profile.homeReturnMinDollarsPerMile.toString()) }
     var blockedZonesText by remember(profile.id) { mutableStateOf(profile.blockedMerchantsOrZones) }
     var chatMsgText by remember(profile.id) { mutableStateOf(profile.storeArrivalMessageTemplate) }
+    var onTheWayMsgText by remember(profile.id) { mutableStateOf(profile.onTheWayMessageTemplate) }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1421,7 +1456,8 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -1531,6 +1567,40 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
+                            value = arTriggerText,
+                            onValueChange = { arTriggerText = it },
+                            label = { Text("Farming AR < %") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = arStopText,
+                            onValueChange = { arStopText = it },
+                            label = { Text("Salir Farm >= %") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = consecDeclinesText,
+                            onValueChange = { consecDeclinesText = it },
+                            label = { Text("Rechazos pausa tienda") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = gateRadiusText,
+                            onValueChange = { gateRadiusText = it },
+                            label = { Text("Radio GPS portón (m)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
                             value = minTipText,
                             onValueChange = { minTipText = it },
                             label = { Text("Propina mín ($)") },
@@ -1563,34 +1633,10 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = aptExtraText,
-                            onValueChange = { aptExtraText = it },
-                            label = { Text("Extra Apt ($)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = arFloorText,
-                            onValueChange = { arFloorText = it },
-                            label = { Text("Piso AR (%)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = arTargetText,
-                            onValueChange = { arTargetText = it },
-                            label = { Text("Meta AR (%)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
                     OutlinedTextField(
-                        value = badgeDurationText,
-                        onValueChange = { badgeDurationText = it },
-                        label = { Text("Duración pestaña derecha en burbuja (seg)") },
+                        value = routesApiKeyText,
+                        onValueChange = { routesApiKeyText = it },
+                        label = { Text("Google Routes API Key (Tráfico en vivo)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1627,6 +1673,13 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    OutlinedTextField(
+                        value = onTheWayMsgText,
+                        onValueChange = { onTheWayMsgText = it },
+                        label = { Text("Segundo mensaje al tocar Comenzar retiro") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     Button(
                         onClick = {
                             DashPilotStateHolder.updateActiveProfile(
@@ -1651,15 +1704,17 @@ private fun FiltrosYArTab(colors: ResolvedThemeColors) {
                                     maxShopItems = maxShopItemsText.toIntOrNull() ?: profile.maxShopItems,
                                     unicornMinPayout = unicornPayText.toDoubleOrNull() ?: profile.unicornMinPayout,
                                     unicornMinDollarsPerMile = unicornRatioText.toDoubleOrNull() ?: profile.unicornMinDollarsPerMile,
+                                    arFarmingTriggerBelowPercent = (arTriggerText.toIntOrNull() ?: profile.arFarmingTriggerBelowPercent).coerceIn(0, 100),
+                                    arFarmingStopAtPercent = (arStopText.toIntOrNull() ?: profile.arFarmingStopAtPercent).coerceIn(0, 100),
+                                    consecutiveDeclinesToPauseStore = (consecDeclinesText.toIntOrNull() ?: profile.consecutiveDeclinesToPauseStore).coerceAtLeast(1),
+                                    gateRadiusMeters = (gateRadiusText.toDoubleOrNull() ?: profile.gateRadiusMeters).coerceAtLeast(15.0),
+                                    googleRoutesApiKey = routesApiKeyText.trim(),
                                     maxMinutesPerMile = maxMinPerMileText.toDoubleOrNull() ?: profile.maxMinutesPerMile,
-                                    apartmentExtraDollars = aptExtraText.toDoubleOrNull() ?: profile.apartmentExtraDollars,
-                                    arFloorPercent = arFloorText.toIntOrNull() ?: profile.arFloorPercent,
-                                    arTargetLevelPercent = arTargetText.toIntOrNull() ?: profile.arTargetLevelPercent,
-                                    bubbleBadgeDurationSeconds = (badgeDurationText.toIntOrNull() ?: profile.bubbleBadgeDurationSeconds).coerceAtLeast(1),
                                     safeHomeZoneKeyword = safeZoneText.trim(),
                                     homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
                                     blockedMerchantsOrZones = blockedZonesText,
-                                    storeArrivalMessageTemplate = chatMsgText.ifBlank { profile.storeArrivalMessageTemplate }
+                                    storeArrivalMessageTemplate = chatMsgText.ifBlank { profile.storeArrivalMessageTemplate },
+                                    onTheWayMessageTemplate = onTheWayMsgText.ifBlank { profile.onTheWayMessageTemplate }
                                 )
                             )
                         },
@@ -1684,7 +1739,8 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
     fun ToggleRow(title: String, subtitle: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
         Card(
             shape = RoundedCornerShape(colors.cardCorner),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
         ) {
             Row(
                 modifier = Modifier
@@ -1708,6 +1764,12 @@ private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
         modifier = Modifier.fillMaxSize()
     ) {
         item { ToggleRow("Guardia Anti-Mal-Pulsación", "Valida botones, áreas seguras y enfriamiento para evitar toques erróneos", t.antiMisTapGuardEnabled) { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) } }
+        item { ToggleRow("Pausa Inteligente Llamada / Teclado", "Pausa gestos automáticos si hay llamada telefónica o escritura manual", t.smartCallKeyboardPauseEnabled) { DashPilotStateHolder.updateToggles(t.copy(smartCallKeyboardPauseEnabled = it)) } }
+        item { ToggleRow("Google Routes API Tráfico Real", "Consulta tráfico en vivo por coordenadas o corredores congestionados", t.liveRoutesTrafficEnabled) { DashPilotStateHolder.updateToggles(t.copy(liveRoutesTrafficEnabled = it)) } }
+        item { ToggleRow("Alerta GPS Portón (Radio 150m)", "Avisa por voz cuando entras al radio GPS de un portón guardado", t.gpsGateRadiusAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(gpsGateRadiusAlertEnabled = it)) } }
+        item { ToggleRow("Segundo Mensaje al Comenzar Retiro", "Envía mensaje corto al pasar de recogida en tienda a entrega en camino", t.autoOnTheWayMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOnTheWayMessageEnabled = it)) } }
+        item { ToggleRow("Auto-Pausa Tienda tras N Rechazos", "Activa pausa de tienda automáticamente al rechazar N veces seguidas", t.autoPauseStoreOnConsecutiveDeclinesEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoPauseStoreOnConsecutiveDeclinesEnabled = it)) } }
+        item { ToggleRow("Farming de AR Automático por Umbral", "Enciende y apaga Farming AR solo según tu porcentaje AR configurado", t.autoArFarmingThresholdEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoArFarmingThresholdEnabled = it)) } }
         item { ToggleRow("Contexto Estricto de Oferta", "Evita leer horas, artículos o detalles de recogida como si fueran ofertas", t.strictOfferScreenRequired) { DashPilotStateHolder.updateToggles(t.copy(strictOfferScreenRequired = it)) } }
         item { ToggleRow("Aviso de Bebidas y Faltantes", "Avisa por voz al entrar en recogida para revisar bebidas y artículos", t.pickupDrinkReminderEnabled) { DashPilotStateHolder.updateToggles(t.copy(pickupDrinkReminderEnabled = it)) } }
         item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
@@ -1742,6 +1804,8 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
     var addressInput by remember { mutableStateOf("") }
     var codeInput by remember { mutableStateOf("") }
     var notesInput by remember { mutableStateOf("") }
+    var latInput by remember { mutableStateOf("") }
+    var lngInput by remember { mutableStateOf("") }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1750,14 +1814,15 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Guardar Código de Portón / Lista Negra",
+                        text = "Guardar Código de Portón, GPS (150m) y Lista Negra",
                         color = colors.primaryText,
                         fontWeight = FontWeight.Bold
                     )
@@ -1775,6 +1840,22 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = latInput,
+                            onValueChange = { latInput = it },
+                            label = { Text("Latitud (opcional)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = lngInput,
+                            onValueChange = { lngInput = it },
+                            label = { Text("Longitud (opcional)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     OutlinedTextField(
                         value = notesInput,
                         onValueChange = { notesInput = it },
@@ -1784,10 +1865,18 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
                     )
                     Button(
                         onClick = {
-                            DashPilotStateHolder.addManualGateRecord(addressInput, codeInput, notesInput)
+                            DashPilotStateHolder.addManualGateRecord(
+                                address = addressInput,
+                                code = codeInput,
+                                notes = notesInput,
+                                lat = latInput.toDoubleOrNull(),
+                                lng = lngInput.toDoubleOrNull()
+                            )
                             addressInput = ""
                             codeInput = ""
                             notesInput = ""
+                            latInput = ""
+                            lngInput = ""
                         },
                         shape = RoundedCornerShape(colors.buttonCorner),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
@@ -1802,7 +1891,8 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
         itemsIndexed(uiState.gateRecords, key = { _, item -> item.id }) { _, record ->
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Row(
                     modifier = Modifier
@@ -1819,6 +1909,13 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
+                        if (record.latitude != null && record.longitude != null) {
+                            Text(
+                                text = "GPS: ${"%.4f".format(record.latitude)}, ${"%.4f".format(record.longitude)}",
+                                color = colors.secondaryText,
+                                fontSize = 11.sp
+                            )
+                        }
                         if (record.notes.isNotBlank()) {
                             Text(record.notes, color = colors.secondaryText, fontSize = 12.sp)
                         }
@@ -1847,8 +1944,9 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
 
 @Composable
 private fun HistorialTab(colors: ResolvedThemeColors) {
+    val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
-    var filterMode by remember { mutableStateOf("TODAS") } // TODAS, ACEPTADA, RECHAZADA
+    var filterMode by remember { mutableStateOf("TODAS") }
 
     val filteredEntries = remember(uiState.decisionHistory, filterMode) {
         when (filterMode) {
@@ -1868,11 +1966,11 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Control Diario de Auto-Aceptadas y Resumen de Rechazadas
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -1915,6 +2013,20 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
                         fontSize = 12.sp
                     )
 
+                    Button(
+                        onClick = {
+                            DashPilotStateHolder.generateCsvReport()
+                            if (uiState.exportedCsvReport.isNotBlank()) {
+                                DashPilotStateHolder.copyTextToClipboard(context, "DashPilotCSV", uiState.exportedCsvReport)
+                            }
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Generar y Copiar Reporte CSV", color = Color.White, fontSize = 12.sp)
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("TODAS" to "Todas", "ACEPTADA" to "Aceptadas", "RECHAZADA" to "Rechazadas").forEach { (mode, label) ->
                             Button(
@@ -1937,7 +2049,6 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
             }
         }
 
-        // Historial avanzado orden por orden individual
         itemsIndexed(filteredEntries, key = { _, item -> item.id }) { idx, entry ->
             val orderNumber = filteredEntries.size - idx
             val ratioText = if (entry.payout != null && entry.miles != null && entry.miles > 0.0) {
@@ -1947,7 +2058,8 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
             }
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground)
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
@@ -1963,7 +2075,7 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
                         Text(
                             text = entry.actionLabel,
                             color = when (entry.actionLabel) {
-                                "ACEPTADA", "CHAT ENVIADO" -> Color(0xFF16A34A)
+                                "ACEPTADA", "CHAT ENVIADO", "EN CAMINO" -> Color(0xFF16A34A)
                                 "PROTEGIDA AR" -> Color(0xFFD97706)
                                 else -> Color(0xFFDC2626)
                             },

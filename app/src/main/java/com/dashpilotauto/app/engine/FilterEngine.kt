@@ -27,11 +27,25 @@ object FilterEngine {
         return hourOfDay24 == end || hourOfDay24 == prevHour
     }
 
+    fun shouldAutoEnableFarming(
+        currentArPercent: Int?,
+        profile: FilterProfile,
+        toggles: IndependentFeatureToggles
+    ): Boolean? {
+        if (!toggles.autoArFarmingThresholdEnabled || currentArPercent == null) return null
+        return when {
+            currentArPercent < profile.arFarmingTriggerBelowPercent -> true
+            currentArPercent >= profile.arFarmingStopAtPercent -> false
+            else -> null
+        }
+    }
+
     fun evaluateOffer(
         offer: ParsedOffer,
         profile: FilterProfile,
         toggles: IndependentFeatureToggles = IndependentFeatureToggles(),
         blacklistedAddresses: Set<String> = emptySet(),
+        historicalTipBoostByMerchant: Map<String, Double> = emptyMap(),
         currentHour24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     ): EvaluationResult {
         val canAutoAccept = toggles.autoAcceptEnabled && profile.autoAcceptEnabled
@@ -192,17 +206,21 @@ object FilterEngine {
             }
         }
 
+        val merchantKey = offer.merchantName.trim().lowercase(Locale.US)
+        val historicalBoost = historicalTipBoostByMerchant[merchantKey] ?: 0.0
+        val effectivePayoutForHiddenTip = (payout ?: 0.0) + historicalBoost
         if (toggles.hiddenTipDetectorEnabled && payout != null && miles != null && miles <= 4.5) {
             val hiddenMerchants = profile.hiddenTipMerchants
                 .split(",")
                 .map { it.trim().lowercase(Locale.US) }
                 .filter { it.isNotEmpty() }
-            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) }
-            if (isHighTicketMerchant && payout >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.50) {
+            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) } || historicalBoost >= 2.0
+            if (isHighTicketMerchant && effectivePayoutForHiddenTip >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.50) {
                 return if (canAutoAccept) {
+                    val histTag = if (historicalBoost > 0.0) " +$${"%.2f".format(historicalBoost)} hist" else ""
                     EvaluationResult(
                         decision = DecisionAction.AUTO_ACCEPT,
-                        reason = "Potencial Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)})",
+                        reason = "Potencial Hidden Tip (${offer.merchantName}$histTag • $${"%.2f".format(payout)})",
                         offer = offer
                     )
                 } else {
