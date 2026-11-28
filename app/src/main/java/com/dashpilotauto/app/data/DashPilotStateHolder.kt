@@ -16,8 +16,8 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.1.0",
-    val versionCode: Int = 1,
+    val versionName: String = "v0.1.1",
+    val versionCode: Int = 2,
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
     val bubbleVisible: Boolean = true,
@@ -72,15 +72,34 @@ object DashPilotStateHolder {
     private val _state = MutableStateFlow(DashPilotUiState())
     val state: StateFlow<DashPilotUiState> = _state.asStateFlow()
 
+    private var appContext: Context? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var initializedFromStorage = false
 
-    fun initTts(context: Context) {
-        if (tts != null) return
-        tts = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.getDefault()
-                ttsReady = true
+    fun initContext(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+
+        if (!initializedFromStorage) {
+            val (loadedProfiles, loadedIdx) = DashPilotStorage.loadProfiles(ctx, defaultProfiles())
+            val loadedGates = DashPilotStorage.loadGateRecords(ctx)
+            _state.update {
+                it.copy(
+                    profiles = loadedProfiles,
+                    activeProfileIndex = loadedIdx,
+                    gateRecords = loadedGates
+                )
+            }
+            initializedFromStorage = true
+        }
+
+        if (tts == null) {
+            tts = TextToSpeech(ctx) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale.getDefault()
+                    ttsReady = true
+                }
             }
         }
     }
@@ -125,6 +144,7 @@ object DashPilotStateHolder {
     fun selectProfile(index: Int) {
         _state.update { current ->
             if (index !in current.profiles.indices) return@update current
+            appContext?.let { DashPilotStorage.saveProfiles(it, current.profiles, index) }
             current.copy(
                 activeProfileIndex = index,
                 lastStatusText = "Perfil activo: ${current.profiles[index].name}"
@@ -138,6 +158,7 @@ object DashPilotStateHolder {
             if (current.activeProfileIndex in list.indices) {
                 list[current.activeProfileIndex] = updated
             }
+            appContext?.let { DashPilotStorage.saveProfiles(it, list, current.activeProfileIndex) }
             current.copy(profiles = list)
         }
     }
@@ -212,6 +233,8 @@ object DashPilotStateHolder {
                 )
             }
 
+            appContext?.let { DashPilotStorage.saveGateRecords(it, updatedList) }
+
             current.copy(
                 latestIntel = intel,
                 gateRecords = updatedList,
@@ -231,7 +254,9 @@ object DashPilotStateHolder {
                 notes = notes.trim(),
                 timestampMillis = System.currentTimeMillis()
             )
-            current.copy(gateRecords = listOf(newRecord) + current.gateRecords)
+            val updated = listOf(newRecord) + current.gateRecords
+            appContext?.let { DashPilotStorage.saveGateRecords(it, updated) }
+            current.copy(gateRecords = updated)
         }
     }
 

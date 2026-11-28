@@ -41,7 +41,7 @@ class FloatingBubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        DashPilotStateHolder.initTts(this)
+        DashPilotStateHolder.initContext(this)
         startForegroundNotification()
         createDismissTarget()
         createBubbleView()

@@ -24,7 +24,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        DashPilotStateHolder.initTts(this)
+        DashPilotStateHolder.initContext(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -32,6 +32,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (!isDoorDashPackage(pkg)) return
 
+        DashPilotStateHolder.initContext(this)
         val uiState = DashPilotStateHolder.state.value
         if (!uiState.autoPilotEnabled || uiState.isPausedByKillSwitch) return
 
@@ -39,13 +40,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val texts = collectScreenTexts(root)
         if (texts.isEmpty()) return
 
-        // 1. Extraer dirección, notas y códigos de portón automáticamente (antes de ir a Direcciones)
+        // 1. Extraer dirección, notas y códigos de portón automáticamente antes de abrir Direcciones
         val deliveryIntel = DoorDashParser.extractDeliveryIntel(texts)
         if (deliveryIntel.gateCodes.isNotEmpty() || deliveryIntel.apartmentOrUnit != null) {
             DashPilotStateHolder.saveExtractedDeliveryIntel(deliveryIntel)
         }
 
-        // 2. Si estamos en el segundo paso del doble rechazo, leer proyección de AR y confirmar
+        // 2. Leer proyección de AR si DoorDash muestra porcentaje en pantalla
         val arProjection = DoorDashParser.parseArProjection(texts)
         if (arProjection != null) {
             DashPilotStateHolder.recordArProjection(
@@ -60,21 +61,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     originalReason = pendingDeclineReason ?: "Rechazo de oferta"
                 )
                 if (arDecision.decision == DecisionAction.AUTO_DECLINE_DOUBLE_TAP) {
-                    clickMatchingButton(
-                        root = root,
-                        keywords = listOf("confirm", "decline", "confirmar", "rechazar", "submit", "enviar")
-                    ) { clicked ->
-                        waitingSecondDeclineTap = false
-                        pendingDeclineReason = null
-                        if (clicked) {
-                            DashPilotStateHolder.recordDeclined(
-                                reason = arDecision.reason,
-                                currentAr = arProjection.currentPercent,
-                                projectedAr = arProjection.projectedAfterDeclinePercent
-                            )
-                            DashPilotStateHolder.speak("Rechazada")
-                        }
-                    }
+                    attemptConfirmDecline(
+                        keywords = listOf("confirm", "decline", "confirmar", "rechazar", "submit", "enviar"),
+                        retriesLeft = 2,
+                        reason = arDecision.reason,
+                        currentAr = arProjection.currentPercent,
+                        projectedAr = arProjection.projectedAfterDeclinePercent
+                    )
                 } else {
                     waitingSecondDeclineTap = false
                     pendingDeclineReason = null
@@ -118,24 +111,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     if (clicked) {
                         waitingSecondDeclineTap = true
                         mainHandler.postDelayed({
-                            val currentRoot = rootInActiveWindow ?: return@postDelayed
-                            if (waitingSecondDeclineTap) {
-                                clickMatchingButton(
-                                    root = currentRoot,
-                                    keywords = listOf("confirm", "decline", "confirmar", "rechazar", "yes", "sí", "si")
-                                ) { secondClicked ->
-                                    waitingSecondDeclineTap = false
-                                    pendingDeclineReason = null
-                                    if (secondClicked) {
-                                        DashPilotStateHolder.recordDeclined(
-                                            reason = evaluation.reason,
-                                            currentAr = DashPilotStateHolder.state.value.lastArCurrentPercent,
-                                            projectedAr = DashPilotStateHolder.state.value.lastArProjectedPercent
-                                        )
-                                        DashPilotStateHolder.speak("Rechazada")
-                                    }
-                                }
-                            }
+                            if (!waitingSecondDeclineTap) return@postDelayed
+                            attemptConfirmDecline(
+                                keywords = listOf("confirm", "decline", "confirmar", "rechazar", "yes", "sí", "si"),
+                                retriesLeft = 2,
+                                reason = evaluation.reason,
+                                currentAr = DashPilotStateHolder.state.value.lastArCurrentPercent,
+                                projectedAr = DashPilotStateHolder.state.value.lastArProjectedPercent
+                            )
                         }, 450L)
                     }
                 }
@@ -148,11 +131,44 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun attemptConfirmDecline(
+        keywords: List<String>,
+        retriesLeft: Int,
+        reason: String,
+        currentAr: Int?,
+        projectedAr: Int?
+    ) {
+        val currentRoot = rootInActiveWindow
+        if (currentRoot != null) {
+            clickMatchingButton(root = currentRoot, keywords = keywords) { secondClicked ->
+                if (secondClicked) {
+                    waitingSecondDeclineTap = false
+                    pendingDeclineReason = null
+                    DashPilotStateHolder.recordDeclined(reason, currentAr, projectedAr)
+                    DashPilotStateHolder.speak("Rechazada")
+                } else if (retriesLeft > 0) {
+                    mainHandler.postDelayed({
+                        attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr)
+                    }, 350L)
+                } else {
+                    waitingSecondDeclineTap = false
+                    pendingDeclineReason = null
+                }
+            }
+        } else if (retriesLeft > 0) {
+            mainHandler.postDelayed({
+                attemptConfirmDecline(keywords, retriesLeft - 1, reason, currentAr, projectedAr)
+            }, 350L)
+        } else {
+            waitingSecondDeclineTap = false
+            pendingDeclineReason = null
+        }
+    }
+
     override fun onInterrupt() = Unit
 
     private fun isDoorDashPackage(pkg: String): Boolean {
-        val lower = pkg.lowercase(Locale.US)
-        return lower.contains("doordash")
+        return pkg.lowercase(Locale.US).contains("doordash")
     }
 
     private fun collectScreenTexts(root: AccessibilityNodeInfo): List<String> {
