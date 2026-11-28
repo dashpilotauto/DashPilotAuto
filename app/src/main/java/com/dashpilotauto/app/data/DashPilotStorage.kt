@@ -16,7 +16,7 @@ import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v023_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v024_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -285,25 +285,25 @@ object DashPilotStorage {
                         minPayoutEnabled = obj.optBoolean("minPayoutEnabled", true),
                         minPayoutDollars = obj.optDouble("minPayoutDollars", 7.50),
                         stackMinPayoutEnabled = obj.optBoolean("stackMinPayoutEnabled", true),
-                        minDollarsForStackedOrders = obj.optDouble("minDollarsForStackedOrders", 11.00),
+                        minDollarsForStackedOrders = obj.optDouble("minDollarsForStackedOrders", 12.00),
                         minDollarsPerExtraStop = obj.optDouble("minDollarsPerExtraStop", 4.00),
                         maxExtraMilesPerStop = obj.optDouble("maxExtraMilesPerStop", 3.5),
                         minDollarsPerMileEnabled = obj.optBoolean("minDollarsPerMileEnabled", true),
-                        minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.80),
+                        minDollarsPerMile = obj.optDouble("minDollarsPerMile", 1.85),
                         minDollarsPerHourEnabled = obj.optBoolean("minDollarsPerHourEnabled", true),
-                        minDollarsPerHour = obj.optDouble("minDollarsPerHour", 18.0),
+                        minDollarsPerHour = obj.optDouble("minDollarsPerHour", 20.0),
                         milesRangeEnabled = obj.optBoolean("milesRangeEnabled", true),
-                        minMiles = obj.optDouble("minMiles", 1.0),
-                        maxMiles = obj.optDouble("maxMiles", 500.0),
+                        minMiles = obj.optDouble("minMiles", 0.8),
+                        maxMiles = obj.optDouble("maxMiles", 16.0),
                         minutesRangeEnabled = obj.optBoolean("minutesRangeEnabled", true),
                         minMinutes = obj.optInt("minMinutes", 1),
-                        maxMinutes = obj.optInt("maxMinutes", 500),
+                        maxMinutes = obj.optInt("maxMinutes", 45),
                         maxStopsEnabled = obj.optBoolean("maxStopsEnabled", true),
-                        maxStops = obj.optInt("maxStops", 500),
+                        maxStops = obj.optInt("maxStops", 4),
                         maxMinutesPerMile = obj.optDouble("maxMinutesPerMile", 6.5),
-                        deadheadPenaltyFactor = obj.optDouble("deadheadPenaltyFactor", 0.50),
-                        minNetDollarsPerMile = obj.optDouble("minNetDollarsPerMile", 1.35),
-                        slowMerchantsList = obj.optString("slowMerchantsList", "Wingstop,Popeyes,Five Guys,Chipotle"),
+                        deadheadPenaltyFactor = obj.optDouble("deadheadPenaltyFactor", 0.45),
+                        minNetDollarsPerMile = obj.optDouble("minNetDollarsPerMile", 1.40),
+                        slowMerchantsList = obj.optString("slowMerchantsList", "Wingstop,Pecan Lodge,Cane Rosso"),
                         slowMerchantExtraMinutes = obj.optInt("slowMerchantExtraMinutes", 6),
                         storeDelayMinutesThreshold = obj.optInt("storeDelayMinutesThreshold", 7),
                         vehicleCostPerMile = obj.optDouble("vehicleCostPerMile", 0.22),
@@ -329,21 +329,21 @@ object DashPilotStorage {
                         voiceAlertsEnabled = obj.optBoolean("voiceAlertsEnabled", true),
                         bubbleBadgeDurationSeconds = obj.optInt("bubbleBadgeDurationSeconds", 4),
                         safeHomeZoneKeyword = obj.optString("safeHomeZoneKeyword", "Plano"),
-                        homeReturnMinDollarsPerMile = obj.optDouble("homeReturnMinDollarsPerMile", 1.15),
+                        homeReturnMinDollarsPerMile = obj.optDouble("homeReturnMinDollarsPerMile", 1.25),
                         scheduleStartHour = obj.optInt("scheduleStartHour", 11),
                         scheduleEndHour = obj.optInt("scheduleEndHour", 22),
                         shiftEndHour = obj.optInt("shiftEndHour", 22),
                         endOfShiftMaxMiles = obj.optDouble("endOfShiftMaxMiles", 5.0),
-                        hiddenTipMinPayout = obj.optDouble("hiddenTipMinPayout", 6.50),
-                        hiddenTipMerchants = obj.optString("hiddenTipMerchants", "Jet's Pizza,Zalat Pizza,Chipotle,Chili's,Outback,Cheesecake Factory"),
-                        bottleneckCorridors = obj.optString("bottleneckCorridors", "Central Expy,LBJ,Northwest Hwy,I-35E"),
+                        hiddenTipMinPayout = obj.optDouble("hiddenTipMinPayout", 7.00),
+                        hiddenTipMerchants = obj.optString("hiddenTipMerchants", "Zalat Pizza,Pecan Lodge,Velvet Taco,Cane Rosso,Loro Asian Smokehouse,Flower Child"),
+                        bottleneckCorridors = obj.optString("bottleneckCorridors", "Central Expy,LBJ,Northwest Hwy,Irving Blvd,I-35E"),
                         blockedMerchantsOrZones = obj.optString("blockedMerchantsOrZones", ""),
-                        minEstimatedTipDollars = obj.optDouble("minEstimatedTipDollars", 2.00),
+                        minEstimatedTipDollars = obj.optDouble("minEstimatedTipDollars", 2.50),
                         maxShopItems = obj.optInt("maxShopItems", 12),
                         shopExtraDollars = obj.optDouble("shopExtraDollars", 3.00),
                         rainNightExtraDollars = obj.optDouble("rainNightExtraDollars", 2.50),
-                        unicornMinPayout = obj.optDouble("unicornMinPayout", 22.00),
-                        unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.80),
+                        unicornMinPayout = obj.optDouble("unicornMinPayout", 20.00),
+                        unicornMinDollarsPerMile = obj.optDouble("unicornMinDollarsPerMile", 2.75),
                         storeArrivalMessageTemplate = obj.optString("storeArrivalMessageTemplate", DEFAULT_ARRIVAL_MSG),
                         onTheWayMessageTemplate = obj.optString("onTheWayMessageTemplate", DEFAULT_ON_THE_WAY_MSG),
                         delayWaitMessageTemplate = obj.optString("delayWaitMessageTemplate", DEFAULT_DELAY_MSG),
@@ -452,7 +452,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.2.3")
+            put("version", "0.2.4")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))

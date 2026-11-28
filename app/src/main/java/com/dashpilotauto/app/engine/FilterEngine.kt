@@ -119,6 +119,32 @@ object FilterEngine {
             }
         }
 
+        val merchantKey = offer.merchantName.trim().lowercase(Locale.US)
+        val historicalBoost = historicalTipBoostByMerchant[merchantKey] ?: 0.0
+        val effectivePayoutForHiddenTip = (payout ?: 0.0) + historicalBoost
+        if (toggles.hiddenTipDetectorEnabled && payout != null && miles != null && miles <= 5.0) {
+            val hiddenMerchants = profile.hiddenTipMerchants
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) } || historicalBoost >= 2.0
+            if (isHighTicketMerchant && effectivePayoutForHiddenTip >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.65) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Regla Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)})",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Potencial Hidden Tip detectado",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
         if (toggles.merchantZoneFilterEnabled && profile.blockedMerchantsOrZones.isNotBlank()) {
             val blockedTokens = profile.blockedMerchantsOrZones
                 .split(",")
@@ -158,7 +184,7 @@ object FilterEngine {
         }
 
         val isShopOrder = offer.isShopAndDeliver ||
-            listOf("target", "tom thumb", "kroger", "walgreens", "cvs", "dollar general", "artículos", "items")
+            listOf("dashmart", "7-eleven", "walgreens", "cvs", "dollar general", "target", "tom thumb", "kroger", "artículos", "items")
                 .any { hayText.contains(it) }
         if (toggles.shopAndDeliverFilterEnabled && isShopOrder) {
             if (offer.shopItemsCount > profile.maxShopItems) {
@@ -230,7 +256,7 @@ object FilterEngine {
             }
         }
 
-        if (toggles.arFarmingModeEnabled && miles != null && miles <= 3.8 && (ratio ?: 0.0) >= 1.10) {
+        if (toggles.arFarmingModeEnabled && miles != null && miles <= 3.8 && (ratio ?: 0.0) >= 1.25) {
             return if (canAutoAccept) {
                 EvaluationResult(
                     decision = DecisionAction.AUTO_ACCEPT,
@@ -243,32 +269,6 @@ object FilterEngine {
                     reason = "Farming AR listo",
                     offer = offer
                 )
-            }
-        }
-
-        val merchantKey = offer.merchantName.trim().lowercase(Locale.US)
-        val historicalBoost = historicalTipBoostByMerchant[merchantKey] ?: 0.0
-        val effectivePayoutForHiddenTip = (payout ?: 0.0) + historicalBoost
-        if (toggles.hiddenTipDetectorEnabled && payout != null && miles != null && miles <= 4.5) {
-            val hiddenMerchants = profile.hiddenTipMerchants
-                .split(",")
-                .map { it.trim().lowercase(Locale.US) }
-                .filter { it.isNotEmpty() }
-            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) } || historicalBoost >= 2.0
-            if (isHighTicketMerchant && effectivePayoutForHiddenTip >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.50) {
-                return if (canAutoAccept) {
-                    EvaluationResult(
-                        decision = DecisionAction.AUTO_ACCEPT,
-                        reason = "Regla Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)})",
-                        offer = offer
-                    )
-                } else {
-                    EvaluationResult(
-                        decision = DecisionAction.MANUAL_REVIEW,
-                        reason = "Potencial Hidden Tip detectado",
-                        offer = offer
-                    )
-                }
             }
         }
 

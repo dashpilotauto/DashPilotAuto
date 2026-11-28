@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PersonPinCircle
 import androidx.compose.material.icons.filled.Phone
@@ -41,6 +42,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
@@ -126,6 +128,53 @@ private fun rememberResolvedTheme(theme: AppThemeConfig): ResolvedThemeColors {
             borderColor = if (isIos) Color(0xFF3A3A3C) else Color(0xFF334155),
             isIosStyle = isIos
         )
+    }
+}
+
+@Composable
+private fun ParameterHelpRow(
+    formalName: String,
+    helpText: String,
+    colors: ResolvedThemeColors
+) {
+    var expandedHelp by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formalName,
+                color = colors.primaryText,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = { expandedHelp = !expandedHelp },
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.HelpOutline,
+                    contentDescription = "Explicación de $formalName",
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        if (expandedHelp) {
+            Text(
+                text = helpText,
+                color = colors.secondaryText,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.secondaryCardBackground)
+                    .padding(8.dp)
+            )
+        }
     }
 }
 
@@ -243,6 +292,652 @@ fun DashPilotScreen(
             )
 
             7 -> HistorialTab(colors = colors)
+        }
+    }
+}
+
+@Composable
+private fun FiltrosYArTab(colors: ResolvedThemeColors) {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val profile = uiState.activeProfile
+
+    var minPayEnabled by remember(profile) { mutableStateOf(profile.minPayoutEnabled) }
+    var minPayText by remember(profile) { mutableStateOf(profile.minPayoutDollars.toString()) }
+    var stackPayEnabled by remember(profile) { mutableStateOf(profile.stackMinPayoutEnabled) }
+    var stackPayText by remember(profile) { mutableStateOf(profile.minDollarsForStackedOrders.toString()) }
+    var minRatioEnabled by remember(profile) { mutableStateOf(profile.minDollarsPerMileEnabled) }
+    var minRatioText by remember(profile) { mutableStateOf(profile.minDollarsPerMile.toString()) }
+    var minHourlyEnabled by remember(profile) { mutableStateOf(profile.minDollarsPerHourEnabled) }
+    var minHourlyText by remember(profile) { mutableStateOf(profile.minDollarsPerHour.toString()) }
+    var milesRangeEnabled by remember(profile) { mutableStateOf(profile.milesRangeEnabled) }
+    var minMilesText by remember(profile) { mutableStateOf(profile.minMiles.toString()) }
+    var maxMilesText by remember(profile) { mutableStateOf(profile.maxMiles.toString()) }
+    var minsRangeEnabled by remember(profile) { mutableStateOf(profile.minutesRangeEnabled) }
+    var minMinsText by remember(profile) { mutableStateOf(profile.minMinutes.toString()) }
+    var maxMinsText by remember(profile) { mutableStateOf(profile.maxMinutes.toString()) }
+    var maxStopsEnabled by remember(profile) { mutableStateOf(profile.maxStopsEnabled) }
+    var maxStopsText by remember(profile) { mutableStateOf(profile.maxStops.toString()) }
+    var maxMinPerMileText by remember(profile) { mutableStateOf(profile.maxMinutesPerMile.toString()) }
+    var minTipText by remember(profile) { mutableStateOf(profile.minEstimatedTipDollars.toString()) }
+    var maxShopItemsText by remember(profile) { mutableStateOf(profile.maxShopItems.toString()) }
+    var unicornPayText by remember(profile) { mutableStateOf(profile.unicornMinPayout.toString()) }
+    var unicornRatioText by remember(profile) { mutableStateOf(profile.unicornMinDollarsPerMile.toString()) }
+    var arFloorText by remember(profile) { mutableStateOf(profile.arFloorPercent.toString()) }
+    var arTargetText by remember(profile) { mutableStateOf(profile.arTargetLevelPercent.toString()) }
+    var arTriggerText by remember(profile) { mutableStateOf(profile.arFarmingTriggerBelowPercent.toString()) }
+    var arStopText by remember(profile) { mutableStateOf(profile.arFarmingStopAtPercent.toString()) }
+    var consecDeclinesText by remember(profile) { mutableStateOf(profile.consecutiveDeclinesToPauseStore.toString()) }
+    var gateRadiusText by remember(profile) { mutableStateOf(profile.gateRadiusMeters.toString()) }
+    var routesApiKeyText by remember(profile) { mutableStateOf(profile.googleRoutesApiKey) }
+    var safeZoneText by remember(profile) { mutableStateOf(profile.safeHomeZoneKeyword) }
+    var homeRatioText by remember(profile) { mutableStateOf(profile.homeReturnMinDollarsPerMile.toString()) }
+    var blockedZonesText by remember(profile) { mutableStateOf(profile.blockedMerchantsOrZones) }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                uiState.profiles.forEachIndexed { idx, p ->
+                    Button(
+                        onClick = { DashPilotStateHolder.selectProfile(idx) },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (idx == uiState.activeProfileIndex) colors.accent else colors.secondaryCardBackground
+                        )
+                    ) {
+                        Text(p.name, fontSize = 12.sp, color = if (idx == uiState.activeProfileIndex) Color.White else colors.primaryText)
+                    }
+                }
+            }
+        }
+
+        item {
+            Button(
+                onClick = { DashPilotStateHolder.autocorrectActiveProfile() },
+                shape = RoundedCornerShape(colors.buttonCorner),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Autocorrector / Autoconfigurar Parámetros Sugeridos",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Parámetros de Rentabilidad y Índice de Aceptación (AR)",
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+
+                    ParameterHelpRow(
+                        formalName = "Compensación Mínima por Oferta (USD)",
+                        helpText = "Función: Establece el pago bruto mínimo requerido para aceptar una oferta. Finalidad: Evitar órdenes de bajo valor que no compensan el tiempo de recogida y entrega.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = minPayEnabled, onCheckedChange = { minPayEnabled = it })
+                        OutlinedTextField(
+                            value = minPayText,
+                            onValueChange = { minPayText = it },
+                            label = { Text("Pago mín ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Compensación Mínima en Órdenes Múltiples / Stacks",
+                        helpText = "Función: Exige un pago mínimo mayor cuando la oferta incluye dos o más entregas agrupadas. Finalidad: Evitar stacks donde un pedido rentable arrastra uno de baja paga.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = stackPayEnabled, onCheckedChange = { stackPayEnabled = it })
+                        OutlinedTextField(
+                            value = stackPayText,
+                            onValueChange = { stackPayText = it },
+                            label = { Text("Pago mín Stacks ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Rendimiento Mínimo por Milla y por Hora",
+                        helpText = "Función: Evalúa la relación entre pago, distancia en millas y tiempo estimado por hora. Finalidad: Asegurar que cada oferta aporte margen real a tu jornada.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = minRatioEnabled, onCheckedChange = { minRatioEnabled = it })
+                        OutlinedTextField(
+                            value = minRatioText,
+                            onValueChange = { minRatioText = it },
+                            label = { Text("Mín $/milla") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = minHourlyEnabled, onCheckedChange = { minHourlyEnabled = it })
+                        OutlinedTextField(
+                            value = minHourlyText,
+                            onValueChange = { minHourlyText = it },
+                            label = { Text("Mín $/hora") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Límites Operativos de Distancia (Millas)",
+                        helpText = "Función: Define el rango mínimo y máximo de millas aceptables por oferta. Finalidad: Evitar trayectos excesivamente largos fuera de tu zona o demasiado cortos sin margen.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Switch(checked = milesRangeEnabled, onCheckedChange = { milesRangeEnabled = it })
+                        OutlinedTextField(
+                            value = minMilesText,
+                            onValueChange = { minMilesText = it },
+                            label = { Text("Mi mín") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxMilesText,
+                            onValueChange = { maxMilesText = it },
+                            label = { Text("Mi máx") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Límites Operativos de Tiempo (Minutos)",
+                        helpText = "Función: Filtra ofertas según la duración estimada mínima y máxima. Finalidad: Proteger tu ritmo de entregas en horas pico y evitar esperas prolongadas.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Switch(checked = minsRangeEnabled, onCheckedChange = { minsRangeEnabled = it })
+                        OutlinedTextField(
+                            value = minMinsText,
+                            onValueChange = { minMinsText = it },
+                            label = { Text("Min mín") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxMinsText,
+                            onValueChange = { maxMinsText = it },
+                            label = { Text("Min máx") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Máximo de Paradas y Ritmo por Milla",
+                        helpText = "Función: Limita la cantidad de paradas y los minutos máximos por milla. Finalidad: Detectar rutas lentas o con tráfico pesado antes de aceptar.",
+                        colors = colors
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = maxStopsEnabled, onCheckedChange = { maxStopsEnabled = it })
+                        OutlinedTextField(
+                            value = maxStopsText,
+                            onValueChange = { maxStopsText = it },
+                            label = { Text("Paradas máx") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxMinPerMileText,
+                            onValueChange = { maxMinPerMileText = it },
+                            label = { Text("Máx min/mi") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Protección y Recuperación de Índice de Aceptación (AR)",
+                        helpText = "Función: Define el piso y meta de AR, más los umbrales para activar o detener el modo de recuperación de AR. Finalidad: Evitar caer por debajo de tu nivel deseado al rechazar.",
+                        colors = colors
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = arFloorText,
+                            onValueChange = { arFloorText = it },
+                            label = { Text("Piso AR (%)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = arTargetText,
+                            onValueChange = { arTargetText = it },
+                            label = { Text("Meta AR (%)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = arTriggerText,
+                            onValueChange = { arTriggerText = it },
+                            label = { Text("Activar AR < %") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = arStopText,
+                            onValueChange = { arStopText = it },
+                            label = { Text("Detener AR >= %") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Rechazos Consecutivos por Comercio y Radio GPS de Portón",
+                        helpText = "Función: Configura tras cuántos rechazos seguidos se marca pausa en la tienda y el radio en metros para alertar códigos de portón. Finalidad: Agilizar decisiones y accesos en complejos.",
+                        colors = colors
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = consecDeclinesText,
+                            onValueChange = { consecDeclinesText = it },
+                            label = { Text("Rechazos pausa") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = gateRadiusText,
+                            onValueChange = { gateRadiusText = it },
+                            label = { Text("Radio portón (m)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Propina Mínima Estimada y Máximo de Artículos en Compras",
+                        helpText = "Función: Filtra órdenes con propina estimada baja o compras de supermercado/conveniencia con demasiados artículos. Finalidad: Evitar desgaste en pedidos de bajo retorno.",
+                        colors = colors
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = minTipText,
+                            onValueChange = { minTipText = it },
+                            label = { Text("Propina mín ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxShopItemsText,
+                            onValueChange = { maxShopItemsText = it },
+                            label = { Text("Máx ítems Shop") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ParameterHelpRow(
+                        formalName = "Umbral de Ofertas Élite / Alta Rentabilidad",
+                        helpText = "Función: Define el pago y rendimiento por milla para priorizar ofertas sobresalientes. Finalidad: Capturar con rapidez órdenes muy rentables sin perderlas por demora.",
+                        colors = colors
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = unicornPayText,
+                            onValueChange = { unicornPayText = it },
+                            label = { Text("Pago Élite ($)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = unicornRatioText,
+                            onValueChange = { unicornRatioText = it },
+                            label = { Text("Ratio Élite $/mi") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = routesApiKeyText,
+                        onValueChange = { routesApiKeyText = it },
+                        label = { Text("Clave Google Routes API (Tráfico en vivo)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = safeZoneText,
+                            onValueChange = { safeZoneText = it },
+                            label = { Text("Zona Base / Segura") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = homeRatioText,
+                            onValueChange = { homeRatioText = it },
+                            label = { Text("Retorno $/mi") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = blockedZonesText,
+                        onValueChange = { blockedZonesText = it },
+                        label = { Text("Comercios o zonas restringidas (separados por coma)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            DashPilotStateHolder.updateActiveProfile(
+                                profile.copy(
+                                    minPayoutEnabled = minPayEnabled,
+                                    minPayoutDollars = minPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
+                                    stackMinPayoutEnabled = stackPayEnabled,
+                                    minDollarsForStackedOrders = stackPayText.toDoubleOrNull() ?: profile.minDollarsForStackedOrders,
+                                    minDollarsPerMileEnabled = minRatioEnabled,
+                                    minDollarsPerMile = minRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
+                                    minDollarsPerHourEnabled = minHourlyEnabled,
+                                    minDollarsPerHour = minHourlyText.toDoubleOrNull() ?: profile.minDollarsPerHour,
+                                    milesRangeEnabled = milesRangeEnabled,
+                                    minMiles = minMilesText.toDoubleOrNull() ?: profile.minMiles,
+                                    maxMiles = maxMilesText.toDoubleOrNull() ?: profile.maxMiles,
+                                    minutesRangeEnabled = minsRangeEnabled,
+                                    minMinutes = minMinsText.toIntOrNull() ?: profile.minMinutes,
+                                    maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
+                                    maxStopsEnabled = maxStopsEnabled,
+                                    maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
+                                    minEstimatedTipDollars = minTipText.toDoubleOrNull() ?: profile.minEstimatedTipDollars,
+                                    maxShopItems = maxShopItemsText.toIntOrNull() ?: profile.maxShopItems,
+                                    unicornMinPayout = unicornPayText.toDoubleOrNull() ?: profile.unicornMinPayout,
+                                    unicornMinDollarsPerMile = unicornRatioText.toDoubleOrNull() ?: profile.unicornMinDollarsPerMile,
+                                    arFloorPercent = (arFloorText.toIntOrNull() ?: profile.arFloorPercent).coerceIn(0, 100),
+                                    arTargetLevelPercent = (arTargetText.toIntOrNull() ?: profile.arTargetLevelPercent).coerceIn(0, 100),
+                                    arFarmingTriggerBelowPercent = (arTriggerText.toIntOrNull() ?: profile.arFarmingTriggerBelowPercent).coerceIn(0, 100),
+                                    arFarmingStopAtPercent = (arStopText.toIntOrNull() ?: profile.arFarmingStopAtPercent).coerceIn(0, 100),
+                                    consecutiveDeclinesToPauseStore = (consecDeclinesText.toIntOrNull() ?: profile.consecutiveDeclinesToPauseStore).coerceAtLeast(1),
+                                    gateRadiusMeters = (gateRadiusText.toDoubleOrNull() ?: profile.gateRadiusMeters).coerceAtLeast(15.0),
+                                    googleRoutesApiKey = routesApiKeyText.trim(),
+                                    maxMinutesPerMile = maxMinPerMileText.toDoubleOrNull() ?: profile.maxMinutesPerMile,
+                                    safeHomeZoneKeyword = safeZoneText.trim(),
+                                    homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
+                                    blockedMerchantsOrZones = blockedZonesText
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(colors.buttonCorner),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Guardar Configuración de Filtros y AR", color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val t = uiState.toggles
+
+    @Composable
+    fun FormalToggleCard(
+        formalTitle: String,
+        helpExplanation: String,
+        checked: Boolean,
+        onToggle: (Boolean) -> Unit
+    ) {
+        var showHelp by remember { mutableStateOf(false) }
+        Card(
+            shape = RoundedCornerShape(colors.cardCorner),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = formalTitle,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = { showHelp = !showHelp },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.HelpOutline,
+                            contentDescription = "Explicación de $formalTitle",
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Switch(checked = checked, onCheckedChange = onToggle)
+                }
+                if (showHelp) {
+                    Text(
+                        text = helpExplanation,
+                        color = colors.secondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.secondaryCardBackground)
+                            .padding(8.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            FormalToggleCard(
+                formalTitle = "Ejecución Automática de Aceptación",
+                helpExplanation = "Función: Pulsa automáticamente el botón de aceptar cuando la oferta supera los filtros activos. Finalidad: Asegurar ofertas rentables con respuesta inmediata.",
+                checked = t.autoAcceptEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoAcceptEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Rechazo Automatizado en Dos Etapas",
+                helpExplanation = "Función: Ejecuta el rechazo inicial y confirma la acción respetando la proyección del índice de aceptación. Finalidad: Descartar ofertas no rentables sin intervención manual.",
+                checked = t.autoDeclineEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoDeclineEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Bloqueo de Doble Lectura para Estabilidad",
+                helpExplanation = "Función: Verifica que los datos de la oferta permanezcan consistentes antes de tocar. Finalidad: Evitar lecturas incompletas o toques durante animaciones de pantalla.",
+                checked = t.doubleReadLockEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(doubleReadLockEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Guardia de Prevención de Pulsaciones Erróneas",
+                helpExplanation = "Función: Valida dimensiones, estado habilitado y márgenes de seguridad de pantalla antes de disparar un gesto. Finalidad: Impedir toques accidentales fuera de objetivo.",
+                checked = t.antiMisTapGuardEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Márgenes Seguros Superior e Inferior",
+                helpExplanation = "Función: Impide gestos automáticos en las franjas superior e inferior configuradas de la pantalla. Finalidad: Evitar interferir con la barra de estado o controles del sistema.",
+                checked = t.safeTapBoundsEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(safeTapBoundsEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Despacho Acelerado por Proximidad de Vencimiento",
+                helpExplanation = "Función: Acelera la evaluación cuando quedan pocos segundos en el temporizador de la oferta. Finalidad: No perder una oferta válida por esperar el retardo estándar.",
+                checked = t.urgencyFastTrackEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(urgencyFastTrackEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Pausa por Llamada Telefónica, Escritura o Pantalla Dividida",
+                helpExplanation = "Función: Suspende los gestos automáticos si hay llamada activa, foco de escritura manual o multi-ventana. Finalidad: Priorizar tu control directo en momentos sensibles.",
+                checked = t.smartCallKeyboardPauseEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(smartCallKeyboardPauseEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Cálculo de Millas Muertas de Retorno",
+                helpExplanation = "Función: Suma distancia de regreso estimada al calcular el rendimiento neto por milla. Finalidad: Evitar ofertas que obligan a recorrer millas sin paga de vuelta.",
+                checked = t.deadheadReturnEngineEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(deadheadReturnEngineEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Ajuste por Tiempo de Espera en Comercios Lentos",
+                helpExplanation = "Función: Añade minutos extra estimados al analizar comercios configurados como lentos. Finalidad: Reflejar un cálculo más realista de dólares por hora.",
+                checked = t.merchantWaitPenaltyEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(merchantWaitPenaltyEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Auditoría de Rentabilidad por Parada en Stacks",
+                helpExplanation = "Función: Exige un incremento de pago proporcional a la cantidad de paradas en órdenes múltiples. Finalidad: Evitar stacks de baja remuneración por entrega.",
+                checked = t.perStopAuditorEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(perStopAuditorEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Estimación de Ganancia Neta con Costo por Milla",
+                helpExplanation = "Función: Descuenta el costo operativo configurado por milla recorrida sobre las aceptaciones. Finalidad: Mostrar una referencia más fiel de ganancia neta.",
+                checked = t.vehicleCostDeductionEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(vehicleCostDeductionEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Captura y Copia Automática de Códigos de Acceso",
+                helpExplanation = "Función: Detecta, guarda y copia códigos de portón, edificios o apartamentos encontrados en pantalla. Finalidad: Facilitar el ingreso en complejos sin digitar manualmente.",
+                checked = t.autoGateCaptureEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoGateCaptureEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Alerta de Proximidad GPS a Complejos y Portones",
+                helpExplanation = "Función: Avisa por voz y copia el código al entrar dentro del radio GPS configurado. Finalidad: Tener el código listo al llegar al portón.",
+                checked = t.gpsGateRadiusAlertEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(gpsGateRadiusAlertEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Mensaje Automático al Llegar a la Tienda",
+                helpExplanation = "Función: Detecta la pantalla de recogida y prepara/envía el mensaje de llegada con saludo de bendiciones y solicitud de calificación. Finalidad: Mantener informados a los clientes de forma cordial.",
+                checked = t.autoStoreArrivalMessageEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Segundo Mensaje Automático al Iniciar el Camino",
+                helpExplanation = "Función: Envía un aviso corto al pasar de la recogida en tienda hacia la ruta de entrega. Finalidad: Comunicar el avance del pedido sin escribir manualmente.",
+                checked = t.autoOnTheWayMessageEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoOnTheWayMessageEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Recordatorio Vocal de Bebidas y Artículos Faltantes",
+                helpExplanation = "Función: Alerta en la pantalla de recogida cuando hay bebidas o avisos de artículos faltantes. Finalidad: Reducir olvidos antes de iniciar el retiro.",
+                checked = t.pickupDrinkReminderEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(pickupDrinkReminderEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Apertura Automática al Recibir Notificación de Entrega",
+                helpExplanation = "Función: Trae la aplicación de reparto al frente al detectar notificación de nueva entrega. Finalidad: Reaccionar a tiempo incluso estando en otra pantalla o en silencio.",
+                checked = t.autoOpenDoorDashOnNotificationEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(autoOpenDoorDashOnNotificationEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Escudo de Propina Mínima Estimada",
+                helpExplanation = "Función: Rechaza ofertas cuya propina estimada queda por debajo del umbral configurado. Finalidad: Evitar entregas sin propina o con margen insuficiente.",
+                checked = t.noTipShieldEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(noTipShieldEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Priorización Inmediata de Ofertas Élite",
+                helpExplanation = "Función: Acepta de inmediato ofertas que superan el pago y ratio élite configurados. Finalidad: Asegurar pedidos destacados antes de que venzan.",
+                checked = t.instantUnicornEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(instantUnicornEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Detector de Propina Oculta Probable",
+                helpExplanation = "Función: Identifica ofertas cortas en comercios con historial o perfil de propina superior. Finalidad: No descartar órdenes que suelen mejorar al completar.",
+                checked = t.hiddenTipDetectorEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(hiddenTipDetectorEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Escudo Protector de Racha de Aceptación (AR)",
+                helpExplanation = "Función: Frena el auto-rechazo cuando proyecta que el AR caería debajo de tu meta o piso. Finalidad: Cuidar tu nivel y beneficios asociados al índice de aceptación.",
+                checked = t.arStreakShieldEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(arStreakShieldEnabled = it)) }
+            )
+        }
+        item {
+            FormalToggleCard(
+                formalTitle = "Sincronización con DashIntelligence",
+                helpExplanation = "Función: Transmite decisiones y métricas hacia la aplicación compañera DashIntelligence. Finalidad: Centralizar el análisis histórico y reportes de rendimiento.",
+                checked = t.dashIntelligenceSyncEnabled,
+                onToggle = { DashPilotStateHolder.updateToggles(t.copy(dashIntelligenceSyncEnabled = it)) }
+            )
         }
     }
 }
@@ -449,7 +1144,7 @@ private fun InicioTab(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     Text(
-                        text = "Hoy Auto-Aceptadas: ${uiState.dailyAutoAcceptedCount} ($${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}) • Rechazadas: ${uiState.dailyDeclinedCount}",
+                        text = "Hoy Auto-Aceptadas: ${uiState.dailyAutoAcceptedCount} ($${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}) • Neto est.: $${"%.2f".format(uiState.estimatedDailyNetProfit)} • Rechazadas: ${uiState.dailyDeclinedCount}",
                         color = colors.primaryText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -1535,392 +2230,6 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
 }
 
 @Composable
-private fun FiltrosYArTab(colors: ResolvedThemeColors) {
-    val uiState by DashPilotStateHolder.state.collectAsState()
-    val profile = uiState.activeProfile
-
-    var minPayEnabled by remember(profile.id) { mutableStateOf(profile.minPayoutEnabled) }
-    var minPayText by remember(profile.id) { mutableStateOf(profile.minPayoutDollars.toString()) }
-    var stackPayEnabled by remember(profile.id) { mutableStateOf(profile.stackMinPayoutEnabled) }
-    var stackPayText by remember(profile.id) { mutableStateOf(profile.minDollarsForStackedOrders.toString()) }
-    var minRatioEnabled by remember(profile.id) { mutableStateOf(profile.minDollarsPerMileEnabled) }
-    var minRatioText by remember(profile.id) { mutableStateOf(profile.minDollarsPerMile.toString()) }
-    var minHourlyEnabled by remember(profile.id) { mutableStateOf(profile.minDollarsPerHourEnabled) }
-    var minHourlyText by remember(profile.id) { mutableStateOf(profile.minDollarsPerHour.toString()) }
-    var milesRangeEnabled by remember(profile.id) { mutableStateOf(profile.milesRangeEnabled) }
-    var minMilesText by remember(profile.id) { mutableStateOf(profile.minMiles.toString()) }
-    var maxMilesText by remember(profile.id) { mutableStateOf(profile.maxMiles.toString()) }
-    var minsRangeEnabled by remember(profile.id) { mutableStateOf(profile.minutesRangeEnabled) }
-    var minMinsText by remember(profile.id) { mutableStateOf(profile.minMinutes.toString()) }
-    var maxMinsText by remember(profile.id) { mutableStateOf(profile.maxMinutes.toString()) }
-    var maxStopsEnabled by remember(profile.id) { mutableStateOf(profile.maxStopsEnabled) }
-    var maxStopsText by remember(profile.id) { mutableStateOf(profile.maxStops.toString()) }
-    var maxMinPerMileText by remember(profile.id) { mutableStateOf(profile.maxMinutesPerMile.toString()) }
-    var minTipText by remember(profile.id) { mutableStateOf(profile.minEstimatedTipDollars.toString()) }
-    var maxShopItemsText by remember(profile.id) { mutableStateOf(profile.maxShopItems.toString()) }
-    var unicornPayText by remember(profile.id) { mutableStateOf(profile.unicornMinPayout.toString()) }
-    var unicornRatioText by remember(profile.id) { mutableStateOf(profile.unicornMinDollarsPerMile.toString()) }
-    var arTriggerText by remember(profile.id) { mutableStateOf(profile.arFarmingTriggerBelowPercent.toString()) }
-    var arStopText by remember(profile.id) { mutableStateOf(profile.arFarmingStopAtPercent.toString()) }
-    var consecDeclinesText by remember(profile.id) { mutableStateOf(profile.consecutiveDeclinesToPauseStore.toString()) }
-    var gateRadiusText by remember(profile.id) { mutableStateOf(profile.gateRadiusMeters.toString()) }
-    var routesApiKeyText by remember(profile.id) { mutableStateOf(profile.googleRoutesApiKey) }
-    var safeZoneText by remember(profile.id) { mutableStateOf(profile.safeHomeZoneKeyword) }
-    var homeRatioText by remember(profile.id) { mutableStateOf(profile.homeReturnMinDollarsPerMile.toString()) }
-    var blockedZonesText by remember(profile.id) { mutableStateOf(profile.blockedMerchantsOrZones) }
-
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                uiState.profiles.forEachIndexed { idx, p ->
-                    Button(
-                        onClick = { DashPilotStateHolder.selectProfile(idx) },
-                        shape = RoundedCornerShape(colors.buttonCorner),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (idx == uiState.activeProfileIndex) colors.accent else colors.secondaryCardBackground
-                        )
-                    ) {
-                        Text(p.name, fontSize = 12.sp, color = if (idx == uiState.activeProfileIndex) Color.White else colors.primaryText)
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(colors.cardCorner),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Ajustar y Activar/Desactivar Cada Parámetro (1–500+)",
-                        color = colors.primaryText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = minPayEnabled, onCheckedChange = { minPayEnabled = it })
-                        OutlinedTextField(
-                            value = minPayText,
-                            onValueChange = { minPayText = it },
-                            label = { Text("Pago mín ($)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = stackPayEnabled, onCheckedChange = { stackPayEnabled = it })
-                        OutlinedTextField(
-                            value = stackPayText,
-                            onValueChange = { stackPayText = it },
-                            label = { Text("Pago mín Stacks ($)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = minRatioEnabled, onCheckedChange = { minRatioEnabled = it })
-                        OutlinedTextField(
-                            value = minRatioText,
-                            onValueChange = { minRatioText = it },
-                            label = { Text("Mín $/milla") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(checked = minHourlyEnabled, onCheckedChange = { minHourlyEnabled = it })
-                        OutlinedTextField(
-                            value = minHourlyText,
-                            onValueChange = { minHourlyText = it },
-                            label = { Text("Mín $/hora") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Switch(checked = milesRangeEnabled, onCheckedChange = { milesRangeEnabled = it })
-                        OutlinedTextField(
-                            value = minMilesText,
-                            onValueChange = { minMilesText = it },
-                            label = { Text("Mi mín") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = maxMilesText,
-                            onValueChange = { maxMilesText = it },
-                            label = { Text("Mi máx") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Switch(checked = minsRangeEnabled, onCheckedChange = { minsRangeEnabled = it })
-                        OutlinedTextField(
-                            value = minMinsText,
-                            onValueChange = { minMinsText = it },
-                            label = { Text("Min mín") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = maxMinsText,
-                            onValueChange = { maxMinsText = it },
-                            label = { Text("Min máx") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = maxStopsEnabled, onCheckedChange = { maxStopsEnabled = it })
-                        OutlinedTextField(
-                            value = maxStopsText,
-                            onValueChange = { maxStopsText = it },
-                            label = { Text("Paradas máx") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = maxMinPerMileText,
-                            onValueChange = { maxMinPerMileText = it },
-                            label = { Text("Máx min/mi") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = arTriggerText,
-                            onValueChange = { arTriggerText = it },
-                            label = { Text("Farming AR < %") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = arStopText,
-                            onValueChange = { arStopText = it },
-                            label = { Text("Salir Farm >= %") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = consecDeclinesText,
-                            onValueChange = { consecDeclinesText = it },
-                            label = { Text("Rechazos pausa tienda") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = gateRadiusText,
-                            onValueChange = { gateRadiusText = it },
-                            label = { Text("Radio GPS portón (m)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = minTipText,
-                            onValueChange = { minTipText = it },
-                            label = { Text("Propina mín ($)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = maxShopItemsText,
-                            onValueChange = { maxShopItemsText = it },
-                            label = { Text("Máx ítems Shop") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = unicornPayText,
-                            onValueChange = { unicornPayText = it },
-                            label = { Text("Unicornio Pago ($)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = unicornRatioText,
-                            onValueChange = { unicornRatioText = it },
-                            label = { Text("Unicornio $/mi") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = routesApiKeyText,
-                        onValueChange = { routesApiKeyText = it },
-                        label = { Text("Google Routes API Key (Tráfico en vivo)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = safeZoneText,
-                            onValueChange = { safeZoneText = it },
-                            label = { Text("Zona Segura") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = homeRatioText,
-                            onValueChange = { homeRatioText = it },
-                            label = { Text("Rescate Casa $/mi") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = blockedZonesText,
-                        onValueChange = { blockedZonesText = it },
-                        label = { Text("Zonas/Comercios bloqueados (coma)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = {
-                            DashPilotStateHolder.updateActiveProfile(
-                                profile.copy(
-                                    minPayoutEnabled = minPayEnabled,
-                                    minPayoutDollars = minPayText.toDoubleOrNull() ?: profile.minPayoutDollars,
-                                    stackMinPayoutEnabled = stackPayEnabled,
-                                    minDollarsForStackedOrders = stackPayText.toDoubleOrNull() ?: profile.minDollarsForStackedOrders,
-                                    minDollarsPerMileEnabled = minRatioEnabled,
-                                    minDollarsPerMile = minRatioText.toDoubleOrNull() ?: profile.minDollarsPerMile,
-                                    minDollarsPerHourEnabled = minHourlyEnabled,
-                                    minDollarsPerHour = minHourlyText.toDoubleOrNull() ?: profile.minDollarsPerHour,
-                                    milesRangeEnabled = milesRangeEnabled,
-                                    minMiles = minMilesText.toDoubleOrNull() ?: profile.minMiles,
-                                    maxMiles = maxMilesText.toDoubleOrNull() ?: profile.maxMiles,
-                                    minutesRangeEnabled = minsRangeEnabled,
-                                    minMinutes = minMinsText.toIntOrNull() ?: profile.minMinutes,
-                                    maxMinutes = maxMinsText.toIntOrNull() ?: profile.maxMinutes,
-                                    maxStopsEnabled = maxStopsEnabled,
-                                    maxStops = maxStopsText.toIntOrNull() ?: profile.maxStops,
-                                    minEstimatedTipDollars = minTipText.toDoubleOrNull() ?: profile.minEstimatedTipDollars,
-                                    maxShopItems = maxShopItemsText.toIntOrNull() ?: profile.maxShopItems,
-                                    unicornMinPayout = unicornPayText.toDoubleOrNull() ?: profile.unicornMinPayout,
-                                    unicornMinDollarsPerMile = unicornRatioText.toDoubleOrNull() ?: profile.unicornMinDollarsPerMile,
-                                    arFarmingTriggerBelowPercent = (arTriggerText.toIntOrNull() ?: profile.arFarmingTriggerBelowPercent).coerceIn(0, 100),
-                                    arFarmingStopAtPercent = (arStopText.toIntOrNull() ?: profile.arFarmingStopAtPercent).coerceIn(0, 100),
-                                    consecutiveDeclinesToPauseStore = (consecDeclinesText.toIntOrNull() ?: profile.consecutiveDeclinesToPauseStore).coerceAtLeast(1),
-                                    gateRadiusMeters = (gateRadiusText.toDoubleOrNull() ?: profile.gateRadiusMeters).coerceAtLeast(15.0),
-                                    googleRoutesApiKey = routesApiKeyText.trim(),
-                                    maxMinutesPerMile = maxMinPerMileText.toDoubleOrNull() ?: profile.maxMinutesPerMile,
-                                    safeHomeZoneKeyword = safeZoneText.trim(),
-                                    homeReturnMinDollarsPerMile = homeRatioText.toDoubleOrNull() ?: profile.homeReturnMinDollarsPerMile,
-                                    blockedMerchantsOrZones = blockedZonesText
-                                )
-                            )
-                        },
-                        shape = RoundedCornerShape(colors.buttonCorner),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Guardar Todos los Parámetros y Estados", color = Color.White)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccionesYTogglesTab(colors: ResolvedThemeColors) {
-    val uiState by DashPilotStateHolder.state.collectAsState()
-    val t = uiState.toggles
-
-    @Composable
-    fun ToggleRow(title: String, subtitle: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
-        Card(
-            shape = RoundedCornerShape(colors.cardCorner),
-            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-            modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, color = colors.primaryText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(subtitle, color = colors.secondaryText, fontSize = 12.sp)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Switch(checked = checked, onCheckedChange = onToggle)
-            }
-        }
-    }
-
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { ToggleRow("Captura y Copia Auto de Portones", "Lee, guarda y copia automáticamente códigos de portón y edificios", t.autoGateCaptureEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoGateCaptureEnabled = it)) } }
-        item { ToggleRow("Botón Texto Rápido en Burbuja", "Muestra el botón de Texto Rápido dentro de la burbuja extendida", t.bubbleQuickTextsButtonEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleQuickTextsButtonEnabled = it)) } }
-        item { ToggleRow("Guardia Anti-Mal-Pulsación", "Valida botones, áreas seguras y enfriamiento para evitar toques erróneos", t.antiMisTapGuardEnabled) { DashPilotStateHolder.updateToggles(t.copy(antiMisTapGuardEnabled = it)) } }
-        item { ToggleRow("Pausa Inteligente Llamada / Teclado", "Pausa gestos automáticos si hay llamada telefónica o escritura manual", t.smartCallKeyboardPauseEnabled) { DashPilotStateHolder.updateToggles(t.copy(smartCallKeyboardPauseEnabled = it)) } }
-        item { ToggleRow("Google Routes API Tráfico Real", "Consulta tráfico en vivo por coordenadas o corredores congestionados", t.liveRoutesTrafficEnabled) { DashPilotStateHolder.updateToggles(t.copy(liveRoutesTrafficEnabled = it)) } }
-        item { ToggleRow("Alerta GPS Portón (Radio 150m)", "Avisa por voz y copia código cuando entras al radio GPS de un portón", t.gpsGateRadiusAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(gpsGateRadiusAlertEnabled = it)) } }
-        item { ToggleRow("Segundo Mensaje al Comenzar Retiro", "Envía mensaje corto al pasar de recogida en tienda a entrega en camino", t.autoOnTheWayMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOnTheWayMessageEnabled = it)) } }
-        item { ToggleRow("Auto-Pausa Tienda tras N Rechazos", "Activa pausa de tienda automáticamente al rechazar N veces seguidas", t.autoPauseStoreOnConsecutiveDeclinesEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoPauseStoreOnConsecutiveDeclinesEnabled = it)) } }
-        item { ToggleRow("Farming de AR Automático por Umbral", "Enciende y apaga Farming AR solo según tu porcentaje AR configurado", t.autoArFarmingThresholdEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoArFarmingThresholdEnabled = it)) } }
-        item { ToggleRow("Contexto Estricto de Oferta", "Evita leer horas, artículos o detalles de recogida como si fueran ofertas", t.strictOfferScreenRequired) { DashPilotStateHolder.updateToggles(t.copy(strictOfferScreenRequired = it)) } }
-        item { ToggleRow("Aviso de Bebidas y Faltantes", "Avisa por voz al entrar en recogida para revisar bebidas y artículos", t.pickupDrinkReminderEnabled) { DashPilotStateHolder.updateToggles(t.copy(pickupDrinkReminderEnabled = it)) } }
-        item { ToggleRow("Mensaje Auto al Cliente en Tienda", "Detecta nombre, artículos y chat para avisar llegada y pedir buena calificación", t.autoStoreArrivalMessageEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoStoreArrivalMessageEnabled = it)) } }
-        item { ToggleRow("Abrir DoorDash al llegar ¡Nueva entrega!", "Trae DoorDash al frente desde cualquier app aunque estés en silencio", t.autoOpenDoorDashOnNotificationEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoOpenDoorDashOnNotificationEnabled = it)) } }
-        item { ToggleRow("Escáner No-Tip / Tip-Bait Shield", "Rechaza órdenes cuya propina estimada es menor al mínimo", t.noTipShieldEnabled) { DashPilotStateHolder.updateToggles(t.copy(noTipShieldEnabled = it)) } }
-        item { ToggleRow("Unicornio Instantáneo (Bypass)", "Acepta de inmediato ofertas élite de alto pago y ratio", t.instantUnicornEnabled) { DashPilotStateHolder.updateToggles(t.copy(instantUnicornEnabled = it)) } }
-        item { ToggleRow("Filtro Shop & Deliver", "Filtra compras de supermercado por cantidad de artículos", t.shopAndDeliverFilterEnabled) { DashPilotStateHolder.updateToggles(t.copy(shopAndDeliverFilterEnabled = it)) } }
-        item { ToggleRow("Modo Lluvia / Noche", "Aumenta mínimo de pago/ratio y bloquea apartamentos", t.rainNightModeEnabled) { DashPilotStateHolder.updateToggles(t.copy(rainNightModeEnabled = it)) } }
-        item { ToggleRow("Modo Farming de AR", "Acepta entregas cortas para subir tu índice de aceptación", t.arFarmingModeEnabled) { DashPilotStateHolder.updateToggles(t.copy(arFarmingModeEnabled = it)) } }
-        item { ToggleRow("Detector de Cuellos de Botella", "Rechaza órdenes con muchos min/milla o tráfico lento", t.bottleneckDetectorEnabled) { DashPilotStateHolder.updateToggles(t.copy(bottleneckDetectorEnabled = it)) } }
-        item { ToggleRow("Escudo Racha AR", "Frena auto-rechazo si baja AR debajo de tu meta de nivel", t.arStreakShieldEnabled) { DashPilotStateHolder.updateToggles(t.copy(arStreakShieldEnabled = it)) } }
-        item { ToggleRow("Rescate Retorno a Zona Segura", "Acepta órdenes rumbo a tu zona base con umbral flexible", t.homeReturnRescueEnabled) { DashPilotStateHolder.updateToggles(t.copy(homeReturnRescueEnabled = it)) } }
-        item { ToggleRow("Detector de Hidden Tip", "Rescata órdenes cortas de tiendas de ticket alto", t.hiddenTipDetectorEnabled) { DashPilotStateHolder.updateToggles(t.copy(hiddenTipDetectorEnabled = it)) } }
-        item { ToggleRow("Alerta Complejo Laberinto y Portones", "Avisa por voz y captura códigos de edificios/portones", t.mazeComplexAlertEnabled) { DashPilotStateHolder.updateToggles(t.copy(mazeComplexAlertEnabled = it)) } }
-        item { ToggleRow("HUD Telemetría en Burbuja", "Muestra ganancia Este Dash y AR100 al expandir burbuja", t.bubbleHudTelemetryEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleHudTelemetryEnabled = it)) } }
-        item { ToggleRow("Plantillas Rápidas en Burbuja", "Habilita textos rápidos desde la burbuja", t.quickTemplatesEnabled) { DashPilotStateHolder.updateToggles(t.copy(quickTemplatesEnabled = it)) } }
-        item { ToggleRow("Sincronización con DashIntelligence", "Envía cada decisión, ganancia y millas a DashIntelligence", t.dashIntelligenceSyncEnabled) { DashPilotStateHolder.updateToggles(t.copy(dashIntelligenceSyncEnabled = it)) } }
-        item { ToggleRow("Expansión interactiva de burbuja", "Permite expandir panel rápido desde la burbuja", t.bubbleExpansionEnabled) { DashPilotStateHolder.updateToggles(t.copy(bubbleExpansionEnabled = it)) } }
-        item { ToggleRow("Copia en 1 toque de código de portón", "Copia el código al portapapeles con 1 toque", t.oneTapGateCopyEnabled) { DashPilotStateHolder.updateToggles(t.copy(oneTapGateCopyEnabled = it)) } }
-        item { ToggleRow("Resumen de última oferta", "Muestra tienda, pago, millas y tiempo de la última orden", t.lastOfferSummaryEnabled) { DashPilotStateHolder.updateToggles(t.copy(lastOfferSummaryEnabled = it)) } }
-        item { ToggleRow("Acceso rápido a perfiles", "Permite cambiar perfil rápido desde la burbuja expandida", t.quickProfileSwitchEnabled) { DashPilotStateHolder.updateToggles(t.copy(quickProfileSwitchEnabled = it)) } }
-        item { ToggleRow("Pestaña derecha temporizada", "Despliega 'Aceptada' o 'Rechazada' a la derecha", t.rightBadgeEnabled) { DashPilotStateHolder.updateToggles(t.copy(rightBadgeEnabled = it)) } }
-        item { ToggleRow("Alertas de voz (TTS)", "Anuncia aceptaciones, rechazos y alertas por voz", t.voiceAlertsEnabled) { DashPilotStateHolder.updateToggles(t.copy(voiceAlertsEnabled = it)) } }
-        item { ToggleRow("Auto-Aceptar órdenes", "Acepta automáticamente las órdenes que cumplen filtros", t.autoAcceptEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoAcceptEnabled = it)) } }
-        item { ToggleRow("Auto-Rechazar (Doble toque)", "Rechaza y confirma automáticamente las órdenes no rentables", t.autoDeclineEnabled) { DashPilotStateHolder.updateToggles(t.copy(autoDeclineEnabled = it)) } }
-    }
-}
-
-@Composable
 private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Unit) {
     val uiState by DashPilotStateHolder.state.collectAsState()
     var addressInput by remember { mutableStateOf("") }
@@ -2118,10 +2427,10 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
                     }
 
                     Text(
-                        text = "Auto-Aceptadas hoy: ${uiState.dailyAutoAcceptedCount} • Ganancia hoy: $${"%.2f".format(uiState.dailyAutoAcceptedEarnings)}",
+                        text = "Auto-Aceptadas hoy: ${uiState.dailyAutoAcceptedCount} • Bruto hoy: $${"%.2f".format(uiState.dailyAutoAcceptedEarnings)} • Neto est.: $${"%.2f".format(uiState.estimatedDailyNetProfit)}",
                         color = Color(0xFF16A34A),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
                     Text(
                         text = "Rechazadas hoy: ${uiState.dailyDeclinedCount} • Suma descartada hoy: $${"%.2f".format(uiState.dailyDeclinedMissedPayout)}",

@@ -36,8 +36,8 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.2.3",
-    val versionCode: Int = 14,
+    val versionName: String = "v0.2.4",
+    val versionCode: Int = 15,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val isPausedByKillSwitch: Boolean = false,
@@ -113,14 +113,14 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
     FilterProfile(
         id = "peak_dfw",
         name = "Hora Pico DFW",
-        minPayoutDollars = 8.00,
-        minDollarsForStackedOrders = 11.00,
-        minDollarsPerMile = 1.90,
-        minDollarsPerHour = 18.0,
-        minMiles = 1.0,
-        maxMiles = 15.0,
+        minPayoutDollars = 7.50,
+        minDollarsForStackedOrders = 12.00,
+        minDollarsPerMile = 1.85,
+        minDollarsPerHour = 20.0,
+        minMiles = 0.8,
+        maxMiles = 16.0,
         minMinutes = 1,
-        maxMinutes = 40,
+        maxMinutes = 45,
         maxStops = 4,
         maxMinutesPerMile = 6.5,
         apartmentExtraDollars = 2.00,
@@ -128,12 +128,12 @@ private fun defaultProfiles(): List<FilterProfile> = listOf(
         arTargetLevelPercent = 30,
         bubbleBadgeDurationSeconds = 4,
         safeHomeZoneKeyword = "Plano",
-        homeReturnMinDollarsPerMile = 1.15,
+        homeReturnMinDollarsPerMile = 1.25,
         scheduleStartHour = 11,
         scheduleEndHour = 22,
         shiftEndHour = 22,
         endOfShiftMaxMiles = 5.0,
-        hiddenTipMinPayout = 6.50,
+        hiddenTipMinPayout = 7.00,
         activeWindowLabel = "11:00–22:00"
     ),
     FilterProfile(
@@ -598,7 +598,7 @@ object DashPilotStateHolder {
                     resultTitle = "",
                     resultDetail = "",
                     countdownSeconds = 0,
-                    offerTimerSeconds = 45,
+                    offerTimerSeconds = offer.remainingSeconds ?: 45,
                     simulatedOrdersCount = current.simulation.simulatedOrdersCount + 1
                 )
             )
@@ -807,6 +807,13 @@ object DashPilotStateHolder {
             appContext?.let { DashPilotStorage.saveProfiles(it, list, current.activeProfileIndex) }
             current.copy(profiles = list)
         }
+    }
+
+    fun autocorrectActiveProfile() {
+        val corrected = _state.value.activeProfile.autocorrectedToRecommended()
+        updateActiveProfile(corrected)
+        _state.update { it.copy(lastStatusText = "Parámetros autocorregidos a valores sugeridos") }
+        speak("Parámetros ajustados automáticamente según la lógica recomendada")
     }
 
     fun recordAccepted(reason: String, offer: ParsedOffer? = null) {
