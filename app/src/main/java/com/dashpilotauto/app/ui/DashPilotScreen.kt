@@ -244,6 +244,8 @@ fun DashPilotScreen(
     var activeHelpTopic by remember { mutableStateOf<String?>(null) }
     var leftSidebarOpen by remember { mutableStateOf(false) }
     var bubbleToggledVisible by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { TabVisibilityManager.init(context) }
+    val hiddenTabsSet by TabVisibilityManager.hiddenTabs.collectAsState()
     val tabs = listOf(
         "Inicio",
         "Simulador DD",
