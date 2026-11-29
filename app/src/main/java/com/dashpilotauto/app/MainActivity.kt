@@ -1,5 +1,7 @@
 package com.dashpilotauto.app
 
+import com.dashpilotauto.app.ui.command.*
+import com.dashpilotauto.app.domain.intelligence.*
 import com.dashpilotauto.app.update.AppUpdateManager
 import android.content.Intent
 import android.net.Uri

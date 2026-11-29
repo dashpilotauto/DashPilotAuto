@@ -1,7 +1,6 @@
 {
-  "packageName": "com.dashpilotauto.app",
   "versionCode": 40,
-  "versionName": "0.3.16",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.16/app-debug.apk",
-  "releaseNotes": "v0.3.16 (Build 40): Reconocimiento refinado de ofertas DD (stacks, espera, propina oculta, listas negras/blancas, retorno a base y confirmacion segura), 3 estilos independientes, Contacto (+1 682 683 1558), licencia Cash App y flujo OTA con limpieza automatica."
+  "versionName": "0.4.0",
+  "apkUrl": "https://github.com/elgoldomarquez/DashPilotAuto/releases/download/v0.4.0/DashPilotAuto-v0.4.0.apk",
+  "changelog": "v0.4.0 Command Center: Inicio limpio sin botones redundantes, Ganancia Neta Real, Deduccion Fiscal IRS, Modo Boomerang, Boveda de Portones GPS, Contacto WhatsApp directo y Licencia Pro."
 }
