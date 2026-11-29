@@ -2,6 +2,7 @@ package com.dashpilotauto.app.data
 
 import android.content.Context
 import com.dashpilotauto.app.engine.AccentPalette
+import com.dashpilotauto.app.engine.ChangelogVersionEntry
 import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.FilterProfile
@@ -16,7 +17,7 @@ import java.util.Locale
 
 object DashPilotStorage {
 
-    private const val PREFS_NAME = "dashpilot_auto_v030_prefs"
+    private const val PREFS_NAME = "dashpilot_auto_v031_prefs"
     private const val KEY_PROFILES = "saved_profiles_json"
     private const val KEY_ACTIVE_INDEX = "active_profile_index"
     private const val KEY_GATES = "saved_gates_json"
@@ -476,7 +477,7 @@ object DashPilotStorage {
     fun exportAllConfigJson(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return JSONObject().apply {
-            put("version", "0.3.0")
+            put("version", "0.3.1")
             put("theme", prefs.getString(KEY_THEME, "{}"))
             put("toggles", prefs.getString(KEY_TOGGLES, "{}"))
             put("profiles", prefs.getString(KEY_PROFILES, "[]"))
@@ -509,4 +510,134 @@ object DashPilotStorage {
         }
         return sb.toString()
     }
+
+
+    private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+
+    fun shouldOpenChangelogOnLaunch(context: Context, currentVersionCode: Int): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastSeen = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, -1)
+        return lastSeen != currentVersionCode
+    }
+
+    fun markChangelogSeen(context: Context, currentVersionCode: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_LAST_SEEN_VERSION_CODE, currentVersionCode)
+            .apply()
+    }
+
+    fun defaultChangelogEntries(): List<ChangelogVersionEntry> = listOf(
+        ChangelogVersionEntry(
+            versionName = "v0.3.1",
+            versionCode = 22,
+            title = "Apertura Automática de ChangeLog y Presentación Profesional",
+            highlights = listOf(
+                "Abre automáticamente la pestaña ChangeLog al instalar o actualizar a una nueva versión.",
+                "Muestra arriba los cambios de la versión actual y debajo el historial completo de versiones anteriores.",
+                "Mantiene coherencia visual profesional en One UI 9 e iPhone con margen superior seguro."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.3.0",
+            versionCode = 21,
+            title = "Widgets Redimensionables y Textos Rápidos con Autocompletado en Chat",
+            highlights = listOf(
+                "3 widgets redimensionables (Ganancias y Aceptadas, Radar de Portones y Jornada y AR) con temas iPhone y One UI 9.",
+                "Submenú desplegable de Textos Rápidos en la burbuja para copiar y pegar automáticamente en el chat.",
+                "Mayor estabilidad en la sincronización de estados y acciones rápidas."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.9",
+            versionCode = 20,
+            title = "Refinamiento de Controles, Burbuja y Simulación Centrada en Mapa",
+            highlights = listOf(
+                "Mejora visual de interruptores y casillas de filtros con acentos temáticos.",
+                "Flujo de simulación centrado en el mapa esperando orden, mostrando la oferta y volviendo al mapa."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.8",
+            versionCode = 19,
+            title = "Controles Directos en Widgets y Modo Compacto de Burbuja",
+            highlights = listOf(
+                "Botones directos en el widget para Pausa, Lluvia, Portón y Refrescar.",
+                "Modo compacto opcional en el panel expandido de la burbuja."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.7",
+            versionCode = 18,
+            title = "Control de Automatización en Simulación y Widgets Temáticos",
+            highlights = listOf(
+                "Interruptor dedicado para activar o desactivar la automatización dentro de la simulación.",
+                "Widgets iniciales de escritorio con total aceptado y listado de órdenes."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.6",
+            versionCode = 17,
+            title = "Reconocimiento Resiliente, Portones y Reintentos de Chat",
+            highlights = listOf(
+                "Lectura tolerante a nodos fragmentados en pantalla y captura/copia reforzada de portones y edificios.",
+                "Reintento escalonado para envío de mensajes a clientes con saludo de bendiciones."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.5",
+            versionCode = 16,
+            title = "Switch de Cuello de Botella y Rescate de Órdenes Rentables",
+            highlights = listOf(
+                "Switch individual para activar o desactivar la regla de Máx min/mi.",
+                "Rescate automático de órdenes de alto pago, buen $/mi y $/h para no perder pedidos rentables."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.4",
+            versionCode = 15,
+            title = "Autocorrector de Parámetros, Catálogo DFW y Ayuda (?)",
+            highlights = listOf(
+                "Botón autocorrector para restablecer valores sugeridos según rentabilidad.",
+                "Simulador con comercios de Dallas/DFW, órdenes simples y stacks de casas y apartamentos.",
+                "Nombres formales de parámetros y botones de ayuda (?) explicando función y finalidad."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.3",
+            versionCode = 14,
+            title = "Doble Lectura, Márgenes Seguros, Millas Muertas y Espera en Tienda",
+            highlights = listOf(
+                "Bloqueo de doble lectura, márgenes seguros de pantalla y disparo rápido por urgencia.",
+                "Penalización por millas muertas, espera en comercios lentos, auditoría de stacks y costo por milla."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.2",
+            versionCode = 13,
+            title = "Pestaña Textos Rápidos, Margen Superior y Logo Restaurado",
+            highlights = listOf(
+                "Pestaña individual de Textos Rápidos con textos configurables y botón en burbuja extendida.",
+                "Margen superior seguro (statusBarsPadding) y restauración del logo ic_dashpilot_logo."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.2.1",
+            versionCode = 12,
+            title = "Tráfico en Vivo, Radio GPS 150m y Pruebas Unitarias",
+            highlights = listOf(
+                "Integración con Google Routes API, alerta GPS de 150m para portones y segundo mensaje en ruta.",
+                "Importación/exportación JSON, reporte CSV y pruebas unitarias."
+            )
+        ),
+        ChangelogVersionEntry(
+            versionName = "v0.1.0 – v0.2.0",
+            versionCode = 11,
+            title = "Base del Piloto Automático, Doble Rechazo, AR y Recogida en Tienda",
+            highlights = listOf(
+                "Motor de auto-aceptar y doble rechazo con protección de Acceptance Rate (AR) y Farming AR.",
+                "Burbuja flotante con indicadores de estado, detector de recogida en tienda y sincronización con DashIntelligence."
+            )
+        )
+    )
 }

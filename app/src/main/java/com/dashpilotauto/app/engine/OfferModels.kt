@@ -361,3 +361,10 @@ data class SimulationUiState(
     val offerTimerSeconds: Int = 45,
     val simulatedOrdersCount: Int = 0
 )
+
+data class ChangelogVersionEntry(
+    val versionName: String,
+    val versionCode: Int,
+    val title: String,
+    val highlights: List<String>
+)

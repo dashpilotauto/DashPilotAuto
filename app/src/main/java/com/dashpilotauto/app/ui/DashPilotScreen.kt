@@ -222,6 +222,13 @@ fun DashPilotScreen(
     val uiState by DashPilotStateHolder.state.collectAsState()
     val colors = rememberResolvedTheme(uiState.theme)
     var selectedTab by remember { mutableIntStateOf(0) }
+    var autoOpenedForUpdate by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(uiState.openChangelogOnLaunch) {
+        if (uiState.openChangelogOnLaunch && !autoOpenedForUpdate) {
+            selectedTab = 8
+            autoOpenedForUpdate = true
+        }
+    }
     val tabs = listOf(
         "Inicio",
         "Simulador DD",
@@ -230,7 +237,8 @@ fun DashPilotScreen(
         "Acciones y Toggles",
         "Temas y Colores",
         "Portones",
-        "Historial"
+        "Historial",
+        "ChangeLog"
     )
 
     Column(
@@ -292,6 +300,13 @@ fun DashPilotScreen(
             )
 
             7 -> HistorialTab(colors = colors)
+            8 -> ChangeLogTab(
+                colors = colors,
+                onGoToInicio = {
+                    DashPilotStateHolder.dismissLaunchChangelog()
+                    selectedTab = 0
+                }
+            )
         }
     }
 }
@@ -2686,6 +2701,130 @@ private fun HistorialTab(colors: ResolvedThemeColors) {
                         color = colors.secondaryText,
                         fontSize = 12.sp
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeLogTab(
+    colors: ResolvedThemeColors,
+    onGoToInicio: () -> Unit
+) {
+    val uiState by DashPilotStateHolder.state.collectAsState()
+    val entries = uiState.changelogEntries
+    val latest = entries.firstOrNull()
+    val previous = entries.drop(1)
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (latest != null) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(colors.cardCorner),
+                    colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                    modifier = Modifier.border(1.25.dp, colors.accent, RoundedCornerShape(colors.cardCorner))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "NUEVA ACTUALIZACIÓN • ${latest.versionName}",
+                                color = colors.accent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                text = "Build ${latest.versionCode}",
+                                color = colors.secondaryText,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Text(
+                            text = latest.title,
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp
+                        )
+                        latest.highlights.forEach { point ->
+                            Text(
+                                text = "• $point",
+                                color = colors.primaryText,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Button(
+                            onClick = onGoToInicio,
+                            shape = RoundedCornerShape(colors.buttonCorner),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Entendido • Ir a Inicio",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Historial de Actualizaciones Anteriores",
+                color = colors.primaryText,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        itemsIndexed(previous, key = { _, item -> "${item.versionName}_${item.versionCode}" }) { _, ver ->
+            Card(
+                shape = RoundedCornerShape(colors.cardCorner),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${ver.versionName} (Build ${ver.versionCode})",
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Text(
+                        text = ver.title,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    ver.highlights.forEach { h ->
+                        Text(
+                            text = "• $h",
+                            color = colors.secondaryText,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }

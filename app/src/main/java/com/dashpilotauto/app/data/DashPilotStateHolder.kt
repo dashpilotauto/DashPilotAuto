@@ -10,6 +10,7 @@ import android.speech.tts.TextToSpeech
 import com.dashpilotauto.app.engine.AppThemeConfig
 import com.dashpilotauto.app.engine.ArProjection
 import com.dashpilotauto.app.engine.BubbleVerdictState
+import com.dashpilotauto.app.engine.ChangelogVersionEntry
 import com.dashpilotauto.app.engine.DecisionAction
 import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.ExtractedDeliveryIntel
@@ -44,6 +45,8 @@ data class DashPilotUiState(
     val simulationAutomationEnabled: Boolean = true,
     val bubbleQuickTextsExpanded: Boolean = false,
     val pendingManualQuickPasteText: String? = null,
+    val openChangelogOnLaunch: Boolean = false,
+    val changelogEntries: List<ChangelogVersionEntry> = emptyList(),
     val isPausedByKillSwitch: Boolean = false,
     val isPhoneCallActive: Boolean = false,
     val isManualTypingActive: Boolean = false,
@@ -261,9 +264,18 @@ object DashPilotStateHolder {
                 dailyAutoAcceptedCount = todayAccepted.size,
                 dailyAutoAcceptedEarnings = todayAccepted.sumOf { e -> e.payout ?: 0.0 },
                 dailyDeclinedCount = todayDeclined.size,
-                dailyDeclinedMissedPayout = todayDeclined.sumOf { e -> e.payout ?: 0.0 }
+                dailyDeclinedMissedPayout = todayDeclined.sumOf { e -> e.payout ?: 0.0 },
+                openChangelogOnLaunch = DashPilotStorage.shouldOpenChangelogOnLaunch(ctx, it.versionCode),
+                changelogEntries = DashPilotStorage.defaultChangelogEntries()
             )
         }
+    }
+
+    fun dismissLaunchChangelog() {
+        val ctx = appContext
+        val verCode = _state.value.versionCode
+        ctx?.let { DashPilotStorage.markChangelogSeen(it, verCode) }
+        _state.update { it.copy(openChangelogOnLaunch = false) }
     }
 
     fun isGestureSafetyPaused(): Boolean {
