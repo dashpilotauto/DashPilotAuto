@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.ui
 
+import com.dashpilotauto.app.update.UpdateAvailablePopupDialog
+
 import com.dashpilotauto.app.BuildConfig
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.dashpilotauto.app.update.UpdateTabScreen
@@ -346,6 +348,8 @@ fun DashPilotScreen(
     }
 
     HelpExampleDialog(title = activeHelpTopic, onDismiss = { activeHelpTopic = null })
+
+    UpdateAvailablePopupDialog()
 
     Ios27LeftSidebarDrawer(
         visible = leftSidebarOpen,

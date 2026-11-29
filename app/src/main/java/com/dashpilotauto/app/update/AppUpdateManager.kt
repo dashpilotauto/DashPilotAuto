@@ -59,19 +59,22 @@ data class RemoteUpdateInfo(
 object AppUpdateManager {
     private const val VERSION_JSON_URL =
         "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json"
-    private const val PREFS_NAME = "dashpilot_update_prefs_v0316"
+    private const val PREFS_NAME = "dashpilot_update_prefs_v042"
     private const val KEY_NOTIFIED_CODE = "notified_version_code"
     private const val KEY_ACTIVE_DOWNLOAD_ID = "active_ota_download_id"
     private const val KEY_PENDING_APK_PATH = "pending_ota_apk_path"
     private const val KEY_TARGET_VERSION_CODE = "pending_ota_version_code"
-    private const val CHANNEL_ID = "dashpilot_updates_v0316"
-    private const val NOTIFICATION_ID = 9316
+    private const val CHANNEL_ID = "dashpilot_updates_v042"
+    private const val NOTIFICATION_ID = 9420
 
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorStarted = false
 
     private val _availableUpdate = MutableStateFlow<RemoteUpdateInfo?>(null)
     val availableUpdate: StateFlow<RemoteUpdateInfo?> = _availableUpdate
+
+    private val _showPopupDialog = MutableStateFlow(false)
+    val showPopupDialog: StateFlow<Boolean> = _showPopupDialog
 
     private val _isChecking = MutableStateFlow(false)
     val isChecking: StateFlow<Boolean> = _isChecking
@@ -99,6 +102,10 @@ object AppUpdateManager {
         _pendingOpenUpdateTab.value = false
     }
 
+    fun dismissPopupDialog() {
+        _showPopupDialog.value = false
+    }
+
     fun startBackgroundMonitor(context: Context) {
         val appCtx = context.applicationContext
         cleanupDownloadedApks(appCtx)
@@ -106,8 +113,8 @@ object AppUpdateManager {
         monitorStarted = true
         bgScope.launch {
             while (isActive) {
-                checkForUpdates(appCtx, manualTrigger = false)
-                delay(5 * 60 * 1000L)
+                checkForUpdates(appCtx, manualTrigger = false, showPopupIfFound = true)
+                delay(4 * 60 * 1000L)
             }
         }
     }
@@ -158,13 +165,17 @@ object AppUpdateManager {
         }
     }
 
-    suspend fun checkForUpdates(context: Context, manualTrigger: Boolean = false) {
+    suspend fun checkForUpdates(
+        context: Context,
+        manualTrigger: Boolean = false,
+        showPopupIfFound: Boolean = true
+    ) {
         cleanupDownloadedApks(context)
         _isChecking.value = true
-        if (manualTrigger) _statusMessage.value = "Comprobando version en GitHub..."
+        if (manualTrigger) _statusMessage.value = "Consultando nueva version en GitHub..."
         try {
             val info = withContext(Dispatchers.IO) {
-                val url = URL("$VERSION_JSON_URL?ts=${System.currentTimeMillis()}")
+                val url = URL("$VERSION_JSON_URL?bust=${System.currentTimeMillis()}")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
@@ -176,10 +187,10 @@ object AppUpdateManager {
                 if (conn.responseCode == 200) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val json = JSONObject(body)
-                    val code = json.optInt("versionCode", 0)
-                    val ver = json.optString("versionName", "")
-                    val dl = json.optString("downloadUrl", "")
-                    val notes = json.optString("releaseNotes", "")
+                    val code = json.optInt("versionCode", json.optInt("version_code", 0))
+                    val ver = json.optString("versionName", json.optString("version_name", ""))
+                    val dl = json.optString("downloadUrl", json.optString("download_url", ""))
+                    val notes = json.optString("releaseNotes", json.optString("release_notes", ""))
                     if (code > 0 && dl.isNotBlank()) RemoteUpdateInfo(code, ver, dl, notes) else null
                 } else {
                     null
@@ -189,10 +200,14 @@ object AppUpdateManager {
             val (installedCode, installedName) = getInstalledVersion(context)
             if (info != null && info.versionCode > installedCode) {
                 _availableUpdate.value = info
+                if (showPopupIfFound) {
+                    _showPopupDialog.value = true
+                }
                 _statusMessage.value = "Nueva version disponible: v${info.versionName} (Build ${info.versionCode})"
                 showSystemNotification(context, info, forceNotify = true)
             } else {
                 _availableUpdate.value = null
+                _showPopupDialog.value = false
                 if (manualTrigger) {
                     val remoteCode = info?.versionCode ?: -1
                     _statusMessage.value = "Ya esta actualizada (Instalada: v$installedName Build $installedCode | Remota: Build $remoteCode)"
@@ -218,7 +233,7 @@ object AppUpdateManager {
                 "Actualizaciones DashPilotAuto",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Avisos de nueva version de DashPilotAuto"
+                description = "Avisos de nueva version disponible"
                 enableVibration(true)
             }
             nm.createNotificationChannel(channel)
@@ -227,7 +242,6 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            _statusMessage.value = "Concede el permiso de Notificaciones para recibir avisos."
             return
         }
 
@@ -247,10 +261,10 @@ object AppUpdateManager {
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Nueva actualizacion DashPilotAuto v${info.versionName}")
-            .setContentText("Build ${info.versionCode} disponible. Toca para descargar e instalar.")
+            .setContentText("Build ${info.versionCode} lista. Toca para actualizar.")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "Nueva version v${info.versionName} (Build ${info.versionCode}). Toca aqui para ir a Actualizacion y descargar e instalar."
+                    "Nueva version v${info.versionName} (Build ${info.versionCode}). Toca para abrir Actualizacion y descargar e instalar."
                 )
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -264,12 +278,13 @@ object AppUpdateManager {
     }
 
     fun skipUpdate(context: Context, versionCode: Int) {
-        _availableUpdate.value = null
-        _statusMessage.value = "Aviso omitido para Build $versionCode."
+        _showPopupDialog.value = false
+        _statusMessage.value = "Aviso pospuesto para Build $versionCode."
     }
 
     fun downloadAndInstall(context: Context, info: RemoteUpdateInfo) {
         if (info.downloadUrl.isBlank()) return
+        _showPopupDialog.value = false
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -374,6 +389,47 @@ object AppUpdateManager {
 }
 
 @Composable
+fun UpdateAvailablePopupDialog() {
+    val context = LocalContext.current
+    val update by AppUpdateManager.availableUpdate.collectAsState()
+    val showPopup by AppUpdateManager.showPopupDialog.collectAsState()
+    val info = update ?: return
+    if (!showPopup) return
+
+    AlertDialog(
+        onDismissRequest = { AppUpdateManager.dismissPopupDialog() },
+        confirmButton = {
+            Button(
+                onClick = { AppUpdateManager.downloadAndInstall(context, info) },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759))
+            ) {
+                Text("Actualizar ahora", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { AppUpdateManager.dismissPopupDialog() }) {
+                Text("Despues", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+            }
+        },
+        title = {
+            Text(
+                text = "Nueva actualizacion disponible: v${info.versionName} (Build ${info.versionCode})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            )
+        },
+        text = {
+            Text(
+                text = info.releaseNotes.ifBlank {
+                    "Hay una nueva version lista para descargar e instalar automaticamente."
+                },
+                fontSize = 14.sp
+            )
+        }
+    )
+}
+
+@Composable
 fun NewUpdateAlertTag(onNavigateToUpdateTab: () -> Unit) {
     val update by AppUpdateManager.availableUpdate.collectAsState()
     val info = update ?: return
@@ -407,7 +463,7 @@ fun UpdateTabScreen() {
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true) }
+        if (granted) scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true, showPopupIfFound = true) }
     }
 
     LaunchedEffect(Unit) {
@@ -417,7 +473,7 @@ fun UpdateTabScreen() {
         ) {
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            AppUpdateManager.checkForUpdates(context, manualTrigger = false)
+            AppUpdateManager.checkForUpdates(context, manualTrigger = false, showPopupIfFound = true)
         }
     }
 
@@ -447,7 +503,7 @@ fun UpdateTabScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true) } },
+                onClick = { scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true, showPopupIfFound = true) } },
                 enabled = !checking && !downloading,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
             ) {
