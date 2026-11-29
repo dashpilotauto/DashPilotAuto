@@ -1,3 +1,8 @@
+## v0.5.0 (Build 54) — ChangeLog Estilo Play Store y Laboratorio Individual en Simulación DD
+- **ChangeLog estilo Google Play Store:** Cada actualización cuenta con su propia ficha independiente con resumen de novedades de la versión actual e historial desplegable real de todas las versiones anteriores.
+- **Temporizador de Orden en Simulación DD:** Permite definir los segundos exactos (3s a 45s) que dura la orden simulada antes de ejecutar la acción o vencer.
+- **Pruebas Individuales por Función:** Permite probar por separado Auto-Aceptar, Auto-Rechazar, Comandos de Voz, Textos Rápidos al cliente (1, 2 y 3) o Modo Completo con auditoría paso a paso.
+
 ## v0.4.9 (Build 53) — Micrófono Silencioso, Temporizador de Oferta, Presets y Simulador Conectado
 - **Micrófono Silencioso y Anti-Duplicado:** Elimina el pitido incómodo de reinicio continuo del reconocimiento de voz y evita registros duplicados entre resultados parciales y finales.
 - **Temporizador Configurable de Oferta (Voz y Automatización):** Permite definir cuántos segundos dura la oferta en pantalla antes de ejecutarse o descartarse tanto en Modo Voz como en Modo Filtros.

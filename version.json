@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 53,
-  "versionName": "0.4.9",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.9/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.9 (Build 53): Microfono silencioso sin pitidos repetitivos, anti-duplicado de comandos de voz, temporizador configurable de duracion de oferta (para Voz y Filtros), presets y auto-pausa conectados en Filtros/Burbuja y conexion en vivo con el Simulador."
+  "versionCode": 54,
+  "versionName": "0.5.0",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.5.0/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.5.0 (Build 54):\n• ChangeLog estilo Google Play Store con ficha independiente por actualizacion e historial real de cada version anterior.\n• Laboratorio avanzado en Simulacion DD con temporizador configurable (3s-45s) para ejecutar la accion de la orden.\n• Selector individual de prueba para evaluar por separado Auto-Aceptar, Auto-Rechazar, Comandos de Voz, Textos Rapidos al cliente o Modo Completo antes de operar en DoorDash real."
 }
