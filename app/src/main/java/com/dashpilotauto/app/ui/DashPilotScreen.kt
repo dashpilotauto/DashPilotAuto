@@ -381,9 +381,7 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
-    UnifiedFiltersAndArKeywordGridSection()
 
-    PresetsAndOfferTimerControlCard()
 
     val uiState by DashPilotStateHolder.state.collectAsState()
     val profile = uiState.activeProfile

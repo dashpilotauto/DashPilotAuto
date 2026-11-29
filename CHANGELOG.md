@@ -1,3 +1,8 @@
+## v0.6.2 (Build 66) — Limpieza de 'Varios Filtros', Rediseño de Burbuja y Optimización General
+- **Eliminación de 'Varios Filtros' y Bloques Redundantes:** Retira las tarjetas estáticas que ocupaban espacio arriba de Filtros y AR para dejar directos y limpios los parámetros reales.
+- **Rediseño de Burbuja Flotante:** Nuevo diseño circular con halo dinámico por estado y panel desplegado compacto de respuesta inmediata.
+- **Optimización de Interfaz y Rendimiento:** Fluidez mejorada, menos recomposiciones y jerarquía visual limpia en toda la app.
+
 ## v0.6.1 (Build 65) — Filtros Unificados en Filtros y AR y Burbuja Visible en Inicio
 - **Reubicación de Filtros con Palabras Clave:** Traslada la rejilla y Varios filtros (Coincidencia O) a Filtros y AR para operar con los parámetros reales sin chocar.
 - **Burbuja Visible en Inicio:** Libera la pantalla de Inicio para mantener visibles el botón y controles de la burbuja.
