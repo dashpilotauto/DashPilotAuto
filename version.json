@@ -3,5 +3,5 @@
   "versionCode": 39,
   "versionName": "0.3.15",
   "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.15/app-debug.apk",
-  "releaseNotes": "v0.3.15 (Build 39): Módulo de actualización blindado, notificación garantizada en barra superior, descarga en tiempo real, instalación automática y borrado automático del APK tras actualizar."
+  "releaseNotes": "DashPilotAuto v0.3.15 (Build 39): Compilacion estable, actualizador OTA con descarga en tiempo real, instalacion automatica, borrado de APK tras actualizar y herramientas de driver."
 }

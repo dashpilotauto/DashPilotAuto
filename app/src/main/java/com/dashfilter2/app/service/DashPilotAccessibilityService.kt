@@ -1,5 +1,7 @@
 package com.dashfilter2.app.service
 
+import com.dashpilotauto.app.engine.HumanizedGesturePolicy
+
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
@@ -206,6 +208,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        markUserInteractionIfManual(event)
         if (event == null) return
         val pkg = event.packageName?.toString()
         if (pkg != null && pkg != TARGET_PACKAGE) return
@@ -349,4 +352,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
         super.onDestroy()
         Log.d(TAG, "DashPilotAccessibilityService destruido")
     }
+
+    private var lastManualTouchMs: Long = 0L
+
+    private fun markUserInteractionIfManual(event: android.view.accessibility.AccessibilityEvent?) {
+        val t = event?.eventType ?: return
+        if (t == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED ||
+            t == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
+            t == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            lastManualTouchMs = System.currentTimeMillis()
+        }
+    }
+
+    private fun isUserInteractingRecently(): Boolean {
+        return (System.currentTimeMillis() - lastManualTouchMs) < 2500L
+    }
+
 }
