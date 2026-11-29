@@ -1,6 +1,7 @@
 {
-  "versionCode": 40,
+  "packageName": "com.dashpilotauto.app",
+  "versionCode": 41,
   "versionName": "0.4.0",
-  "apkUrl": "https://github.com/elgoldomarquez/DashPilotAuto/releases/download/v0.4.0/DashPilotAuto-v0.4.0.apk",
-  "changelog": "v0.4.0 Command Center: Inicio limpio sin botones redundantes, Ganancia Neta Real, Deduccion Fiscal IRS, Modo Boomerang, Boveda de Portones GPS, Contacto WhatsApp directo y Licencia Pro."
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.0/app-debug.apk",
+  "releaseNotes": "DashPilotAuto v0.4.0 (Build 41): Actualizacion verificada con sincronizacion exacta de versionCode, descarga OTA directa y limpieza automatica tras instalar."
 }
