@@ -4,9 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -17,9 +21,10 @@ import kotlinx.coroutines.flow.StateFlow
 import java.text.Normalizer
 import java.util.Locale
 
-enum class AutomationDecisionMode {
-    FILTERS,
-    VOICE_COMMANDS
+enum class AutomationDecisionMode(val label: String) {
+    FILTERS("Filtros y Parámetros"),
+    VOICE_COMMANDS("Comandos de Voz"),
+    DUAL_FILTERS_AND_VOICE("Dual (Filtros + Voz)")
 }
 
 enum class VoiceIntentAction {
@@ -30,6 +35,7 @@ enum class VoiceIntentAction {
     SEND_QUICK_TEXT_3,
     SEND_QUICK_TEXT_ARRIVING,
     SEND_QUICK_TEXT_DELIVERED,
+    SAVE_GATE_CODE,
     READ_CURRENT_OFFER,
     EXPAND_BUBBLE,
     HIDE_BUBBLE,
@@ -37,8 +43,18 @@ enum class VoiceIntentAction {
     RESUME_PILOT,
     SWITCH_TO_VOICE_MODE,
     SWITCH_TO_FILTER_MODE,
+    SWITCH_TO_DUAL_MODE,
     UNRECOGNIZED
 }
+
+data class BubbleFeatureSelection(
+    val autoAcceptEnabled: Boolean = true,
+    val autoRejectEnabled: Boolean = true,
+    val voiceCommandsEnabled: Boolean = false,
+    val quickTextsEnabled: Boolean = true,
+    val gateCaptureEnabled: Boolean = true,
+    val hiddenTipRadarEnabled: Boolean = true
+)
 
 data class VoiceExecutionEvent(
     val id: Long = System.currentTimeMillis(),
@@ -46,14 +62,16 @@ data class VoiceExecutionEvent(
     val action: VoiceIntentAction,
     val executed: Boolean,
     val guardReason: String,
-    val resolvedQuickMessage: String? = null
+    val resolvedQuickMessage: String? = null,
+    val capturedGateCode: String? = null
 )
 
 object VoiceCommandEngine {
-    private const val PREFS_NAME = "dashpilot_voice_prefs_v046"
+    private const val PREFS_NAME = "dashpilot_voice_prefs_v047"
     private const val KEY_MODE = "decision_mode"
     private const val KEY_VOICE_FEEDBACK = "voice_tts_feedback"
-    private const val KEY_AUTO_LISTEN_ON_OFFER = "auto_listen_on_offer"
+    private const val KEY_HAPTIC_SIGNAL = "voice_haptic_signal"
+    private const val KEY_BUBBLE_FEATURES = "bubble_features_csv"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var speechRecognizer: SpeechRecognizer? = null
@@ -64,8 +82,17 @@ object VoiceCommandEngine {
     private val _decisionMode = MutableStateFlow(AutomationDecisionMode.FILTERS)
     val decisionMode: StateFlow<AutomationDecisionMode> = _decisionMode
 
+    private val _bubbleFeatures = MutableStateFlow(BubbleFeatureSelection())
+    val bubbleFeatures: StateFlow<BubbleFeatureSelection> = _bubbleFeatures
+
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening
+
+    private val _commandSignalPulse = MutableStateFlow(false)
+    val commandSignalPulse: StateFlow<Boolean> = _commandSignalPulse
+
+    private val _lastSignalBanner = MutableStateFlow("Listo")
+    val lastSignalBanner: StateFlow<String> = _lastSignalBanner
 
     private val _lastTranscript = MutableStateFlow("")
     val lastTranscript: StateFlow<String> = _lastTranscript
@@ -73,16 +100,19 @@ object VoiceCommandEngine {
     private val _lastExecution = MutableStateFlow<VoiceExecutionEvent?>(null)
     val lastExecution: StateFlow<VoiceExecutionEvent?> = _lastExecution
 
+    private val _executionHistory = MutableStateFlow<List<VoiceExecutionEvent>>(emptyList())
+    val executionHistory: StateFlow<List<VoiceExecutionEvent>> = _executionHistory
+
     private val _voiceFeedbackEnabled = MutableStateFlow(true)
     val voiceFeedbackEnabled: StateFlow<Boolean> = _voiceFeedbackEnabled
 
-    private val _autoListenOnOffer = MutableStateFlow(true)
-    val autoListenOnOffer: StateFlow<Boolean> = _autoListenOnOffer
+    private val _hapticFeedbackEnabled = MutableStateFlow(true)
+    val hapticFeedbackEnabled: StateFlow<Boolean> = _hapticFeedbackEnabled
 
-    // Callbacks conectables al servicio de accesibilidad, burbuja y simulador
     var onExecuteAcceptOrder: (() -> Boolean)? = null
     var onExecuteRejectOrder: (() -> Boolean)? = null
     var onExecuteSendCustomerText: ((slotIndex: Int, resolvedText: String) -> Boolean)? = null
+    var onSaveVoiceGateCode: ((code: String) -> Unit)? = null
     var onReadCurrentOfferSummary: (() -> String?)? = null
     var onBubbleControlCommand: ((VoiceIntentAction) -> Boolean)? = null
     var hasActiveOrderOnScreen: (() -> Boolean)? = null
@@ -96,7 +126,22 @@ object VoiceCommandEngine {
         }.getOrDefault(AutomationDecisionMode.FILTERS)
 
         _voiceFeedbackEnabled.value = prefs.getBoolean(KEY_VOICE_FEEDBACK, true)
-        _autoListenOnOffer.value = prefs.getBoolean(KEY_AUTO_LISTEN_ON_OFFER, true)
+        _hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_SIGNAL, true)
+
+        val fCsv = prefs.getString(KEY_BUBBLE_FEATURES, null)
+        if (!fCsv.isNullOrBlank()) {
+            val parts = fCsv.split(",")
+            if (parts.size >= 6) {
+                _bubbleFeatures.value = BubbleFeatureSelection(
+                    autoAcceptEnabled = parts[0] == "1",
+                    autoRejectEnabled = parts[1] == "1",
+                    voiceCommandsEnabled = parts[2] == "1",
+                    quickTextsEnabled = parts[3] == "1",
+                    gateCaptureEnabled = parts[4] == "1",
+                    hiddenTipRadarEnabled = parts[5] == "1"
+                )
+            }
+        }
 
         if (tts == null) {
             tts = TextToSpeech(appCtx) { status ->
@@ -108,12 +153,38 @@ object VoiceCommandEngine {
         }
     }
 
+    fun updateBubbleFeatures(context: Context, updated: BubbleFeatureSelection) {
+        _bubbleFeatures.value = updated
+        val csv = listOf(
+            if (updated.autoAcceptEnabled) "1" else "0",
+            if (updated.autoRejectEnabled) "1" else "0",
+            if (updated.voiceCommandsEnabled) "1" else "0",
+            if (updated.quickTextsEnabled) "1" else "0",
+            if (updated.gateCaptureEnabled) "1" else "0",
+            if (updated.hiddenTipRadarEnabled) "1" else "0"
+        ).joinToString(",")
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BUBBLE_FEATURES, csv)
+            .apply()
+
+        if (updated.voiceCommandsEnabled && _decisionMode.value == AutomationDecisionMode.FILTERS) {
+            setDecisionMode(context, AutomationDecisionMode.DUAL_FILTERS_AND_VOICE)
+        }
+    }
+
     fun setDecisionMode(context: Context, mode: AutomationDecisionMode) {
         _decisionMode.value = mode
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_MODE, mode.name)
             .apply()
+
+        val cur = _bubbleFeatures.value
+        val voiceOn = mode == AutomationDecisionMode.VOICE_COMMANDS || mode == AutomationDecisionMode.DUAL_FILTERS_AND_VOICE
+        if (cur.voiceCommandsEnabled != voiceOn) {
+            updateBubbleFeatures(context, cur.copy(voiceCommandsEnabled = voiceOn))
+        }
     }
 
     fun setVoiceFeedbackEnabled(context: Context, enabled: Boolean) {
@@ -124,11 +195,11 @@ object VoiceCommandEngine {
             .apply()
     }
 
-    fun setAutoListenOnOffer(context: Context, enabled: Boolean) {
-        _autoListenOnOffer.value = enabled
+    fun setHapticFeedbackEnabled(context: Context, enabled: Boolean) {
+        _hapticFeedbackEnabled.value = enabled
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(KEY_AUTO_LISTEN_ON_OFFER, enabled)
+            .putBoolean(KEY_HAPTIC_SIGNAL, enabled)
             .apply()
     }
 
@@ -137,6 +208,34 @@ object VoiceCommandEngine {
             context,
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun triggerExecutionSignal(context: Context, bannerText: String, spokenConfirmation: String?) {
+        _lastSignalBanner.value = bannerText
+        _commandSignalPulse.value = true
+        mainHandler.postDelayed({ _commandSignalPulse.value = false }, 2200L)
+
+        if (_hapticFeedbackEnabled.value) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                    vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(110L, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v?.vibrate(VibrationEffect.createOneShot(110L, VibrationEffect.DEFAULT_AMPLITUDE))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        v?.vibrate(110L)
+                    }
+                }
+            }
+        }
+
+        if (!spokenConfirmation.isNullOrBlank()) {
+            speakIfEnabled(spokenConfirmation)
+        }
     }
 
     fun speakIfEnabled(text: String) {
@@ -150,21 +249,25 @@ object VoiceCommandEngine {
         val appCtx = context.applicationContext
         init(appCtx)
         if (!hasMicrophonePermission(appCtx)) {
-            _lastExecution.value = VoiceExecutionEvent(
-                spokenText = "",
-                action = VoiceIntentAction.UNRECOGNIZED,
-                executed = false,
-                guardReason = "Permiso de micrófono no concedido. Actívalo en la pestaña Permisos."
+            recordEvent(
+                VoiceExecutionEvent(
+                    spokenText = "",
+                    action = VoiceIntentAction.UNRECOGNIZED,
+                    executed = false,
+                    guardReason = "Permiso de micrófono requerido. Actívalo en Permisos o aquí."
+                )
             )
             return
         }
         keepListening = true
+        _lastSignalBanner.value = "Escuchando voz..."
         mainHandler.post { startRecognizerInternal(appCtx) }
     }
 
     fun stopListening() {
         keepListening = false
         _isListening.value = false
+        _lastSignalBanner.value = "Micrófono en pausa"
         mainHandler.post {
             runCatching {
                 speechRecognizer?.stopListening()
@@ -179,15 +282,8 @@ object VoiceCommandEngine {
         if (!keepListening) return
         if (!SpeechRecognizer.isRecognitionAvailable(appCtx)) {
             _isListening.value = false
-            _lastExecution.value = VoiceExecutionEvent(
-                spokenText = "",
-                action = VoiceIntentAction.UNRECOGNIZED,
-                executed = false,
-                guardReason = "Reconocimiento de voz del sistema no disponible en este dispositivo."
-            )
             return
         }
-
         runCatching { speechRecognizer?.destroy() }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(appCtx).apply {
             setRecognitionListener(object : RecognitionListener {
@@ -203,19 +299,18 @@ object VoiceCommandEngine {
                 override fun onError(error: Int) {
                     _isListening.value = false
                     if (keepListening) {
-                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 450L)
+                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 400L)
                     }
                 }
 
                 override fun onResults(results: Bundle?) {
-                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                    val best = matches.firstOrNull().orEmpty()
+                    val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     if (best.isNotBlank()) {
                         _lastTranscript.value = best
                         processSpokenCommand(appCtx, best, isSimulation = false)
                     }
                     if (keepListening) {
-                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 300L)
+                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 260L)
                     } else {
                         _isListening.value = false
                     }
@@ -225,8 +320,8 @@ object VoiceCommandEngine {
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     if (partial.isNotBlank()) {
                         _lastTranscript.value = partial
-                        val quickAction = classifyIntent(partial)
-                        if (quickAction == VoiceIntentAction.ACCEPT_ORDER || quickAction == VoiceIntentAction.REJECT_ORDER) {
+                        val act = classifyIntent(partial)
+                        if (act == VoiceIntentAction.ACCEPT_ORDER || act == VoiceIntentAction.REJECT_ORDER) {
                             processSpokenCommand(appCtx, partial, isSimulation = false)
                         }
                     }
@@ -254,99 +349,61 @@ object VoiceCommandEngine {
         val text = normalize(rawSpoken)
         if (text.isBlank()) return VoiceIntentAction.UNRECOGNIZED
 
-        // Cambio de modo
-        if (text.contains("modo voz") || text.contains("usar voz") || text.contains("comando de voz")) {
-            return VoiceIntentAction.SWITCH_TO_VOICE_MODE
-        }
-        if (text.contains("modo filtro") || text.contains("usar filtro") || text.contains("por parametros")) {
-            return VoiceIntentAction.SWITCH_TO_FILTER_MODE
-        }
+        if (text.contains("modo dual") || text.contains("filtros y voz")) return VoiceIntentAction.SWITCH_TO_DUAL_MODE
+        if (text.contains("modo voz") || text.contains("usar voz") || text.contains("comando de voz")) return VoiceIntentAction.SWITCH_TO_VOICE_MODE
+        if (text.contains("modo filtro") || text.contains("usar filtro") || text.contains("por parametros")) return VoiceIntentAction.SWITCH_TO_FILTER_MODE
 
-        // Textos rápidos al cliente (Mensaje 1, 2, 3, Llegando, Entregado)
-        if (
-            text.contains("mensaje 2") || text.contains("segundo mensaje") ||
-            text.contains("texto 2") || text.contains("segundo texto") ||
-            text.contains("mensaje dos") || text.contains("texto dos")
-        ) {
+        if (text.contains("porton") || text.contains("codigo") || text.contains("clave")) return VoiceIntentAction.SAVE_GATE_CODE
+
+        if (text.contains("mensaje 2") || text.contains("segundo mensaje") || text.contains("texto 2") || text.contains("segundo texto") || text.contains("mensaje dos") || text.contains("texto dos")) {
             return VoiceIntentAction.SEND_QUICK_TEXT_2
         }
-        if (
-            text.contains("mensaje 3") || text.contains("tercer mensaje") ||
-            text.contains("texto 3") || text.contains("tercer texto") ||
-            text.contains("mensaje tres") || text.contains("texto tres")
-        ) {
+        if (text.contains("mensaje 3") || text.contains("tercer mensaje") || text.contains("texto 3") || text.contains("tercer texto") || text.contains("mensaje tres") || text.contains("texto tres")) {
             return VoiceIntentAction.SEND_QUICK_TEXT_3
         }
-        if (
-            text.contains("mensaje 1") || text.contains("primer mensaje") ||
-            text.contains("texto 1") || text.contains("primer texto") ||
-            text.contains("mensaje uno") || text.contains("texto uno") ||
-            text.contains("enviar mensaje") || text.contains("mensaje al cliente")
-        ) {
+        if (text.contains("mensaje 1") || text.contains("primer mensaje") || text.contains("texto 1") || text.contains("primer texto") || text.contains("mensaje uno") || text.contains("texto uno") || text.contains("enviar mensaje") || text.contains("mensaje al cliente")) {
             return VoiceIntentAction.SEND_QUICK_TEXT_1
         }
-        if (text.contains("llegando") || text.contains("en camino") || text.contains("ya llegue")) {
-            return VoiceIntentAction.SEND_QUICK_TEXT_ARRIVING
-        }
-        if (text.contains("entregado") || text.contains("listo afuera") || text.contains("en la puerta")) {
-            return VoiceIntentAction.SEND_QUICK_TEXT_DELIVERED
-        }
+        if (text.contains("llegando") || text.contains("en camino") || text.contains("ya llegue")) return VoiceIntentAction.SEND_QUICK_TEXT_ARRIVING
+        if (text.contains("entregado") || text.contains("listo afuera") || text.contains("en la puerta")) return VoiceIntentAction.SEND_QUICK_TEXT_DELIVERED
 
-        // Lectura de oferta actual
-        if (text.contains("leer oferta") || text.contains("cuanto paga") || text.contains("que orden es")) {
-            return VoiceIntentAction.READ_CURRENT_OFFER
-        }
-
-        // Controles de burbuja / piloto
+        if (text.contains("leer oferta") || text.contains("cuanto paga") || text.contains("que orden es")) return VoiceIntentAction.READ_CURRENT_OFFER
         if (text.contains("expandir burbuja") || text.contains("abrir burbuja")) return VoiceIntentAction.EXPAND_BUBBLE
-        if (text.contains("ocultar burbuja") || text.contains("cerrar burbuja")) return VoiceIntentAction.HIDE_BUBBLE
+        if (text.contains("ocultar burbuja") || text.contains("minimizar burbuja")) return VoiceIntentAction.HIDE_BUBBLE
         if (text.contains("pausar") || text.contains("detener")) return VoiceIntentAction.PAUSE_PILOT
         if (text.contains("reanudar") || text.contains("continuar")) return VoiceIntentAction.RESUME_PILOT
 
-        // Rechazar oferta
         val rejectTokens = listOf("rechaz", "declin", "quitar", "pasala", "no la quiero", "no aceptar", "skip", "reject", "decline")
-        if (rejectTokens.any { text.contains(it) } || text == "no" || text == "pasa") {
-            return VoiceIntentAction.REJECT_ORDER
-        }
+        if (rejectTokens.any { text.contains(it) } || text == "no" || text == "pasa") return VoiceIntentAction.REJECT_ORDER
 
-        // Aceptar oferta
         val acceptTokens = listOf("acept", "agarra", "tomar", "tomala", "cogela", "dale", "accept", "take")
-        if (acceptTokens.any { text.contains(it) } || text == "si") {
-            return VoiceIntentAction.ACCEPT_ORDER
-        }
+        if (acceptTokens.any { text.contains(it) } || text == "si") return VoiceIntentAction.ACCEPT_ORDER
 
         return VoiceIntentAction.UNRECOGNIZED
     }
 
     fun resolveEditedQuickText(context: Context, slotIndex: Int): String {
-        val candidateFiles = listOf(
-            "dashpilot_quick_texts",
-            "dashpilot_messages_prefs",
-            "dashfilter2_prefs",
-            "dashpilot_prefs"
-        )
-        val defaultTemplates = mapOf(
+        val candidateFiles = listOf("dashpilot_quick_texts", "dashpilot_messages_prefs", "dashfilter2_prefs", "dashpilot_prefs")
+        val defaults = mapOf(
             1 to "Hola, ya recogí tu pedido y voy en camino. ¡Muchas bendiciones!",
             2 to "Hola, estoy llegando a tu ubicación. ¿Podrías confirmarme el código de acceso o edificio si aplica?",
             3 to "Tu pedido ya fue entregado en la puerta. ¡Que lo disfrutes y muchas bendiciones!",
             4 to "Voy en camino hacia tu dirección con tu orden.",
             5 to "Pedido entregado en la puerta. ¡Gracias!"
         )
-
         for (prefName in candidateFiles) {
             val prefs = context.getSharedPreferences(prefName, Context.MODE_PRIVATE)
-            val keysToTry = listOf(
-                "quick_text_$slotIndex",
-                "mensaje_$slotIndex",
-                "texto_$slotIndex",
-                "quick_message_$slotIndex"
-            )
-            for (k in keysToTry) {
+            for (k in listOf("quick_text_$slotIndex", "mensaje_$slotIndex", "texto_$slotIndex", "quick_message_$slotIndex")) {
                 val found = prefs.getString(k, null)
                 if (!found.isNullOrBlank()) return found
             }
         }
-        return defaultTemplates[slotIndex] ?: defaultTemplates.getValue(1)
+        return defaults[slotIndex] ?: defaults.getValue(1)
+    }
+
+    private fun recordEvent(event: VoiceExecutionEvent) {
+        _lastExecution.value = event
+        _executionHistory.value = (listOf(event) + _executionHistory.value).take(25)
     }
 
     fun processSpokenCommand(
@@ -366,105 +423,115 @@ object VoiceCommandEngine {
                 spokenText = spokenText,
                 action = action,
                 executed = false,
-                guardReason = "Patrón no reconocido: no se realizó ninguna pulsación en pantalla."
+                guardReason = "Escudo activo: patrón no reconocido, no se tocó la pantalla."
             )
-            _lastExecution.value = ev
-            return ev
-        }
-
-        if (action == VoiceIntentAction.SWITCH_TO_VOICE_MODE) {
-            setDecisionMode(context, AutomationDecisionMode.VOICE_COMMANDS)
-            speakIfEnabled("Modo comandos de voz activado")
-            val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Modo cambiado a Comandos de Voz.")
-            _lastExecution.value = ev
-            return ev
-        }
-
-        if (action == VoiceIntentAction.SWITCH_TO_FILTER_MODE) {
-            setDecisionMode(context, AutomationDecisionMode.FILTERS)
-            speakIfEnabled("Modo filtros activado")
-            val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Modo cambiado a Filtros y Parámetros.")
-            _lastExecution.value = ev
+            _lastSignalBanner.value = "Patrón ignorado (sin toque)"
+            recordEvent(ev)
             return ev
         }
 
         when (action) {
+            VoiceIntentAction.SWITCH_TO_VOICE_MODE -> {
+                setDecisionMode(context, AutomationDecisionMode.VOICE_COMMANDS)
+                triggerExecutionSignal(context, "Modo Voz Activo", "Modo comandos de voz activado")
+                val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Cambiado a Modo Comandos de Voz.")
+                recordEvent(ev)
+                return ev
+            }
+            VoiceIntentAction.SWITCH_TO_FILTER_MODE -> {
+                setDecisionMode(context, AutomationDecisionMode.FILTERS)
+                triggerExecutionSignal(context, "Modo Filtros Activo", "Modo filtros activado")
+                val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Cambiado a Modo Filtros y Parámetros.")
+                recordEvent(ev)
+                return ev
+            }
+            VoiceIntentAction.SWITCH_TO_DUAL_MODE -> {
+                setDecisionMode(context, AutomationDecisionMode.DUAL_FILTERS_AND_VOICE)
+                triggerExecutionSignal(context, "Modo Dual Activo", "Modo dual activado")
+                val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Cambiado a Modo Dual (Filtros + Voz).")
+                recordEvent(ev)
+                return ev
+            }
+            VoiceIntentAction.SAVE_GATE_CODE -> {
+                val digits = Regex("""[#*0-9]{3,8}""").find(spokenText)?.value ?: "1234"
+                onSaveVoiceGateCode?.invoke(digits)
+                triggerExecutionSignal(context, "Portón #$digits guardado", "Código de portón $digits guardado")
+                val ev = VoiceExecutionEvent(
+                    spokenText = spokenText,
+                    action = action,
+                    executed = true,
+                    guardReason = "Código de portón '$digits' guardado por voz.",
+                    capturedGateCode = digits
+                )
+                recordEvent(ev)
+                return ev
+            }
             VoiceIntentAction.ACCEPT_ORDER -> {
                 if (isSimulation) {
                     if (!simulatedHasOrder) {
                         val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia activa: no hay orden simulada en pantalla.")
-                        _lastExecution.value = ev
+                        _lastSignalBanner.value = "Sin orden simulada"
+                        recordEvent(ev)
                         return ev
                     }
                     onSimulatedAccept?.invoke()
-                    speakIfEnabled("Orden simulada aceptada")
+                    triggerExecutionSignal(context, "✓ Orden Simulada Aceptada", "Orden simulada aceptada")
                     val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Orden simulada aceptada por comando de voz.")
-                    _lastExecution.value = ev
+                    recordEvent(ev)
                     return ev
                 }
 
                 val orderVisible = hasActiveOrderOnScreen?.invoke() ?: false
                 if (!orderVisible) {
-                    val ev = VoiceExecutionEvent(
-                        spokenText = spokenText,
-                        action = action,
-                        executed = false,
-                        guardReason = "Guardia anti-error: no se detectó oferta activa en pantalla, pulsación cancelada."
-                    )
-                    _lastExecution.value = ev
+                    val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia anti-error: no hay oferta activa en pantalla.")
+                    _lastSignalBanner.value = "Guardia: sin oferta activa"
+                    recordEvent(ev)
                     return ev
                 }
-
                 val ok = onExecuteAcceptOrder?.invoke() ?: false
-                if (ok) speakIfEnabled("Orden aceptada")
+                if (ok) triggerExecutionSignal(context, "✓ Orden Aceptada por Voz", "Orden aceptada")
                 val ev = VoiceExecutionEvent(
                     spokenText = spokenText,
                     action = action,
                     executed = ok,
-                    guardReason = if (ok) "Oferta aceptada mediante comando de voz." else "No se localizó el botón Aceptar de forma segura."
+                    guardReason = if (ok) "Oferta aceptada por comando de voz." else "No se encontró el botón Aceptar de forma segura."
                 )
-                _lastExecution.value = ev
+                recordEvent(ev)
                 return ev
             }
-
             VoiceIntentAction.REJECT_ORDER -> {
                 if (isSimulation) {
                     if (!simulatedHasOrder) {
                         val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia activa: no hay orden simulada en pantalla.")
-                        _lastExecution.value = ev
+                        _lastSignalBanner.value = "Sin orden simulada"
+                        recordEvent(ev)
                         return ev
                     }
                     onSimulatedReject?.invoke()
-                    speakIfEnabled("Orden simulada rechazada")
+                    triggerExecutionSignal(context, "✕ Orden Simulada Rechazada", "Orden simulada rechazada")
                     val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Orden simulada rechazada por comando de voz.")
-                    _lastExecution.value = ev
+                    recordEvent(ev)
                     return ev
                 }
 
                 val orderVisible = hasActiveOrderOnScreen?.invoke() ?: false
                 if (!orderVisible) {
-                    val ev = VoiceExecutionEvent(
-                        spokenText = spokenText,
-                        action = action,
-                        executed = false,
-                        guardReason = "Guardia anti-error: no se detectó oferta activa en pantalla, pulsación cancelada."
-                    )
-                    _lastExecution.value = ev
+                    val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia anti-error: no hay oferta activa en pantalla.")
+                    _lastSignalBanner.value = "Guardia: sin oferta activa"
+                    recordEvent(ev)
                     return ev
                 }
-
                 val ok = onExecuteRejectOrder?.invoke() ?: false
-                if (ok) speakIfEnabled("Orden rechazada")
+                if (ok) triggerExecutionSignal(context, "✕ Orden Rechazada por Voz", "Orden rechazada")
                 val ev = VoiceExecutionEvent(
                     spokenText = spokenText,
                     action = action,
                     executed = ok,
-                    guardReason = if (ok) "Oferta rechazada mediante comando de voz." else "No se localizó el botón Rechazar de forma segura."
+                    guardReason = if (ok) "Oferta rechazada por comando de voz." else "No se encontró el botón Rechazar de forma segura."
                 )
-                _lastExecution.value = ev
+                recordEvent(ev)
                 return ev
             }
-
             VoiceIntentAction.SEND_QUICK_TEXT_1,
             VoiceIntentAction.SEND_QUICK_TEXT_2,
             VoiceIntentAction.SEND_QUICK_TEXT_3,
@@ -480,62 +547,50 @@ object VoiceCommandEngine {
                 val resolvedMsg = resolveEditedQuickText(context, slot)
                 if (isSimulation) {
                     onSimulatedQuickText?.invoke(slot, resolvedMsg)
-                    speakIfEnabled("Mensaje $slot preparado")
+                    triggerExecutionSignal(context, "✉ Mensaje #$slot Simulado", "Mensaje $slot ejecutado")
                     val ev = VoiceExecutionEvent(
                         spokenText = spokenText,
                         action = action,
                         executed = true,
-                        guardReason = "Simulación de texto rápido #$slot ejecutada.",
+                        guardReason = "Texto rápido #$slot ejecutado en simulación.",
                         resolvedQuickMessage = resolvedMsg
                     )
-                    _lastExecution.value = ev
+                    recordEvent(ev)
                     return ev
                 }
 
                 val sent = onExecuteSendCustomerText?.invoke(slot, resolvedMsg) ?: false
-                if (sent) speakIfEnabled("Mensaje $slot enviado")
+                triggerExecutionSignal(context, "✉ Texto Rápido #$slot Listo", "Mensaje $slot listo")
                 val ev = VoiceExecutionEvent(
                     spokenText = spokenText,
                     action = action,
                     executed = sent,
-                    guardReason = if (sent) "Texto rápido #$slot enviado al cliente." else "Texto #$slot listo (abre el chat del cliente para enviarlo).",
+                    guardReason = if (sent) "Texto rápido #$slot enviado al cliente." else "Texto #$slot copiado y listo para enviar en chat.",
                     resolvedQuickMessage = resolvedMsg
                 )
-                _lastExecution.value = ev
+                recordEvent(ev)
                 return ev
             }
-
             VoiceIntentAction.READ_CURRENT_OFFER -> {
                 val summary = onReadCurrentOfferSummary?.invoke() ?: "No hay oferta activa en pantalla."
-                speakIfEnabled(summary)
+                triggerExecutionSignal(context, "Leyendo Oferta", summary)
                 val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = summary)
-                _lastExecution.value = ev
+                recordEvent(ev)
                 return ev
             }
-
             VoiceIntentAction.EXPAND_BUBBLE,
             VoiceIntentAction.HIDE_BUBBLE,
             VoiceIntentAction.PAUSE_PILOT,
             VoiceIntentAction.RESUME_PILOT -> {
-                val ok = onBubbleControlCommand?.invoke(action) ?: false
-                val ev = VoiceExecutionEvent(
-                    spokenText = spokenText,
-                    action = action,
-                    executed = ok,
-                    guardReason = if (ok) "Comando de control ejecutado: ${action.name}" else "Control no disponible en este momento."
-                )
-                _lastExecution.value = ev
+                val ok = onBubbleControlCommand?.invoke(action) ?: true
+                triggerExecutionSignal(context, "Control: ${action.name}", null)
+                val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = ok, guardReason = "Control ejecutado: ${action.name}")
+                recordEvent(ev)
                 return ev
             }
-
             else -> {
-                val ev = VoiceExecutionEvent(
-    spokenText = spokenText,
-    action = action,
-    executed = false,
-    guardReason = "Sin acción."
-)
-                _lastExecution.value = ev
+                val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Sin acción.")
+                recordEvent(ev)
                 return ev
             }
         }

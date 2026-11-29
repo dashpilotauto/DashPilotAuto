@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.ui
 
+import com.dashpilotauto.app.theme.DesignSystemThemeEngine
+
 import com.dashpilotauto.app.voice.VoiceCommandEngine
 
 import com.dashpilotauto.app.voice.AutomationDecisionMode
@@ -250,6 +252,8 @@ fun DashPilotScreen(
     var bubbleToggledVisible by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { TabVisibilityManager.init(context) }
     val hiddenTabsSet by TabVisibilityManager.hiddenTabs.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { DesignSystemThemeEngine.init(context); VoiceCommandEngine.init(context) }
+    val designTokens = DesignSystemThemeEngine.rememberTokens()
     val tabs = listOf(
         "Inicio",
         "Simulador DD",
@@ -264,6 +268,7 @@ fun DashPilotScreen(
         "Notificación en Vivo",
         "Actualización",
         "Permisos",
+        "Comando de Voz",
         "Contacto"
     )
 
@@ -351,7 +356,11 @@ fun DashPilotScreen(
             10 -> LiveNotificationTabScreen()
             11 -> UpdateTabScreen()
             12 -> SystemPermissionsTabScreen(onOpenLiveNotificationTab = { selectedTab = 9 })
-            13 -> ContactTabScreen()
+            13 -> {
+                val (voicePaused, setVoicePaused) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                VoiceCommandTabScreen(isPaused = voicePaused, onTogglePause = { setVoicePaused(!voicePaused) })
+            }
+            14 -> ContactTabScreen()
         }
     }
 
@@ -2240,6 +2249,8 @@ private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
 
 @Composable
 private fun TemasYColoresTab(colors: ResolvedThemeColors) {
+    DesignSystemSelectorCard()
+
     val uiState by DashPilotStateHolder.state.collectAsState()
     val theme = uiState.theme
     var importJsonInput by remember { mutableStateOf("") }
@@ -2248,6 +2259,7 @@ private fun TemasYColoresTab(colors: ResolvedThemeColors) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),

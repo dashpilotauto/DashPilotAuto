@@ -1,3 +1,8 @@
+## v0.4.7 (Build 51) — Pestaña Comando de Voz, Burbuja Adaptativa y 3 Sistemas de Diseño Reales
+- **Nueva pestaña Comando de Voz:** Administración dedicada para modo Filtros, Comandos de Voz o Dual, confirmación sonora/háptica, historial de comandos y captura de código de portón por voz.
+- **Burbuja Flotante Dinámica con Señal de Ejecución:** Ícono de micrófono activo dentro del círculo de la burbuja, destello visual de confirmación al reconocer y ejecutar comandos, estado de Auto-Aceptar / Auto-Rechazar y paneles desplegados distintos según la función activa.
+- **3 Diseños Reales Independientes:** iOS 27 (Liquid Glass con transparencia ajustable Ultra Clear a Fully Tinted), Android (Material 3 Expressive dinámico) y Samsung One UI 9.0 (cabecera ergonómica y bloques modulares 2x2).
+
 # ChangeLog Histórico de DashPilotAuto
 
 ## v0.4.6 (Build 50) — Comandos de Voz, Modo Dual (Voz / Filtros) e Inicio Limpio
