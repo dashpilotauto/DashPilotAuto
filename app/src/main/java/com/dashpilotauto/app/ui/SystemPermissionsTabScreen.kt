@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -33,11 +34,46 @@ import com.dashpilotauto.app.BuildConfig
 data class SystemPermissionAudit(
     val accessibilityEnabled: Boolean,
     val overlayEnabled: Boolean,
+    val batteryUnrestricted: Boolean,
     val notificationsEnabled: Boolean,
     val unknownSourcesEnabled: Boolean,
     val liveBarEnabled: Boolean,
     val recheckAfterInstallOrUpdate: Boolean
 )
+
+fun isBatteryOptimizationUnrestricted(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    } else {
+        true
+    }
+}
+
+fun requestUnrestrictedBatteryMode(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        try {
+            val directIntent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:${context.packageName}")
+            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            context.startActivity(directIntent)
+        } catch (_: Exception) {
+            try {
+                val appDetails = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}")
+                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                context.startActivity(appDetails)
+            } catch (_: Exception) {
+                val listIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(listIntent)
+            }
+        }
+    }
+}
 
 fun auditDashPilotSystemPermissions(context: Context): SystemPermissionAudit {
     val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
@@ -51,6 +87,8 @@ fun auditDashPilotSystemPermissions(context: Context): SystemPermissionAudit {
     } else {
         true
     }
+
+    val batteryOk = isBatteryOptimizationUnrestricted(context)
 
     val postNotifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -71,11 +109,12 @@ fun auditDashPilotSystemPermissions(context: Context): SystemPermissionAudit {
 
     val auditPrefs = context.getSharedPreferences("dashpilot_perm_audit_v1", Context.MODE_PRIVATE)
     val lastBuildAudited = auditPrefs.getInt("last_build_audited", -1)
-    val recheckFlag = lastBuildAudited != BuildConfig.VERSION_CODE || !accOk || !overlayOk || !notifOk
+    val recheckFlag = lastBuildAudited != BuildConfig.VERSION_CODE || !accOk || !overlayOk || !batteryOk || !notifOk
 
     return SystemPermissionAudit(
         accessibilityEnabled = accOk,
         overlayEnabled = overlayOk,
+        batteryUnrestricted = batteryOk,
         notificationsEnabled = notifOk,
         unknownSourcesEnabled = unknownOk,
         liveBarEnabled = liveBarOk,
@@ -122,6 +161,7 @@ fun SystemPermissionsTabScreen(
     val missingCount = listOf(
         audit.accessibilityEnabled,
         audit.overlayEnabled,
+        audit.batteryUnrestricted,
         audit.notificationsEnabled,
         audit.unknownSourcesEnabled
     ).count { !it }
@@ -134,13 +174,13 @@ fun SystemPermissionsTabScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Permisos y Comandos del Sistema",
+            text = "Permisos y Rendimiento del Sistema",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = titleColor
         )
         Text(
-            text = "Verifica permisos activos, permisos perdidos tras una instalación o actualización, y accesos directos de Android.",
+            text = "Configura Batería No Restringida y los permisos críticos para máximo desempeño, detección OTA rápida y estabilidad en segundo plano.",
             fontSize = 13.sp,
             color = subColor
         )
@@ -155,21 +195,38 @@ fun SystemPermissionsTabScreen(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = if (missingCount == 0) {
-                        "Estado del sistema: Todos los permisos principales activos"
+                        "Rendimiento Máximo: Todos los permisos y batería No Restringida activos"
                     } else {
-                        "Atención: $missingCount permiso(s) pendiente(s) o por reactivar"
+                        "Atención: $missingCount ajuste(s) pendiente(s) o por reactivar"
                     },
                     color = if (missingCount == 0) Color(0xFF34C759) else Color(0xFFFF453A),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
                 Text(
-                    text = "Build actual: ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Si acabas de instalar o actualizar, revisa y confirma cada interruptor del sistema.",
+                    text = if (audit.batteryUnrestricted) {
+                        "Modo Alto Rendimiento ACTIVO (sondeo OTA cada 45s, sin recortes de segundo plano)."
+                    } else {
+                        "Batería en modo Optimizado/Restringido: activa 'No restringido' para evitar retrasos en actualizaciones y cierres."
+                    },
                     color = Color.White,
                     fontSize = 12.sp
                 )
             }
         }
+
+        PermissionActionCard(
+            cardBg = cardBg,
+            titleColor = titleColor,
+            subColor = subColor,
+            title = "Batería: No Restringido (Sin Optimización)",
+            subtitle = "Cambia de Optimizado/Restringida a No restringido para acelerar actualizaciones OTA, burbuja flotante y lectura continua.",
+            granted = audit.batteryUnrestricted,
+            statusGrantedText = "NO RESTRINGIDO",
+            statusPendingText = "OPTIMIZADO",
+            actionLabel = if (audit.batteryUnrestricted) "Batería No Restringida Activa" else "Cambiar a No Restringido",
+            onClick = { requestUnrestrictedBatteryMode(context) }
+        )
 
         PermissionActionCard(
             cardBg = cardBg,
@@ -209,7 +266,7 @@ fun SystemPermissionsTabScreen(
             titleColor = titleColor,
             subColor = subColor,
             title = "Notificaciones del Sistema",
-            subtitle = "Habilita avisos de actualización OTA y alertas importantes de la aplicación.",
+            subtitle = "Habilita avisos inmediatos de nueva actualización OTA y alertas críticas.",
             granted = audit.notificationsEnabled,
             actionLabel = "Ajustes Notificaciones",
             onClick = {
@@ -254,7 +311,7 @@ fun SystemPermissionsTabScreen(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Reescanear Estado de Permisos Ahora", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Reescanear Estado de Permisos y Batería", color = Color.White, fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(104.dp).navigationBarsPadding())
@@ -269,6 +326,8 @@ private fun PermissionActionCard(
     title: String,
     subtitle: String,
     granted: Boolean,
+    statusGrantedText: String = "ACTIVO",
+    statusPendingText: String = "ACTIVAR",
     actionLabel: String,
     onClick: () -> Unit
 ) {
@@ -291,7 +350,7 @@ private fun PermissionActionCard(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (granted) "ACTIVO" else "ACTIVAR",
+                    text = if (granted) statusGrantedText else statusPendingText,
                     color = if (granted) Color(0xFF34C759) else Color(0xFFFF453A),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp

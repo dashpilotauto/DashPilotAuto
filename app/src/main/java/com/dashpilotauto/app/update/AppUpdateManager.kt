@@ -114,7 +114,8 @@ object AppUpdateManager {
         bgScope.launch {
             while (isActive) {
                 checkForUpdates(appCtx, manualTrigger = false, showPopupIfFound = true)
-                delay(4 * 60 * 1000L)
+                val pollMs = if (com.dashpilotauto.app.ui.isBatteryOptimizationUnrestricted(appCtx)) 45_000L else 90_000L
+                delay(pollMs)
             }
         }
     }
