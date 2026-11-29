@@ -1,3 +1,7 @@
+## v0.5.4 (Build 58) — Temporizador Ajustable de Desaparición de Orden Simulada
+- **Tiempo de Desaparición Ajustable (5s–120s, 40s por defecto):** Ajusta con slider o chips rápidos (15s, 30s, 40s, 60s) cuándo desaparece la orden simulada si no se ejecuta ninguna acción.
+- **Independiente del Tiempo de Acción:** Separado por completo del temporizador de orden abierta para ejecutar acción.
+
 ## v0.5.2 (Build 56) — Corrección de Botones en Simulador DD, Ocultación Sin Auto-Acción y Parámetro de Duración Abierta
 - **Corrección de UI en Simulador DD:** Chips y botones con scroll horizontal limpio, sin recortes ni superposición de texto.
 - **Ocultación de Orden Cuando Auto-Aceptar/Rechazar Está Apagado:** Retira la orden simulada en pantalla si autoaceptar y autorechazar están desactivados (y no se está probando voz).

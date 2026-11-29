@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 56,
-  "versionName": "0.5.2",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.5.2/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.5.2 (Build 56):\n• Corrige botones y chips recortados en Simulador DD con scroll horizontal limpio y maxLines=1.\n• Oculta la orden simulada en pantalla cuando Auto-Aceptar y Auto-Rechazar estan apagados (salvo prueba de voz activa).\n• Agrega parametro formal de Duracion de Orden Abierta (3s-45s) en filtros/ajustes para Comando de Voz, Auto-Aceptar y Auto-Rechazar.\n• Incluye verificador previo de reglas y voz sobre la orden simulada antes de operar en DoorDash real."
+  "versionCode": 58,
+  "versionName": "0.5.4",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.5.4/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.5.4 (Build 58):\n• Temporizador ajustable de desaparicion de orden simulada (5s a 120s, 40s por defecto) con selector rapido (15s, 30s, 40s, 60s) e interruptor para dejar fija o auto-ocultar.\n• Totalmente separado del tiempo de orden abierta para ejecutar accion (Voz / Auto-Aceptar / Auto-Rechazar)."
 }
