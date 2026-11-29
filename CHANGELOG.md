@@ -1,3 +1,8 @@
+## v0.5.9 (Build 63) — Reorganización Visual Estilo Batch Hunter y Recorrido Guiado en Inicio
+- **Tarjeta de Estado y Permisos:** Botón Iniciar/Detener y píldoras de estado de Accesibilidad y Superposición visibles en Inicio.
+- **Recorrido Guiado de Funciones y Filtros:** Asistente paso a paso con Siguiente, Atrás y Omitir recorrido sobre cada parámetro clave de DoorDash.
+- **Rejilla de Filtros con Palabras Clave:** Pago mínimo, Distancia máx., Máx. unidades/ítems, Máx. paradas/clientes y Zona/Dirección con soporte de Varios filtros (Coincidencia O).
+
 ## v0.5.8 (Build 62) — Filtros Dinámicos (+ Añadir Filtro), Etiquetas de Entrega y Resumen de Recientes
 - **Lista Dinámica de Filtros:** Permite añadir, activar/desactivar y eliminar reglas personalizadas para ofertas de DoorDash.
 - **Etiquetas de Entrega:** Interruptores dedicados para distinguir Solo entrega vs Comprar y entregar.

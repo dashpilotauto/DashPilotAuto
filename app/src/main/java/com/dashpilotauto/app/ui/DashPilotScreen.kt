@@ -1225,6 +1225,13 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
+    val (bhRunning, setBhRunning) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    BatchHunterHomeStructureSection(
+        isRunning = bhRunning,
+        onToggleRunning = { setBhRunning(!bhRunning) },
+        onOpenPermissionsTab = {}
+    )
+
     var bubbleToggledVisible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
