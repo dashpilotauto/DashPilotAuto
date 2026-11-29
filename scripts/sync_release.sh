@@ -27,7 +27,7 @@ cat <<JSONEOF > version.json
   "packageName": "${PKG_ID}",
   "versionCode": ${NEW_CODE},
   "versionName": "${NEW_VER}",
-  "downloadUrl": "https://github.com/${REPO_SLUG}/releases/download/v${NEW_VER}/app-debug.apk",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v${NEW_VER}/app-debug.apk",
   "releaseNotes": "Nueva pestaña Actualización, alerta en vivo y mejoras en DashPilotAccessibilityService."
 }
 JSONEOF
