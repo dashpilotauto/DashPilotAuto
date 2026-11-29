@@ -1,3 +1,8 @@
+## v0.5.8 (Build 62) — Filtros Dinámicos (+ Añadir Filtro), Etiquetas de Entrega y Resumen de Recientes
+- **Lista Dinámica de Filtros:** Permite añadir, activar/desactivar y eliminar reglas personalizadas para ofertas de DoorDash.
+- **Etiquetas de Entrega:** Interruptores dedicados para distinguir Solo entrega vs Comprar y entregar.
+- **Resumen de Recientes y Tiempos:** Métricas de tasa de éxito, aceptados y omitidos, más control de retardo, desplazamiento y límite de eventos.
+
 ## v0.5.7 (Build 61) — Funciones Adaptadas de Batch Hunter para DoorDash
 - **Varios Filtros (Coincidencia 'O'):** Permite que una oferta de DoorDash dispare acción si coincide con cualquiera de los filtros activos.
 - **Límite de Eventos y Modo 'Avisar Antes de Pulsar':** Evita pulsaciones repetidas con enfriamiento configurable entre eventos y opción para avisar sin pulsar de inmediato.
