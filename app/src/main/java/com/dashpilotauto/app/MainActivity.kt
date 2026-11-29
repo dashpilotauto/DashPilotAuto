@@ -14,8 +14,17 @@ import com.dashpilotauto.app.ui.DashPilotScreen
 
 class MainActivity : ComponentActivity() {
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_update_tab", false)) {
+            AppUpdateManager.requestOpenUpdateTab()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppUpdateManager.cleanupDownloadedApks(this)
         AppUpdateManager.startBackgroundMonitor(this)
         DashPilotStateHolder.initContext(this)
 

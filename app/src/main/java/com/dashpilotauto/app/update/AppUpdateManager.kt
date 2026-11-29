@@ -5,16 +5,15 @@ import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -62,8 +61,11 @@ object AppUpdateManager {
     private const val PREFS_NAME = "dashpilot_update_prefs"
     private const val KEY_SKIPPED_CODE = "skipped_version_code"
     private const val KEY_NOTIFIED_CODE = "notified_version_code"
-    private const val CHANNEL_ID = "dashpilot_updates_channel_v2"
-    private const val NOTIFICATION_ID = 9040
+    private const val KEY_ACTIVE_DOWNLOAD_ID = "active_ota_download_id"
+    private const val KEY_PENDING_APK_PATH = "pending_ota_apk_path"
+    private const val KEY_TARGET_VERSION_CODE = "pending_ota_version_code"
+    private const val CHANNEL_ID = "dashpilot_updates_channel_v3"
+    private const val NOTIFICATION_ID = 9042
 
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorStarted = false
@@ -84,21 +86,60 @@ object AppUpdateManager {
     val downloadDetail: StateFlow<String> = _downloadDetail
 
     private val _statusMessage = MutableStateFlow<String?>(null)
-    private val _pendingOpenUpdateTab = MutableStateFlow(false)
-    val pendingOpenUpdateTab: StateFlow<Boolean> = _pendingOpenUpdateTab
-    fun requestOpenUpdateTab() { _pendingOpenUpdateTab.value = true }
-    fun consumeOpenUpdateTab() { _pendingOpenUpdateTab.value = false }
     val statusMessage: StateFlow<String?> = _statusMessage
 
+    private val _pendingOpenUpdateTab = MutableStateFlow(false)
+    val pendingOpenUpdateTab: StateFlow<Boolean> = _pendingOpenUpdateTab
+
+    fun requestOpenUpdateTab() {
+        _pendingOpenUpdateTab.value = true
+    }
+
+    fun consumeOpenUpdateTab() {
+        _pendingOpenUpdateTab.value = false
+    }
+
     fun startBackgroundMonitor(context: Context) {
+        val appCtx = context.applicationContext
+        cleanupDownloadedApks(appCtx)
         if (monitorStarted) return
         monitorStarted = true
-        val appCtx = context.applicationContext
         bgScope.launch {
             while (isActive) {
                 checkForUpdates(appCtx, manualTrigger = false)
-                delay(15 * 60 * 1000L)
+                delay(10 * 60 * 1000L)
             }
+        }
+    }
+
+    fun cleanupDownloadedApks(context: Context) {
+        try {
+            val (installedCode, _) = getInstalledVersion(context)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val targetCode = prefs.getInt(KEY_TARGET_VERSION_CODE, -1)
+            val pendingPath = prefs.getString(KEY_PENDING_APK_PATH, null)
+
+            if (targetCode != -1 && installedCode >= targetCode) {
+                if (!pendingPath.isNullOrBlank()) {
+                    val f = File(pendingPath)
+                    if (f.exists()) f.delete()
+                }
+                prefs.edit()
+                    .remove(KEY_ACTIVE_DOWNLOAD_ID)
+                    .remove(KEY_PENDING_APK_PATH)
+                    .remove(KEY_TARGET_VERSION_CODE)
+                    .apply()
+            }
+
+            val dlDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            dlDir?.listFiles()?.forEach { file ->
+                if (file.name.startsWith("DashPilotAuto-v") && file.name.endsWith(".apk")) {
+                    if (installedCode >= targetCode || targetCode == -1) {
+                        file.delete()
+                    }
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -118,8 +159,9 @@ object AppUpdateManager {
     }
 
     suspend fun checkForUpdates(context: Context, manualTrigger: Boolean = false) {
+        cleanupDownloadedApks(context)
         _isChecking.value = true
-        if (manualTrigger) _statusMessage.value = "Comprobando actualizaciones en GitHub..."
+        if (manualTrigger) _statusMessage.value = "Buscando actualizaciones en GitHub..."
         try {
             val info = withContext(Dispatchers.IO) {
                 val url = URL("$VERSION_JSON_URL?t=${System.currentTimeMillis()}")
@@ -127,6 +169,7 @@ object AppUpdateManager {
                     connectTimeout = 8000
                     readTimeout = 8000
                     requestMethod = "GET"
+                    setRequestProperty("Cache-Control", "no-cache")
                 }
                 if (conn.responseCode == 200) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -149,38 +192,38 @@ object AppUpdateManager {
             if (info != null && info.versionCode > installedCode) {
                 if (manualTrigger || info.versionCode != skippedCode) {
                     _availableUpdate.value = info
-                    _statusMessage.value = "Nueva versión disponible: v${info.versionName} (Build ${info.versionCode})"
-                    showSystemNotification(context, info)
+                    _statusMessage.value = "Nueva versión lista: v${info.versionName} (Build${info.versionCode})"
+                    showSystemNotification(context, info, forceNotify = manualTrigger)
                 } else {
                     _availableUpdate.value = null
                 }
             } else {
                 _availableUpdate.value = null
                 if (manualTrigger) {
-                    _statusMessage.value = "Ya está actualizada (v$installedName - Build $installedCode)"
+                    _statusMessage.value = "Ya está actualizada (v$installedName • Build $installedCode)"
                 }
             }
         } catch (e: Exception) {
             if (manualTrigger) {
-                _statusMessage.value = "Error al comprobar: ${e.localizedMessage ?: "sin conexión"}"
+                _statusMessage.value = "Error de red al comprobar: ${e.localizedMessage ?: "sin conexión"}"
             }
         } finally {
             _isChecking.value = false
         }
     }
 
-    private fun showSystemNotification(context: Context, info: RemoteUpdateInfo) {
+    fun showSystemNotification(context: Context, info: RemoteUpdateInfo, forceNotify: Boolean = false) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getInt(KEY_NOTIFIED_CODE, -1) == info.versionCode) return
+        if (!forceNotify && prefs.getInt(KEY_NOTIFIED_CODE, -1) == info.versionCode) return
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Actualizaciones DashPilotAuto",
+                "Actualizaciones de DashPilotAuto",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Avisos de nueva versión de DashPilotAuto"
+                description = "Notifica cuando existe una nueva versión disponible para instalar"
                 enableVibration(true)
             }
             nm.createNotificationChannel(channel)
@@ -189,7 +232,7 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            _statusMessage.value = "Concede permiso de Notificaciones en Ajustes para ver avisos con la app cerrada."
+            _statusMessage.value = "Activa el permiso de Notificaciones para recibir avisos de actualización."
             return
         }
 
@@ -202,7 +245,7 @@ object AppUpdateManager {
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            9040,
+            NOTIFICATION_ID,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -210,10 +253,12 @@ object AppUpdateManager {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Nueva actualización DashPilotAuto v${info.versionName}")
-            .setContentText("Toca aquí para ir a Actualización y descargar e instalar.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "Nueva versión v${info.versionName} (Build ${info.versionCode}) disponible. Toca para abrir Actualización y descargar e instalar."
-            ))
+            .setContentText("Build ${info.versionCode} disponible. Toca para ir a Actualización e instalar.")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "Nueva versión v${info.versionName} (Build${info.versionCode}). Toca aquí para abrir la pestaña Actualización y descargar e instalar."
+                )
+            )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -239,7 +284,7 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
-            _statusMessage.value = "Activa 'Instalar apps desconocidas' para DashPilotAuto y vuelve a pulsar Actualizar."
+            _statusMessage.value = "Permite 'Instalar aplicaciones desconocidas' para DashPilotAuto y vuelve a tocar Actualizar."
             val permIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}")
@@ -248,18 +293,21 @@ object AppUpdateManager {
             return
         }
 
-        _isDownloading.value = true
-        _downloadProgress.value = 0.02f
-        _downloadDetail.value = "Iniciando descarga de v${info.versionName}..."
-        _statusMessage.value = "Descargando APK v${info.versionName}..."
+        // Limpiar APKs previos antes de descargar el nuevo
+        cleanupDownloadedApks(context)
 
-        val fileName = "DashPilotAuto-v${info.versionName}.apk"
+        _isDownloading.value = true
+        _downloadProgress.value = 0.03f
+        _downloadDetail.value = "Conectando con GitHub Releases..."
+        _statusMessage.value = "Descargando v${info.versionName}..."
+
+        val fileName = "DashPilotAuto-v${info.versionName}-b${info.versionCode}.apk"
         val destFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
         if (destFile.exists()) destFile.delete()
 
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
             .setTitle("DashPilotAuto v${info.versionName}")
-            .setDescription("Descargando actualización...")
+            .setDescription("Descargando actualización automática...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
             .setMimeType("application/vnd.android.package-archive")
@@ -267,25 +315,12 @@ object AppUpdateManager {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = dm.enqueue(request)
 
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) {
-                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                if (id == downloadId) {
-                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                    _downloadProgress.value = 1f
-                    _downloadDetail.value = "100% • Descarga completa"
-                    _isDownloading.value = false
-                    _statusMessage.value = "Instalando actualización automáticamente..."
-                    installApk(ctx, destFile)
-                }
-            }
-        }
-        ContextCompat.registerReceiver(
-            context.applicationContext,
-            receiver,
-            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            ContextCompat.RECEIVER_EXPORTED
-        )
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_ACTIVE_DOWNLOAD_ID, downloadId)
+            .putString(KEY_PENDING_APK_PATH, destFile.absolutePath)
+            .putInt(KEY_TARGET_VERSION_CODE, info.versionCode)
+            .apply()
 
         bgScope.launch {
             while (_isDownloading.value) {
@@ -306,27 +341,43 @@ object AppUpdateManager {
                             val dlMb = downloaded / (1024.0 * 1024.0)
                             _downloadDetail.value = String.format(Locale.US, "Descargando... %.1f MB", dlMb)
                         }
+
                         if (status == DownloadManager.STATUS_SUCCESSFUL) {
                             _downloadProgress.value = 1f
-                            _downloadDetail.value = "100% • Abriendo instalador..."
+                            _downloadDetail.value = "100% • Abriendo instalador de Android..."
                             _isDownloading.value = false
                             withContext(Dispatchers.Main) {
                                 installApk(context.applicationContext, destFile)
                             }
                         } else if (status == DownloadManager.STATUS_FAILED) {
                             _isDownloading.value = false
-                            _statusMessage.value = "Falló la descarga del APK."
+                            _statusMessage.value = "Error al descargar el APK desde GitHub."
                         }
                     }
                 }
-                delay(250L)
+                delay(200L)
             }
+        }
+    }
+
+    fun onDownloadCompleted(context: Context, completedId: Long) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val expectedId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
+        if (expectedId != completedId) return
+
+        val path = prefs.getString(KEY_PENDING_APK_PATH, null) ?: return
+        val file = File(path)
+        _isDownloading.value = false
+        _downloadProgress.value = 1f
+        _downloadDetail.value = "100% • Instalando actualización..."
+        if (file.exists()) {
+            installApk(context, file)
         }
     }
 
     private fun installApk(context: Context, apkFile: File) {
         if (!apkFile.exists()) {
-            _statusMessage.value = "No se encontró el APK descargado."
+            _statusMessage.value = "No se encontró el archivo APK descargado."
             return
         }
         val uri = FileProvider.getUriForFile(
@@ -347,7 +398,7 @@ fun NewUpdateAlertTag(onNavigateToUpdateTab: () -> Unit) {
     val update by AppUpdateManager.availableUpdate.collectAsState()
     val info = update ?: return
     Surface(
-        color = Color(0xFF00E676),
+        color = Color(0xFF34C759),
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier.clickable { onNavigateToUpdateTab() }
     ) {
@@ -373,6 +424,23 @@ fun UpdateTabScreen() {
     val status by AppUpdateManager.statusMessage.collectAsState()
     val (installedCode, installedName) = remember { AppUpdateManager.getInstalledVersion(context) }
 
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true) }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        AppUpdateManager.cleanupDownloadedApks(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val dark = isSystemInDarkTheme()
     val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
@@ -381,7 +449,7 @@ fun UpdateTabScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -391,7 +459,7 @@ fun UpdateTabScreen() {
             color = titleColor
         )
         Text(
-            text = "Versión instalada: v$installedName (Build $installedCode)",
+            text = "Versión instalada: v$installedName (Build$installedCode)",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             color = subColor
@@ -401,11 +469,11 @@ fun UpdateTabScreen() {
             Button(
                 onClick = { scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true) } },
                 enabled = !checking && !downloading,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
             ) {
                 Text(
-                    text = if (checking) "Comprobando..." else "Buscar actualizaciones ahora",
-                    color = Color.Black,
+                    text = if (checking) "Buscando..." else "Buscar actualizaciones",
+                    color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -425,7 +493,7 @@ fun UpdateTabScreen() {
         status?.let {
             Text(
                 text = it,
-                color = Color(0xFF00A859),
+                color = Color(0xFF34C759),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp
             )
@@ -439,7 +507,7 @@ fun UpdateTabScreen() {
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Progreso de descarga del APK",
+                        text = "Descarga de actualización en tiempo real",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
@@ -447,11 +515,11 @@ fun UpdateTabScreen() {
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth().height(10.dp),
-                        color = Color(0xFF00E676)
+                        color = Color(0xFF34C759)
                     )
                     Text(
                         text = detail.ifBlank { "${(progress * 100).toInt()}%" },
-                        color = Color(0xFF00E676),
+                        color = Color(0xFF34C759),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -467,10 +535,10 @@ fun UpdateTabScreen() {
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Nueva versión disponible: v${info.versionName} (Build ${info.versionCode})",
+                        text = "Nueva versión v${info.versionName} (Build${info.versionCode})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = Color(0xFF00E676)
+                        color = Color(0xFF34C759)
                     )
                     if (info.releaseNotes.isNotBlank()) {
                         Text(text = info.releaseNotes, color = Color.White, fontSize = 13.sp)
@@ -479,10 +547,10 @@ fun UpdateTabScreen() {
                         Button(
                             onClick = { AppUpdateManager.downloadAndInstall(context, info) },
                             enabled = !downloading,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759))
                         ) {
                             Text(
-                                text = if (downloading) "Descargando..." else "Actualizar",
+                                text = if (downloading) "Descargando..." else "Descargar e Instalar",
                                 color = Color.Black,
                                 fontWeight = FontWeight.Bold
                             )
@@ -497,6 +565,6 @@ fun UpdateTabScreen() {
             }
         }
 
-        Spacer(modifier = Modifier.height(80.dp).navigationBarsPadding())
+        Spacer(modifier = Modifier.height(104.dp).navigationBarsPadding())
     }
 }
