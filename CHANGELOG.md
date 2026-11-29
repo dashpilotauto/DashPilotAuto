@@ -1,3 +1,8 @@
+## v0.5.7 (Build 61) — Funciones Adaptadas de Batch Hunter para DoorDash
+- **Varios Filtros (Coincidencia 'O'):** Permite que una oferta de DoorDash dispare acción si coincide con cualquiera de los filtros activos.
+- **Límite de Eventos y Modo 'Avisar Antes de Pulsar':** Evita pulsaciones repetidas con enfriamiento configurable entre eventos y opción para avisar sin pulsar de inmediato.
+- **Matriz de Parámetros Tipo Rejilla:** Resumen visual rápido de pago mínimo, distancia máxima, paradas/clientes máximos y zona.
+
 ## v0.5.6 (Build 60) — Adaptación de Subfiltros Prioritarios, Visibilidad y Log de Actividad para DoorDash
 - **Subfiltros Prioritarios para DoorDash:** Evaluación escalonada por prioridad (1, 2 y 3) según pago, $/milla, $/hora y distancia máxima.
 - **Modos de Visibilidad de Burbuja y Aceptación Inmediata:** Control rápido de visibilidad y aceptación inmediata adaptable a órdenes de DoorDash.
