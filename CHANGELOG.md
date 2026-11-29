@@ -1,3 +1,6 @@
+## v0.5.5 (Build 59) — Controles de Voz y Temporizadores Exclusivos en Comando de Voz
+- **Exclusividad en Pestaña Comando de Voz:** Mueve y restringe los controles de tiempo de orden abierta, desaparición de orden simulada y desactivación/activación de voz exclusivamente a la pestaña Comando de Voz.
+
 ## v0.5.4 (Build 58) — Temporizador Ajustable de Desaparición de Orden Simulada
 - **Tiempo de Desaparición Ajustable (5s–120s, 40s por defecto):** Ajusta con slider o chips rápidos (15s, 30s, 40s, 60s) cuándo desaparece la orden simulada si no se ejecuta ninguna acción.
 - **Independiente del Tiempo de Acción:** Separado por completo del temporizador de orden abierta para ejecutar acción.

@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 58,
-  "versionName": "0.5.4",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.5.4/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.5.4 (Build 58):\n• Temporizador ajustable de desaparicion de orden simulada (5s a 120s, 40s por defecto) con selector rapido (15s, 30s, 40s, 60s) e interruptor para dejar fija o auto-ocultar.\n• Totalmente separado del tiempo de orden abierta para ejecutar accion (Voz / Auto-Aceptar / Auto-Rechazar)."
+  "versionCode": 59,
+  "versionName": "0.5.5",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.5.5/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.5.5 (Build 59):\n• Restringe los controles e interruptores de Tiempo orden abierta, Desaparecer orden simulada, Comando de Voz (Desactivar hasta optimizar) y estado Accion/Desaparece/Voz/Auto-Aceptar-Rechazar exclusivamente a la pestana Comando de Voz."
 }
