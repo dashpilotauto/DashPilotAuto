@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -25,6 +26,12 @@ enum class AutomationDecisionMode(val label: String) {
     FILTERS("Filtros y Parámetros"),
     VOICE_COMMANDS("Comandos de Voz"),
     DUAL_FILTERS_AND_VOICE("Dual (Filtros + Voz)")
+}
+
+enum class TimeoutExpireBehavior(val label: String) {
+    DO_NOTHING("Mantener en pantalla (sin toque)"),
+    AUTO_REJECT_ON_EXPIRE("Rechazar al vencer tiempo"),
+    AUTO_ACCEPT_IF_PROFITABLE("Aceptar si cumple filtro al vencer")
 }
 
 enum class VoiceIntentAction {
@@ -67,10 +74,13 @@ data class VoiceExecutionEvent(
 )
 
 object VoiceCommandEngine {
-    private const val PREFS_NAME = "dashpilot_voice_prefs_v047"
+    private const val PREFS_NAME = "dashpilot_voice_prefs_v049"
     private const val KEY_MODE = "decision_mode"
     private const val KEY_VOICE_FEEDBACK = "voice_tts_feedback"
     private const val KEY_HAPTIC_SIGNAL = "voice_haptic_signal"
+    private const val KEY_SILENT_MIC = "voice_silent_mic_beep_suppression"
+    private const val KEY_OFFER_WINDOW_SEC = "offer_decision_window_seconds"
+    private const val KEY_EXPIRE_BEHAVIOR = "offer_expire_behavior"
     private const val KEY_BUBBLE_FEATURES = "bubble_features_csv"
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -78,6 +88,8 @@ object VoiceCommandEngine {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var keepListening = false
+    private var lastHandledAction: VoiceIntentAction? = null
+    private var lastHandledTimeMs: Long = 0L
 
     private val _decisionMode = MutableStateFlow(AutomationDecisionMode.FILTERS)
     val decisionMode: StateFlow<AutomationDecisionMode> = _decisionMode
@@ -87,6 +99,16 @@ object VoiceCommandEngine {
 
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening
+
+    private val _silentMicEnabled = MutableStateFlow(true)
+    val silentMicEnabled: StateFlow<Boolean> = _silentMicEnabled
+
+    // Duración configurable (en segundos) que puede durar la orden antes de actuar/expirar
+    private val _offerWindowSeconds = MutableStateFlow(12)
+    val offerWindowSeconds: StateFlow<Int> = _offerWindowSeconds
+
+    private val _expireBehavior = MutableStateFlow(TimeoutExpireBehavior.DO_NOTHING)
+    val expireBehavior: StateFlow<TimeoutExpireBehavior> = _expireBehavior
 
     private val _commandSignalPulse = MutableStateFlow(false)
     val commandSignalPulse: StateFlow<Boolean> = _commandSignalPulse
@@ -109,6 +131,7 @@ object VoiceCommandEngine {
     private val _hapticFeedbackEnabled = MutableStateFlow(true)
     val hapticFeedbackEnabled: StateFlow<Boolean> = _hapticFeedbackEnabled
 
+    // Callbacks reales y del Simulador
     var onExecuteAcceptOrder: (() -> Boolean)? = null
     var onExecuteRejectOrder: (() -> Boolean)? = null
     var onExecuteSendCustomerText: ((slotIndex: Int, resolvedText: String) -> Boolean)? = null
@@ -116,6 +139,12 @@ object VoiceCommandEngine {
     var onReadCurrentOfferSummary: (() -> String?)? = null
     var onBubbleControlCommand: ((VoiceIntentAction) -> Boolean)? = null
     var hasActiveOrderOnScreen: (() -> Boolean)? = null
+
+    // Estado en vivo del Simulador para que el micrófono real interactúe directo con él
+    var simulatorActiveOrderFlag: Boolean = false
+    var simulatorOnAcceptCallback: (() -> Unit)? = null
+    var simulatorOnRejectCallback: (() -> Unit)? = null
+    var simulatorOnQuickTextCallback: ((Int, String) -> Unit)? = null
 
     fun init(context: Context) {
         val appCtx = context.applicationContext
@@ -127,6 +156,13 @@ object VoiceCommandEngine {
 
         _voiceFeedbackEnabled.value = prefs.getBoolean(KEY_VOICE_FEEDBACK, true)
         _hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_SIGNAL, true)
+        _silentMicEnabled.value = prefs.getBoolean(KEY_SILENT_MIC, true)
+        _offerWindowSeconds.value = prefs.getInt(KEY_OFFER_WINDOW_SEC, 12).coerceIn(3, 45)
+
+        val expRaw = prefs.getString(KEY_EXPIRE_BEHAVIOR, TimeoutExpireBehavior.DO_NOTHING.name)
+        _expireBehavior.value = runCatching {
+            TimeoutExpireBehavior.valueOf(expRaw ?: TimeoutExpireBehavior.DO_NOTHING.name)
+        }.getOrDefault(TimeoutExpireBehavior.DO_NOTHING)
 
         val fCsv = prefs.getString(KEY_BUBBLE_FEATURES, null)
         if (!fCsv.isNullOrBlank()) {
@@ -151,6 +187,31 @@ object VoiceCommandEngine {
                 }
             }
         }
+    }
+
+    fun setOfferWindowSeconds(context: Context, seconds: Int) {
+        val clamped = seconds.coerceIn(3, 45)
+        _offerWindowSeconds.value = clamped
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_OFFER_WINDOW_SEC, clamped)
+            .apply()
+    }
+
+    fun setExpireBehavior(context: Context, behavior: TimeoutExpireBehavior) {
+        _expireBehavior.value = behavior
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_EXPIRE_BEHAVIOR, behavior.name)
+            .apply()
+    }
+
+    fun setSilentMicEnabled(context: Context, enabled: Boolean) {
+        _silentMicEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SILENT_MIC, enabled)
+            .apply()
     }
 
     fun updateBubbleFeatures(context: Context, updated: BubbleFeatureSelection) {
@@ -210,6 +271,16 @@ object VoiceCommandEngine {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun suppressSystemBeepTemporarily(appCtx: Context, mute: Boolean) {
+        if (!_silentMicEnabled.value) return
+        runCatching {
+            val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            val dir = if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
+            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0)
+            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0)
+        }
+    }
+
     private fun triggerExecutionSignal(context: Context, bannerText: String, spokenConfirmation: String?) {
         _lastSignalBanner.value = bannerText
         _commandSignalPulse.value = true
@@ -260,7 +331,7 @@ object VoiceCommandEngine {
             return
         }
         keepListening = true
-        _lastSignalBanner.value = "Escuchando voz..."
+        _lastSignalBanner.value = "Micrófono silencioso activo..."
         mainHandler.post { startRecognizerInternal(appCtx) }
     }
 
@@ -284,6 +355,10 @@ object VoiceCommandEngine {
             _isListening.value = false
             return
         }
+
+        suppressSystemBeepTemporarily(appCtx, mute = true)
+        mainHandler.postDelayed({ suppressSystemBeepTemporarily(appCtx, mute = false) }, 650L)
+
         runCatching { speechRecognizer?.destroy() }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(appCtx).apply {
             setRecognitionListener(object : RecognitionListener {
@@ -299,7 +374,8 @@ object VoiceCommandEngine {
                 override fun onError(error: Int) {
                     _isListening.value = false
                     if (keepListening) {
-                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 400L)
+                        val backoff = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) 1100L else 850L
+                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, backoff)
                     }
                 }
 
@@ -310,7 +386,7 @@ object VoiceCommandEngine {
                         processSpokenCommand(appCtx, best, isSimulation = false)
                     }
                     if (keepListening) {
-                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 260L)
+                        mainHandler.postDelayed({ startRecognizerInternal(appCtx) }, 750L)
                     } else {
                         _isListening.value = false
                     }
@@ -335,6 +411,8 @@ object VoiceCommandEngine {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-US")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
         runCatching { speechRecognizer?.startListening(intent) }
@@ -417,6 +495,20 @@ object VoiceCommandEngine {
     ): VoiceExecutionEvent {
         _lastTranscript.value = spokenText
         val action = classifyIntent(spokenText)
+        val now = System.currentTimeMillis()
+
+        // Evitar doble disparo entre onPartialResults y onResults en menos de 1.5s
+        if (action != VoiceIntentAction.UNRECOGNIZED &&
+            action == lastHandledAction &&
+            (now - lastHandledTimeMs) < 1500L
+        ) {
+            return _lastExecution.value ?: VoiceExecutionEvent(
+                spokenText = spokenText,
+                action = action,
+                executed = true,
+                guardReason = "Comando ya procesado."
+            )
+        }
 
         if (action == VoiceIntentAction.UNRECOGNIZED) {
             val ev = VoiceExecutionEvent(
@@ -429,6 +521,15 @@ object VoiceCommandEngine {
             recordEvent(ev)
             return ev
         }
+
+        lastHandledAction = action
+        lastHandledTimeMs = now
+
+        val effectiveSim = isSimulation || simulatorActiveOrderFlag
+        val effectiveSimHasOrder = simulatedHasOrder || simulatorActiveOrderFlag
+        val effectiveAcceptCb = onSimulatedAccept ?: simulatorOnAcceptCallback
+        val effectiveRejectCb = onSimulatedReject ?: simulatorOnRejectCallback
+        val effectiveQuickCb = onSimulatedQuickText ?: simulatorOnQuickTextCallback
 
         when (action) {
             VoiceIntentAction.SWITCH_TO_VOICE_MODE -> {
@@ -467,14 +568,14 @@ object VoiceCommandEngine {
                 return ev
             }
             VoiceIntentAction.ACCEPT_ORDER -> {
-                if (isSimulation) {
-                    if (!simulatedHasOrder) {
+                if (effectiveSim) {
+                    if (!effectiveSimHasOrder) {
                         val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia activa: no hay orden simulada en pantalla.")
                         _lastSignalBanner.value = "Sin orden simulada"
                         recordEvent(ev)
                         return ev
                     }
-                    onSimulatedAccept?.invoke()
+                    effectiveAcceptCb?.invoke()
                     triggerExecutionSignal(context, "✓ Orden Simulada Aceptada", "Orden simulada aceptada")
                     val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Orden simulada aceptada por comando de voz.")
                     recordEvent(ev)
@@ -500,14 +601,14 @@ object VoiceCommandEngine {
                 return ev
             }
             VoiceIntentAction.REJECT_ORDER -> {
-                if (isSimulation) {
-                    if (!simulatedHasOrder) {
+                if (effectiveSim) {
+                    if (!effectiveSimHasOrder) {
                         val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia activa: no hay orden simulada en pantalla.")
                         _lastSignalBanner.value = "Sin orden simulada"
                         recordEvent(ev)
                         return ev
                     }
-                    onSimulatedReject?.invoke()
+                    effectiveRejectCb?.invoke()
                     triggerExecutionSignal(context, "✕ Orden Simulada Rechazada", "Orden simulada rechazada")
                     val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Orden simulada rechazada por comando de voz.")
                     recordEvent(ev)
@@ -545,8 +646,8 @@ object VoiceCommandEngine {
                     else -> 5
                 }
                 val resolvedMsg = resolveEditedQuickText(context, slot)
-                if (isSimulation) {
-                    onSimulatedQuickText?.invoke(slot, resolvedMsg)
+                if (effectiveSim) {
+                    effectiveQuickCb?.invoke(slot, resolvedMsg)
                     triggerExecutionSignal(context, "✉ Mensaje #$slot Simulado", "Mensaje $slot ejecutado")
                     val ev = VoiceExecutionEvent(
                         spokenText = spokenText,

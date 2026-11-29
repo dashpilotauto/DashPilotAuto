@@ -381,6 +381,8 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
+    PresetsAndOfferTimerControlCard()
+
     val uiState by DashPilotStateHolder.state.collectAsState()
     val profile = uiState.activeProfile
 
@@ -1580,6 +1582,13 @@ private fun DoorDashRealisticMapCanvas(
 
 @Composable
 private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
+    val (simOrderActive, setSimOrderActive) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    ConnectedSimulatorVoiceAndTimerCard(
+        hasSimulatedOrder = simOrderActive,
+        onAcceptSimulatedOrder = { setSimOrderActive(false) },
+        onRejectSimulatedOrder = { setSimOrderActive(false) }
+    )
+
     val uiState by DashPilotStateHolder.state.collectAsState()
     val sim = uiState.simulation
     val offer = sim.currentOffer

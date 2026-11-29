@@ -1,3 +1,9 @@
+## v0.4.9 (Build 53) — Micrófono Silencioso, Temporizador de Oferta, Presets y Simulador Conectado
+- **Micrófono Silencioso y Anti-Duplicado:** Elimina el pitido incómodo de reinicio continuo del reconocimiento de voz y evita registros duplicados entre resultados parciales y finales.
+- **Temporizador Configurable de Oferta (Voz y Automatización):** Permite definir cuántos segundos dura la oferta en pantalla antes de ejecutarse o descartarse tanto en Modo Voz como en Modo Filtros.
+- **Presets y Auto-Pausa Conectados:** Selector rápido de presets (Pico DFW, Rush Rápido, Lluvia/Alta Demanda) y Auto-Pausa tras captura integrados en Filtros y Burbuja.
+- **Simulador Conectado al Micrófono:** Los comandos de voz reales y simulados aceptan, rechazan o envían mensajes directamente sobre las ofertas del Simulador.
+
 ## v0.4.8 (Build 52) — Presets, Subfiltros Prioritarios, Retardo Configurable y Auto-Pausa
 - **Presets y Subfiltros Prioritarios:** Perfiles rápidos para DoorDash con prioridad de reglas, retardo ajustable antes de aceptar y margen de tiempo de traslado.
 - **Auto-Pausa Tras Captura:** Pausa automática opcional tras aceptar una oferta objetivo para evitar ofertas no deseadas.

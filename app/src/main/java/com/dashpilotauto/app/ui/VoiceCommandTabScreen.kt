@@ -86,6 +86,8 @@ fun VoiceCommandTabScreen(
             onTogglePause = onTogglePause
         )
 
+        PresetsAndOfferTimerControlCard()
+
         // Selector de Modo de Automatización
         Surface(
             shape = tokens.cardShape,

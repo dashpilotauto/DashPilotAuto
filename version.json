@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 52,
-  "versionName": "0.4.8",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.8/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.8 (Build 52): Adapta funciones clave de automatizacion de bloques (presets de filtros, subfiltros con prioridad, retardo configurable de aceptacion, ajuste de tiempo de traslado y auto-pausa tras captura) al motor de DoorDash."
+  "versionCode": 53,
+  "versionName": "0.4.9",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.9/app-debug.apk",
+  "releaseNotes": "DashPilotAuto v0.4.9 (Build 53): Microfono silencioso sin pitidos repetitivos, anti-duplicado de comandos de voz, temporizador configurable de duracion de oferta (para Voz y Filtros), presets y auto-pausa conectados en Filtros/Burbuja y conexion en vivo con el Simulador."
 }
