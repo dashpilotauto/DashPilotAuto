@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.data
 
+import com.dashpilotauto.app.BuildConfig
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -38,7 +40,7 @@ import java.util.Locale
 import java.util.UUID
 
 data class DashPilotUiState(
-    val versionName: String = "v0.2.4",
+    val versionName: String = "v${BuildConfig.VERSION_NAME}",
     val versionCode: Int = 15,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,

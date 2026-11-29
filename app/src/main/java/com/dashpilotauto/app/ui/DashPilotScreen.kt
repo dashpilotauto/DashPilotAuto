@@ -1,4 +1,9 @@
 package com.dashpilotauto.app.ui
+import com.dashpilotauto.app.update.UpdateTabScreen
+import com.dashpilotauto.app.update.NewUpdateAlertTag
+import com.dashpilotauto.app.update.AppUpdateManager
+import com.dashpilotauto.app.BuildConfig
+import androidx.compose.runtime.LaunchedEffect
 
 import android.content.Intent
 import android.provider.Settings
@@ -238,7 +243,8 @@ fun DashPilotScreen(
         "Temas y Colores",
         "Portones",
         "Historial",
-        "ChangeLog"
+        "ChangeLog",
+        "Actualización"
     )
 
     Column(
@@ -304,9 +310,9 @@ fun DashPilotScreen(
                 colors = colors,
                 onGoToInicio = {
                     DashPilotStateHolder.dismissLaunchChangelog()
-                    selectedTab = 0
                 }
             )
+            9 -> UpdateTabScreen()
         }
     }
 }

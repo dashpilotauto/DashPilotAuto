@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.data
 
+import com.dashpilotauto.app.BuildConfig
+
 import android.content.Context
 import com.dashpilotauto.app.engine.AccentPalette
 import com.dashpilotauto.app.engine.ChangelogVersionEntry
@@ -594,7 +596,7 @@ object DashPilotStorage {
             )
         ),
         ChangelogVersionEntry(
-            versionName = "v0.2.4",
+            versionName = "v${BuildConfig.VERSION_NAME}",
             versionCode = 15,
             title = "Autocorrector de Parámetros, Catálogo DFW y Ayuda (?)",
             highlights = listOf(
