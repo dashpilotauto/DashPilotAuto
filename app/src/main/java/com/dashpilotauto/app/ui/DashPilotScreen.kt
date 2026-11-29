@@ -239,6 +239,7 @@ fun DashPilotScreen(
     }
     val availableUpdate by AppUpdateManager.availableUpdate.collectAsState()
     val pendingUpdateTab by AppUpdateManager.pendingOpenUpdateTab.collectAsState()
+    var activeHelpTopic by remember { mutableStateOf<String?>(null) }
     var leftSidebarOpen by remember { mutableStateOf(false) }
     var bubbleToggledVisible by remember { mutableStateOf(false) }
     val tabs = listOf(
@@ -253,7 +254,8 @@ fun DashPilotScreen(
         "ChangeLog",
         "Diario",
         "Notificación en Vivo",
-        "Actualización"
+        "Actualización",
+        "Contacto"
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -329,8 +331,11 @@ fun DashPilotScreen(
             9 -> DriverJournalTabScreen()
             10 -> LiveNotificationTabScreen()
             11 -> UpdateTabScreen()
+            12 -> ContactTabScreen()
         }
     }
+
+    HelpExampleDialog(title = activeHelpTopic, onDismiss = { activeHelpTopic = null })
 
     Ios27LeftSidebarDrawer(
         visible = leftSidebarOpen,

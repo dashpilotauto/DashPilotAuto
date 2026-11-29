@@ -1,4 +1,6 @@
 package com.dashpilotauto.app.ui
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
@@ -306,4 +308,41 @@ fun Ios27LeftSidebarDrawer(
             }
         }
     }
+}
+
+enum class UiPlatformStyle(val label: String) {
+    ONE_UI_9("Samsung One UI 9.0"),
+    IOS_27("iOS 27"),
+    ANDROID_NATIVE("Android")
+}
+
+@Composable
+fun HelpExampleDialog(
+    title: String?,
+    onDismiss: () -> Unit
+) {
+    val activeTitle = title ?: return
+    val exampleBody = when {
+        activeTitle.contains("Milla", ignoreCase = true) || activeTitle.contains("Rendimiento", ignoreCase = true) ->
+            "Ejemplo real: Una oferta de $12.50 por 5.0 mi y 22 min (incl. 4 min de espera) entrega $2.50/mi y $34.09/h reales. Si sube a 11.0 mi por $13.00, baja a $1.18/mi y se rechaza."
+        activeTitle.contains("AR", ignoreCase = true) || activeTitle.contains("Aceptación", ignoreCase = true) ->
+            "Ejemplo real: Si tu AR actual es 26% y configuraste activar en 22% y detener en 32%, el piloto automático opera dentro de la ventana y frena al llegar a 32%."
+        activeTitle.contains("Portón", ignoreCase = true) || activeTitle.contains("GPS", ignoreCase = true) ->
+            "Ejemplo real: Con radio de portón en 150 m, al acercarte al complejo la app muestra o copia automáticamente el código guardado sin buscarlo manualmente."
+        activeTitle.contains("Espera", ignoreCase = true) || activeTitle.contains("Stack", ignoreCase = true) ->
+            "Ejemplo real: Un stack de $18.00 en 7.5 mi con 18 min de conducción + 10 min de espera en tienda toma 28 min reales ($38.57/h). Si la espera suma 25 min, cae a $25.11/h."
+        else ->
+            "Ejemplo real: Combina pago total, distancia en millas, minutos estimados y tiempo de espera en comercio para calcular tu ganancia neta y evitar rutas de bajo margen."
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Entendido", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+            }
+        },
+        title = { Text(text = "Ayuda: $activeTitle", fontWeight = FontWeight.Bold) },
+        text = { Text(text = exampleBody, fontSize = 14.sp) }
+    )
 }
