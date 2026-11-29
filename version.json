@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 31,
-  "versionName": "0.3.7",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.7/app-debug.apk",
-  "releaseNotes": "Actualización v0.3.7 (build 31) con mejoras en DashPilotAuto."
+  "versionCode": 32,
+  "versionName": "0.3.8",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.8/app-debug.apk",
+  "releaseNotes": "Actualización v0.3.8 (build 32) con mejoras en DashPilotAuto."
 }
