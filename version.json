@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 45,
-  "versionName": "0.4.4",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.4/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.4 (Build 45): Nuevo permiso de Bateria No Restringida para maximo rendimiento en segundo plano, deteccion rapida de actualizaciones OTA (45s), estabilidad del servicio de accesibilidad y subida automatica."
+  "versionCode": 49,
+  "versionName": "0.4.5",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.5/app-debug.apk",
+  "releaseNotes": "DashPilotAuto v0.4.5 (Build 49): Oculta Modo Lluvia/Noche y botones Accesibilidad/Notificaciones en Inicio, y reestructura Burbuja, Pausar y Expandir Burbuja con diseño y posiciones estilo iOS."
 }

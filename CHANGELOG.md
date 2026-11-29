@@ -1,3 +1,8 @@
+## v0.4.5 (Build 49)
+- Oculta la opción Modo Lluvia / Noche (+$2.50) en Inicio.
+- Elimina los botones Accesibilidad y Notificaciones de Inicio (centralizados en Permisos).
+- Reestructura Burbuja, Pausar y Expandir Burbuja con diseño, jerarquía y posiciones estilo iOS.
+
 ## v0.4.4 (Build 45)
 - Nuevo permiso del sistema: Batería en modo No restringido (sin optimización) para evitar suspensión de segundo plano.
 - Detección acelerada de actualizaciones OTA (cada 45s en modo No restringido) y mayor fluidez del servicio de accesibilidad y burbuja flotante.
