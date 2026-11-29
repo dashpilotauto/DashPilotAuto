@@ -1,3 +1,7 @@
+## v0.4.8 (Build 52) — Presets, Subfiltros Prioritarios, Retardo Configurable y Auto-Pausa
+- **Presets y Subfiltros Prioritarios:** Perfiles rápidos para DoorDash con prioridad de reglas, retardo ajustable antes de aceptar y margen de tiempo de traslado.
+- **Auto-Pausa Tras Captura:** Pausa automática opcional tras aceptar una oferta objetivo para evitar ofertas no deseadas.
+
 ## v0.4.7 (Build 51) — Pestaña Comando de Voz, Burbuja Adaptativa y 3 Sistemas de Diseño Reales
 - **Nueva pestaña Comando de Voz:** Administración dedicada para modo Filtros, Comandos de Voz o Dual, confirmación sonora/háptica, historial de comandos y captura de código de portón por voz.
 - **Burbuja Flotante Dinámica con Señal de Ejecución:** Ícono de micrófono activo dentro del círculo de la burbuja, destello visual de confirmación al reconocer y ejecutar comandos, estado de Auto-Aceptar / Auto-Rechazar y paneles desplegados distintos según la función activa.

@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 51,
-  "versionName": "0.4.7",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.7/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.7 (Build 51): Nueva pestana Comando de Voz, burbuja dinamica con icono de microfono y senal visual/haptica de ejecucion, ajustes adaptativos en burbuja desplegada segun modo activo (Filtros vs Voz vs Dual), y 3 disenos reales diferenciados (iOS 27 Liquid Glass, Android Material 3 Expressive y Samsung One UI 9.0)."
+  "versionCode": 52,
+  "versionName": "0.4.8",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.8/app-debug.apk",
+  "releaseNotes": "DashPilotAuto v0.4.8 (Build 52): Adapta funciones clave de automatizacion de bloques (presets de filtros, subfiltros con prioridad, retardo configurable de aceptacion, ajuste de tiempo de traslado y auto-pausa tras captura) al motor de DoorDash."
 }
