@@ -1,3 +1,8 @@
+## v0.5.6 (Build 60) — Adaptación de Subfiltros Prioritarios, Visibilidad y Log de Actividad para DoorDash
+- **Subfiltros Prioritarios para DoorDash:** Evaluación escalonada por prioridad (1, 2 y 3) según pago, $/milla, $/hora y distancia máxima.
+- **Modos de Visibilidad de Burbuja y Aceptación Inmediata:** Control rápido de visibilidad y aceptación inmediata adaptable a órdenes de DoorDash.
+- **Registro Estructurado de Actividad:** Bitácora con totales, métricas y actualización rápida de registros.
+
 ## v0.5.5 (Build 59) — Controles de Voz y Temporizadores Exclusivos en Comando de Voz
 - **Exclusividad en Pestaña Comando de Voz:** Mueve y restringe los controles de tiempo de orden abierta, desaparición de orden simulada y desactivación/activación de voz exclusivamente a la pestaña Comando de Voz.
 
