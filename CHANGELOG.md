@@ -1,3 +1,8 @@
+## v0.5.1 (Build 55) — Filtros Compactos Sin Tapar Opciones y Voz Conectada al Simulador Real
+- **Filtros y AR Ordenados:** Presets y temporizador colapsables para que todos los filtros inferiores permanezcan visibles y accesibles.
+- **Comando de Voz en el Simulador Real:** Integra voz, temporizador de duración de orden y pruebas directas sobre el simulador de órdenes con mapa.
+- **Control Maestro de Voz vs Solo Auto-Aceptar/Rechazar:** Permite apagar definitivamente el comando de voz o trabajar únicamente con autoaceptar y autorechazar.
+
 ## v0.5.0 (Build 54) — ChangeLog Estilo Play Store y Laboratorio Individual en Simulación DD
 - **ChangeLog estilo Google Play Store:** Cada actualización cuenta con su propia ficha independiente con resumen de novedades de la versión actual e historial desplegable real de todas las versiones anteriores.
 - **Temporizador de Orden en Simulación DD:** Permite definir los segundos exactos (3s a 45s) que dura la orden simulada antes de ejecutar la acción o vencer.
