@@ -126,7 +126,7 @@ fun Ios27DropdownTabSelector(
                             .background(if (hasUpdateBadge) Color(0xFF34C759) else Color(0xFF0A84FF))
                     )
                     Text(
-                        text = "Ajustes iOS 27 • $currentTitle",
+                        text = "Menú • $currentTitle",
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
@@ -233,7 +233,7 @@ fun Ios27LeftSidebarDrawer(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Menú iOS 27",
+                        text = "Menú",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold

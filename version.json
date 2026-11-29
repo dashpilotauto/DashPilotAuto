@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 38,
-  "versionName": "0.3.14",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.14/app-debug.apk",
-  "releaseNotes": "v0.3.14 (Build 38): Receptor estático de descarga OTA, instalación automática al terminar descarga, borrado automático del APK tras actualizar, solicitud explícita de permiso de notificaciones y aviso directo a Actualización."
+  "versionCode": 39,
+  "versionName": "0.3.15",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.15/app-debug.apk",
+  "releaseNotes": "v0.3.15 (Build 39): Build real en cabecera, etiqueta Menu limpia, apagado real de notificacion en vivo, apertura automatica de ChangeLog tras actualizar, ocultacion de permisos activos en Inicio y mejoras en Contacto."
 }

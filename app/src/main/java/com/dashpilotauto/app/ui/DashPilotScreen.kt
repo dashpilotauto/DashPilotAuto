@@ -258,6 +258,16 @@ fun DashPilotScreen(
         "Contacto"
     )
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("dashpilot_changelog_prefs", android.content.Context.MODE_PRIVATE)
+        val lastSeenBuild = prefs.getInt("last_seen_build", -1)
+        if (lastSeenBuild != BuildConfig.VERSION_CODE) {
+            prefs.edit().putInt("last_seen_build", BuildConfig.VERSION_CODE).apply()
+            val clIdx = tabs.indexOfFirst { it.equals("ChangeLog", ignoreCase = true) }
+            if (clIdx >= 0) selectedTab = clIdx
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
@@ -268,7 +278,7 @@ fun DashPilotScreen(
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         DashPilotBrandHeader(
-            versionLabel = "${uiState.versionName} (Build ${uiState.versionCode})",
+            versionLabel = "v${BuildConfig.VERSION_NAME.removePrefix("v")} (Build ${BuildConfig.VERSION_CODE})",
             colors = colors,
             styleLabel = uiState.theme.designStyle.label
         )
@@ -282,7 +292,7 @@ fun DashPilotScreen(
                 modifier = Modifier.clickable { leftSidebarOpen = true }
             ) {
                 Text(
-                    text = "☰ iOS 27",
+                    text = "☰ Menú",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,

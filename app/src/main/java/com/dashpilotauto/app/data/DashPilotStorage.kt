@@ -531,8 +531,8 @@ object DashPilotStorage {
 
     fun defaultChangelogEntries(): List<ChangelogVersionEntry> = listOf(
         ChangelogVersionEntry(
-            versionName = "v0.3.12",
-            versionCode = 22,
+            versionName = "v${BuildConfig.VERSION_NAME}",
+            versionCode = BuildConfig.VERSION_CODE,
             title = "Apertura Automática de ChangeLog y Presentación Profesional",
             highlights = listOf(
                 "Abre automáticamente la pestaña ChangeLog al instalar o actualizar a una nueva versión.",
@@ -597,7 +597,7 @@ object DashPilotStorage {
         ),
         ChangelogVersionEntry(
             versionName = "v${BuildConfig.VERSION_NAME}",
-            versionCode = 15,
+            versionCode = BuildConfig.VERSION_CODE,
             title = "Autocorrector de Parámetros, Catálogo DFW y Ayuda (?)",
             highlights = listOf(
                 "Botón autocorrector para restablecer valores sugeridos según rentabilidad.",

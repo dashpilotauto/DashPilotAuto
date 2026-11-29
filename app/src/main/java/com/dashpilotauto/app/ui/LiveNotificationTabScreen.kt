@@ -87,15 +87,23 @@ object LiveStatusNotificationManager {
         if (_enabled.value) refreshNotification(context)
     }
 
+    fun isLiveTelemetryEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, false)
+    }
+
     fun cancelNotification(context: Context) {
         try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIFICATION_ID)
+            nm.cancelAll()
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
         }
     }
 
     fun refreshNotification(context: Context) {
-        if (!_enabled.value) {
+        if (!_enabled.value || !isLiveTelemetryEnabled(context)) {
             cancelNotification(context)
             return
         }

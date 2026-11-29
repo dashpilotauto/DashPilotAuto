@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,8 +53,6 @@ fun ContactTabScreen() {
     var priceEdit by remember(priceUsd) { mutableStateOf(priceUsd) }
     var activationCodeInput by remember { mutableStateOf("") }
 
-    val topics = listOf("Soporte", "Error", "Sugerencia", "Licencia / Pago")
-
     fun copyToClipboard(label: String, value: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText(label, value))
@@ -84,7 +83,6 @@ fun ContactTabScreen() {
             color = titleColor
         )
 
-        // Información del creador y proyecto
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
             shape = RoundedCornerShape(16.dp),
@@ -98,12 +96,12 @@ fun ContactTabScreen() {
                     color = titleColor
                 )
                 Text(
-                    text = "Proyecto: DashPilotAuto (${BuildConfig.VERSION_NAME} • Build ${BuildConfig.VERSION_CODE}) • Kotlin + Jetpack Compose + AccessibilityService + Google Routes API",
+                    text = "DashPilotAuto v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Kotlin + Compose + AccessibilityService",
                     fontSize = 12.sp,
                     color = subColor
                 )
                 Text(
-                    text = "WhatsApp Oficial: $CREATOR_WHATSAPP_DISPLAY • ID Dispositivo: $deviceId",
+                    text = "WhatsApp: $CREATOR_WHATSAPP_DISPLAY • ID: $deviceId",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF34C759)
@@ -113,7 +111,7 @@ fun ContactTabScreen() {
                     Button(
                         onClick = {
                             openWhatsAppWithText(
-                                "Hola, soy ${senderName.ifBlank { "Driver" }} y escribo desde DashPilotAuto v${BuildConfig.VERSION_NAME} (ID: $deviceId)."
+                                "Hola Josue, soy ${senderName.ifBlank { "Driver" }} desde DashPilotAuto v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}, ID: $deviceId)."
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759)),
@@ -129,13 +127,33 @@ fun ContactTabScreen() {
                     }
                 }
 
+                OutlinedButton(
+                    onClick = {
+                        val accOk = isAccessibilityServiceEnabled(context)
+                        val notifOk = areNotificationsEnabledForApp(context)
+                        val ovlOk = Settings.canDrawOverlays(context)
+                        val diag = buildString {
+                            appendLine("*Diagnóstico DashPilotAuto*")
+                            appendLine("Versión: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
+                            appendLine("ID Dispositivo: $deviceId")
+                            appendLine("Accesibilidad: ${if (accOk) "ACTIVA" else "INACTIVA"}")
+                            appendLine("Superposición Burbuja: ${if (ovlOk) "ACTIVA" else "INACTIVA"}")
+                            appendLine("Notificaciones: ${if (notifOk) "ACTIVAS" else "INACTIVAS"}")
+                            appendLine("Licencia: ${if (isPro) "PRO ACTIVA" else "MODO BÁSICO"}")
+                        }
+                        openWhatsAppWithText(diag)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Enviar Diagnóstico de Sistema por WhatsApp", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                }
+
                 copiedNotice?.let {
                     Text(text = it, color = Color(0xFF34C759), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        // Formulario con mensaje listo para enviar por WhatsApp al +1 682 683 1558
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
             shape = RoundedCornerShape(16.dp),
@@ -156,24 +174,27 @@ fun ContactTabScreen() {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    topics.forEach { t ->
-                        val active = messageTopic == t
-                        Button(
-                            onClick = { messageTopic = t },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.2f)
-                            ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = t,
-                                color = if (active) Color.White else titleColor,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
+                // Cuadrícula 2x2 para que ningún texto de categoría se corte
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(listOf("Soporte", "Error"), listOf("Sugerencia", "Licencia / Pago")).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowItems.forEach { t ->
+                                val active = messageTopic == t
+                                Button(
+                                    onClick = { messageTopic = t },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.2f)
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = t,
+                                        color = if (active) Color.White else titleColor,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -204,7 +225,6 @@ fun ContactTabScreen() {
             }
         }
 
-        // Monetización modular por pago único (Cash App + código de activación)
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
             shape = RoundedCornerShape(16.dp),
@@ -253,11 +273,26 @@ fun ContactTabScreen() {
                     )
                 }
 
-                OutlinedButton(
-                    onClick = { LicenseGateManager.configurePaymentInfo(context, cashtagEdit, priceEdit) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Guardar Datos de Pago Único", color = titleColor)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { LicenseGateManager.configurePaymentInfo(context, cashtagEdit, priceEdit) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Guardar Datos", color = titleColor, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val cleanTag = cashtagEdit.trim().removePrefix("$")
+                            val cashIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://cash.app/\$$cleanTag")).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(cashIntent)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00D632)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Abrir Cash App", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
 
                 OutlinedTextField(

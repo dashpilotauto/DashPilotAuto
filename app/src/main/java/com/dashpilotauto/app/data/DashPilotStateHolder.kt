@@ -41,7 +41,7 @@ import java.util.UUID
 
 data class DashPilotUiState(
     val versionName: String = "v${BuildConfig.VERSION_NAME}",
-    val versionCode: Int = 15,
+    val versionCode: Int = BuildConfig.VERSION_CODE,
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val simulationAutomationEnabled: Boolean = true,
