@@ -42,6 +42,8 @@ data class DashPilotUiState(
     val theme: AppThemeConfig = AppThemeConfig(),
     val autoPilotEnabled: Boolean = true,
     val simulationAutomationEnabled: Boolean = true,
+    val bubbleQuickTextsExpanded: Boolean = false,
+    val pendingManualQuickPasteText: String? = null,
     val isPausedByKillSwitch: Boolean = false,
     val isPhoneCallActive: Boolean = false,
     val isManualTypingActive: Boolean = false,
@@ -1070,6 +1072,30 @@ object DashPilotStateHolder {
     fun copyGateCodeToClipboard(context: Context, code: String) {
         if (!_state.value.toggles.oneTapGateCopyEnabled) return
         copyTextToClipboard(context, "DashPilotGateCode", code)
+    }
+
+    fun toggleBubbleQuickTextsExpanded() {
+        _state.update { it.copy(bubbleQuickTextsExpanded = !it.bubbleQuickTextsExpanded) }
+    }
+
+    fun triggerManualQuickTextCopyAndAutoPaste(context: Context, rawTemplate: String) {
+        val name = _state.value.simulation.pickupCustomerName.ifBlank { "cliente" }
+        val resolved = StorePickupScreenDetector.buildEmotionalArrivalMessage(rawTemplate, name)
+        copyTextToClipboard(context, "DashPilotQuickText", resolved)
+        _state.update {
+            it.copy(
+                pendingManualQuickPasteText = resolved,
+                bubbleQuickTextsExpanded = false,
+                lastStatusText = "Texto copiado y listo para pegar en chat"
+            )
+        }
+        speak("Texto rápido copiado")
+    }
+
+    fun consumePendingManualQuickPasteText(): String? {
+        val text = _state.value.pendingManualQuickPasteText ?: return null
+        _state.update { it.copy(pendingManualQuickPasteText = null) }
+        return text
     }
 
     fun setSimulationAutomationEnabled(enabled: Boolean) {

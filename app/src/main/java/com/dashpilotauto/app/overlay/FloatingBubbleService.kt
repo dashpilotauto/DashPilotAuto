@@ -25,7 +25,6 @@ import androidx.core.app.NotificationCompat
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.BubbleVerdictState
-import com.dashpilotauto.app.engine.StorePickupScreenDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +40,7 @@ class FloatingBubbleService : Service() {
     private var bubbleCircle: FrameLayout? = null
     private var rightBadgeView: TextView? = null
     private var expandedPanel: LinearLayout? = null
+    private var quickTextsSubPanel: LinearLayout? = null
     private var hudTextView: TextView? = null
     private var summaryTextView: TextView? = null
     private var gateButton: Button? = null
@@ -218,19 +218,48 @@ class FloatingBubbleService : Service() {
             }
         }
 
+        val quickTextsListContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(Color.parseColor("#1E293B"))
+            }
+        }
+
+        val quickPresets = listOf(
+            "1. Llegada a tienda (Bendiciones)" to { DashPilotStateHolder.state.value.activeProfile.storeArrivalMessageTemplate },
+            "2. En camino con orden" to { DashPilotStateHolder.state.value.activeProfile.onTheWayMessageTemplate },
+            "3. Espera en restaurante" to { DashPilotStateHolder.state.value.activeProfile.delayWaitMessageTemplate },
+            "4. Entrega completada" to { DashPilotStateHolder.state.value.activeProfile.deliveredBlessingsMessageTemplate }
+        )
+
+        quickPresets.forEach { (label, templateProvider) ->
+            val presetBtn = Button(this).apply {
+                text = label
+                textSize = 10f
+                setOnClickListener {
+                    DashPilotStateHolder.triggerManualQuickTextCopyAndAutoPaste(
+                        this@FloatingBubbleService,
+                        templateProvider()
+                    )
+                    Toast.makeText(
+                        this@FloatingBubbleService,
+                        "Copiado y listo para pegar en chat",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            quickTextsListContainer.addView(presetBtn)
+        }
+
         val msgBtn = Button(this).apply {
-            text = "Texto Rápido"
+            text = "Textos Rápidos ▾"
             textSize = 11f
             setOnClickListener {
-                val st = DashPilotStateHolder.state.value
-                val name = st.simulation.pickupCustomerName.ifBlank { "cliente" }
-                val text = StorePickupScreenDetector.buildEmotionalArrivalMessage(
-                    st.activeProfile.storeArrivalMessageTemplate,
-                    name
-                )
-                DashPilotStateHolder.copyTextToClipboard(this@FloatingBubbleService, "DashPilotQuickText", text)
-                DashPilotStateHolder.speak("Texto rápido copiado")
-                Toast.makeText(this@FloatingBubbleService, "Texto rápido copiado", Toast.LENGTH_SHORT).show()
+                DashPilotStateHolder.toggleBubbleQuickTextsExpanded()
             }
         }
 
@@ -275,6 +304,7 @@ class FloatingBubbleService : Service() {
             addView(summaryTv)
             addView(gateBtn)
             addView(msgBtn)
+            addView(quickTextsListContainer)
             addView(simAutoBtn)
             addView(profBtn)
             addView(pauseBtn)
@@ -376,6 +406,7 @@ class FloatingBubbleService : Service() {
         bubbleCircle = circle
         rightBadgeView = sideTab
         expandedPanel = panel
+        quickTextsSubPanel = quickTextsListContainer
         hudTextView = hudTv
         summaryTextView = summaryTv
         gateButton = gateBtn
@@ -477,7 +508,11 @@ class FloatingBubbleService : Service() {
                 gateButton?.visibility = if (ui.toggles.oneTapGateCopyEnabled) View.VISIBLE else View.GONE
                 gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
 
-                quickMsgButton?.visibility = if (ui.toggles.quickTemplatesEnabled && ui.toggles.bubbleQuickTextsButtonEnabled) View.VISIBLE else View.GONE
+                val showQuickBtn = ui.toggles.quickTemplatesEnabled && ui.toggles.bubbleQuickTextsButtonEnabled
+                quickMsgButton?.visibility = if (showQuickBtn) View.VISIBLE else View.GONE
+                quickMsgButton?.text = if (ui.bubbleQuickTextsExpanded) "Textos Rápidos ▲" else "Textos Rápidos ▾"
+                quickTextsSubPanel?.visibility = if (showQuickBtn && ui.bubbleQuickTextsExpanded) View.VISIBLE else View.GONE
+
                 simAutoButton?.text = if (ui.simulationAutomationEnabled) "Auto Sim: ON" else "Auto Sim: OFF"
 
                 profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE

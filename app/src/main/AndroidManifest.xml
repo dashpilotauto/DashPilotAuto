@@ -69,6 +69,29 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/dashpilot_accepted_widget_info" />
         </receiver>
+            <receiver
+            android:name=".widget.DashPilotGateWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.dashpilotauto.app.action.GATE_WIDGET_COPY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dashpilot_gate_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.DashPilotTelemetryWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.dashpilotauto.app.action.TEL_WIDGET_PROFILE" />
+                <action android:name="com.dashpilotauto.app.action.TEL_WIDGET_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dashpilot_telemetry_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

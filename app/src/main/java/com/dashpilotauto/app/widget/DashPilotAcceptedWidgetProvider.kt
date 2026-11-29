@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.Toast
 import com.dashpilotauto.app.MainActivity
@@ -26,8 +28,20 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
     ) {
         DashPilotStateHolder.initContext(context)
         appWidgetIds.forEach { id ->
-            renderWidget(context, appWidgetManager, id)
+            val opts = appWidgetManager.getAppWidgetOptions(id)
+            renderWidget(context, appWidgetManager, id, opts)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        DashPilotStateHolder.initContext(context)
+        renderWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -77,14 +91,26 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
                     }
                     context.sendBroadcast(intent)
                 }
+                DashPilotGateWidgetProvider.triggerGlobalUpdate(context)
+                DashPilotTelemetryWidgetProvider.triggerGlobalUpdate(context)
             }
         }
 
-        fun renderWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+        fun renderWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            options: Bundle? = null
+        ) {
             val ui = DashPilotStateHolder.state.value
             val widgetStyle = ui.theme.widgetDesignStyle
             val isIos = widgetStyle == UiDesignStyle.IPHONE_IOS
             val isLight = ui.theme.isLightMode
+
+            val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140) ?: 140
+            val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) ?: 250
+            val isSmallHeight = minHeightDp < 115
+            val isNarrowWidth = minWidthDp < 210
 
             val views = RemoteViews(context.packageName, R.layout.widget_accepted_orders)
 
@@ -109,7 +135,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(
                 R.id.widget_brand_title,
-                if (isIos) "DASHPILOT • iOS WIDGET" else "DASHPILOT • ONE UI 9"
+                if (isIos) "DASHPILOT • iOS" else "DASHPILOT • ONE UI 9"
             )
             views.setTextViewText(
                 R.id.widget_theme_badge,
@@ -124,15 +150,28 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
                 "${ui.dailyAutoAcceptedCount} aceptadas"
             )
 
+            val maxItems = when {
+                isSmallHeight -> 1
+                ui.theme.widgetCompactMode -> 3
+                minHeightDp >= 210 -> 7
+                else -> 5
+            }
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             val acceptedList = ui.decisionHistory
                 .filter { it.actionLabel == "ACEPTADA" }
-                .take(if (ui.theme.widgetCompactMode) 3 else 5)
+                .take(maxItems)
 
-            val listText = if (!ui.theme.widgetShowList) {
-                "Listado oculto en ajustes de widget."
-            } else if (acceptedList.isEmpty()) {
-                "Aún no hay órdenes aceptadas registradas."
+            views.setViewVisibility(
+                R.id.widget_orders_list,
+                if (!ui.theme.widgetShowList) View.GONE else View.VISIBLE
+            )
+            views.setViewVisibility(
+                R.id.widget_actions_bar,
+                if (isSmallHeight && isNarrowWidth) View.GONE else View.VISIBLE
+            )
+
+            val listText = if (acceptedList.isEmpty()) {
+                "Aún no hay órdenes aceptadas."
             } else {
                 acceptedList.mapIndexed { idx, item ->
                     val payStr = item.payout?.let { "$${"%.2f".format(it)}" } ?: "--"
@@ -144,7 +183,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_orders_list, listText)
             views.setTextViewText(
                 R.id.widget_footer_meta,
-                "Neto est.: $${"%.2f".format(ui.estimatedDailyNetProfit)} • AR100: ${ui.rolling100ArPercent}%"
+                "Neto: $${"%.2f".format(ui.estimatedDailyNetProfit)} • AR100: ${ui.rolling100ArPercent}%"
             )
 
             val openAppIntent = PendingIntent.getActivity(

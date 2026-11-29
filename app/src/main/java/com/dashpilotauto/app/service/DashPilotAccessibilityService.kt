@@ -77,6 +77,22 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val root = rootInActiveWindow ?: return
+        val manualQuickText = DashPilotStateHolder.state.value.pendingManualQuickPasteText
+        if (!manualQuickText.isNullOrBlank()) {
+            val editTarget = findEditableNode(root)
+            if (editTarget != null) {
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, manualQuickText)
+                }
+                val ok = editTarget.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) ||
+                    editTarget.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                if (ok) {
+                    DashPilotStateHolder.consumePendingManualQuickPasteText()
+                    DashPilotStateHolder.speak("Texto rápido pegado en el mensaje")
+                    return
+                }
+            }
+        }
         val uiState = DashPilotStateHolder.state.value
         val hasEditableFocused = hasFocusedEditableNode(root)
         DashPilotStateHolder.setManualTypingActive(hasEditableFocused && !waitingChatComposer)

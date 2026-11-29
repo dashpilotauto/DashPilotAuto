@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gate_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#0F172A">
+
+    <TextView
+        android:id="@+id/gate_widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="RADAR DE PORTONES • ONE UI 9"
+        android:textColor="#FACC15"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="4dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/gate_widget_code"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sin código"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/gate_widget_address"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Sin dirección registrada"
+                android:textColor="#CBD5E1"
+                android:textSize="11sp"
+                android:maxLines="2" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/gate_widget_copy_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Copiar"
+            android:textSize="11sp"
+            android:paddingHorizontal="12dp" />
+    </LinearLayout>
+</LinearLayout>
