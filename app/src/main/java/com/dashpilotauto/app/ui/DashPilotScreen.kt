@@ -257,6 +257,7 @@ fun DashPilotScreen(
         "Diario",
         "Notificación en Vivo",
         "Actualización",
+        "Permisos",
         "Contacto"
     )
 
@@ -343,7 +344,8 @@ fun DashPilotScreen(
             9 -> DriverJournalTabScreen()
             10 -> LiveNotificationTabScreen()
             11 -> UpdateTabScreen()
-            12 -> ContactTabScreen()
+            12 -> SystemPermissionsTabScreen(onOpenLiveNotificationTab = { selectedTab = 9 })
+            13 -> ContactTabScreen()
         }
     }
 

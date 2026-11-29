@@ -3,5 +3,5 @@
   "versionCode": 43,
   "versionName": "0.4.2",
   "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.2/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.2 (Build 43): Mensaje emergente de actualizacion al frente dentro de la app, verificacion sin cache de version.json, descarga con progreso en tiempo real, instalacion automatica y limpieza del APK."
+  "releaseNotes": "DashPilotAuto v0.4.2 (Build 43): Control central desde Inicio, pestana Permisos y comandos del sistema, flujo OTA y mejoras de estabilidad."
 }
