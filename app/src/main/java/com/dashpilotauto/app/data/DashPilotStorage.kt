@@ -533,7 +533,7 @@ object DashPilotStorage {
         ChangelogVersionEntry(
             versionName = "v${BuildConfig.VERSION_NAME}",
             versionCode = BuildConfig.VERSION_CODE,
-            title = "Apertura Automática de ChangeLog y Presentación Profesional",
+            title = "Novedades v0.4.1 (Build 42) y ChangeLog Actualizado",
             highlights = listOf(
                 "Abre automáticamente la pestaña ChangeLog al instalar o actualizar a una nueva versión.",
                 "Muestra arriba los cambios de la versión actual y debajo el historial completo de versiones anteriores.",
