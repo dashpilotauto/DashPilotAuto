@@ -1,3 +1,8 @@
+## v0.5.2 (Build 56) — Corrección de Botones en Simulador DD, Ocultación Sin Auto-Acción y Parámetro de Duración Abierta
+- **Corrección de UI en Simulador DD:** Chips y botones con scroll horizontal limpio, sin recortes ni superposición de texto.
+- **Ocultación de Orden Cuando Auto-Aceptar/Rechazar Está Apagado:** Retira la orden simulada en pantalla si autoaceptar y autorechazar están desactivados (y no se está probando voz).
+- **Parámetro de Tiempo de Orden Abierta:** Configura en filtros y simulación cuántos segundos permanece abierta la orden mientras actúa Voz, Auto-Aceptar o Auto-Rechazar.
+
 ## v0.5.1 (Build 55) — Filtros Compactos Sin Tapar Opciones y Voz Conectada al Simulador Real
 - **Filtros y AR Ordenados:** Presets y temporizador colapsables para que todos los filtros inferiores permanezcan visibles y accesibles.
 - **Comando de Voz en el Simulador Real:** Integra voz, temporizador de duración de orden y pruebas directas sobre el simulador de órdenes con mapa.

@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.engine.PriorityPresetAndDelayEngine
@@ -41,6 +44,7 @@ fun PresetsAndOfferTimerControlCard() {
     var expanded by remember { mutableStateOf(false) }
     val presets = listOf("Pico DFW Rentable", "Rush Rápido", "Lluvia / Alta Demanda")
     val voiceDefinitivelyEnabled = features.voiceCommandsEnabled && decisionMode != AutomationDecisionMode.FILTERS
+    val autoAcceptRejectBothOff = !features.autoAcceptEnabled && !features.autoRejectEnabled
 
     Surface(
         shape = tokens.cardShape,
@@ -56,15 +60,19 @@ fun PresetsAndOfferTimerControlCard() {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Presets • Timer (${windowSec}s) • Voz: ${if (voiceDefinitivelyEnabled) "ON" else "OFF"}",
+                        text = "Duración Orden Abierta: ${windowSec}s • Voz: ${if (voiceDefinitivelyEnabled) "ON" else "OFF"}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = tokens.titleColor
+                        color = tokens.titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Perfil: ${tuning.activePresetName} • Retardo: ${tuning.acceptDelayMs}ms",
+                        text = "Auto-Aceptar: ${if (features.autoAcceptEnabled) "ON" else "OFF"} • Auto-Rechazar: ${if (features.autoRejectEnabled) "ON" else "OFF"}",
                         fontSize = 11.sp,
-                        color = tokens.bodyColor
+                        color = tokens.bodyColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 OutlinedButton(
@@ -73,22 +81,58 @@ fun PresetsAndOfferTimerControlCard() {
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (expanded) "Ocultar" else "Configurar",
+                        text = if (expanded) "Ocultar" else "Ajustar",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = tokens.primaryAccent
+                        color = tokens.primaryAccent,
+                        maxLines = 1
                     )
                 }
             }
 
-            // Interruptor definitivo: desactivar voz por completo y quedarse solo con autoaceptar y autorechazar
+            // Parámetro directo: tiempo que dura abierta la orden mientras actúa Voz o Auto-Aceptar/Rechazar
+            Text(
+                text = "Parámetro Tiempo de Orden Abierta: ${windowSec}s",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.primaryAccent
+            )
+            Slider(
+                value = windowSec.toFloat(),
+                onValueChange = { VoiceCommandEngine.setOfferWindowSeconds(context, it.toInt()) },
+                valueRange = 3f..45f
+            )
+
+            // Interruptores claros de Auto-Aceptar, Auto-Rechazar y Comando de Voz
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Activar Comando de Voz (OFF = Solo Auto-Aceptar/Rechazar)",
+                    text = "Auto-Aceptar + Auto-Rechazar",
+                    fontSize = 12.sp,
+                    color = tokens.titleColor,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = !autoAcceptRejectOff(features.autoAcceptEnabled, features.autoRejectEnabled),
+                    onCheckedChange = { on ->
+                        VoiceCommandEngine.updateBubbleFeatures(
+                            context,
+                            features.copy(autoAcceptEnabled = on, autoRejectEnabled = on)
+                        )
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Comando de Voz (OFF = Solo Auto-Aceptar/Rechazar)",
                     fontSize = 12.sp,
                     color = tokens.titleColor,
                     modifier = Modifier.weight(1f)
@@ -117,7 +161,10 @@ fun PresetsAndOfferTimerControlCard() {
 
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    ) {
                         presets.forEach { preset ->
                             val selected = tuning.activePresetName == preset
                             OutlinedButton(
@@ -127,8 +174,7 @@ fun PresetsAndOfferTimerControlCard() {
                                     if (selected) 2.dp else 1.dp,
                                     if (selected) tokens.acceptGreen else tokens.bodyColor.copy(alpha = 0.35f)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = preset.substringBefore(" "),
@@ -141,18 +187,6 @@ fun PresetsAndOfferTimerControlCard() {
                         }
                     }
 
-                    Text(
-                        text = "Duración de oferta en pantalla: ${windowSec}s",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.primaryAccent
-                    )
-                    Slider(
-                        value = windowSec.toFloat(),
-                        onValueChange = { VoiceCommandEngine.setOfferWindowSeconds(context, it.toInt()) },
-                        valueRange = 3f..45f
-                    )
-
                     TimeoutExpireBehavior.entries.forEach { beh ->
                         val isSel = expireBehavior == beh
                         OutlinedButton(
@@ -162,7 +196,7 @@ fun PresetsAndOfferTimerControlCard() {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(beh.label, fontSize = 11.sp, color = tokens.titleColor)
+                                Text(beh.label, fontSize = 11.sp, color = tokens.titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (isSel) Text("ACTIVO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = tokens.acceptGreen)
                             }
                         }
@@ -208,11 +242,14 @@ fun PresetsAndOfferTimerControlCard() {
     }
 }
 
+private fun autoAcceptRejectOff(acceptOn: Boolean, rejectOn: Boolean): Boolean = !acceptOn && !rejectOn
+
 @Composable
 fun ConnectedSimulatorVoiceAndTimerCard(
     hasSimulatedOrder: Boolean,
     onAcceptSimulatedOrder: () -> Unit,
-    onRejectSimulatedOrder: () -> Unit
+    onRejectSimulatedOrder: () -> Unit,
+    onHideSimulatedOrderWhenAutoOff: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tokens = DesignSystemThemeEngine.rememberTokens()
@@ -225,6 +262,15 @@ fun ConnectedSimulatorVoiceAndTimerCard(
     val lastTranscript by VoiceCommandEngine.lastTranscript.collectAsState()
 
     val voiceEnabled = features.voiceCommandsEnabled && decisionMode != AutomationDecisionMode.FILTERS
+    val bothAutoOff = !features.autoAcceptEnabled && !features.autoRejectEnabled
+
+    // Si autoaceptar y autorechazar están apagados y no está activo el comando de voz, retirar la orden de la pantalla del simulador
+    LaunchedEffect(bothAutoOff, voiceEnabled, hasSimulatedOrder) {
+        if (bothAutoOff && !voiceEnabled && hasSimulatedOrder) {
+            onHideSimulatedOrderWhenAutoOff()
+        }
+    }
+
     var remainingSec by remember(hasSimulatedOrder, windowSec) { mutableIntStateOf(windowSec) }
 
     DisposableEffect(hasSimulatedOrder, voiceEnabled) {
@@ -273,17 +319,20 @@ fun ConnectedSimulatorVoiceAndTimerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Voz + Timer en Simulador Real",
+                    text = "Simulador DD • Voz & Orden Abierta",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = tokens.titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (hasSimulatedOrder) "⏱ ${remainingSec}s" else "Sin orden",
+                    text = if (hasSimulatedOrder) "⏱ ${remainingSec}s" else if (bothAutoOff && !voiceEnabled) "Oculta (Auto OFF)" else "Sin orden",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.sp,
-                    color = if (hasSimulatedOrder) tokens.acceptGreen else tokens.bodyColor
+                    fontSize = 11.sp,
+                    color = if (hasSimulatedOrder) tokens.acceptGreen else tokens.bodyColor,
+                    maxLines = 1
                 )
             }
 
@@ -327,7 +376,7 @@ fun ConnectedSimulatorVoiceAndTimerCard(
             }
 
             Text(
-                text = "Tiempo de orden antes de ejecutar: ${windowSec}s",
+                text = "Tiempo orden abierta para ejecutar acción: ${windowSec}s",
                 fontSize = 12.sp,
                 color = tokens.titleColor
             )
@@ -338,7 +387,10 @@ fun ConnectedSimulatorVoiceAndTimerCard(
             )
 
             if (voiceEnabled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                ) {
                     OutlinedButton(
                         onClick = {
                             if (isListening) VoiceCommandEngine.stopListening()
@@ -346,13 +398,14 @@ fun ConnectedSimulatorVoiceAndTimerCard(
                             else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         },
                         shape = tokens.buttonShape,
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = if (isListening) "Parar Mic" else "Hablar Orden",
                             color = tokens.acceptGreen,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 11.sp,
+                            maxLines = 1
                         )
                     }
                     Button(
@@ -368,9 +421,9 @@ fun ConnectedSimulatorVoiceAndTimerCard(
                         },
                         shape = tokens.buttonShape,
                         colors = ButtonDefaults.buttonColors(containerColor = tokens.acceptGreen),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("Voz: Aceptar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Voz: Aceptar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
                     }
                     Button(
                         onClick = {
@@ -385,15 +438,15 @@ fun ConnectedSimulatorVoiceAndTimerCard(
                         },
                         shape = tokens.buttonShape,
                         colors = ButtonDefaults.buttonColors(containerColor = tokens.rejectRed),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("Voz: Rechazar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Voz: Rechazar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
 
             if (lastTranscript.isNotBlank()) {
-                Text("Última voz: \"$lastTranscript\"", fontSize = 11.sp, color = tokens.acceptGreen)
+                Text("Última voz: \"$lastTranscript\"", fontSize = 11.sp, color = tokens.acceptGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             lastExecution?.let { ev ->
                 Text(ev.guardReason, fontSize = 11.sp, color = tokens.bodyColor)
