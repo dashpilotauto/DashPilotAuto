@@ -41,10 +41,11 @@ data class DailyJournalEntry(
 )
 
 object DriverJournalManager {
-    private const val PREFS_NAME = "dashpilot_driver_journal_v1"
+    private const val PREFS_NAME = "dashpilot_driver_journal_v2"
     private const val KEY_ENTRIES = "journal_entries_json"
     private const val KEY_AUTO_SYNC_ORDERS = "auto_sync_orders"
     private const val KEY_DAILY_GOAL = "daily_goal_usd"
+    private const val KEY_LAST_DETECTED_NAME = "last_detected_customer_name"
 
     private val _entries = MutableStateFlow<List<DailyJournalEntry>>(emptyList())
     val entries: StateFlow<List<DailyJournalEntry>> = _entries
@@ -55,11 +56,41 @@ object DriverJournalManager {
     private val _dailyGoal = MutableStateFlow(180.0)
     val dailyGoal: StateFlow<Double> = _dailyGoal
 
+    private val _detectedCustomerName = MutableStateFlow("")
+    val detectedCustomerName: StateFlow<String> = _detectedCustomerName
+
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _autoSyncOrders.value = prefs.getBoolean(KEY_AUTO_SYNC_ORDERS, true)
         _dailyGoal.value = prefs.getFloat(KEY_DAILY_GOAL, 180f).toDouble()
+        _detectedCustomerName.value = prefs.getString(KEY_LAST_DETECTED_NAME, "") ?: ""
         _entries.value = loadEntries(prefs.getString(KEY_ENTRIES, "[]") ?: "[]")
+    }
+
+    fun updateDetectedCustomerName(context: Context, rawText: String) {
+        val cleaned = extractCustomerName(rawText)
+        if (cleaned.isNotBlank()) {
+            _detectedCustomerName.value = cleaned
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_LAST_DETECTED_NAME, cleaned).apply()
+        }
+    }
+
+    fun extractCustomerName(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return ""
+        val patterns = listOf(
+            Regex("""(?i)(?:cliente|customer|para|drop\s*off|entregar\s+a|recoger\s+de)[:\s-]+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)"""),
+            Regex("""(?i)\b([A-Z][a-z]{2,15})\s+(?:dejó|pidió|espera|orden|order)\b""")
+        )
+        for (rx in patterns) {
+            val m = rx.find(trimmed)
+            if (m != null && m.groupValues.size > 1) {
+                return m.groupValues[1].trim()
+            }
+        }
+        val words = trimmed.split(Regex("""[^A-Za-zÁÉÍÓÚáéíóúÑñ]+""")).filter { it.length >= 2 }
+        return if (words.size in 1..2) words.joinToString(" ") else ""
     }
 
     fun setAutoSyncOrders(context: Context, enabled: Boolean) {
@@ -75,7 +106,10 @@ object DriverJournalManager {
             .edit().putFloat(KEY_DAILY_GOAL, safe.toFloat()).apply()
     }
 
-    fun recordOrderEvent(context: Context, accepted: Boolean, payout: Double = 0.0, miles: Double = 0.0) {
+    fun recordOrderEvent(context: Context, accepted: Boolean, payout: Double = 0.0, miles: Double = 0.0, customerHint: String = "") {
+        if (customerHint.isNotBlank()) {
+            updateDetectedCustomerName(context, customerHint)
+        }
         if (!_autoSyncOrders.value) return
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val current = _entries.value.toMutableList()
@@ -86,7 +120,8 @@ object DriverJournalManager {
                 earnings = if (accepted) item.earnings + payout else item.earnings,
                 miles = if (accepted) item.miles + miles else item.miles,
                 acceptedOrders = if (accepted) item.acceptedOrders + 1 else item.acceptedOrders,
-                rejectedOrders = if (!accepted) item.rejectedOrders + 1 else item.rejectedOrders
+                rejectedOrders = if (!accepted) item.rejectedOrders + 1 else item.rejectedOrders,
+                note = if (item.note.isBlank()) "Auto-conectado con órdenes" else item.note
             )
         } else {
             current.add(
@@ -102,7 +137,7 @@ object DriverJournalManager {
                     acceptedOrders = if (accepted) 1 else 0,
                     rejectedOrders = if (!accepted) 1 else 0,
                     mood = "Enfocado 🔥",
-                    note = "Sincronizado automáticamente desde órdenes"
+                    note = "Auto-conectado con órdenes"
                 )
             )
         }
@@ -180,28 +215,39 @@ fun DriverJournalTabScreen() {
     val entries by DriverJournalManager.entries.collectAsState()
     val autoSync by DriverJournalManager.autoSyncOrders.collectAsState()
     val dailyGoal by DriverJournalManager.dailyGoal.collectAsState()
+    val detectedName by DriverJournalManager.detectedCustomerName.collectAsState()
 
     val dark = isSystemInDarkTheme()
     val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
-    val cardBg = if (dark) Color(0xFF1A222D) else Color.White
+    val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
     val moods = listOf(
         "Enfocado 🔥" to "Mantén el filtro de $/mi estricto y evita esperas largas en cocina.",
         "Tranquilo 😎" to "Buen ritmo. Revisa portones y notas de entrega para ahorrar tiempo.",
-        "Cansado 🪫" to "Considera una pausa de 15 min, hidratarte o cerrar cuando alcances tu meta.",
-        "Frustrado por tráfico 😤" to "Prioriza rutas cortas y locales; no persigas órdenes en zonas saturadas.",
-        "A tope de ganancias 💸" to "Excelente racha: capitaliza picos y anota qué zona rindió mejor hoy."
+        "Cansado 🪫" to "Activa pausa de descanso o cierre al cumplir tu meta diaria.",
+        "Frustrado por tráfico 😤" to "Prioriza rutas cortas; evita cuellos de botella en hora pico.",
+        "A tope de ganancias 💸" to "Excelente racha: registra qué zona o comercio rindió mejor."
     )
 
     val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val todaySaved = entries.firstOrNull { it.dateStr == todayStr }
 
-    var earningsText by remember(todaySaved) { mutableStateOf(if ((todaySaved?.earnings ?: 0.0) > 0.0) String.format(Locale.US, "%.2f", todaySaved!!.earnings) else "") }
-    var milesText by remember(todaySaved) { mutableStateOf(if ((todaySaved?.miles ?: 0.0) > 0.0) String.format(Locale.US, "%.1f", todaySaved!!.miles) else "") }
-    var hoursText by remember(todaySaved) { mutableStateOf(String.format(Locale.US, "%.1f", todaySaved?.hoursWorked ?: 4.0)) }
-    var gasText by remember(todaySaved) { mutableStateOf(String.format(Locale.US, "%.2f", todaySaved?.gasPrice ?: 2.89)) }
-    var mpgText by remember(todaySaved) { mutableStateOf(String.format(Locale.US, "%.0f", todaySaved?.mpg ?: 32.0)) }
+    var earningsText by remember(todaySaved) {
+        mutableStateOf(if ((todaySaved?.earnings ?: 0.0) > 0.0) String.format(Locale.US, "%.2f", todaySaved!!.earnings) else "")
+    }
+    var milesText by remember(todaySaved) {
+        mutableStateOf(if ((todaySaved?.miles ?: 0.0) > 0.0) String.format(Locale.US, "%.1f", todaySaved!!.miles) else "")
+    }
+    var hoursText by remember(todaySaved) {
+        mutableStateOf(String.format(Locale.US, "%.1f", todaySaved?.hoursWorked ?: 4.0))
+    }
+    var gasText by remember(todaySaved) {
+        mutableStateOf(String.format(Locale.US, "%.2f", todaySaved?.gasPrice ?: 2.89))
+    }
+    var mpgText by remember(todaySaved) {
+        mutableStateOf(String.format(Locale.US, "%.0f", todaySaved?.mpg ?: 32.0))
+    }
     var acceptedCount by remember(todaySaved) { mutableIntStateOf(todaySaved?.acceptedOrders ?: 0) }
     var rejectedCount by remember(todaySaved) { mutableIntStateOf(todaySaved?.rejectedOrders ?: 0) }
     var selectedMood by remember(todaySaved) { mutableStateOf(todaySaved?.mood ?: moods.first().first) }
@@ -229,7 +275,7 @@ fun DriverJournalTabScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -239,15 +285,23 @@ fun DriverJournalTabScreen() {
             color = titleColor
         )
         Text(
-            text = "Fecha activa: $todayStr • Aceptadas: $acceptedCount | Rechazadas: $rejectedCount (AR ${String.format(Locale.US, "%.0f", acceptRate)}%)",
+            text = "Fecha: $todayStr • Aceptadas: $acceptedCount | Rechazadas: $rejectedCount (AR ${String.format(Locale.US, "%.0f", acceptRate)}%)",
             fontSize = 13.sp,
             color = subColor
         )
+        if (detectedName.isNotBlank()) {
+            Text(
+                text = "Cliente detectado automáticamente: $detectedName",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF0A84FF)
+            )
+        }
 
-        // Interruptor iOS 27.2 para sincronización automática con órdenes aceptadas/rechazadas
+        // Interruptor iOS 27 para sumar órdenes aceptadas/rechazadas automáticamente
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -259,13 +313,13 @@ fun DriverJournalTabScreen() {
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
-                        text = "Auto-combinar Órdenes Aceptadas / Rechazadas",
+                        text = "Auto-sumar Órdenes Aceptadas / Rechazadas",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = titleColor
                     )
                     Text(
-                        text = "Suma automáticamente órdenes y ganancias al historial de hoy.",
+                        text = "Conecta cada orden aceptada o rechazada con el historial diario.",
                         fontSize = 12.sp,
                         color = subColor
                     )
@@ -280,7 +334,7 @@ fun DriverJournalTabScreen() {
         // Asistente de ánimo emocional
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,10 +344,7 @@ fun DriverJournalTabScreen() {
                     fontSize = 15.sp,
                     color = titleColor
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     moods.take(3).forEach { (moodLabel, _) ->
                         val active = selectedMood == moodLabel
                         Box(
@@ -316,10 +367,7 @@ fun DriverJournalTabScreen() {
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     moods.drop(3).forEach { (moodLabel, _) ->
                         val active = selectedMood == moodLabel
                         Box(
@@ -345,21 +393,21 @@ fun DriverJournalTabScreen() {
                 Text(
                     text = "Coach: $moodAdvice",
                     fontSize = 12.sp,
-                    color = Color(0xFF00A859),
+                    color = Color(0xFF34C759),
                     fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        // Registro de turno, meta diaria y métricas del driver
+        // Métricas e instrumentos del turno
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Métricas y Registro del Día",
+                    text = "Instrumentos de Jornada, Gasolina e IRS",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = titleColor
@@ -414,17 +462,20 @@ fun DriverJournalTabScreen() {
                     )
                 }
 
-                // Botones rápidos para combinar órdenes aceptadas / rechazadas
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
                             acceptedCount += 1
+                            val nextEarn = earnVal + 8.5
+                            val nextMiles = milesVal + 3.2
+                            earningsText = String.format(Locale.US, "%.2f", nextEarn)
+                            milesText = String.format(Locale.US, "%.1f", nextMiles)
                             DriverJournalManager.recordOrderEvent(context, accepted = true, payout = 8.5, miles = 3.2)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759)),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("+1 Aceptada", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("+1 Auto-Aceptada", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Button(
                         onClick = {
@@ -441,7 +492,7 @@ fun DriverJournalTabScreen() {
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Nota de jornada (zonas, propinas, restaurantes rápidos/lentos)") },
+                    label = { Text("Bitácora de turno (zonas, propinas, tiempos de espera)") },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -453,11 +504,11 @@ fun DriverJournalTabScreen() {
                     ),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color(0xFF00A859)
+                    color = Color(0xFF34C759)
                 )
 
                 Text(
-                    text = String.format(Locale.US, "Progreso meta diaria ($%.0f): %.0f%%", dailyGoal, goalProgress),
+                    text = String.format(Locale.US, "Meta diaria ($%.0f): %.0f%%", dailyGoal, goalProgress),
                     fontSize = 12.sp,
                     color = subColor
                 )
@@ -485,7 +536,7 @@ fun DriverJournalTabScreen() {
                                 note = noteText.trim()
                             )
                         )
-                        savedBanner = "Guardado en historial del día ($todayStr)"
+                        savedBanner = "Guardado en historial por día ($todayStr)"
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
                     modifier = Modifier.fillMaxWidth()
@@ -509,7 +560,7 @@ fun DriverJournalTabScreen() {
 
         if (entries.isEmpty()) {
             Text(
-                text = "Aún no hay días guardados. Guarda tu jornada o acepta/rechaza órdenes para iniciar el historial.",
+                text = "Aún no hay jornadas guardadas. Usa +1 Auto-Aceptada o guarda tu día.",
                 fontSize = 13.sp,
                 color = subColor
             )
@@ -519,10 +570,10 @@ fun DriverJournalTabScreen() {
                 val dayNet = day.earnings - dayGas
                 Card(
                     colors = CardDefaults.cardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -551,7 +602,7 @@ fun DriverJournalTabScreen() {
                                 day.earnings, dayNet, day.miles, day.acceptedOrders, day.rejectedOrders
                             ),
                             fontSize = 12.sp,
-                            color = Color(0xFF00A859),
+                            color = Color(0xFF34C759),
                             fontWeight = FontWeight.SemiBold
                         )
                         if (day.note.isNotBlank()) {
@@ -562,6 +613,7 @@ fun DriverJournalTabScreen() {
             }
         }
 
-        Spacer(modifier = Modifier.height(84.dp).navigationBarsPadding())
+        // Espacio inferior generoso para que la barra del sistema nunca tape elementos
+        Spacer(modifier = Modifier.height(104.dp).navigationBarsPadding())
     }
 }

@@ -1,8 +1,10 @@
 package com.dashpilotauto.app.ui
+
+import com.dashpilotauto.app.BuildConfig
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.dashpilotauto.app.update.UpdateTabScreen
 import com.dashpilotauto.app.update.NewUpdateAlertTag
 import com.dashpilotauto.app.update.AppUpdateManager
-import com.dashpilotauto.app.BuildConfig
 import androidx.compose.runtime.LaunchedEffect
 
 import android.content.Intent
@@ -255,6 +257,7 @@ fun DashPilotScreen(
             .fillMaxSize()
             .background(colors.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         DashPilotBrandHeader(

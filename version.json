@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 34,
-  "versionName": "0.3.10",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.10/app-debug.apk",
-  "releaseNotes": "v0.3.10 (Build 34): Menú desplegable iOS 27.2 con switches, pestaña Diario con historial diario y asistente emocional, barra de descarga en tiempo real y notificación directa a Actualización."
+  "versionCode": 35,
+  "versionName": "0.3.11",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.3.11/app-debug.apk",
+  "releaseNotes": "v0.3.11 (Build 35): Build real en cabecera, permisos ocultos al activarse, toggle burbuja, estilo iOS 27, margen inferior seguro, nombre automático en Textos Rápidos, Diario conectado a órdenes y ChangeLog actualizado."
 }
