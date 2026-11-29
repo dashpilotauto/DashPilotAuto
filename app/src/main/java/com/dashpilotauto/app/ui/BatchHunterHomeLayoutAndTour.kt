@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.dashpilotauto.app.engine.BatchHunterStyleDoorDashEngine
+import com.dashpilotauto.app.engine.OfferEvaluationEngine
 import com.dashpilotauto.app.theme.DesignSystemThemeEngine
 import java.util.Locale
 
@@ -47,8 +48,6 @@ fun BatchHunterHomeStructureSection(
         DesignSystemThemeEngine.init(context)
     }
 
-    val tokens = DesignSystemThemeEngine.rememberTokens()
-    val bhCfg by BatchHunterStyleDoorDashEngine.config.collectAsState()
     val audit = remember(context) { auditDashPilotSystemPermissions(context) }
 
     var showTour by remember { mutableStateOf(false) }
@@ -58,43 +57,18 @@ fun BatchHunterHomeStructureSection(
         listOf(
             TourStepSpec(
                 title = "Iniciar y detener",
-                description = "Tu interruptor principal. Una vez definido un filtro, pulsa Iniciar y DashPilotAuto revisará las ofertas de DoorDash y actuará sobre las que coincidan.",
+                description = "Tu interruptor principal. Una vez configurado tu filtro en Filtros y AR, pulsa Iniciar para monitorizar ofertas de DoorDash y mostrar la burbuja.",
                 keywordTag = "ESTADO • INICIAR / DETENER"
             ),
             TourStepSpec(
                 title = "Permisos",
-                description = "DashPilotAuto necesita Accesibilidad (para leer las ofertas en pantalla) y Superposición (para la burbuja flotante). Actívalos para operar sin cortes.",
+                description = "DashPilotAuto necesita Accesibilidad (para leer las ofertas en pantalla) y Superposición (para la burbuja flotante).",
                 keywordTag = "PERMISOS • ACCESIBILIDAD & BURBUJA"
             ),
             TourStepSpec(
-                title = "Un filtro o varios",
-                description = "Activa Varios filtros para usar coincidencia O entre los filtros activos (cualquier regla que cumpla dispara la acción) o déjalo desactivado para regla estricta.",
-                keywordTag = "LÓGICA • COINCIDENCIA O / Y"
-            ),
-            TourStepSpec(
-                title = "Pago mínimo",
-                description = "Omite cualquier oferta de DoorDash que pague menos que el monto mínimo configurado (propinas incluidas).",
-                keywordTag = "FILTRO • PAGO MÍNIMO ($)"
-            ),
-            TourStepSpec(
-                title = "Distancia máxima",
-                description = "Filtra por millas totales de la entrega. Las ofertas que superen el límite de millas se omiten o rechazan según tu regla.",
-                keywordTag = "FILTRO • DISTANCIA MÁX. (MI)"
-            ),
-            TourStepSpec(
-                title = "Máx. unidades y Máx. artículos",
-                description = "Controla el volumen de ítems/unidades del pedido para evitar órdenes pesadas o de demasiados artículos.",
-                keywordTag = "FILTRO • ÍTEMS / UNIDADES"
-            ),
-            TourStepSpec(
-                title = "Máx. paradas / clientes y Zona/Dirección",
-                description = "Limita órdenes múltiples/stacks y enfoca las entregas en zonas o direcciones clave del área (ej. Plano, Dallas, Garland, Richardson).",
-                keywordTag = "FILTRO • PARADAS & ZONA DFW"
-            ),
-            TourStepSpec(
-                title = "Listo: pulsa Iniciar",
-                description = "Con tus filtros y permisos configurados, pulsa Iniciar para vigilar las ofertas de DoorDash.",
-                keywordTag = "EJECUCIÓN • LISTO"
+                title = "Filtros y AR unificados",
+                description = "Configura Pago mínimo, Distancia máx., $/milla, $/hora, paradas y zona en Filtros y AR sin duplicar reglas ni chocar con otros filtros.",
+                keywordTag = "FILTROS Y AR • SIN CHOQUES"
             )
         )
     }
@@ -103,217 +77,124 @@ fun BatchHunterHomeStructureSection(
     val statusBorderColor = if (isRunning) Color(0xFF1B7F3A) else Color(0xFFD1D5DB)
     val greenAction = Color(0xFF1B7F3A)
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = statusCardBg,
+        border = BorderStroke(1.2.dp, statusBorderColor),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        // 1. Tarjeta principal de estado estilo Batch Hunter (Servicio activo/detenido + Iniciar/Detener + Permisos)
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = statusCardBg,
-            border = BorderStroke(1.2.dp, statusBorderColor),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isRunning) greenAction.copy(alpha = 0.18f) else Color(0xFFE5E7EB),
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isRunning) greenAction.copy(alpha = 0.18f) else Color(0xFFE5E7EB),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isRunning) Icons.Default.PlayArrow else Icons.Default.Stop,
-                                    contentDescription = null,
-                                    tint = if (isRunning) greenAction else Color(0xFF4B5563)
-                                )
-                            }
-                        }
-                        Column {
-                            Text(
-                                text = if (isRunning) "DashPilotAuto activo" else "Servicio detenido",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                color = Color(0xFF111827),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (isRunning) "Revisando ofertas de DoorDash..." else "Pulsa Iniciar para empezar a monitorizar",
-                                fontSize = 12.sp,
-                                color = Color(0xFF374151),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isRunning) Icons.Default.PlayArrow else Icons.Default.Stop,
+                                contentDescription = null,
+                                tint = if (isRunning) greenAction else Color(0xFF4B5563)
                             )
                         }
                     }
-
-                    Button(
-                        onClick = onToggleRunning,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isRunning) Color(0xFFD93025) else greenAction,
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
+                    Column {
                         Text(
-                            text = if (isRunning) "Detener" else "Iniciar",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            text = if (isRunning) "DashPilotAuto activo" else "Servicio detenido",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = Color(0xFF111827),
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isRunning) "Burbuja y reglas listas para DoorDash" else "Pulsa Iniciar para empezar a monitorizar",
+                            fontSize = 12.sp,
+                            color = Color(0xFF374151),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Píldoras de estado de permisos (Accesibilidad y Superposición)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PermissionPillBadge(
-                        label = "Accesibilidad",
-                        active = audit.accessibilityEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            })
-                        }
-                    )
-                    PermissionPillBadge(
-                        label = "Superposición",
-                        active = audit.overlayEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:${context.packageName}")
-                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                )
-                            } else {
-                                onOpenPermissionsTab()
-                            }
-                        }
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        tourStepIndex = 0
-                        showTour = true
-                    },
+                Button(
+                    onClick = onToggleRunning,
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, greenAction.copy(alpha = 0.5f)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isRunning) Color(0xFFD93025) else greenAction,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = "Ver recorrido guiado de filtros y funciones",
-                        color = greenAction,
+                        text = if (isRunning) "Detener" else "Iniciar",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         maxLines = 1,
                         softWrap = false
                     )
                 }
             }
-        }
 
-        // 2. Varios filtros (Coincidencia O entre los filtros activos) + Rejilla de palabras clave
-        Surface(
-            shape = tokens.cardShape,
-            color = tokens.cardBackground,
-            border = tokens.cardBorder,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Varios filtros",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = tokens.titleColor
-                        )
-                        Text(
-                            text = "Coincidencia O entre los filtros activos",
-                            fontSize = 12.sp,
-                            color = tokens.bodyColor
-                        )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PermissionPillBadge(
+                    label = "Accesibilidad",
+                    active = audit.accessibilityEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
                     }
-                    Switch(
-                        checked = bhCfg.multiFilterMatchOr,
-                        onCheckedChange = { BatchHunterStyleDoorDashEngine.update(context, multiFilterMatchOr = it) }
-                    )
-                }
-
-                Text(
-                    text = "FILTROS • PALABRAS CLAVE DOORDASH",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = tokens.bodyColor
                 )
+                PermissionPillBadge(
+                    label = "Superposición",
+                    active = audit.overlayEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            )
+                        } else {
+                            onOpenPermissionsTab()
+                        }
+                    }
+                )
+            }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KeywordFilterCard(
-                        keyword = "PAGO MÍNIMO",
-                        valueText = String.format(Locale.US, "$%.2f+", bhCfg.minPayDollars),
-                        modifier = Modifier.weight(1f)
-                    )
-                    KeywordFilterCard(
-                        keyword = "DISTANCIA MÁX.",
-                        valueText = String.format(Locale.US, "%.1f mi", bhCfg.maxDistanceMiles),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KeywordFilterCard(
-                        keyword = "MÁX. UNIDADES",
-                        valueText = "Cualquiera >",
-                        modifier = Modifier.weight(1f)
-                    )
-                    KeywordFilterCard(
-                        keyword = "MÁX. ARTÍCULOS",
-                        valueText = "Cualquiera >",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KeywordFilterCard(
-                        keyword = "MÁX. PARADAS",
-                        valueText = "${bhCfg.maxStopsOrCustomers} entregas",
-                        modifier = Modifier.weight(1f)
-                    )
-                    KeywordFilterCard(
-                        keyword = "MÁX. CLIENTES",
-                        valueText = "Cualquiera >",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                KeywordFilterCard(
-                    keyword = "ZONA / DIRECCIÓN TIENDA",
-                    valueText = bhCfg.zoneFilterText,
-                    modifier = Modifier.fillMaxWidth()
+            OutlinedButton(
+                onClick = {
+                    tourStepIndex = 0
+                    showTour = true
+                },
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, greenAction.copy(alpha = 0.5f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Ver recorrido guiado",
+                    color = greenAction,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -346,7 +227,6 @@ fun BatchHunterHomeStructureSection(
                         color = Color(0xFF374151)
                     )
 
-                    // Indicador de progreso de pasos
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -402,6 +282,113 @@ fun BatchHunterHomeStructureSection(
                     }
                 }
             }
+        }
+    }
+}
+
+// Rejilla combinada y sincronizada exclusivamente dentro de Filtros y AR para evitar choques
+@Composable
+fun UnifiedFiltersAndArKeywordGridSection() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        BatchHunterStyleDoorDashEngine.init(context)
+        com.dashpilotauto.app.engine.PriorityPresetAndDelayEngine.init(context)
+        DesignSystemThemeEngine.init(context)
+    }
+
+    val tokens = DesignSystemThemeEngine.rememberTokens()
+    val bhCfg by BatchHunterStyleDoorDashEngine.config.collectAsState()
+    val tuningCfg by com.dashpilotauto.app.engine.PriorityPresetAndDelayEngine.config.collectAsState()
+
+    val primaryRule = tuningCfg.priorityRules.firstOrNull { it.enabled }
+    val effectivePay = bhCfg.minPayDollars
+    val effectiveMaxMiles = primaryRule?.maxMiles ?: bhCfg.maxDistanceMiles
+    val effectiveMinDpm = primaryRule?.minDollarsPerMile ?: 1.75
+    val effectiveMinDph = 22.0
+    val effectiveMaxMins = 40 + tuningCfg.travelTimeAdjustMinutes
+
+    Surface(
+        shape = tokens.cardShape,
+        color = tokens.cardBackground,
+        border = tokens.cardBorder,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Varios filtros",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = tokens.titleColor
+                    )
+                    Text(
+                        text = if (bhCfg.multiFilterMatchOr) "Coincidencia O entre los filtros activos" else "Coincidencia Y (sincronizado con Filtros y AR)",
+                        fontSize = 12.sp,
+                        color = tokens.bodyColor
+                    )
+                }
+                Switch(
+                    checked = bhCfg.multiFilterMatchOr,
+                    onCheckedChange = { BatchHunterStyleDoorDashEngine.update(context, multiFilterMatchOr = it) }
+                )
+            }
+
+            Text(
+                text = "PARÁMETROS UNIFICADOS • FILTROS Y AR",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = tokens.bodyColor
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                KeywordFilterCard(
+                    keyword = "PAGO MÍNIMO",
+                    valueText = String.format(Locale.US, "$%.2f+", effectivePay),
+                    modifier = Modifier.weight(1f)
+                )
+                KeywordFilterCard(
+                    keyword = "DISTANCIA MÁX.",
+                    valueText = String.format(Locale.US, "%.1f mi", effectiveMaxMiles),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                KeywordFilterCard(
+                    keyword = "MÍN. $/MILLA",
+                    valueText = String.format(Locale.US, "$%.2f/mi", effectiveMinDpm),
+                    modifier = Modifier.weight(1f)
+                )
+                KeywordFilterCard(
+                    keyword = "MÍN. $/HORA",
+                    valueText = String.format(Locale.US, "$%.0f/h", effectiveMinDph),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                KeywordFilterCard(
+                    keyword = "MÁX. PARADAS",
+                    valueText = "${bhCfg.maxStopsOrCustomers} entregas",
+                    modifier = Modifier.weight(1f)
+                )
+                KeywordFilterCard(
+                    keyword = "TIEMPO MÁX.",
+                    valueText = "${effectiveMaxMins} min",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            KeywordFilterCard(
+                keyword = "ZONA / DIRECCIÓN TIENDA",
+                valueText = bhCfg.zoneFilterText,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

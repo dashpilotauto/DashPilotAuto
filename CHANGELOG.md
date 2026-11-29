@@ -1,3 +1,7 @@
+## v0.6.1 (Build 65) — Filtros Unificados en Filtros y AR y Burbuja Visible en Inicio
+- **Reubicación de Filtros con Palabras Clave:** Traslada la rejilla y Varios filtros (Coincidencia O) a Filtros y AR para operar con los parámetros reales sin chocar.
+- **Burbuja Visible en Inicio:** Libera la pantalla de Inicio para mantener visibles el botón y controles de la burbuja.
+
 ## v0.5.9 (Build 63) — Reorganización Visual Estilo Batch Hunter y Recorrido Guiado en Inicio
 - **Tarjeta de Estado y Permisos:** Botón Iniciar/Detener y píldoras de estado de Accesibilidad y Superposición visibles en Inicio.
 - **Recorrido Guiado de Funciones y Filtros:** Asistente paso a paso con Siguiente, Atrás y Omitir recorrido sobre cada parámetro clave de DoorDash.
