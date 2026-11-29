@@ -531,7 +531,7 @@ object DashPilotStorage {
 
     fun defaultChangelogEntries(): List<ChangelogVersionEntry> = listOf(
         ChangelogVersionEntry(
-            versionName = "v0.3.1",
+            versionName = "v0.3.12",
             versionCode = 22,
             title = "Apertura Automática de ChangeLog y Presentación Profesional",
             highlights = listOf(

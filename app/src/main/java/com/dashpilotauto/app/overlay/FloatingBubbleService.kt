@@ -63,6 +63,7 @@ class FloatingBubbleService : Service() {
         observeState()
     }
 
+    // Soporta toggle mostrar/ocultar desde botón de Inicio
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_TOGGLE_PILOT -> DashPilotStateHolder.toggleKillSwitchPause()

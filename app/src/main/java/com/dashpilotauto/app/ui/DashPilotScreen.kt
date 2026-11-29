@@ -55,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -238,6 +239,8 @@ fun DashPilotScreen(
     }
     val availableUpdate by AppUpdateManager.availableUpdate.collectAsState()
     val pendingUpdateTab by AppUpdateManager.pendingOpenUpdateTab.collectAsState()
+    var leftSidebarOpen by remember { mutableStateOf(false) }
+    var bubbleToggledVisible by remember { mutableStateOf(false) }
     val tabs = listOf(
         "Inicio",
         "Simulador DD",
@@ -249,9 +252,11 @@ fun DashPilotScreen(
         "Historial",
         "ChangeLog",
         "Diario",
+        "Notificación en Vivo",
         "Actualización"
     )
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -268,12 +273,29 @@ fun DashPilotScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Ios27DropdownTabSelector(
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF1C1C1E),
+                modifier = Modifier.clickable { leftSidebarOpen = true }
+            ) {
+                Text(
+                    text = "☰ iOS 27",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp)
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                Ios27DropdownTabSelector(
                 tabs = tabs,
                 selectedIndex = selectedTab,
                 onSelectTab = { selectedTab = it },
                 hasUpdateBadge = availableUpdate != null
                 )
+            }
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -305,9 +327,20 @@ fun DashPilotScreen(
                 }
             )
             9 -> DriverJournalTabScreen()
-            10 -> UpdateTabScreen()
+            10 -> LiveNotificationTabScreen()
+            11 -> UpdateTabScreen()
         }
     }
+
+    Ios27LeftSidebarDrawer(
+        visible = leftSidebarOpen,
+        tabs = tabs,
+        selectedIndex = selectedTab,
+        onSelectTab = { selectedTab = it },
+        onDismiss = { leftSidebarOpen = false },
+        hasUpdateBadge = availableUpdate != null
+    )
+}
 }
 
 @Composable
@@ -1154,6 +1187,7 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
+    var bubbleToggledVisible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
     val uiState by DashPilotStateHolder.state.collectAsState()
     val isActiveNow = !DashPilotStateHolder.isGestureSafetyPaused()
@@ -1294,7 +1328,7 @@ private fun InicioTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = onOpenAccessibilitySettings,
+                    /* visible solo si falta permiso */ onClick = onOpenAccessibilitySettings,
                     shape = RoundedCornerShape(colors.buttonCorner),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                     modifier = Modifier.weight(1f)
@@ -1314,7 +1348,21 @@ private fun InicioTab(
                     Text("Notificaciones", color = Color.White, fontSize = 11.sp)
                 }
                 Button(
-                    onClick = onRequestOverlayAndStartBubble,
+                    onClick = {
+                            if (!bubbleToggledVisible) {
+                                bubbleToggledVisible = true
+                                onRequestOverlayAndStartBubble()
+                            } else {
+                                bubbleToggledVisible = false
+                                try {
+                                    val hideIntent = android.content.Intent("com.dashpilotauto.app.ACTION_TOGGLE_BUBBLE").apply {
+                                        setPackage(context.packageName)
+                                        putExtra("visible", false)
+                                    }
+                                    context.sendBroadcast(hideIntent)
+                                } catch (_: Exception) {}
+                            }
+                        },
                     shape = RoundedCornerShape(colors.buttonCorner),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                     modifier = Modifier.weight(1f)

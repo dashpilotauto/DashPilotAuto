@@ -190,3 +190,120 @@ fun Ios27DropdownTabSelector(
         }
     }
 }
+
+@Composable
+fun Ios27LeftSidebarDrawer(
+    visible: Boolean,
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelectTab: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    hasUpdateBadge: Boolean = false
+) {
+    if (!visible) return
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.52f))
+            .clickable { onDismiss() }
+    ) {
+        Surface(
+            color = Color(0xFF161618).copy(alpha = 0.97f),
+            shape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(275.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
+                .clickable(enabled = false) {}
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Menú iOS 27",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "✕",
+                        color = Color(0xFFAEAEB2),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .clickable { onDismiss() }
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+
+                Text(
+                    text = "Navegación rápida y ajustes",
+                    color = Color(0xFF8E8E93),
+                    fontSize = 12.sp
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                tabs.forEachIndexed { idx, label ->
+                    val selected = idx == selectedIndex
+                    val isUpdate = label.equals("Actualización", ignoreCase = true)
+                    Surface(
+                        color = if (selected) Color(0xFF0A84FF).copy(alpha = 0.22f) else Color(0xFF242426),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelectTab(idx)
+                                onDismiss()
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = label,
+                                color = when {
+                                    selected -> Color(0xFF0A84FF)
+                                    isUpdate && hasUpdateBadge -> Color(0xFF34C759)
+                                    else -> Color.White
+                                },
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                            if (isUpdate && hasUpdateBadge) {
+                                Text(
+                                    text = "NUEVA",
+                                    color = Color.Black,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier
+                                        .background(Color(0xFF34C759), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            } else if (selected) {
+                                Text("●", color = Color(0xFF0A84FF), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
