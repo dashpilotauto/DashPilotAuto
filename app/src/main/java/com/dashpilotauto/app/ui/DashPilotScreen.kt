@@ -234,6 +234,8 @@ fun DashPilotScreen(
             autoOpenedForUpdate = true
         }
     }
+    val availableUpdate by AppUpdateManager.availableUpdate.collectAsState()
+    val pendingUpdateTab by AppUpdateManager.pendingOpenUpdateTab.collectAsState()
     val tabs = listOf(
         "Inicio",
         "Simulador DD",
@@ -244,6 +246,7 @@ fun DashPilotScreen(
         "Portones",
         "Historial",
         "ChangeLog",
+        "Diario",
         "Actualización"
     )
 
@@ -262,27 +265,12 @@ fun DashPilotScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        ScrollableTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = colors.cardBackground,
-            contentColor = colors.accent,
-            modifier = Modifier.clip(RoundedCornerShape(colors.buttonCorner))
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            fontSize = 12.sp,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selectedTab == index) colors.accent else colors.secondaryText
-                        )
-                    }
+        Ios27DropdownTabSelector(
+                tabs = tabs,
+                selectedIndex = selectedTab,
+                onSelectTab = { selectedTab = it },
+                hasUpdateBadge = availableUpdate != null
                 )
-            }
-        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -310,9 +298,11 @@ fun DashPilotScreen(
                 colors = colors,
                 onGoToInicio = {
                     DashPilotStateHolder.dismissLaunchChangelog()
+                    selectedTab = 0
                 }
             )
-            9 -> UpdateTabScreen()
+            9 -> DriverJournalTabScreen()
+            10 -> UpdateTabScreen()
         }
     }
 }

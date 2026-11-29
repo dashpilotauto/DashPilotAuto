@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +47,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 data class RemoteUpdateInfo(
     val versionCode: Int,
@@ -62,8 +62,8 @@ object AppUpdateManager {
     private const val PREFS_NAME = "dashpilot_update_prefs"
     private const val KEY_SKIPPED_CODE = "skipped_version_code"
     private const val KEY_NOTIFIED_CODE = "notified_version_code"
-    private const val CHANNEL_ID = "dashpilot_updates_channel"
-    private const val NOTIFICATION_ID = 9039
+    private const val CHANNEL_ID = "dashpilot_updates_channel_v2"
+    private const val NOTIFICATION_ID = 9040
 
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorStarted = false
@@ -74,7 +74,20 @@ object AppUpdateManager {
     private val _isChecking = MutableStateFlow(false)
     val isChecking: StateFlow<Boolean> = _isChecking
 
+    private val _isDownloading = MutableStateFlow(false)
+    val isDownloading: StateFlow<Boolean> = _isDownloading
+
+    private val _downloadProgress = MutableStateFlow(0f)
+    val downloadProgress: StateFlow<Float> = _downloadProgress
+
+    private val _downloadDetail = MutableStateFlow("")
+    val downloadDetail: StateFlow<String> = _downloadDetail
+
     private val _statusMessage = MutableStateFlow<String?>(null)
+    private val _pendingOpenUpdateTab = MutableStateFlow(false)
+    val pendingOpenUpdateTab: StateFlow<Boolean> = _pendingOpenUpdateTab
+    fun requestOpenUpdateTab() { _pendingOpenUpdateTab.value = true }
+    fun consumeOpenUpdateTab() { _pendingOpenUpdateTab.value = false }
     val statusMessage: StateFlow<String?> = _statusMessage
 
     fun startBackgroundMonitor(context: Context) {
@@ -84,7 +97,7 @@ object AppUpdateManager {
         bgScope.launch {
             while (isActive) {
                 checkForUpdates(appCtx, manualTrigger = false)
-                delay(15 * 60 * 1000L) // Comprueba cada 15 minutos en segundo plano
+                delay(15 * 60 * 1000L)
             }
         }
     }
@@ -164,10 +177,11 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Actualizaciones de DashPilotAuto",
+                "Actualizaciones DashPilotAuto",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifica cuando hay una nueva versión disponible en GitHub"
+                description = "Avisos de nueva versión de DashPilotAuto"
+                enableVibration(true)
             }
             nm.createNotificationChannel(channel)
         }
@@ -175,16 +189,20 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            _statusMessage.value = "Concede permiso de Notificaciones en Ajustes para ver avisos con la app cerrada."
             return
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("open_update_tab", true)
+            putExtra("target_tab_name", "Actualización")
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            info.versionCode,
+            9040,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -192,11 +210,12 @@ object AppUpdateManager {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Nueva actualización DashPilotAuto v${info.versionName}")
-            .setContentText("Build ${info.versionCode} listo. Toca para descargar e instalar automáticamente.")
+            .setContentText("Toca aquí para ir a Actualización y descargar e instalar.")
             .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "Nueva versión v${info.versionName} (Build ${info.versionCode}). ${info.releaseNotes}"
+                "Nueva versión v${info.versionName} (Build ${info.versionCode}) disponible. Toca para abrir Actualización y descargar e instalar."
             ))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
@@ -220,7 +239,7 @@ object AppUpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
-            _statusMessage.value = "Activa 'Instalar aplicaciones desconocidas' para DashPilotAuto y vuelve a pulsar Actualizar."
+            _statusMessage.value = "Activa 'Instalar apps desconocidas' para DashPilotAuto y vuelve a pulsar Actualizar."
             val permIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:${context.packageName}")
@@ -229,14 +248,18 @@ object AppUpdateManager {
             return
         }
 
-        _statusMessage.value = "Descargando v${info.versionName} en segundo plano..."
+        _isDownloading.value = true
+        _downloadProgress.value = 0.02f
+        _downloadDetail.value = "Iniciando descarga de v${info.versionName}..."
+        _statusMessage.value = "Descargando APK v${info.versionName}..."
+
         val fileName = "DashPilotAuto-v${info.versionName}.apk"
         val destFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
         if (destFile.exists()) destFile.delete()
 
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
             .setTitle("DashPilotAuto v${info.versionName}")
-            .setDescription("Descargando actualización automática...")
+            .setDescription("Descargando actualización...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
             .setMimeType("application/vnd.android.package-archive")
@@ -249,7 +272,10 @@ object AppUpdateManager {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
                 if (id == downloadId) {
                     try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                    _statusMessage.value = "Descarga completa. Abriendo instalador..."
+                    _downloadProgress.value = 1f
+                    _downloadDetail.value = "100% • Descarga completa"
+                    _isDownloading.value = false
+                    _statusMessage.value = "Instalando actualización automáticamente..."
                     installApk(ctx, destFile)
                 }
             }
@@ -260,6 +286,42 @@ object AppUpdateManager {
             IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
             ContextCompat.RECEIVER_EXPORTED
         )
+
+        bgScope.launch {
+            while (_isDownloading.value) {
+                val q = DownloadManager.Query().setFilterById(downloadId)
+                dm.query(q)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        if (total > 0L) {
+                            val frac = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            val pct = (frac * 100f).toInt()
+                            val dlMb = downloaded / (1024.0 * 1024.0)
+                            val totMb = total / (1024.0 * 1024.0)
+                            _downloadProgress.value = frac
+                            _downloadDetail.value = String.format(Locale.US, "%d%% (%.1f / %.1f MB)", pct, dlMb, totMb)
+                        } else if (downloaded > 0L) {
+                            val dlMb = downloaded / (1024.0 * 1024.0)
+                            _downloadDetail.value = String.format(Locale.US, "Descargando... %.1f MB", dlMb)
+                        }
+                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                            _downloadProgress.value = 1f
+                            _downloadDetail.value = "100% • Abriendo instalador..."
+                            _isDownloading.value = false
+                            withContext(Dispatchers.Main) {
+                                installApk(context.applicationContext, destFile)
+                            }
+                        } else if (status == DownloadManager.STATUS_FAILED) {
+                            _isDownloading.value = false
+                            _statusMessage.value = "Falló la descarga del APK."
+                        }
+                    }
+                }
+                delay(250L)
+            }
+        }
     }
 
     private fun installApk(context: Context, apkFile: File) {
@@ -305,29 +367,15 @@ fun UpdateTabScreen() {
     val scope = rememberCoroutineScope()
     val update by AppUpdateManager.availableUpdate.collectAsState()
     val checking by AppUpdateManager.isChecking.collectAsState()
+    val downloading by AppUpdateManager.isDownloading.collectAsState()
+    val progress by AppUpdateManager.downloadProgress.collectAsState()
+    val detail by AppUpdateManager.downloadDetail.collectAsState()
     val status by AppUpdateManager.statusMessage.collectAsState()
     val (installedCode, installedName) = remember { AppUpdateManager.getInstalledVersion(context) }
 
     val dark = isSystemInDarkTheme()
     val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
-    val cardBg = if (dark) Color(0xFF1A222D) else Color.White
-
-    // Herramientas rápidas del diario del driver integradas en la misma pantalla
-    var shiftMiles by remember { mutableStateOf("") }
-    var shiftEarnings by remember { mutableStateOf("") }
-    var gasPrice by remember { mutableStateOf("2.89") }
-    var mpg by remember { mutableStateOf("32") }
-    var shiftNote by remember { mutableStateOf("") }
-
-    val milesVal = shiftMiles.toDoubleOrNull() ?: 0.0
-    val earnVal = shiftEarnings.toDoubleOrNull() ?: 0.0
-    val gasVal = gasPrice.toDoubleOrNull() ?: 2.89
-    val mpgVal = (mpg.toDoubleOrNull() ?: 32.0).coerceAtLeast(1.0)
-    val fuelCost = (milesVal / mpgVal) * gasVal
-    val taxDeduction = milesVal * 0.70 // Deducción estándar IRS por milla
-    val netProfit = earnVal - fuelCost
-    val dollarPerMile = if (milesVal > 0.0) earnVal / milesVal else 0.0
 
     Column(
         modifier = Modifier
@@ -337,7 +385,7 @@ fun UpdateTabScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Actualizaciones y Centro de Control",
+            text = "Actualizaciones de DashPilotAuto",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = titleColor
@@ -352,11 +400,11 @@ fun UpdateTabScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true) } },
-                enabled = !checking,
+                enabled = !checking && !downloading,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF))
             ) {
                 Text(
-                    text = if (checking) "Comprobando..." else "Buscar actualizaciones",
+                    text = if (checking) "Comprobando..." else "Buscar actualizaciones ahora",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold
                 )
@@ -383,6 +431,34 @@ fun UpdateTabScreen() {
             )
         }
 
+        if (downloading || progress > 0f) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF14241B)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Progreso de descarga del APK",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(10.dp),
+                        color = Color(0xFF00E676)
+                    )
+                    Text(
+                        text = detail.ifBlank { "${(progress * 100).toInt()}%" },
+                        color = Color(0xFF00E676),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
         update?.let { info ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF14241B)),
@@ -402,9 +478,14 @@ fun UpdateTabScreen() {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { AppUpdateManager.downloadAndInstall(context, info) },
+                            enabled = !downloading,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676))
                         ) {
-                            Text("Descargar e Instalar", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (downloading) "Descargando..." else "Actualizar",
+                                color = Color.Black,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         OutlinedButton(
                             onClick = { AppUpdateManager.skipUpdate(context, info.versionCode) }
@@ -413,73 +494,6 @@ fun UpdateTabScreen() {
                         }
                     }
                 }
-            }
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-        // Diario rápido del Driver: Ganancia Neta, Gasolina, Millas IRS y Bitácora
-        Text(
-            text = "Diario del Driver (Turno, Gasolina y Deducción IRS)",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = titleColor
-        )
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = shiftEarnings,
-                        onValueChange = { shiftEarnings = it },
-                        label = { Text("Ganado ($)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = shiftMiles,
-                        onValueChange = { shiftMiles = it },
-                        label = { Text("Millas") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = gasPrice,
-                        onValueChange = { gasPrice = it },
-                        label = { Text("Galón ($)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = mpg,
-                        onValueChange = { mpg = it },
-                        label = { Text("MPG Auto") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                OutlinedTextField(
-                    value = shiftNote,
-                    onValueChange = { shiftNote = it },
-                    label = { Text("Nota de turno (zona, tráfico, espera, incidente)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = String.format(
-                        "Ratio: $%.2f/mi • Gasolina: -$%.2f • Neto real: $%.2f • Deducción IRS: $%.2f",
-                        dollarPerMile, fuelCost, netProfit, taxDeduction
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = Color(0xFF00A859)
-                )
             }
         }
 

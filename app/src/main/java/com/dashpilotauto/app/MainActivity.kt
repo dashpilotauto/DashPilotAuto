@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         AppUpdateManager.startBackgroundMonitor(this)
         DashPilotStateHolder.initContext(this)
 
+        if (intent?.getBooleanExtra("open_update_tab", false) == true) { AppUpdateManager.requestOpenUpdateTab() }
         setContent {
             DashPilotScreen(
                 onOpenAccessibilitySettings = {
