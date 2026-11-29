@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.ui
 
+import com.dashpilotauto.app.voice.VoiceCommandEngine
+
+import com.dashpilotauto.app.voice.AutomationDecisionMode
+
 import com.dashpilotauto.app.update.UpdateAvailablePopupDialog
 
 import com.dashpilotauto.app.BuildConfig
@@ -1319,7 +1323,7 @@ private fun InicioTab(
         }
 
         item {
-            Card(
+            if (false) { Card(
                 shape = RoundedCornerShape(colors.cardCorner),
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
                 modifier = Modifier.border(0.75.dp, colors.borderColor, RoundedCornerShape(colors.cardCorner))
@@ -1342,7 +1346,7 @@ private fun InicioTab(
                         }
                     )
                 }
-            }
+            } }
         }
 
         item {
@@ -1350,15 +1354,15 @@ private fun InicioTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                if (false) { Button(
                     /* visible solo si falta permiso */ onClick = onOpenAccessibilitySettings,
                     shape = RoundedCornerShape(colors.buttonCorner),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Accesibilidad", color = Color.White, fontSize = 11.sp)
-                }
-                Button(
+                } }
+                if (false) { Button(
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -1369,7 +1373,7 @@ private fun InicioTab(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Notificaciones", color = Color.White, fontSize = 11.sp)
-                }
+                } }
                 Button(
                     onClick = {
                             if (!bubbleToggledVisible) {

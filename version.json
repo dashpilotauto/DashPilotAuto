@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 49,
-  "versionName": "0.4.5",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.5/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v0.4.5 (Build 49): Oculta Modo Lluvia/Noche y botones Accesibilidad/Notificaciones en Inicio, y reestructura Burbuja, Pausar y Expandir Burbuja con diseño y posiciones estilo iOS."
+  "versionCode": 50,
+  "versionName": "0.4.6",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.4.6/app-debug.apk",
+  "releaseNotes": "DashPilotAuto v0.4.6 (Build 50): Motor completo de Comandos de Voz (aceptar/rechazar ordenes, textos rapidos 1-3, control de burbuja y modo Filtros vs Voz), integracion en Simulador, limpieza definitiva de Inicio, permiso de Microfono y ChangeLog historico completo."
 }

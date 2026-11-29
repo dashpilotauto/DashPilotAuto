@@ -306,6 +306,27 @@ fun SystemPermissionsTabScreen(
             }
         )
 
+
+        PermissionActionCard(
+            cardBg = cardBg,
+            titleColor = titleColor,
+            subColor = subColor,
+            title = "Micrófono (Comandos de Voz)",
+            subtitle = "Necesario para aceptar/rechazar órdenes por voz y enviar textos rápidos 1, 2 o 3 al cliente.",
+            granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+            actionLabel = "Configurar Micrófono",
+            onClick = {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}")
+                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                context.startActivity(intent)
+            }
+        )
+
         Button(
             onClick = { refreshAudit() },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
