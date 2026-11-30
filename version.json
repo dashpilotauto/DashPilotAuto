@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 70,
-  "versionName": "0.6.6",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.6.6/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.6.6 (Build 70):\n• Rediseño integral de toda la interfaz y estructura visual estilo Pop-Flat Geometrico (Cian #00C6D7, Rosa Coral #F25C78, Naranja #F38B2B, Indigo #5A62D6 y cabecera negra con franjas de velocidad).\n• Nuevos banners horizontales con iconos lineales, tarjetas limpias y barra inferior de 5 accesos con boton central naranja (+), conservando 100% activas todas las funciones de automatizacion."
+  "versionCode": 71,
+  "versionName": "0.6.7",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.6.7/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.6.7 (Build 71):\n• Limpieza de cabecera y bloques mezclados: unifica toda la interfaz bajo el diseno Pop-Flat Geometrico en Inicio, Filtros y AR, Simulador DD, Permisos/Voz, Contacto y menu lateral.\n• Mantiene intactas todas las funciones de automatizacion de DoorDash, rechazo en 2 pasos, simulador y burbuja."
 }

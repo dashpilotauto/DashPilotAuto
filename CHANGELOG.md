@@ -1,3 +1,7 @@
+## v0.6.7 (Build 71) — Limpieza y Reestructuración Unificada Pop-Flat en Toda la App
+- **Interfaz Limpia Sin Mezclas:** Elimina la cabecera roja antigua mezclada con los bloques nuevos y unifica pestañas y menú lateral bajo el sistema Pop-Flat.
+- **Automatización Intacta:** Conserva filtros de rentabilidad/AR, interruptores de millas y tiempo, rechazo en 2 pasos y simulador.
+
 ## v0.6.6 (Build 70) — Rediseño Integral Pop-Flat Geométrico (Interfaz, Iconos y Navegación)
 - **Paleta y Estructura Vibrante:** Cabecera con franjas de velocidad, banners horizontales en Cian (#00C6D7), Rosa Coral (#F25C78), Naranja (#F38B2B) e Índigo (#5A62D6) e iconos lineales.
 - **Barra Inferior de 5 Accesos:** Navegación rápida inferior blanca con botón central circular naranja (+) manteniendo intactas todas las funciones de DoorDash.
