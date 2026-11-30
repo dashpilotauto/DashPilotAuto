@@ -2641,6 +2641,15 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
                     ) {
                         Text("Copiar", color = Color.White, fontSize = 11.sp)
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    GateEditDeleteActionsRow(
+                        onEditClick = { ctx ->
+                            GateCrudManager.editGate(ctx, 0, "", "", "", "", "")
+                        },
+                        onDeleteClick = { ctx ->
+                            GateCrudManager.deleteGate(ctx, 0)
+                        }
+                    )
                 }
             }
         }
