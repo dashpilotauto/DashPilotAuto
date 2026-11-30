@@ -2842,7 +2842,8 @@ private fun ChangeLogTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "NUEVA ACTUALIZACIÓN • ${latest.versionName}",
+                                text = "",
+//                                 text = "NUEVA ACTUALIZACIÓN • ${latest.versionName}",
                                 color = colors.accent,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.sp
@@ -2887,7 +2888,8 @@ private fun ChangeLogTab(
 
         item {
             Text(
-                text = "Historial de Actualizaciones Anteriores",
+                text = "",
+//                 text = "Historial de Actualizaciones Anteriores",
                 color = colors.primaryText,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 14.sp,
