@@ -1,3 +1,8 @@
+## v0.7.2 (Build 76) — Automatización DoorDash Completa, Interruptores de Ruta y Burbuja Flotante
+- **Rechazo en 2 Pasos y Aceptación en Ruta:** Completa 'Rechazar oferta' en la confirmación, mejora la pulsación de 'Aceptar' y reacciona a la siguiente orden sin quedar trabado.
+- **Interruptores Independientes:** Mantiene interruptores separados para Millas, Tiempo y Paradas/Stacks con navegación libre entre pestañas.
+- **Burbuja Flotante y Panel Desplegado:** Soporta arrastre, redimensión, ocultar a X, anillo por estado y botones rápidos de pausa, portón, textos rápidos y minimizar.
+
 ## v0.7.1 (Build 75) — Restauración de Base Estable v0.6.5 con Actualización In-App
 - **Base Limpia v0.6.5 Restaurada:** Recupera el funcionamiento completo de todas las pestañas y el diseño estable sin bloqueos.
 - **Actualización In-App Lista:** Versionado actualizado para descargar e instalar directamente desde la app.
