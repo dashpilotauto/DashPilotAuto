@@ -2643,6 +2643,8 @@ private fun PortonesTab(colors: ResolvedThemeColors, onCopyCode: (String) -> Uni
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     GateEditDeleteActionsRow(
+                        selected = false,
+                        onToggleSelect = {},
                         onEditClick = { ctx ->
                             GateCrudManager.editGate(ctx, 0, "", "", "", "", "")
                         },
