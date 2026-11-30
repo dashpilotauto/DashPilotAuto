@@ -381,7 +381,6 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
-    AllScreensPopFlatHeader(1)
 
     SeparateMilesTimeFilterTogglesCard()
 
@@ -1229,7 +1228,6 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
-    AllScreensPopFlatHeader(0)
 
     PopFlatHomeCommandDeck(
         onNavigateToTab = { _ -> }

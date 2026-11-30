@@ -1,3 +1,8 @@
+## v0.7.0 (Build 74) — Limpieza de Capas, Cambio de Pestañas Reparado y Rechazo en 2 Pasos
+- **Navegación Estable:** Elimina los componentes experimentales superpuestos que impedían cambiar de pestaña desde ChangeLog.
+- **Filtros de Millas y Tiempo:** Mantiene interruptores separados para millas y tiempo dentro de Filtros y AR.
+- **Rechazo en 2 Pasos y Aceptación:** Completa 'Rechazar oferta' en el segundo paso y mejora la pulsación de 'Aceptar'.
+
 ## v0.6.9 (Build 73) — Diseño Unificado en Todas las Pantallas y Menú con Iconos de Configuración
 - **Todas las Pantallas Actualizadas:** Aplica el estilo visual Pop-Flat con cabecera `DASHPILOT` y franjas de acento en todas las secciones.
 - **Menú con Iconos y Nombres:** Cada opción del menú muestra su icono de configuración/herramienta y su nombre de forma clara y ordenada.

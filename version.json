@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 73,
-  "versionName": "0.6.9",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.6.9/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.6.9 (Build 73):\n• Aplica el diseno Pop-Flat Geometrico en todas las pantallas y pestanas de la aplicacion.\n• Reestructura el menu con iconos representativos de configuracion y funcion junto al nombre de cada seccion, conservando 100% activas todas las funciones de automatizacion de DoorDash."
+  "versionCode": 74,
+  "versionName": "0.7.0",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.7.0/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.7.0 (Build 74):\n• Limpia el diseno experimental encimado y repara el cambio entre pestanas para que no se quede bloqueado en ChangeLog.\n• Mantiene los interruptores independientes de Millas y Tiempo dentro de Filtros y AR sin estorbar los demas parametros.\n• Refuerza el rechazo en 2 pasos ('Rechazar' -> 'Rechazar oferta') y la pulsacion de 'Aceptar' en ordenes de DoorDash."
 }
