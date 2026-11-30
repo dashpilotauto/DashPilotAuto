@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.engine
 
+import com.dashpilotauto.app.ui.SeparateMilesTimeFilterState
+
 import java.util.Locale
 
 data class DoorDashOfferSnapshot(
