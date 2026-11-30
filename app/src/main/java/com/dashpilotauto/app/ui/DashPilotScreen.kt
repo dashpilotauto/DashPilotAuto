@@ -317,7 +317,7 @@ fun DashPilotScreen(
                 Ios27DropdownTabSelector(
                 tabs = tabs,
                 selectedIndex = selectedTab,
-                onSelectTab = { selectedTab = it },
+                onSelectTab = { _ -> },
                 hasUpdateBadge = availableUpdate != null
                 )
             }
@@ -372,7 +372,7 @@ fun DashPilotScreen(
         visible = leftSidebarOpen,
         tabs = tabs,
         selectedIndex = selectedTab,
-        onSelectTab = { selectedTab = it },
+        onSelectTab = { _ -> },
         onDismiss = { leftSidebarOpen = false },
         hasUpdateBadge = availableUpdate != null
     )
@@ -381,6 +381,8 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
+    AllScreensPopFlatHeader(1)
+
     SeparateMilesTimeFilterTogglesCard()
 
 
@@ -1227,6 +1229,8 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
+    AllScreensPopFlatHeader(0)
+
     PopFlatHomeCommandDeck(
         onNavigateToTab = { _ -> }
     )

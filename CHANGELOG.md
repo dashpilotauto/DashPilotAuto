@@ -1,3 +1,7 @@
+## v0.6.9 (Build 73) — Diseño Unificado en Todas las Pantallas y Menú con Iconos de Configuración
+- **Todas las Pantallas Actualizadas:** Aplica el estilo visual Pop-Flat con cabecera `DASHPILOT` y franjas de acento en todas las secciones.
+- **Menú con Iconos y Nombres:** Cada opción del menú muestra su icono de configuración/herramienta y su nombre de forma clara y ordenada.
+
 ## v0.6.8 (Build 72) — Limpieza Estructural Completa y Sin Bloques Encimados
 - **Interfaz Limpia Sin Capas Superpuestas:** Retira la cabecera roja antigua y tarjetas duplicadas en Inicio para unificar el diseño en todo el proyecto.
 - **Automatización Completa Conservada:** Mantiene filtros/AR, interruptores individuales, rechazo en 2 pasos, simulador y burbuja flotante.
