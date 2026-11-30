@@ -1,8 +1,5 @@
 package com.dashpilotauto.app
 
-import com.dashpilotauto.app.ui.command.*
-import com.dashpilotauto.app.domain.intelligence.*
-import com.dashpilotauto.app.update.AppUpdateManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -13,6 +10,7 @@ import androidx.core.content.ContextCompat
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.overlay.FloatingBubbleService
 import com.dashpilotauto.app.ui.DashPilotScreen
+import com.dashpilotauto.app.update.AppUpdateManager
 
 class MainActivity : ComponentActivity() {
 
@@ -30,7 +28,9 @@ class MainActivity : ComponentActivity() {
         AppUpdateManager.startBackgroundMonitor(this)
         DashPilotStateHolder.initContext(this)
 
-        if (intent?.getBooleanExtra("open_update_tab", false) == true) { AppUpdateManager.requestOpenUpdateTab() }
+        if (intent?.getBooleanExtra("open_update_tab", false) == true) {
+            AppUpdateManager.requestOpenUpdateTab()
+        }
         setContent {
             DashPilotScreen(
                 onOpenAccessibilitySettings = {

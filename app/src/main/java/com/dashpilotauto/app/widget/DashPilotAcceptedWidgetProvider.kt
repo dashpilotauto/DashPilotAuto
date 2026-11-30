@@ -143,7 +143,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
             )
             views.setTextViewText(
                 R.id.widget_total_amount,
-                "$${"%.2f".format(ui.dailyAutoAcceptedEarnings)}"
+                "$${String.format(Locale.US, "%.2f", ui.dailyAutoAcceptedEarnings)}"
             )
             views.setTextViewText(
                 R.id.widget_orders_count,
@@ -156,7 +156,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
                 minHeightDp >= 210 -> 7
                 else -> 5
             }
-            val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+            val fmt = SimpleDateFormat("HH:mm", Locale.US)
             val acceptedList = ui.decisionHistory
                 .filter { it.actionLabel == "ACEPTADA" }
                 .take(maxItems)
@@ -174,8 +174,8 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
                 "Aún no hay órdenes aceptadas."
             } else {
                 acceptedList.mapIndexed { idx, item ->
-                    val payStr = item.payout?.let { "$${"%.2f".format(it)}" } ?: "--"
-                    val miStr = item.miles?.let { "${"%.1f".format(it)}mi" } ?: ""
+                    val payStr = item.payout?.let { "$${String.format(Locale.US, "%.2f", it)}" } ?: "--"
+                    val miStr = item.miles?.let { "${String.format(Locale.US, "%.1f", it)}mi" } ?: ""
                     val hr = fmt.format(Date(item.timestampMillis))
                     "${idx + 1}. ${item.merchantName} • $payStr $miStr ($hr)"
                 }.joinToString("\n")
@@ -183,7 +183,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_orders_list, listText)
             views.setTextViewText(
                 R.id.widget_footer_meta,
-                "Neto: $${"%.2f".format(ui.estimatedDailyNetProfit)} • AR100: ${ui.rolling100ArPercent}%"
+                "Neto: $${String.format(Locale.US, "%.2f", ui.estimatedDailyNetProfit)} • AR100: ${ui.rolling100ArPercent}%"
             )
 
             val openAppIntent = PendingIntent.getActivity(

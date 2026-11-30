@@ -64,6 +64,7 @@ object AppUpdateManager {
     private const val KEY_ACTIVE_DOWNLOAD_ID = "active_ota_download_id"
     private const val KEY_PENDING_APK_PATH = "pending_ota_apk_path"
     private const val KEY_TARGET_VERSION_CODE = "pending_ota_version_code"
+    private const val KEY_LAUNCHED_DOWNLOAD_ID = "launched_ota_download_id"
     private const val CHANNEL_ID = "dashpilot_updates_v042"
     private const val NOTIFICATION_ID = 9420
 
@@ -136,6 +137,7 @@ object AppUpdateManager {
                     .remove(KEY_ACTIVE_DOWNLOAD_ID)
                     .remove(KEY_PENDING_APK_PATH)
                     .remove(KEY_TARGET_VERSION_CODE)
+                    .remove(KEY_LAUNCHED_DOWNLOAD_ID)
                     .apply()
             }
 
@@ -366,7 +368,9 @@ object AppUpdateManager {
 
     fun onDownloadCompleted(context: Context, completedId: Long) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L) != completedId) return
+        val activeId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
+        val launchedId = prefs.getLong(KEY_LAUNCHED_DOWNLOAD_ID, -1L)
+        if (completedId == launchedId || (activeId != -1L && activeId != completedId)) return
         val path = prefs.getString(KEY_PENDING_APK_PATH, null) ?: return
         val file = File(path)
         _isDownloading.value = false
@@ -379,6 +383,15 @@ object AppUpdateManager {
         if (!apkFile.exists()) {
             _statusMessage.value = "No se encontro el APK descargado."
             return
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val activeId = prefs.getLong(KEY_ACTIVE_DOWNLOAD_ID, -1L)
+        val lastLaunched = prefs.getLong(KEY_LAUNCHED_DOWNLOAD_ID, -1L)
+        if (activeId != -1L && activeId == lastLaunched) {
+            return
+        }
+        if (activeId != -1L) {
+            prefs.edit().putLong(KEY_LAUNCHED_DOWNLOAD_ID, activeId).remove(KEY_ACTIVE_DOWNLOAD_ID).apply()
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         val intent = Intent(Intent.ACTION_VIEW).apply {

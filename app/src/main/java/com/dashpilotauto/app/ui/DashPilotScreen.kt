@@ -345,22 +345,15 @@ fun DashPilotScreen(
             )
 
             7 -> HistorialTab(colors = colors)
-            8 -> ChangeLogTab(
-                colors = colors,
-                onGoToInicio = {
-                    DashPilotStateHolder.dismissLaunchChangelog()
-                    selectedTab = 0
-                }
-            )
-            9 -> DriverJournalTabScreen()
-            10 -> LiveNotificationTabScreen()
-            11 -> UpdateTabScreen()
-            12 -> SystemPermissionsTabScreen(onOpenLiveNotificationTab = { selectedTab = 9 })
-            13 -> {
+            8 -> DriverJournalTabScreen()
+            9 -> LiveNotificationTabScreen()
+            10 -> UpdateTabScreen()
+            11 -> SystemPermissionsTabScreen(onOpenLiveNotificationTab = { selectedTab = 9 })
+            12 -> {
                 val (voicePaused, setVoicePaused) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 VoiceCommandTabScreen(isPaused = voicePaused, onTogglePause = { setVoicePaused(!voicePaused) })
             }
-            14 -> ContactTabScreen()
+            13 -> ContactTabScreen()
         }
     }
 

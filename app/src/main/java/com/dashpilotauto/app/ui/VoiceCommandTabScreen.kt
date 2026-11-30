@@ -62,7 +62,7 @@ fun VoiceCommandTabScreen(
     val autoDisappearOn by OfferLifecycleAndOptimizationEngine.autoDisappearEnabled.collectAsState()
     val disappearSec by OfferLifecycleAndOptimizationEngine.disappearAfterSeconds.collectAsState()
     val voiceIsolatedOn by OfferLifecycleAndOptimizationEngine.voiceIsolatedEnabled.collectAsState()
-    val autoAcceptRejectOn = features.autoAcceptEnabled || features.autoRejectEnabled
+    val autoAcceptRejectOn = features.autoAcceptEnabled && features.autoRejectEnabled
 
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -85,7 +85,6 @@ fun VoiceCommandTabScreen(
             color = tokens.titleColor
         )
 
-        // Panel exclusivo de estado y los 3 controles solicitados
         Surface(
             shape = tokens.cardShape,
             color = tokens.cardBackground,
@@ -100,7 +99,6 @@ fun VoiceCommandTabScreen(
                     color = tokens.primaryAccent
                 )
 
-                // 1. Tiempo orden abierta para ejecutar acción
                 Text(
                     text = "1. Tiempo orden abierta para ejecutar acción: ${windowSec}s",
                     fontSize = 13.sp,
@@ -113,7 +111,6 @@ fun VoiceCommandTabScreen(
                     valueRange = 3f..45f
                 )
 
-                // 2. Desaparecer orden simulada en: Xs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,7 +150,6 @@ fun VoiceCommandTabScreen(
                     }
                 }
 
-                // 3. Comando de Voz (Desactivar hasta optimizar)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -340,7 +336,7 @@ fun DynamicBubblePreviewAndControlCard(isPaused: Boolean, onTogglePause: () -> U
                 OutlinedButton(onClick = onTogglePause, shape = tokens.buttonShape) {
                     Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null, tint = tokens.titleColor, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isPaused) "Producir" else "Pausa", fontSize = 11.sp, color = tokens.titleColor)
+                    Text(if (isPaused) "Reanudar" else "Pausa", fontSize = 11.sp, color = tokens.titleColor)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

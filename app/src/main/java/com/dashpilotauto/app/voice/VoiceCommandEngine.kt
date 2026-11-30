@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -103,7 +102,6 @@ object VoiceCommandEngine {
     private val _silentMicEnabled = MutableStateFlow(true)
     val silentMicEnabled: StateFlow<Boolean> = _silentMicEnabled
 
-    // Duración configurable (en segundos) que puede durar la orden antes de actuar/expirar
     private val _offerWindowSeconds = MutableStateFlow(12)
     val offerWindowSeconds: StateFlow<Int> = _offerWindowSeconds
 
@@ -131,7 +129,6 @@ object VoiceCommandEngine {
     private val _hapticFeedbackEnabled = MutableStateFlow(true)
     val hapticFeedbackEnabled: StateFlow<Boolean> = _hapticFeedbackEnabled
 
-    // Callbacks reales y del Simulador
     var onExecuteAcceptOrder: (() -> Boolean)? = null
     var onExecuteRejectOrder: (() -> Boolean)? = null
     var onExecuteSendCustomerText: ((slotIndex: Int, resolvedText: String) -> Boolean)? = null
@@ -140,7 +137,6 @@ object VoiceCommandEngine {
     var onBubbleControlCommand: ((VoiceIntentAction) -> Boolean)? = null
     var hasActiveOrderOnScreen: (() -> Boolean)? = null
 
-    // Estado en vivo del Simulador para que el micrófono real interactúe directo con él
     var simulatorActiveOrderFlag: Boolean = false
     var simulatorOnAcceptCallback: (() -> Unit)? = null
     var simulatorOnRejectCallback: (() -> Unit)? = null
@@ -271,16 +267,6 @@ object VoiceCommandEngine {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun suppressSystemBeepTemporarily(appCtx: Context, mute: Boolean) {
-        if (!_silentMicEnabled.value) return
-        runCatching {
-            val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-            val dir = if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE
-            am.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0)
-            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0)
-        }
-    }
-
     private fun triggerExecutionSignal(context: Context, bannerText: String, spokenConfirmation: String?) {
         _lastSignalBanner.value = bannerText
         _commandSignalPulse.value = true
@@ -331,7 +317,7 @@ object VoiceCommandEngine {
             return
         }
         keepListening = true
-        _lastSignalBanner.value = "Micrófono silencioso activo..."
+        _lastSignalBanner.value = "Micrófono activo..."
         mainHandler.post { startRecognizerInternal(appCtx) }
     }
 
@@ -355,9 +341,6 @@ object VoiceCommandEngine {
             _isListening.value = false
             return
         }
-
-        suppressSystemBeepTemporarily(appCtx, mute = true)
-        mainHandler.postDelayed({ suppressSystemBeepTemporarily(appCtx, mute = false) }, 650L)
 
         runCatching { speechRecognizer?.destroy() }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(appCtx).apply {
@@ -396,9 +379,12 @@ object VoiceCommandEngine {
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     if (partial.isNotBlank()) {
                         _lastTranscript.value = partial
-                        val act = classifyIntent(partial)
-                        if (act == VoiceIntentAction.ACCEPT_ORDER || act == VoiceIntentAction.REJECT_ORDER) {
-                            processSpokenCommand(appCtx, partial, isSimulation = false)
+                        val norm = normalize(partial)
+                        if (!norm.startsWith("no ") && !norm.startsWith("no la ")) {
+                            val act = classifyIntent(partial)
+                            if (act == VoiceIntentAction.ACCEPT_ORDER || act == VoiceIntentAction.REJECT_ORDER) {
+                                processSpokenCommand(appCtx, partial, isSimulation = false)
+                            }
                         }
                     }
                 }
@@ -497,19 +483,6 @@ object VoiceCommandEngine {
         val action = classifyIntent(spokenText)
         val now = System.currentTimeMillis()
 
-        // Evitar doble disparo entre onPartialResults y onResults en menos de 1.5s
-        if (action != VoiceIntentAction.UNRECOGNIZED &&
-            action == lastHandledAction &&
-            (now - lastHandledTimeMs) < 1500L
-        ) {
-            return _lastExecution.value ?: VoiceExecutionEvent(
-                spokenText = spokenText,
-                action = action,
-                executed = true,
-                guardReason = "Comando ya procesado."
-            )
-        }
-
         if (action == VoiceIntentAction.UNRECOGNIZED) {
             val ev = VoiceExecutionEvent(
                 spokenText = spokenText,
@@ -520,6 +493,15 @@ object VoiceCommandEngine {
             _lastSignalBanner.value = "Patrón ignorado (sin toque)"
             recordEvent(ev)
             return ev
+        }
+
+        if (action == lastHandledAction && (now - lastHandledTimeMs) < 1500L) {
+            return _lastExecution.value ?: VoiceExecutionEvent(
+                spokenText = spokenText,
+                action = action,
+                executed = false,
+                guardReason = "Comando ya procesado dentro de la ventana antirrebotes."
+            )
         }
 
         lastHandledAction = action

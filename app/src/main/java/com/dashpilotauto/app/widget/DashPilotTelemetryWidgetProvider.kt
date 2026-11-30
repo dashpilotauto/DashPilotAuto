@@ -13,6 +13,7 @@ import com.dashpilotauto.app.MainActivity
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.UiDesignStyle
+import java.util.Locale
 
 class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
 
@@ -40,8 +41,10 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_TEL_WIDGET_PROFILE -> {
                 val st = DashPilotStateHolder.state.value
-                val next = (st.activeProfileIndex + 1) % st.profiles.size
-                DashPilotStateHolder.selectProfile(next)
+                if (st.profiles.isNotEmpty()) {
+                    val next = (st.activeProfileIndex + 1).mod(st.profiles.size)
+                    DashPilotStateHolder.selectProfile(next)
+                }
             }
             ACTION_TEL_WIDGET_TOGGLE -> {
                 DashPilotStateHolder.toggleKillSwitchPause()
@@ -99,7 +102,9 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tel_widget_ar, "AR100: ${ui.rolling100ArPercent}%")
             views.setTextViewText(
                 R.id.tel_widget_stats,
-                "Aceptadas: ${ui.dailyAutoAcceptedCount} • Rechazadas: ${ui.dailyDeclinedCount}\nMillas: ${"%.1f".format(ui.totalAcceptedMiles)} mi • Neto: $${"%.2f".format(ui.estimatedDailyNetProfit)}"
+                "Aceptadas: ${ui.dailyAutoAcceptedCount} • Rechazadas: ${ui.dailyDeclinedCount}\n" +
+                    "Millas: ${String.format(Locale.US, "%.1f", ui.totalAcceptedMiles)} mi • " +
+                    "Neto: $${String.format(Locale.US, "%.2f", ui.estimatedDailyNetProfit)}"
             )
             views.setTextViewText(R.id.tel_widget_profile_btn, ui.activeProfile.name)
             views.setTextViewText(

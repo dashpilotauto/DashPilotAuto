@@ -8,16 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
-        <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-        <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-
-        <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-
-        <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"
@@ -78,18 +73,22 @@
             </intent-filter>
         </service>
 
-            <receiver
+        <receiver
             android:name=".widget.DashPilotAcceptedWidgetProvider"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.dashpilotauto.app.action.REFRESH_WIDGET" />
+                <action android:name="com.dashpilotauto.app.action.WIDGET_PAUSE" />
+                <action android:name="com.dashpilotauto.app.action.WIDGET_RAIN" />
+                <action android:name="com.dashpilotauto.app.action.WIDGET_GATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/dashpilot_accepted_widget_info" />
+                android:resource="@xml/widget_accepted_orders_info" />
         </receiver>
-            <receiver
+
+        <receiver
             android:name=".widget.DashPilotGateWidgetProvider"
             android:exported="true">
             <intent-filter>
@@ -98,8 +97,9 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/dashpilot_gate_widget_info" />
+                android:resource="@xml/widget_gate_radar_info" />
         </receiver>
+
         <receiver
             android:name=".widget.DashPilotTelemetryWidgetProvider"
             android:exported="true">
@@ -110,9 +110,9 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/dashpilot_telemetry_widget_info" />
+                android:resource="@xml/widget_shift_telemetry_info" />
         </receiver>
-    
+
         <receiver
             android:name=".update.UpdateDownloadReceiver"
             android:enabled="true"
