@@ -1,3 +1,7 @@
+## v0.6.6 (Build 70) — Rediseño Integral Pop-Flat Geométrico (Interfaz, Iconos y Navegación)
+- **Paleta y Estructura Vibrante:** Cabecera con franjas de velocidad, banners horizontales en Cian (#00C6D7), Rosa Coral (#F25C78), Naranja (#F38B2B) e Índigo (#5A62D6) e iconos lineales.
+- **Barra Inferior de 5 Accesos:** Navegación rápida inferior blanca con botón central circular naranja (+) manteniendo intactas todas las funciones de DoorDash.
+
 ## v0.6.5 (Build 69) — Eliminación de Bloque Encima de Parámetros en Filtros y AR
 - **Limpieza de Interfaz en Filtros y AR:** Remueve el bloque superior de Parámetros Individuales de Ruta que estorbaba e impedía interactuar libremente con los demás parámetros.
 

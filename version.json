@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 69,
-  "versionName": "0.6.5",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.6.5/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.6.5 (Build 69):\n• Elimina el bloque 'Parametros Individuales de Ruta (Millas, Tiempo y Paradas)' que aparecia encima y obstaculizaba la interaccion con los demas parametros en Filtros y AR."
+  "versionCode": 70,
+  "versionName": "0.6.6",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.6.6/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.6.6 (Build 70):\n• Rediseño integral de toda la interfaz y estructura visual estilo Pop-Flat Geometrico (Cian #00C6D7, Rosa Coral #F25C78, Naranja #F38B2B, Indigo #5A62D6 y cabecera negra con franjas de velocidad).\n• Nuevos banners horizontales con iconos lineales, tarjetas limpias y barra inferior de 5 accesos con boton central naranja (+), conservando 100% activas todas las funciones de automatizacion."
 }

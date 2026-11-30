@@ -1227,6 +1227,10 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
+    PopFlatHomeCommandDeck(
+        onNavigateToTab = { _ -> }
+    )
+
     val (bhRunning, setBhRunning) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     BatchHunterHomeStructureSection(
         isRunning = bhRunning,
