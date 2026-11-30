@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.service
 
+import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
+
 import com.dashpilotauto.app.engine.HumanizedGesturePolicy
 
 import android.accessibilityservice.AccessibilityService
