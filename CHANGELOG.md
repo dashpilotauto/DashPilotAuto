@@ -1,3 +1,7 @@
+## v0.7.1 (Build 75) — Restauración de Base Estable v0.6.5 con Actualización In-App
+- **Base Limpia v0.6.5 Restaurada:** Recupera el funcionamiento completo de todas las pestañas y el diseño estable sin bloqueos.
+- **Actualización In-App Lista:** Versionado actualizado para descargar e instalar directamente desde la app.
+
 ## v0.7.0 (Build 74) — Limpieza de Capas, Cambio de Pestañas Reparado y Rechazo en 2 Pasos
 - **Navegación Estable:** Elimina los componentes experimentales superpuestos que impedían cambiar de pestaña desde ChangeLog.
 - **Filtros de Millas y Tiempo:** Mantiene interruptores separados para millas y tiempo dentro de Filtros y AR.

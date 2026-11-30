@@ -317,7 +317,7 @@ fun DashPilotScreen(
                 Ios27DropdownTabSelector(
                 tabs = tabs,
                 selectedIndex = selectedTab,
-                onSelectTab = { _ -> },
+                onSelectTab = { selectedTab = it },
                 hasUpdateBadge = availableUpdate != null
                 )
             }
@@ -372,7 +372,7 @@ fun DashPilotScreen(
         visible = leftSidebarOpen,
         tabs = tabs,
         selectedIndex = selectedTab,
-        onSelectTab = { _ -> },
+        onSelectTab = { selectedTab = it },
         onDismiss = { leftSidebarOpen = false },
         hasUpdateBadge = availableUpdate != null
     )
@@ -381,7 +381,6 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
-
     SeparateMilesTimeFilterTogglesCard()
 
 
@@ -1228,11 +1227,6 @@ private fun InicioTab(
     onOpenAccessibilitySettings: () -> Unit,
     onRequestOverlayAndStartBubble: () -> Unit
 ) {
-
-    PopFlatHomeCommandDeck(
-        onNavigateToTab = { _ -> }
-    )
-
     val (bhRunning, setBhRunning) = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     BatchHunterHomeStructureSection(
         isRunning = bhRunning,

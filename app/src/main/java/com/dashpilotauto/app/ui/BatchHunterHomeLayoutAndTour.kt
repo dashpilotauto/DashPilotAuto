@@ -73,9 +73,9 @@ fun BatchHunterHomeStructureSection(
         )
     }
 
-    val statusCardBg = if (isRunning) Color(0xFF141414) else Color(0xFF141414)
-    val statusBorderColor = if (isRunning) Color(0xFF008B99) else Color(0xFFD1D5DB)
-    val greenAction = Color(0xFF008B99)
+    val statusCardBg = if (isRunning) Color(0xFFDCEEE2) else Color(0xFFF3F4F6)
+    val statusBorderColor = if (isRunning) Color(0xFF1B7F3A) else Color(0xFFD1D5DB)
+    val greenAction = Color(0xFF1B7F3A)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -112,7 +112,7 @@ fun BatchHunterHomeStructureSection(
                             text = if (isRunning) "DashPilotAuto activo" else "Servicio detenido",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
-                            color = Color(0xFF141414),
+                            color = Color(0xFF111827),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -219,7 +219,7 @@ fun BatchHunterHomeStructureSection(
                         text = step.title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF141414)
+                        color = Color(0xFF111827)
                     )
                     Text(
                         text = step.description,
@@ -256,7 +256,7 @@ fun BatchHunterHomeStructureSection(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (tourStepIndex > 0) {
                                 TextButton(onClick = { tourStepIndex -= 1 }) {
-                                    Text("Atrás", color = Color(0xFF141414), fontWeight = FontWeight.SemiBold)
+                                    Text("Atrás", color = Color(0xFF111827), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Button(
@@ -299,7 +299,7 @@ private fun PermissionPillBadge(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val fg = if (active) Color(0xFF008B99) else Color(0xFFD93025)
+    val fg = if (active) Color(0xFF1B7F3A) else Color(0xFFD93025)
     val bg = if (active) Color(0xFFE8F5E9) else Color(0xFFFDECEC)
     Surface(
         shape = RoundedCornerShape(50),
