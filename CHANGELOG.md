@@ -1,3 +1,7 @@
+## v0.6.8 (Build 72) — Limpieza Estructural Completa y Sin Bloques Encimados
+- **Interfaz Limpia Sin Capas Superpuestas:** Retira la cabecera roja antigua y tarjetas duplicadas en Inicio para unificar el diseño en todo el proyecto.
+- **Automatización Completa Conservada:** Mantiene filtros/AR, interruptores individuales, rechazo en 2 pasos, simulador y burbuja flotante.
+
 ## v0.6.7 (Build 71) — Limpieza y Reestructuración Unificada Pop-Flat en Toda la App
 - **Interfaz Limpia Sin Mezclas:** Elimina la cabecera roja antigua mezclada con los bloques nuevos y unifica pestañas y menú lateral bajo el sistema Pop-Flat.
 - **Automatización Intacta:** Conserva filtros de rentabilidad/AR, interruptores de millas y tiempo, rechazo en 2 pasos y simulador.

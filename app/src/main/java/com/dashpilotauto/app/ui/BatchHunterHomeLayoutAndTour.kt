@@ -73,9 +73,9 @@ fun BatchHunterHomeStructureSection(
         )
     }
 
-    val statusCardBg = if (isRunning) Color(0xFF5A62D6) else Color(0xFFF38B2B)
-    val statusBorderColor = if (isRunning) Color(0xFF00C6D7) else Color(0xFFD1D5DB)
-    val greenAction = Color(0xFF00C6D7)
+    val statusCardBg = if (isRunning) Color(0xFF141414) else Color(0xFF141414)
+    val statusBorderColor = if (isRunning) Color(0xFF008B99) else Color(0xFFD1D5DB)
+    val greenAction = Color(0xFF008B99)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -112,14 +112,14 @@ fun BatchHunterHomeStructureSection(
                             text = if (isRunning) "DashPilotAuto activo" else "Servicio detenido",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
-                            color = Color(0xFFFFFFFF),
+                            color = Color(0xFF141414),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (isRunning) "Burbuja y reglas listas para DoorDash" else "Pulsa Iniciar para empezar a monitorizar",
                             fontSize = 12.sp,
-                            color = Color(0xFFF2F4F8),
+                            color = Color(0xFF374151),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -219,12 +219,12 @@ fun BatchHunterHomeStructureSection(
                         text = step.title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFFFFF)
+                        color = Color(0xFF141414)
                     )
                     Text(
                         text = step.description,
                         fontSize = 13.sp,
-                        color = Color(0xFFF2F4F8)
+                        color = Color(0xFF374151)
                     )
 
                     Row(
@@ -256,7 +256,7 @@ fun BatchHunterHomeStructureSection(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (tourStepIndex > 0) {
                                 TextButton(onClick = { tourStepIndex -= 1 }) {
-                                    Text("Atrás", color = Color(0xFFFFFFFF), fontWeight = FontWeight.SemiBold)
+                                    Text("Atrás", color = Color(0xFF141414), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Button(
@@ -299,7 +299,7 @@ private fun PermissionPillBadge(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val fg = if (active) Color(0xFF00C6D7) else Color(0xFFD93025)
+    val fg = if (active) Color(0xFF008B99) else Color(0xFFD93025)
     val bg = if (active) Color(0xFFE8F5E9) else Color(0xFFFDECEC)
     Surface(
         shape = RoundedCornerShape(50),
