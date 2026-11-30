@@ -263,7 +263,7 @@ fun DashPilotScreen(
         "Temas y Colores",
         "Portones",
         "Historial",
-        "ChangeLog",
+        
         "Diario",
         "Notificación en Vivo",
         "Actualización",
@@ -277,7 +277,7 @@ fun DashPilotScreen(
         val lastSeenBuild = prefs.getInt("last_seen_build", -1)
         if (lastSeenBuild != BuildConfig.VERSION_CODE) {
             prefs.edit().putInt("last_seen_build", BuildConfig.VERSION_CODE).apply()
-            val clIdx = tabs.indexOfFirst { it.equals("ChangeLog", ignoreCase = true) }
+            val clIdx = tabs.indexOfFirst { it.equals("", ignoreCase = true) }
             if (clIdx >= 0) selectedTab = clIdx
         }
     }
