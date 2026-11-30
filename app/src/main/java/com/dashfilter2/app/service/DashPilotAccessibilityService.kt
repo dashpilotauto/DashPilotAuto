@@ -269,7 +269,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
 
             is OfferDecision.Reject -> {
-                val declineNode = findActionNode(rootNode, listOf("Decline", "Rechazar", "Reject"))
+                val declineNode = findActionNode(rootNode, listOf("Decline", listOf("Rechazar oferta", "Rechazar").firstOrNull { it.isNotEmpty() } ?: "Rechazar", "Reject"))
                 if (declineNode != null) {
                     try {
                         clickNodeOrCenter(declineNode)

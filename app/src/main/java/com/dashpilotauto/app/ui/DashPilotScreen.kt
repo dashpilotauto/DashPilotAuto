@@ -381,6 +381,8 @@ fun DashPilotScreen(
 
 @Composable
 private fun FiltrosYArTab(colors: ResolvedThemeColors) {
+    SeparateMilesTimeFilterTogglesCard()
+
 
 
     val uiState by DashPilotStateHolder.state.collectAsState()

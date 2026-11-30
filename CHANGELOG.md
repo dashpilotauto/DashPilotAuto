@@ -1,3 +1,8 @@
+## v0.6.3 (Build 67) — Rechazo en 2 Pasos, Aceptación Fiable e Interruptores Separados de Millas y Tiempo
+- **Rechazo Completo en 2 Pasos:** Pulsa 'Rechazar oferta' en el diálogo de confirmación para finalizar el rechazo sin quedarse en espera.
+- **Aceptación Mejorada:** Detección más precisa de montos, millas, minutos y botón 'Aceptar' en DoorDash.
+- **Interruptores de Millas y Tiempo:** Activa o desactiva por separado el filtro de millas y el filtro de tiempo en Filtros y AR.
+
 ## v0.6.2 (Build 66) — Limpieza de 'Varios Filtros', Rediseño de Burbuja y Optimización General
 - **Eliminación de 'Varios Filtros' y Bloques Redundantes:** Retira las tarjetas estáticas que ocupaban espacio arriba de Filtros y AR para dejar directos y limpios los parámetros reales.
 - **Rediseño de Burbuja Flotante:** Nuevo diseño circular con halo dinámico por estado y panel desplegado compacto de respuesta inmediata.
