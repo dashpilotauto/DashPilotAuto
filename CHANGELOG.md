@@ -1,3 +1,7 @@
+## v0.6.4 (Build 68) — Parámetros Integrados de Millas/Tiempo y Rechazo en 2 Pasos Reforzado
+- **Parámetros Individuales Integrados:** Mueve los interruptores y ajustes de Millas Máx. y Tiempo Máx. dentro del bloque de Rentabilidad y AR.
+- **Cierre de Rechazo en 2 Pasos y Aceptación:** Asegura pulsar 'Rechazar oferta' en la confirmación y mejora la lectura de órdenes con varias paradas y botón Aceptar.
+
 ## v0.6.3 (Build 67) — Rechazo en 2 Pasos, Aceptación Fiable e Interruptores Separados de Millas y Tiempo
 - **Rechazo Completo en 2 Pasos:** Pulsa 'Rechazar oferta' en el diálogo de confirmación para finalizar el rechazo sin quedarse en espera.
 - **Aceptación Mejorada:** Detección más precisa de montos, millas, minutos y botón 'Aceptar' en DoorDash.
