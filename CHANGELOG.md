@@ -1,3 +1,6 @@
+## v0.6.5 (Build 69) — Eliminación de Bloque Encima de Parámetros en Filtros y AR
+- **Limpieza de Interfaz en Filtros y AR:** Remueve el bloque superior de Parámetros Individuales de Ruta que estorbaba e impedía interactuar libremente con los demás parámetros.
+
 ## v0.6.4 (Build 68) — Parámetros Integrados de Millas/Tiempo y Rechazo en 2 Pasos Reforzado
 - **Parámetros Individuales Integrados:** Mueve los interruptores y ajustes de Millas Máx. y Tiempo Máx. dentro del bloque de Rentabilidad y AR.
 - **Cierre de Rechazo en 2 Pasos y Aceptación:** Asegura pulsar 'Rechazar oferta' en la confirmación y mejora la lectura de órdenes con varias paradas y botón Aceptar.
