@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 86,
-  "versionName": "0.8.1",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.8.1/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.8.1 (Build 86):\n• Alinea correctamente cada bloque de codigo guardado con su informacion (direccion/complejo, codigo y nota) y botones de accion en Menu • Portones.\n• Agrega seleccion individual, seleccionar todos y eliminacion de uno, varios o todos los codigos guardados."
+  "versionCode": 87,
+  "versionName": "0.8.2",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.8.2/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.8.2 (Build 87):\n• Conecta directamente AutoAcceptRejectOptimizer al flujo real de onAccessibilityEvent en DashPilotAccessibilityService.\n• Agrega respaldo por gesto tactil (dispatchGesture sobre boundsInScreen) cuando un nodo de 'Rechazar oferta', 'Rechazar' o 'Aceptar' no responde a ACTION_CLICK."
 }

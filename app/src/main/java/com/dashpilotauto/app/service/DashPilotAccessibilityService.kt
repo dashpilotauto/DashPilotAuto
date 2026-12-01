@@ -62,6 +62,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        try {
+            val activeRoot = rootInActiveWindow
+            if (activeRoot != null) {
+                val hasConfirm = AutoAcceptRejectOptimizer.findNodeByLabels(
+                    activeRoot,
+                    listOf("Rechazar oferta", "Confirmar rechazo", "Decline offer")
+                ) != null
+                if (hasConfirm) {
+                    AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(activeRoot, this)
+                }
+            }
+        } catch (_: Exception) {}
+
         markUserInteractionIfManual(event)
         if (event == null) return
         val pkg = event.packageName?.toString().orEmpty()
