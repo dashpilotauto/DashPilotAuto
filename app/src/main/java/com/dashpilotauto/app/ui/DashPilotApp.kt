@@ -35,7 +35,7 @@ fun DashPilotRoot() {
             when (currentRoute) {
                 NavRoute.HOME -> DashboardScreen()
                 NavRoute.SIMULATOR -> WebStyleDasherSimulatorTab()
-                NavRoute.GATES -> PlaceholderScreen("Gestión de Portones (v2.1.0)")
+                NavRoute.GATES -> PlaceholderScreen("Gestión de Portones (v2.3.0)")
             }
         }
     }
@@ -45,12 +45,14 @@ fun DashPilotRoot() {
 fun DashboardScreen() {
     val context = LocalContext.current
     var autoClick by remember { mutableStateOf(AppPrefs.isAutoClickEnabled(context)) }
+    var autoNav by remember { mutableStateOf(AppPrefs.isAutoNavEnabled(context)) }
     var minPayout by remember { mutableStateOf(AppPrefs.getMinPayout(context)) }
     var minDpm by remember { mutableStateOf(AppPrefs.getMinDpm(context)) }
     var maxMiles by remember { mutableStateOf(AppPrefs.getMaxMiles(context)) }
 
-    LaunchedEffect(autoClick, minPayout, minDpm, maxMiles) {
+    LaunchedEffect(autoClick, autoNav, minPayout, minDpm, maxMiles) {
         AppPrefs.setAutoClickEnabled(context, autoClick)
+        AppPrefs.setAutoNavEnabled(context, autoNav)
         AppPrefs.setMinPayout(context, minPayout)
         AppPrefs.setMinDpm(context, minDpm)
         AppPrefs.setMaxMiles(context, maxMiles)
@@ -59,29 +61,34 @@ fun DashboardScreen() {
     Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("DashPilot Auto", fontSize = 28.sp, fontWeight = FontWeight.Black, color = TextPrimary)
         
-        // Tarjeta de Control Principal
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // TOGGLE 1: AUTO-CLICKER
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("Auto-Clicker & Navegación", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text(if(autoClick) "Escáner ACTIVO" else "Pausado", color = if(autoClick) AccentGreen else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Auto-Clicker (Aceptar/Rechazar)", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(if(autoClick) "Pulsa botones por ti" else "Tú decides manualmente", color = if(autoClick) AccentGreen else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Switch(checked = autoClick, onCheckedChange = { autoClick = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentGreen))
+                }
+                HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
+                // TOGGLE 2: AUTO-NAVEGACIÓN (MAPAS)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("Auto-Navegación (Maps)", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(if(autoNav) "Abre GPS al aceptar" else "No abre mapas", color = if(autoNav) AccentBlue else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Switch(checked = autoNav, onCheckedChange = { autoNav = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentBlue))
                 }
             }
         }
 
-        // Tarjeta de Filtros
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Reglas de Aceptación", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                
+                Text("Reglas de Evaluación", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 FilterSliderRow("Pago Mínimo", "$%.2f".format(minPayout), minPayout, 3f..20f) { minPayout = (it * 4).toInt() / 4f }
                 FilterSliderRow("Mínimo $/Milla", "$%.2f/mi".format(minDpm), minDpm, 0.5f..4f) { minDpm = (it * 4).toInt() / 4f }
                 FilterSliderRow("Millas Máximas", "%.1f mi".format(maxMiles), maxMiles, 1f..15f) { maxMiles = (it * 2).toInt() / 2f }
-                
-                Text("Nota: Se aplicará Escudo Anti-Trampas (-\$3.00) en tiendas lentas.", color = AccentAmber, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

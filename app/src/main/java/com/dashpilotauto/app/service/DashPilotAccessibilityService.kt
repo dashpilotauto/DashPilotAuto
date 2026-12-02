@@ -17,7 +17,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val scanRunnable = object : Runnable {
         override fun run() {
             try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
-            handler.postDelayed(this, 700L) // Escáner maestro continuo
+            handler.postDelayed(this, 700L)
         }
     }
 
@@ -33,11 +33,26 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
+        
+        // DETECTOR DE CLIC MANUAL: Si tú pulsas el botón con el dedo
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            val node = event.source
+            if (node != null) {
+                val txt = node.text?.toString()?.lowercase() ?: node.contentDescription?.toString()?.lowercase() ?: ""
+                if (txt.contains("aceptar") || txt.contains("accept")) {
+                    if (AppPrefs.isAutoNavEnabled(this)) {
+                        Toast.makeText(this, "DashPilot: Abriendo Maps (Clic Manual)", Toast.LENGTH_SHORT).show()
+                        autoNavigate()
+                    }
+                }
+            }
+        }
     }
     
     override fun onInterrupt() {}
 
     private fun autoNavigate() {
+        if (!AppPrefs.isAutoNavEnabled(this)) return
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=restaurante"))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -48,8 +63,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun evaluateAndActOnSimulatorOrLiveScreen(root: AccessibilityNodeInfo?) {
         if (root == null) return
         val pkg = root.packageName?.toString().orEmpty()
-        
-        // HABILITADOR UNIVERSAL: Actúa sobre DoorDash Real y sobre el Simulador
         if (pkg != packageName && pkg != "com.doordash.driverapp") return
 
         if (RouteIntelligenceSuite.dismissAnnoyingPopupIfPresent(root)) return
@@ -64,7 +77,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         if (outTexts.isEmpty()) return
 
-        // 2 Pasos de Rechazo Flexibles
         val confirmKeywords = listOf("rechazar oferta", "confirmar rechazo", "decline offer")
         if (outTexts.any { t -> confirmKeywords.any { it.equals(t, ignoreCase = true) } }) {
             if (AppPrefs.isAutoClickEnabled(this)) AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
@@ -76,8 +88,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!hasAccept || !hasReject) return
 
         val joined = outTexts.joinToString(" | ")
-        
-        // Regex a prueba de balas para DoorDash Real (Espacios, "miles", etc.)
         val payoutMatch = Regex("""\$\s*(\d+(?:\.\d+)?)""").find(joined)
         val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(joined)
         
@@ -93,23 +103,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val storeName = joined
         val storeProfile = RouteIntelligenceSuite.getStoreSpeedProfile(storeName)
         var effectivePayout = payout
-        var penaltyMsg = ""
-        if (storeProfile == RouteIntelligenceSuite.StoreSpeedProfile.TRAP) {
-            effectivePayout -= 3.0
-            penaltyMsg = " (-\$3 Trampa)"
-        }
+        if (storeProfile == RouteIntelligenceSuite.StoreSpeedProfile.TRAP) effectivePayout -= 3.0
         
         val dpm = if (miles > 0.1) effectivePayout / miles else effectivePayout
         val shouldAccept = effectivePayout >= minPayout && dpm >= minDpm && miles <= maxMiles
         
-        val verdict = if(shouldAccept) "ACEPTAR" else "RECHAZAR"
-        Toast.makeText(this, "DashPilot: \$${effectivePayout}$penaltyMsg -> $verdict", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Evaluado: \$${effectivePayout} -> ${if(shouldAccept) "ACEPTAR" else "RECHAZAR"}", Toast.LENGTH_SHORT).show()
 
         if (AppPrefs.isAutoClickEnabled(this)) {
             val ok = if (shouldAccept) AutoAcceptRejectOptimizer.clickAcceptButton(root, this) 
                      else AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
             
             if (ok && shouldAccept) {
+                Toast.makeText(this, "DashPilot: Abriendo Maps (Automático)", Toast.LENGTH_SHORT).show()
                 autoNavigate()
             } else if (!ok) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
