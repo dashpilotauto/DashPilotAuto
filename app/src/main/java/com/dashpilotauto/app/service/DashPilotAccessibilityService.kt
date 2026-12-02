@@ -62,6 +62,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
+
         try {
             val activeRoot = rootInActiveWindow
             if (activeRoot != null) {
@@ -645,4 +647,52 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return (System.currentTimeMillis() - lastManualTouchMs) < 2500L
     }
 
+
+    private fun collectVisibleTexts(root: AccessibilityNodeInfo?): List<String> {
+        if (root == null) return emptyList()
+        val out = ArrayList<String>(64)
+        val q = ArrayDeque<AccessibilityNodeInfo>()
+        q.add(root)
+        while (q.isNotEmpty()) {
+            val n = q.removeFirst()
+            n.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+            n.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+            for (i in 0 until n.childCount) {
+                n.getChild(i)?.let { q.add(it) }
+            }
+        }
+        return out
+    }
+
+    private fun evaluateAndActOnSimulatorOrLiveScreen(root: AccessibilityNodeInfo?) {
+        if (root == null) return
+        val pkg = root.packageName?.toString().orEmpty()
+        if (pkg != packageName && pkg != "com.doordash.driverapp") return
+
+        val texts = collectVisibleTexts(root)
+        if (texts.isEmpty()) return
+        val joined = texts.joinToString(" | ")
+
+        if (texts.any { it.equals("Rechazar oferta", ignoreCase = true) || it.equals("Decline offer", ignoreCase = true) }) {
+            AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+            return
+        }
+
+        val hasAccept = texts.any { it.equals("Aceptar", ignoreCase = true) || it.equals("Accept", ignoreCase = true) }
+        val hasReject = texts.any { it.equals("Rechazar", ignoreCase = true) || it.equals("Decline", ignoreCase = true) }
+        if (!hasAccept || !hasReject) return
+
+        val payoutMatch = Regex("""\$(\d+(?:\.\d+)?)""").find(joined)
+        val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*mi\b""", RegexOption.IGNORE_CASE).find(joined)
+        val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return
+        val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 1.0
+        val dpm = if (miles > 0.1) payout / miles else payout
+
+        val shouldAccept = payout >= 7.0 && dpm >= 1.50 && miles <= 7.5
+        if (shouldAccept) {
+            AutoAcceptRejectOptimizer.clickAcceptButton(root, this)
+        } else {
+            AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+        }
+    }
 }
