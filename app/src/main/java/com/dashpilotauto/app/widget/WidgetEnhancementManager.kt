@@ -51,13 +51,45 @@ object WidgetEnhancementManager {
 
     fun copyLatestGateCodeFromWidget(context: Context): String {
         return try {
-            val gates = DashPilotStateHolder.getSavedGates(context)
-            val first = gates.firstOrNull() ?: return ""
-            val codeField = first::class.java.declaredFields.firstOrNull {
+            var firstItem: Any? = null
+            for (m in DashPilotStateHolder::class.java.declaredMethods) {
+                if (m.name.contains("gate", ignoreCase = true)) {
+                    m.isAccessible = true
+                    val res: Any? = when (m.parameterCount) {
+                        0 -> m.invoke(DashPilotStateHolder)
+                        1 -> if (m.parameterTypes[0] == Context::class.java) m.invoke(DashPilotStateHolder, context) else null
+                        else -> null
+                    }
+                    if (res is Collection<*>) {
+                        val iter = res.iterator()
+                        if (iter.hasNext()) {
+                            firstItem = iter.next()
+                            break
+                        }
+                    }
+                }
+            }
+            if (firstItem == null) {
+                for (f in DashPilotStateHolder::class.java.declaredFields) {
+                    if (f.name.contains("gate", ignoreCase = true)) {
+                        f.isAccessible = true
+                        val valObj: Any? = f.get(DashPilotStateHolder)
+                        if (valObj is Collection<*>) {
+                            val iter = valObj.iterator()
+                            if (iter.hasNext()) {
+                                firstItem = iter.next()
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+            val item = firstItem ?: return ""
+            val codeField = item::class.java.declaredFields.firstOrNull {
                 it.name in listOf("code", "gateCode")
             }
             codeField?.isAccessible = true
-            val code = codeField?.get(first)?.toString()?.trim().orEmpty()
+            val code = codeField?.get(item)?.toString()?.trim().orEmpty()
             if (code.isNotEmpty()) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("DashPilot Gate Code", code))

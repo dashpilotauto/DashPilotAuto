@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 88,
-  "versionName": "0.8.6",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.8.6/app-debug.apk",
-  "releaseNotes": "Novedades de DashPilotAuto v0.8.6 (Build 88):\n• Bloque 1: Unifica la navegacion dejando 1 solo boton 'Menu' sin doble selector desplegable.\n• Bloque 2: Rediseno limpio con cabecera compacta y tarjeta de estado vivo en Inicio (Accesibilidad, Burbuja y Ultimo veredicto).\n• Bloque 3: Nuevas funciones para los 3 widgets (meta diaria, $/hr y $/mi, copia directa de porton y semaforo AR %).\n• Bloque 4: Burbuja mejorada por fuera (anillo de estado, badges # y x2, doble toque pausa, toque largo copia porton) y por dentro (diagnostico de oferta y botones asistidos)."
+  "versionCode": 89,
+  "versionName": "0.9.1",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.9.1/app-debug.apk",
+  "releaseNotes": "Novedades de DashPilotAuto v0.9.1 (Build 89):\n• Elimina el simulador DD anterior y lo reemplaza por el nuevo Simulador interactivo estilo web dentro de la app.\n• Permite ajustar filtros en vivo (pago minimo, $/mi, millas max, minutos max, paradas) y probar Orden Buena, Orden Mala, Stack (2) y Modo Automatico Continuo con rechazo en 2 pasos y Event Log en vivo."
 }

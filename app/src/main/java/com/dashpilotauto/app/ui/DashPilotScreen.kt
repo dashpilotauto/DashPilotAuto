@@ -256,7 +256,7 @@ fun DashPilotScreen(
     val designTokens = DesignSystemThemeEngine.rememberTokens()
     val tabs = listOf(
         "Inicio",
-        "Simulador DD",
+        "Simulador",
         "Filtros y AR",
         "Textos Rápidos",
         "Acciones y Toggles",
@@ -1236,12 +1236,6 @@ private fun InicioTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        LiveRouteStatusHeroCard(
-            accessibilityEnabled = true,
-            bubbleActive = true,
-            lastVerdictSummary = com.dashpilotauto.app.overlay.BubbleEnhancements.innerDiagnosis.offerSummary + " — " + com.dashpilotauto.app.overlay.BubbleEnhancements.innerDiagnosis.decisionReason
-        )
-
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
