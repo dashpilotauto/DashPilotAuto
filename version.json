@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 105,
-  "versionName": "1.0.5",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v1.0.5/app-debug.apk",
-  "releaseNotes": "DashPilotAuto v1.0.5 (Build 105): Conecta DashPilotAccessibilityService con el WebView del simulador interno y habilita flags de lectura de nodos web para pulsar Aceptar, Rechazar y Rechazar oferta."
+  "versionCode": 106,
+  "versionName": "1.0.6",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v1.0.6/app-debug.apk",
+  "releaseNotes": "Añadido Scanner Activo de 700ms para sobrepasar bloqueos del WebView."
 }
