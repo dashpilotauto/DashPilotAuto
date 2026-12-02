@@ -17,7 +17,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val scanRunnable = object : Runnable {
         override fun run() {
             try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
-            handler.postDelayed(this, 700L) // 1. Ojo: Escáner maestro
+            handler.postDelayed(this, 700L) // Escáner maestro continuo
         }
     }
 
@@ -30,9 +30,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
         handler.removeCallbacks(scanRunnable)
         return super.onUnbind(intent)
     }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
     }
+    
     override fun onInterrupt() {}
 
     private fun autoNavigate() {
@@ -46,9 +48,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun evaluateAndActOnSimulatorOrLiveScreen(root: AccessibilityNodeInfo?) {
         if (root == null) return
         val pkg = root.packageName?.toString().orEmpty()
+        
+        // HABILITADOR UNIVERSAL: Actúa sobre DoorDash Real y sobre el Simulador
         if (pkg != packageName && pkg != "com.doordash.driverapp") return
 
-        // RAMA 4: Cierre de Popups Autohumano
         if (RouteIntelligenceSuite.dismissAnnoyingPopupIfPresent(root)) return
 
         val outTexts = ArrayList<String>()
@@ -61,59 +64,58 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         if (outTexts.isEmpty()) return
 
-        // 2 Pasos
-        val confirmKeywords = listOf("Rechazar oferta", "Confirmar rechazo", "Decline offer")
+        // 2 Pasos de Rechazo Flexibles
+        val confirmKeywords = listOf("rechazar oferta", "confirmar rechazo", "decline offer")
         if (outTexts.any { t -> confirmKeywords.any { it.equals(t, ignoreCase = true) } }) {
             if (AppPrefs.isAutoClickEnabled(this)) AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
             return
         }
 
-        val hasAccept = outTexts.any { it.contains("Aceptar", true) || it.contains("Accept", true) }
-        val hasReject = outTexts.any { it.contains("Rechazar", true) || it.contains("Decline", true) }
+        val hasAccept = outTexts.any { it.contains("aceptar", true) || it.contains("accept", true) }
+        val hasReject = outTexts.any { it.contains("rechazar", true) || it.contains("decline", true) }
         if (!hasAccept || !hasReject) return
 
         val joined = outTexts.joinToString(" | ")
-        val payoutMatch = Regex("""\$(\d+(?:\.\d+)?)""").find(joined)
-        val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*mi\b""", RegexOption.IGNORE_CASE).find(joined)
+        
+        // Regex a prueba de balas para DoorDash Real (Espacios, "miles", etc.)
+        val payoutMatch = Regex("""\$\s*(\d+(?:\.\d+)?)""").find(joined)
+        val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(joined)
+        
         val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 1.0
 
         if (!AutoAcceptRejectOptimizer.shouldProcessOffer("$payout-$miles")) return
         
-        // RAMA 1: Leer variables dinámicas de la UI
         val minPayout = AppPrefs.getMinPayout(this).toDouble()
         val minDpm = AppPrefs.getMinDpm(this).toDouble()
         val maxMiles = AppPrefs.getMaxMiles(this).toDouble()
 
-        // RAMA 3: Escudo Anti-Trampas (Tienda Trampa = -$3.00)
-        // Heurística simple: tomamos un texto largo antes del dinero como nombre de tienda
         val storeName = joined
         val storeProfile = RouteIntelligenceSuite.getStoreSpeedProfile(storeName)
         var effectivePayout = payout
         var penaltyMsg = ""
         if (storeProfile == RouteIntelligenceSuite.StoreSpeedProfile.TRAP) {
             effectivePayout -= 3.0
-            penaltyMsg = " (Trampa: -$3.00)"
+            penaltyMsg = " (-\$3 Trampa)"
         }
         
         val dpm = if (miles > 0.1) effectivePayout / miles else effectivePayout
         val shouldAccept = effectivePayout >= minPayout && dpm >= minDpm && miles <= maxMiles
         
-        Toast.makeText(this, "Evaluado: \$${effectivePayout}$penaltyMsg -> ${if(shouldAccept) "ACEPTAR" else "RECHAZAR"}", Toast.LENGTH_LONG).show()
+        val verdict = if(shouldAccept) "ACEPTAR" else "RECHAZAR"
+        Toast.makeText(this, "DashPilot: \$${effectivePayout}$penaltyMsg -> $verdict", Toast.LENGTH_LONG).show()
 
-        // RAMA 1 (Control Total): Solo actúa si el AutoClick está encendido
         if (AppPrefs.isAutoClickEnabled(this)) {
             val ok = if (shouldAccept) AutoAcceptRejectOptimizer.clickAcceptButton(root, this) 
                      else AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
             
             if (ok && shouldAccept) {
-                // RAMA 2: Auto-Navegación si aceptó correctamente
                 autoNavigate()
             } else if (!ok) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
             }
         } else {
-            AutoAcceptRejectOptimizer.resetOfferCycle() // Purga huella si solo estamos observando
+            AutoAcceptRejectOptimizer.resetOfferCycle()
         }
     }
 }

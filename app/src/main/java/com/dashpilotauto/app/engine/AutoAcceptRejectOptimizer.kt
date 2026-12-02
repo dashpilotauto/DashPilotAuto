@@ -19,7 +19,7 @@ object AutoAcceptRejectOptimizer {
     fun shouldProcessOffer(fingerprint: String, nowMs: Long = SystemClock.elapsedRealtime()): Boolean {
         val clean = fingerprint.trim()
         if (clean.isEmpty()) return false
-        if (clean == lastHandledOfferFingerprint && (nowMs - lastHandledTimestampMs) < 2000L) return false
+        if (clean == lastHandledOfferFingerprint && (nowMs - lastHandledTimestampMs) < 2500L) return false
         lastHandledOfferFingerprint = clean
         lastHandledTimestampMs = nowMs
         return true
@@ -38,7 +38,10 @@ object AutoAcceptRejectOptimizer {
             val current = queue.removeFirst()
             val textVal = current.text?.toString()?.trim()?.lowercase().orEmpty()
             val descVal = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
-            if (targets.any { t -> textVal == t || descVal == t || (t.length >= 6 && (textVal.contains(t) || descVal.contains(t))) }) return current
+            
+            // Búsqueda flexible: Encuentra el texto aunque tenga temporizadores (ej. "Decline (45s)")
+            if (targets.any { t -> textVal.contains(t) || descVal.contains(t) }) return current
+            
             for (i in 0 until current.childCount) current.getChild(i)?.let { queue.add(it) }
         }
         return null
@@ -73,19 +76,19 @@ object AutoAcceptRejectOptimizer {
 
     fun clickAcceptButton(root: AccessibilityNodeInfo?, service: AccessibilityService? = null): Boolean {
         if (!canDispatchAction()) return false
-        val ok = triggerNodeOrGesture(service, findNodeByLabels(root, listOf("Aceptar", "Accept")))
+        val ok = triggerNodeOrGesture(service, findNodeByLabels(root, listOf("aceptar", "accept")))
         if (ok) resetOfferCycle()
         return ok
     }
 
     fun clickRejectStepOneOrConfirm(root: AccessibilityNodeInfo?, service: AccessibilityService? = null): Boolean {
         if (!canDispatchAction()) return false
-        val confirmNode = findNodeByLabels(root, listOf("Rechazar oferta", "Confirmar rechazo", "Decline offer"))
+        val confirmNode = findNodeByLabels(root, listOf("rechazar oferta", "confirmar rechazo", "decline offer"))
         if (confirmNode != null) {
             val ok = triggerNodeOrGesture(service, confirmNode)
             if (ok) resetOfferCycle()
             return ok
         }
-        return triggerNodeOrGesture(service, findNodeByLabels(root, listOf("Rechazar", "Decline")))
+        return triggerNodeOrGesture(service, findNodeByLabels(root, listOf("rechazar", "decline")))
     }
 }
