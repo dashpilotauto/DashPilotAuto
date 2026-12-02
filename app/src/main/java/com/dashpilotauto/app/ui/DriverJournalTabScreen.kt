@@ -218,7 +218,7 @@ fun DriverJournalTabScreen() {
     val detectedName by DriverJournalManager.detectedCustomerName.collectAsState()
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xFF111827)
+    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -301,7 +301,7 @@ fun DriverJournalTabScreen() {
         // Interruptor iOS 27 para sumar órdenes aceptadas/rechazadas automáticamente
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -334,7 +334,7 @@ fun DriverJournalTabScreen() {
         // Asistente de ánimo emocional
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -352,7 +352,7 @@ fun DriverJournalTabScreen() {
                                 .weight(1f)
                                 .background(
                                     if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.14f),
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(999.dp)
                                 )
                                 .clickable { selectedMood = moodLabel }
                                 .padding(vertical = 8.dp, horizontal = 6.dp),
@@ -375,7 +375,7 @@ fun DriverJournalTabScreen() {
                                 .weight(1f)
                                 .background(
                                     if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.14f),
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(999.dp)
                                 )
                                 .clickable { selectedMood = moodLabel }
                                 .padding(vertical = 8.dp, horizontal = 6.dp),
@@ -402,7 +402,7 @@ fun DriverJournalTabScreen() {
         // Métricas e instrumentos del turno
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -570,10 +570,10 @@ fun DriverJournalTabScreen() {
                 val dayNet = day.earnings - dayGas
                 Card(
                     colors = CardDefaults.cardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(999.dp))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(

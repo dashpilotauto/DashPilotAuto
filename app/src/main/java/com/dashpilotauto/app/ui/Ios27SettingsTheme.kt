@@ -74,7 +74,7 @@ fun Ios27Switch(
         modifier = modifier
             .width(47.dp)
             .height(27.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(999.dp))
             .background(trackColor)
             .clickable { onCheckedChange(!checked) }
     ) {
@@ -102,11 +102,11 @@ fun Ios27DropdownTabSelector(
 
     Box(modifier = modifier.fillMaxWidth()) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(999.dp),
             color = Color(0xFF1C1C1E).copy(alpha = 0.96f),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
                 .clickable { expanded = true }
         ) {
             Row(
@@ -176,7 +176,7 @@ fun Ios27DropdownTabSelector(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
-                                        .background(Color(0xFF34C759), RoundedCornerShape(6.dp))
+                                        .background(Color(0xFF34C759), RoundedCornerShape(999.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             } else if (isSelected) {
@@ -213,11 +213,11 @@ fun Ios27LeftSidebarDrawer(
     ) {
         Surface(
             color = Color(0xFF161618).copy(alpha = 0.97f),
-            shape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier
                 .fillMaxHeight()
                 .width(275.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
                 .clickable(enabled = false) {}
         ) {
             Column(
@@ -265,7 +265,7 @@ fun Ios27LeftSidebarDrawer(
                     val isUpdate = label.equals("Actualización", ignoreCase = true)
                     Surface(
                         color = if (selected) Color(0xFF0A84FF).copy(alpha = 0.22f) else Color(0xFF242426),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -297,7 +297,7 @@ fun Ios27LeftSidebarDrawer(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
-                                        .background(Color(0xFF34C759), RoundedCornerShape(6.dp))
+                                        .background(Color(0xFF34C759), RoundedCornerShape(999.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             } else if (selected) {

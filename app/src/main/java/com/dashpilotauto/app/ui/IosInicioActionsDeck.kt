@@ -36,31 +36,31 @@ fun IosInicioActionsDeck(
         )
     }
     val borderColor = if (dark) Color.White.copy(alpha = 0.14f) else Color(0xFF0A84FF).copy(alpha = 0.18f)
-    val secondaryText = if (dark) Color.White else Color(0xFF111827)
+    val secondaryText = if (dark) Color.White else Color(0xE61C1C1E)
     val secondaryBg = if (dark) Color(0xFF2C2C2E).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.94f)
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(999.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .fillMaxWidth()
             .shadow(
                 elevation = 8.dp,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(999.dp),
                 ambientColor = Color(0xFF0A84FF).copy(alpha = 0.14f),
                 spotColor = Color.Black.copy(alpha = 0.16f)
             )
     ) {
         Column(
             modifier = Modifier
-                .background(glassSurface, RoundedCornerShape(24.dp))
+                .background(glassSurface, RoundedCornerShape(999.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Button(
                 onClick = onExpandBubble,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF0A84FF),
                     contentColor = Color.White
@@ -82,7 +82,7 @@ fun IosInicioActionsDeck(
             ) {
                 OutlinedButton(
                     onClick = onToggleBubble,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, borderColor),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = secondaryBg,
@@ -101,7 +101,7 @@ fun IosInicioActionsDeck(
 
                 OutlinedButton(
                     onClick = onTogglePause,
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, borderColor),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = secondaryBg,

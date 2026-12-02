@@ -314,7 +314,7 @@ fun AdvancedDoorDashSimulatorLab() {
                         fontSize = 12.sp
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = if (offerActive) Color(0xFFFF453A).copy(alpha = 0.22f) else Color(0xFF1E293B)
                     ) {
                         Text(
@@ -366,7 +366,7 @@ fun AdvancedDoorDashSimulatorLab() {
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(999.dp),
                     color = if (lastOutcomeSuccess) Color(0xFF132A1C) else Color(0xFF2D1618),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -381,7 +381,7 @@ fun AdvancedDoorDashSimulatorLab() {
 
                 sentMessagePreview?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = Color(0xFF0A84FF).copy(alpha = 0.2f),
                         modifier = Modifier.fillMaxWidth()
                     ) {

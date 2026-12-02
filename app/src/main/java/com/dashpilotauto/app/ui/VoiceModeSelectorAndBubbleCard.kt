@@ -38,8 +38,8 @@ fun VoiceModeSelectorAndBubbleCard(
     val dark = isSystemInDarkTheme()
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
     val inactiveBtnBg = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E7EB)
-    val inactiveBtnText = if (dark) Color.White else Color(0xFF111827)
-    val titleColor = if (dark) Color.White else Color(0xFF111827)
+    val inactiveBtnText = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -57,7 +57,7 @@ fun VoiceModeSelectorAndBubbleCard(
     ) {
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -99,7 +99,7 @@ fun VoiceModeSelectorAndBubbleCard(
                             VoiceCommandEngine.setDecisionMode(context, AutomationDecisionMode.FILTERS)
                             VoiceCommandEngine.stopListening()
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (decisionMode == AutomationDecisionMode.FILTERS) Color(0xFF0A84FF) else inactiveBtnBg
                         ),
@@ -122,7 +122,7 @@ fun VoiceModeSelectorAndBubbleCard(
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (decisionMode == AutomationDecisionMode.VOICE_COMMANDS) Color(0xFF34C759) else inactiveBtnBg
                         ),
@@ -216,8 +216,8 @@ fun SimulatorVoiceTestCard(
     val dark = isSystemInDarkTheme()
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
     val inactiveBtnBg = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E7EB)
-    val inactiveBtnText = if (dark) Color.White else Color(0xFF111827)
-    val titleColor = if (dark) Color.White else Color(0xFF111827)
+    val inactiveBtnText = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
 
     val micLauncher = rememberLauncherForActivityResult(
@@ -228,7 +228,7 @@ fun SimulatorVoiceTestCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

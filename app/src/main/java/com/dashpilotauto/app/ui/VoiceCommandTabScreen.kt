@@ -272,7 +272,7 @@ fun VoiceCommandTabScreen(
                     targetValue = if (signalPulse) tokens.acceptGreen.copy(alpha = 0.28f) else tokens.primaryAccent.copy(alpha = 0.14f),
                     label = "signal_bg_v055"
                 )
-                Surface(shape = RoundedCornerShape(14.dp), color = signalBg, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(999.dp), color = signalBg, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text("Señal: $signalBanner", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = tokens.titleColor)
                         if (lastTranscript.isNotBlank()) Text("Último audio: \"$lastTranscript\"", fontSize = 11.sp, color = tokens.bodyColor)

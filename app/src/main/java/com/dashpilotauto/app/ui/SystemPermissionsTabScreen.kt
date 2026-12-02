@@ -130,7 +130,7 @@ fun SystemPermissionsTabScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val dark = isSystemInDarkTheme()
 
-    val titleColor = if (dark) Color.White else Color(0xFF111827)
+    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -189,7 +189,7 @@ fun SystemPermissionsTabScreen(
             colors = CardDefaults.cardColors(
                 containerColor = if (missingCount == 0) Color(0xFF132A1C) else Color(0xFF2B1818)
             ),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -354,7 +354,7 @@ private fun PermissionActionCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

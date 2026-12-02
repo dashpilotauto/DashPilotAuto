@@ -40,7 +40,7 @@ fun DoorDashRealisticOfferOverlayCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFE9EDF2), RoundedCornerShape(20.dp))
+            .background(Color(0xFFE9EDF2), RoundedCornerShape(999.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -58,7 +58,7 @@ fun DoorDashRealisticOfferOverlayCard(
             ) {
                 Text(
                     text = "Rechazar",
-                    color = Color(0xFF111827),
+                    color = Color(0xE61C1C1E),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
@@ -70,7 +70,7 @@ fun DoorDashRealisticOfferOverlayCard(
 
         // Tarjeta blanca inferior idéntica a Pantalla 6 y Pantalla 7 de DoorDash
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(999.dp),
             color = Color.White,
             shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
@@ -158,7 +158,7 @@ fun DoorDashRealisticOfferOverlayCard(
                     Column {
                         Text(
                             text = merchantName,
-                            color = Color(0xFF111827),
+                            color = Color(0xE61C1C1E),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
                             maxLines = 1,

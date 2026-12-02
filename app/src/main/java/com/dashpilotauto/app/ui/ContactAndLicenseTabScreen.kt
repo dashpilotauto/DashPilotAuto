@@ -38,7 +38,7 @@ fun ContactTabScreen() {
     val licenseMsg by LicenseGateManager.lastActivationMessage.collectAsState()
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xFF111827)
+    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -85,7 +85,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,7 +156,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -227,7 +227,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

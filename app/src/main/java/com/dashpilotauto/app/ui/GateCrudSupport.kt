@@ -108,7 +108,7 @@ fun GateBulkSelectionBar(
         ) {
             OutlinedButton(
                 onClick = onToggleSelectAll,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(999.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(
@@ -141,8 +141,8 @@ fun GateBulkSelectionBar(
             Button(
                 onClick = { onDeleteSelected(ctx) },
                 enabled = selectedCount > 0,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A)),
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
@@ -164,20 +164,20 @@ fun GateBulkSelectionBar(
 
             OutlinedButton(
                 onClick = { onDeleteAll(ctx) },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626)),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF453A)),
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DeleteSweep,
                     contentDescription = "Borrar todos los códigos",
-                    tint = Color(0xFFDC2626),
+                    tint = Color(0xFFFF453A),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Borrar todos",
-                    color = Color(0xFFDC2626),
+                    color = Color(0xFFFF453A),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -209,14 +209,14 @@ fun GateEditDeleteActionsRow(
             Icon(
                 imageVector = if (selected) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                 contentDescription = "Seleccionar código",
-                tint = if (selected) Color(0xFF2563EB) else Color(0xFF4B5563),
+                tint = if (selected) Color(0xFF0A84FF) else Color(0xFF4B5563),
                 modifier = Modifier.size(20.dp)
             )
         }
 
         OutlinedButton(
             onClick = { onEditClick(ctx) },
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.weight(1f)
         ) {
             Icon(
@@ -236,8 +236,8 @@ fun GateEditDeleteActionsRow(
 
         Button(
             onClick = { onDeleteClick(ctx) },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A)),
             modifier = Modifier.weight(1f)
         ) {
             Icon(

@@ -78,7 +78,7 @@ fun BatchHunterHomeStructureSection(
     val greenAction = Color(0xFF1B7F3A)
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(999.dp),
         color = statusCardBg,
         border = BorderStroke(1.2.dp, statusBorderColor),
         modifier = Modifier.fillMaxWidth()
@@ -95,7 +95,7 @@ fun BatchHunterHomeStructureSection(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(999.dp),
                         color = if (isRunning) greenAction.copy(alpha = 0.18f) else Color(0xFFE5E7EB),
                         modifier = Modifier.size(44.dp)
                     ) {
@@ -112,7 +112,7 @@ fun BatchHunterHomeStructureSection(
                             text = if (isRunning) "DashPilotAuto activo" else "Servicio detenido",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
-                            color = Color(0xFF111827),
+                            color = Color(0xE61C1C1E),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -128,7 +128,7 @@ fun BatchHunterHomeStructureSection(
 
                 Button(
                     onClick = onToggleRunning,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isRunning) Color(0xFFD93025) else greenAction,
                         contentColor = Color.White
@@ -183,7 +183,7 @@ fun BatchHunterHomeStructureSection(
                     tourStepIndex = 0
                     showTour = true
                 },
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(999.dp),
                 border = BorderStroke(1.dp, greenAction.copy(alpha = 0.5f)),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -204,7 +204,7 @@ fun BatchHunterHomeStructureSection(
         val step = tourSteps[tourStepIndex.coerceIn(0, tourSteps.lastIndex)]
         Dialog(onDismissRequest = { showTour = false }) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(999.dp),
                 color = Color.White,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -219,7 +219,7 @@ fun BatchHunterHomeStructureSection(
                         text = step.title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111827)
+                        color = Color(0xE61C1C1E)
                     )
                     Text(
                         text = step.description,
@@ -239,7 +239,7 @@ fun BatchHunterHomeStructureSection(
                                     .weight(if (active) 2f else 1f)
                                     .background(
                                         color = if (active) greenAction else Color(0xFFD1D5DB),
-                                        shape = RoundedCornerShape(50)
+                                        shape = RoundedCornerShape(999.dp)
                                     )
                             )
                         }
@@ -256,7 +256,7 @@ fun BatchHunterHomeStructureSection(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (tourStepIndex > 0) {
                                 TextButton(onClick = { tourStepIndex -= 1 }) {
-                                    Text("Atrás", color = Color(0xFF111827), fontWeight = FontWeight.SemiBold)
+                                    Text("Atrás", color = Color(0xE61C1C1E), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Button(
@@ -267,7 +267,7 @@ fun BatchHunterHomeStructureSection(
                                         showTour = false
                                     }
                                 },
-                                shape = RoundedCornerShape(50),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = greenAction)
                             ) {
                                 Text(
@@ -302,7 +302,7 @@ private fun PermissionPillBadge(
     val fg = if (active) Color(0xFF1B7F3A) else Color(0xFFD93025)
     val bg = if (active) Color(0xFFE8F5E9) else Color(0xFFFDECEC)
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(999.dp),
         color = bg,
         border = BorderStroke(1.dp, fg.copy(alpha = 0.5f)),
         modifier = modifier.clickable(onClick = onClick)
@@ -340,7 +340,7 @@ private fun KeywordFilterCard(
 ) {
     val tokens = DesignSystemThemeEngine.rememberTokens()
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(999.dp),
         color = tokens.screenBackground.copy(alpha = 0.65f),
         border = BorderStroke(1.dp, tokens.bodyColor.copy(alpha = 0.22f)),
         modifier = modifier
