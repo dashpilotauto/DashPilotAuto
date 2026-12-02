@@ -4,12 +4,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val iOSDarkScheme = darkColorScheme(
-    primary = AccentBlue,
-    background = BgDark,
-    surface = SurfaceDark,
-    onPrimary = TextPrimary,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary
+    primary = AccentBlue, background = BgDark, surface = SurfaceDark,
+    onPrimary = TextPrimary, onBackground = TextPrimary, onSurface = TextPrimary
 )
 
 @Composable

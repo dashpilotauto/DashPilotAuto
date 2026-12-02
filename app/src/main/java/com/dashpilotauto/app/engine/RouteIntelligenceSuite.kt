@@ -1,28 +1,24 @@
 package com.dashpilotauto.app.engine
-
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.concurrent.ConcurrentHashMap
 
 object RouteIntelligenceSuite {
-    enum class StoreSpeedProfile(val label: String, val extraWaitMinutes: Int) {
-        BULLET("Tienda Bala", 0), BALANCED("Ritmo Normal", 3), TRAP("Tienda Trampa", 12)
-    }
-
-    private val storeWaitLog = ConcurrentHashMap<String, MutableList<Int>>()
+    enum class StoreSpeedProfile { BULLET, BALANCED, TRAP }
 
     fun getStoreSpeedProfile(storeName: String): StoreSpeedProfile {
-        val key = storeName.trim().lowercase()
-        val bucket = storeWaitLog[key] ?: return StoreSpeedProfile.BALANCED
-        val avg = synchronized(bucket) { if (bucket.isEmpty()) return StoreSpeedProfile.BALANCED; bucket.average() }
-        return when { avg <= 4.0 -> StoreSpeedProfile.BULLET; avg >= 11.0 -> StoreSpeedProfile.TRAP; else -> StoreSpeedProfile.BALANCED }
+        val low = storeName.lowercase()
+        // Simulando BD de tiendas:
+        if (low.contains("wingstop") || low.contains("popeyes") || low.contains("ihop")) return StoreSpeedProfile.TRAP
+        if (low.contains("chick-fil-a") || low.contains("mcdonald")) return StoreSpeedProfile.BULLET
+        return StoreSpeedProfile.BALANCED
     }
 
     fun dismissAnnoyingPopupIfPresent(root: AccessibilityNodeInfo?): Boolean {
         if (root == null) return false
         val dismissLabels = setOf("ahora no", "no gracias", "descartar", "cerrar", "dismiss", "close", "not now")
-        val q = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
-        while (q.isNotEmpty()) {
-            val node = q.removeFirst()
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
             val txt = node.text?.toString()?.trim()?.lowercase().orEmpty()
             val desc = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
             if (txt in dismissLabels || desc in dismissLabels) {
@@ -34,7 +30,7 @@ object RouteIntelligenceSuite {
                     hops++
                 }
             }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { q.add(it) }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
         return false
     }

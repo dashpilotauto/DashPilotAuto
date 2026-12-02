@@ -9,11 +9,6 @@ import com.dashpilotauto.app.ui.theme.DashPilotTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // ESTA LÍNEA IGNORA TODO EL CÓDIGO VIEJO Y CARGA EL REDISEÑO
-        setContent {
-            DashPilotTheme {
-                DashPilotRoot()
-            }
-        }
+        setContent { DashPilotTheme { DashPilotRoot() } }
     }
 }

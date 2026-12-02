@@ -33,13 +33,13 @@ object AutoAcceptRejectOptimizer {
     fun findNodeByLabels(root: AccessibilityNodeInfo?, labels: List<String>): AccessibilityNodeInfo? {
         if (root == null) return null
         val targets = labels.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        val q = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
-        while (q.isNotEmpty()) {
-            val current = q.removeFirst()
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
             val textVal = current.text?.toString()?.trim()?.lowercase().orEmpty()
             val descVal = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
             if (targets.any { t -> textVal == t || descVal == t || (t.length >= 6 && (textVal.contains(t) || descVal.contains(t))) }) return current
-            for (i in 0 until current.childCount) current.getChild(i)?.let { q.add(it) }
+            for (i in 0 until current.childCount) current.getChild(i)?.let { queue.add(it) }
         }
         return null
     }
