@@ -1,7 +1,7 @@
 {
   "packageName": "com.dashpilotauto.app",
-  "versionCode": 102,
-  "versionName": "1.0.2",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v1.0.2/app-debug.apk",
-  "releaseNotes": "Inyección forzada del Simulador Web y Burbuja"
+  "versionCode": 96,
+  "versionName": "0.9.6",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v0.9.6/app-debug.apk",
+  "releaseNotes": "ACTUALIZACION MAESTRA v0.9.6 (Build 96): Reparación de sintaxis en DashPilotScreen, limpieza de redeclaraciones, e implementación forzada del Simulador Web, Radar y Burbuja Inteligente."
 }
