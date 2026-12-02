@@ -1236,6 +1236,12 @@ private fun InicioTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        LiveRouteStatusHeroCard(
+            accessibilityEnabled = true,
+            bubbleActive = true,
+            lastVerdictSummary = com.dashpilotauto.app.overlay.BubbleEnhancements.innerDiagnosis.offerSummary + " — " + com.dashpilotauto.app.overlay.BubbleEnhancements.innerDiagnosis.decisionReason
+        )
+
         item {
             Card(
                 shape = RoundedCornerShape(colors.cardCorner),
