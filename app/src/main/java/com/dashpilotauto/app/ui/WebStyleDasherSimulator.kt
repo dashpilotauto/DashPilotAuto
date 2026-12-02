@@ -16,7 +16,6 @@ import kotlinx.coroutines.delay
 fun WebStyleDasherSimulatorTab(modifier: Modifier = Modifier) {
     var step2Confirm by remember { mutableStateOf(false) }
     var currentOfferType by remember { mutableStateOf("BUENA") }
-    
     var minPayout by remember { mutableFloatStateOf(7.5f) }
     var maxMiles by remember { mutableFloatStateOf(6.5f) }
 
@@ -28,7 +27,7 @@ fun WebStyleDasherSimulatorTab(modifier: Modifier = Modifier) {
     }
 
     Column(modifier = modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("SIMULADOR INTERACTIVO v1.1", color = Color(0xFF16A34A), fontWeight = FontWeight.Black, fontSize = 18.sp)
+        Text("SIMULADOR INTERACTIVO v1.0.2", color = Color(0xFF16A34A), fontWeight = FontWeight.Black, fontSize = 18.sp)
         
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
