@@ -1584,7 +1584,7 @@ private fun DoorDashRealisticMapCanvas(
 
 @Composable
 private fun SimuladorDoorDashTab(colors: ResolvedThemeColors) {
-    com.dashpilotauto.app.ui.WebStyleDasherSimulatorTab()
+    WebStyleDasherSimulatorTab()
 }
 
 @Composable
