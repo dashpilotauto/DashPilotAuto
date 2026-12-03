@@ -39,8 +39,9 @@ fun NativeDasherSimulatorTab() {
     var minDpm by remember { mutableStateOf(AppPrefs.getMinDpm(context)) }
     var maxMiles by remember { mutableStateOf(AppPrefs.getMaxMiles(context)) }
     var maxTime by remember { mutableStateOf(AppPrefs.getMaxTime(context).toFloat()) }
+    var actionDelay by remember { mutableStateOf(AppPrefs.getActionDelay(context).toFloat()) }
 
-    LaunchedEffect(autoAccept, autoReject, autoNav, minPayout, minDpm, maxMiles, maxTime) {
+    LaunchedEffect(autoAccept, autoReject, autoNav, minPayout, minDpm, maxMiles, maxTime, actionDelay) {
         AppPrefs.setAutoAcceptEnabled(context, autoAccept)
         AppPrefs.setAutoRejectEnabled(context, autoReject)
         AppPrefs.setAutoNavEnabled(context, autoNav)
@@ -48,6 +49,7 @@ fun NativeDasherSimulatorTab() {
         AppPrefs.setMinDpm(context, minDpm)
         AppPrefs.setMaxMiles(context, maxMiles)
         AppPrefs.setMaxTime(context, maxTime.toInt())
+        AppPrefs.setActionDelay(context, actionDelay.toInt())
     }
 
     var activeOffer by remember { mutableStateOf<SimulatedOffer?>(null) }
@@ -74,7 +76,15 @@ fun NativeDasherSimulatorTab() {
                     Text("Auto-Rechazar (2 Capas)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Switch(checked = autoReject, onCheckedChange = { autoReject = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFDC2626)))
                 }
+                
                 HorizontalDivider(color = Color.DarkGray)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { 
+                    Text("Retraso de Acción (Simula tiempo humano)", color = Color.LightGray, fontSize = 12.sp)
+                    Text("${actionDelay.toInt()} seg", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) 
+                }
+                Slider(value = actionDelay, onValueChange = { actionDelay = it }, valueRange = 0f..10f, steps = 9)
+                HorizontalDivider(color = Color.DarkGray)
+    
                 Text("Filtros Maestros (Usa estos sliders para el motor):", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Pago Mínimo", color = Color.LightGray, fontSize = 12.sp); Text("$%.2f".format(minPayout), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) }

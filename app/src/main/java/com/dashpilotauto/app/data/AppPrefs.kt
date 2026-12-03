@@ -5,7 +5,6 @@ object AppPrefs {
     private const val PREFS = "dashpilot_prefs"
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // Toggles de Acción Independientes
     fun isAutoAcceptEnabled(c: Context) = prefs(c).getBoolean("auto_accept", false)
     fun setAutoAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_accept", v).apply()
     
@@ -15,7 +14,9 @@ object AppPrefs {
     fun isAutoNavEnabled(c: Context) = prefs(c).getBoolean("auto_nav", true)
     fun setAutoNavEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_nav", v).apply()
 
-    // Filtros de Rentabilidad
+    fun getActionDelay(c: Context) = prefs(c).getInt("action_delay", 2)
+    fun setActionDelay(c: Context, v: Int) = prefs(c).edit().putInt("action_delay", v).apply()
+
     fun getMinPayout(c: Context) = prefs(c).getFloat("min_payout", 7.0f)
     fun setMinPayout(c: Context, v: Float) = prefs(c).edit().putFloat("min_payout", v).apply()
     
