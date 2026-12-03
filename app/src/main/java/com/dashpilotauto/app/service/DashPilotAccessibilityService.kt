@@ -2,7 +2,6 @@ package com.dashpilotauto.app.service
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -29,7 +28,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     @Volatile private var isActionLocked = false
     @Volatile private var pendingEval: PendingOfferEval? = null
+    @Volatile private var awaitingStoreDirectionsAfterAccept = false
     @Volatile private var lastConfirmedRejectMs: Long = 0L
+    @Volatile private var lastStoreDirectionsClickMs: Long = 0L
+    @Volatile private var lastPickupRouteClickMs: Long = 0L
     @Volatile private var lastManualScanSeen: Long = 0L
 
     private val scanRunnable = object : Runnable {
@@ -60,6 +62,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         AppPrefs.setBubbleTouchPassthrough(false)
         isActionLocked = false
         pendingEval = null
+        awaitingStoreDirectionsAfterAccept = false
         return super.onUnbind(intent)
     }
 
@@ -70,7 +73,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
 
-        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && AppPrefs.isAutoNavEnabled(applicationContext)) {
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             val txt = event.source?.text?.toString()?.lowercase().orEmpty()
             val desc = event.source?.contentDescription?.toString()?.lowercase().orEmpty()
             val raw = event.text?.joinToString(" ")?.lowercase().orEmpty()
@@ -78,7 +81,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 desc.contains("aceptar") || desc.contains("accept") ||
                 raw.contains("aceptar") || raw.contains("accept")
             ) {
-                launchMapsNavigation(pendingEval?.address ?: "restaurante")
+                awaitingStoreDirectionsAfterAccept = true
             }
         }
     }
@@ -98,15 +101,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.setBubbleTouchPassthrough(false)
         }, 350L)
         return result
-    }
-
-    private fun launchMapsNavigation(destination: String) {
-        try {
-            val encoded = Uri.encode(destination.ifBlank { "restaurante" })
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$encoded"))
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
-        } catch (_: Exception) {}
     }
 
     private fun dismissPopupsIfEnabled(root: AccessibilityNodeInfo): Boolean {
@@ -135,13 +129,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return list
     }
 
+    private fun extractStopsCount(joined: String): Int {
+        val stopsMatch = Regex("""(\d+)\s*(paradas|stops|pedidos|orders)""", RegexOption.IGNORE_CASE).find(joined)
+        return stopsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+    }
+
     private fun extractMerchantAndAddress(texts: List<String>): Pair<String, String> {
         val ignoredExact = setOf(
             "aceptar", "accept", "rechazar", "decline", "rechazar oferta",
             "confirmar rechazo", "decline offer", "pedido estándar", "incl. propinas",
             "punto de entrega al cliente", "¡nueva entrega!", "nueva entrega!",
             "buscando ofertas...", "buscando ofertas.", "buscando pedidos...", "volver",
-            "ver detalles de la oferta", "pausar ofertas de esta tienda"
+            "ver detalles de la oferta", "pausar ofertas de esta tienda", "direcciones", "directions"
         )
         val filtered = texts.filter { t ->
             val low = t.lowercase()
@@ -175,6 +174,95 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return merchantCandidate to addressCandidate
     }
 
+    private fun tryHandleInAppDoorDashRoutes(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
+        if (pkg != "com.doordash.driverapp") return false
+        val now = SystemClock.elapsedRealtime()
+        val active = pendingEval
+
+        // 1) Tras aceptar o al ver "Direcciones" hacia la tienda, pulsar "Direcciones" dentro de DoorDash
+        val directionsNode = AutoAcceptRejectOptimizer.findNodeByLabels(
+            root,
+            listOf("direcciones", "directions")
+        )
+        if (directionsNode != null && AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)) {
+            if ((awaitingStoreDirectionsAfterAccept || active?.shouldAccept == true) && (now - lastStoreDirectionsClickMs) > 3500L) {
+                isActionLocked = true
+                lastStoreDirectionsClickMs = now
+                val ok = runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, directionsNode)
+                }
+                if (ok) {
+                    awaitingStoreDirectionsAfterAccept = false
+                    AppPrefs.updateBubbleOffer(
+                        hasOffer = active != null,
+                        phase = "RUTA_TIENDA",
+                        merchant = active?.merchant ?: "Tienda",
+                        address = active?.address ?: "Ruta a tienda en DoorDash",
+                        payout = active?.payout ?: 0.0,
+                        miles = active?.miles ?: 0.0,
+                        minutes = active?.minutes ?: 0,
+                        verdict = "DIRECCIONES",
+                        statusSummary = "Ruta iniciada en mapa de DoorDash hacia tienda",
+                        autoExpand = false
+                    )
+                }
+                handler.postDelayed({
+                    isActionLocked = false
+                    AppPrefs.setBubbleTouchPassthrough(false)
+                }, 600L)
+                return ok
+            }
+        }
+
+        // 2) Al recoger la orden en tienda, abrir ruta automáticamente dentro de DoorDash
+        val isPickupStage = texts.any { t ->
+            t.contains("confirmar recogida", ignoreCase = true) ||
+                t.contains("recogida confirmada", ignoreCase = true) ||
+                t.contains("ir al cliente", ignoreCase = true) ||
+                t.contains("navegar", ignoreCase = true) ||
+                t.contains("navigate", ignoreCase = true) ||
+                t.contains("directions", ignoreCase = true) ||
+                t.contains("direcciones", ignoreCase = true)
+        }
+        val isOfferCard = texts.any { it.contains("aceptar", true) || it.contains("accept", true) } &&
+            texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
+
+        if (!isOfferCard && isPickupStage && AppPrefs.isPickupRouteAutoEnabled(applicationContext) && (now - lastPickupRouteClickMs) > 4000L) {
+            val routeNode = AutoAcceptRejectOptimizer.findNodeByLabels(
+                root,
+                listOf("direcciones", "directions", "navegar", "navigate", "ir al cliente")
+            )
+            if (routeNode != null) {
+                isActionLocked = true
+                lastPickupRouteClickMs = now
+                val ok = runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, routeNode)
+                }
+                if (ok) {
+                    AppPrefs.updateBubbleOffer(
+                        hasOffer = active != null,
+                        phase = "RUTA_RECOGIDA",
+                        merchant = active?.merchant ?: "Recogida en tienda",
+                        address = active?.address ?: "Ruta abierta en DoorDash",
+                        payout = active?.payout ?: 0.0,
+                        miles = active?.miles ?: 0.0,
+                        minutes = active?.minutes ?: 0,
+                        verdict = "RUTA ACTIVA",
+                        statusSummary = "Ruta abierta tras recoger en tienda (DoorDash)",
+                        autoExpand = false
+                    )
+                }
+                handler.postDelayed({
+                    isActionLocked = false
+                    AppPrefs.setBubbleTouchPassthrough(false)
+                }, 600L)
+                return ok
+            }
+        }
+
+        return false
+    }
+
     private fun evaluateScreen(root: AccessibilityNodeInfo?) {
         if (root == null) return
         val pkg = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
@@ -197,8 +285,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val hasAccept = texts.any { it.contains("aceptar", true) || it.contains("accept", true) }
         val hasReject = texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
 
-        // Cuando está en "Buscando ofertas." sin oferta activa, liberamos toques y evitamos interferir al finalizar Dash
         if (isSearchingOffers && !hasAccept && !hasReject && !isConfirmScreen) {
+            awaitingStoreDirectionsAfterAccept = false
             AppPrefs.setBubbleTouchPassthrough(false)
             if (AppPrefs.isPauseWhenSearchingEnabled(applicationContext)) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
@@ -284,6 +372,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         if (!hasAccept || !hasReject) {
+            if (tryHandleInAppDoorDashRoutes(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)
             return
         }
@@ -296,27 +385,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 1.0
         val minutes = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val stops = extractStopsCount(joined)
 
         val (merchant, address) = extractMerchantAndAddress(texts)
-        val fingerprint = "$merchant|$payout|$miles|$minutes"
+        val fingerprint = "$merchant|$payout|$miles|$minutes|$stops"
 
         if (!AutoAcceptRejectOptimizer.shouldProcessOffer(fingerprint)) return
 
-        val lowMerchant = merchant.lowercase()
-        val isTrapStore = lowMerchant.contains("wingstop") || lowMerchant.contains("popeyes") || lowMerchant.contains("ihop")
-        val penalty = if (AppPrefs.isTrapPenaltyEnabled(applicationContext) && isTrapStore) {
-            AppPrefs.getTrapPenaltyAmount(applicationContext).toDouble()
-        } else {
-            0.0
-        }
-        val effectivePayout = (payout - penalty).coerceAtLeast(0.0)
-        val dpm = if (miles > 0.05) effectivePayout / miles else effectivePayout
+        val dpm = if (miles > 0.05) payout / miles else payout
         val minPerMile = if (miles > 0.05 && minutes > 0) minutes.toDouble() / miles else 0.0
+        val perStop = payout / stops.coerceAtLeast(1)
 
         val failures = ArrayList<String>()
         if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
             val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
-            if (effectivePayout < minP) failures.add("Pago $${"%.2f".format(effectivePayout)} < $${"%.2f".format(minP)}")
+            if (payout < minP) failures.add("Pago $${"%.2f".format(payout)} < $${"%.2f".format(minP)}")
         }
         if (AppPrefs.isMinDpmFilterEnabled(applicationContext)) {
             val minD = AppPrefs.getMinDpm(applicationContext).toDouble()
@@ -334,12 +417,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
             val maxMpm = AppPrefs.getMaxMinPerMile(applicationContext).toDouble()
             if (minPerMile > maxMpm) failures.add("Ritmo ${"%.1f".format(minPerMile)}m/mi > ${"%.1f".format(maxMpm)}")
         }
+        if (AppPrefs.isMinPerStopFilterEnabled(applicationContext) && stops > 1) {
+            val minStop = AppPrefs.getMinPerStop(applicationContext).toDouble()
+            if (perStop < minStop) failures.add("Por parada $${"%.2f".format(perStop)} < $${"%.2f".format(minStop)}")
+        }
 
-        val shouldAccept = failures.isEmpty()
-        val reasonText = if (shouldAccept) {
-            if (penalty > 0.0) "Cumple filtros (ajuste -$${"%.2f".format(penalty)})" else "Cumple filtros activos"
-        } else {
-            failures.joinToString(" • ")
+        val highRateOverride = AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
+            dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
+
+        val shouldAccept = failures.isEmpty() || highRateOverride
+        val metricsTag = "$${"%.2f".format(dpm)}/mi • ${"%.1f".format(minPerMile)}m/mi"
+        val reasonText = when {
+            failures.isEmpty() -> "Cumple filtros ($metricsTag)"
+            highRateOverride -> "Compensación por $/mi ($metricsTag)"
+            else -> "$metricsTag • ${failures.joinToString(" • ")}"
         }
 
         pendingEval = PendingOfferEval(
@@ -383,6 +474,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     )
                 }
                 if (clicked) {
+                    awaitingStoreDirectionsAfterAccept = true
                     AppPrefs.addHistoryRecord(
                         applicationContext,
                         OrderHistoryRecord(
@@ -406,12 +498,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         miles = miles,
                         minutes = minutes,
                         verdict = "ACEPTADA",
-                        statusSummary = "Después: Aceptada y guardada en historial"
+                        statusSummary = "Después: Aceptada • Esperando ruta en DoorDash"
                     )
                     AutoAcceptRejectOptimizer.resetOfferCycle()
-                    if (AppPrefs.isAutoNavEnabled(applicationContext)) {
-                        launchMapsNavigation(address)
-                    }
                 }
                 handler.postDelayed({
                     isActionLocked = false
@@ -453,7 +542,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 miles = miles,
                 minutes = minutes,
                 verdict = if (shouldAccept) "ACEPTAR (SIN AUTO)" else "RECHAZAR (SIN AUTO)",
-                statusSummary = "Después: Solo lectura ($reasonText)"
+                statusSummary = "Después: $reasonText"
             )
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }

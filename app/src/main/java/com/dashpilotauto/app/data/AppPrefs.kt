@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v380"
+    private const val PREFS = "dashpilot_prefs_v3100"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -79,17 +79,15 @@ object AppPrefs {
 
     fun isAutoRejectEnabled(c: Context) = isAutoRejectStep1Enabled(c) || isAutoRejectStep2Enabled(c)
 
-    fun isAutoNavEnabled(c: Context) = prefs(c).getBoolean("auto_nav", false)
-    fun setAutoNavEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_nav", v).apply()
+    // Navegación interna en DoorDash (sin abrir Google Maps externo)
+    fun isStoreDirectionsAutoEnabled(c: Context) = prefs(c).getBoolean("dd_store_directions_on", true)
+    fun setStoreDirectionsAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_store_directions_on", v).apply()
+
+    fun isPickupRouteAutoEnabled(c: Context) = prefs(c).getBoolean("dd_pickup_route_on", true)
+    fun setPickupRouteAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_pickup_route_on", v).apply()
 
     fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", false)
     fun setDismissPopupsEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dismiss_popups", v).apply()
-
-    fun isTrapPenaltyEnabled(c: Context) = prefs(c).getBoolean("trap_penalty_enabled", true)
-    fun setTrapPenaltyEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("trap_penalty_enabled", v).apply()
-
-    fun getTrapPenaltyAmount(c: Context) = prefs(c).getFloat("trap_penalty_amount", 3.0f)
-    fun setTrapPenaltyAmount(c: Context, v: Float) = prefs(c).edit().putFloat("trap_penalty_amount", v.coerceAtLeast(0f)).apply()
 
     fun isMinPayoutFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_payout_on", true)
     fun setMinPayoutFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_payout_on", v).apply()
@@ -111,10 +109,20 @@ object AppPrefs {
     fun getMaxTime(c: Context) = prefs(c).getInt("max_time", 30)
     fun setMaxTime(c: Context, v: Int) = prefs(c).edit().putInt("max_time", v.coerceAtLeast(1)).apply()
 
-    fun isMaxMinPerMileEnabled(c: Context) = prefs(c).getBoolean("filter_max_mpm_on", false)
+    fun isMaxMinPerMileEnabled(c: Context) = prefs(c).getBoolean("filter_max_mpm_on", true)
     fun setMaxMinPerMileEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_mpm_on", v).apply()
     fun getMaxMinPerMile(c: Context) = prefs(c).getFloat("max_mpm", 6.5f)
     fun setMaxMinPerMile(c: Context, v: Float) = prefs(c).edit().putFloat("max_mpm", v.coerceAtLeast(0.5f)).apply()
+
+    fun isMinPerStopFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_per_stop_on", false)
+    fun setMinPerStopFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_per_stop_on", v).apply()
+    fun getMinPerStop(c: Context) = prefs(c).getFloat("min_per_stop", 6.0f)
+    fun setMinPerStop(c: Context, v: Float) = prefs(c).edit().putFloat("min_per_stop", v.coerceAtLeast(0f)).apply()
+
+    fun isHighRateOverrideEnabled(c: Context) = prefs(c).getBoolean("override_high_rate_on", true)
+    fun setHighRateOverrideEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("override_high_rate_on", v).apply()
+    fun getHighRateOverrideDpm(c: Context) = prefs(c).getFloat("override_high_rate_dpm", 2.5f)
+    fun setHighRateOverrideDpm(c: Context, v: Float) = prefs(c).edit().putFloat("override_high_rate_dpm", v.coerceAtLeast(0.1f)).apply()
 
     fun isMinArFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_ar_on", false)
     fun setMinArFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_ar_on", v).apply()

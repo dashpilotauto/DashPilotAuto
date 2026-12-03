@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +48,7 @@ fun DashPilotScreen(
     var menuExpanded by remember { mutableStateOf(false) }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
+    val botPaused by AppPrefs.botPausedFlow.collectAsState()
     val bubbleState by AppPrefs.bubbleState.collectAsState()
     val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
@@ -77,7 +79,7 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.6.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("DashPilotAuto • v3.10.3", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
@@ -131,7 +133,7 @@ fun DashPilotScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Burbuja flotante (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                if (bubbleEnabled) "Activa • Despliega a la derecha y minimiza limpio" else "Desactivada",
+                                if (bubbleEnabled) "Activa • Despliega a la derecha sin bloquear toques" else "Desactivada",
                                 color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
                                 fontSize = 11.sp
                             )
@@ -140,6 +142,26 @@ fun DashPilotScreen(
                             checked = bubbleEnabled,
                             onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
                             colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pausar autoclick (modo manual / Finalizar Dash)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (botPaused) "Pausado • Toques libres" else "Motor activo según filtros",
+                                color = if (botPaused) Color(0xFFFBBF24) else Color(0xFF60A5FA),
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = botPaused,
+                            onCheckedChange = { paused -> AppPrefs.setBotPaused(context, paused) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFD97706))
                         )
                     }
 
@@ -243,8 +265,8 @@ fun DashPilotScreen(
 
 @Composable
 private fun SavedBubbleReadsCard(
-    currentState: com.dashpilotauto.app.data.BubbleLiveOfferState,
-    snapshots: List<com.dashpilotauto.app.data.BubbleLiveOfferState>,
+    currentState: BubbleLiveOfferState,
+    snapshots: List<BubbleLiveOfferState>,
     onSaveSnapshot: () -> Unit,
     onClearSnapshots: () -> Unit
 ) {
@@ -296,10 +318,10 @@ private fun FiltersAndArTypedSection() {
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
     var autoReject2 by remember { mutableStateOf(AppPrefs.isAutoRejectStep2Enabled(context)) }
-    var autoNav by remember { mutableStateOf(AppPrefs.isAutoNavEnabled(context)) }
+    var storeDirectionsOn by remember { mutableStateOf(AppPrefs.isStoreDirectionsAutoEnabled(context)) }
+    var pickupRouteOn by remember { mutableStateOf(AppPrefs.isPickupRouteAutoEnabled(context)) }
+    var pauseWhenSearchingOn by remember { mutableStateOf(AppPrefs.isPauseWhenSearchingEnabled(context)) }
     var dismissPopups by remember { mutableStateOf(AppPrefs.isDismissPopupsEnabled(context)) }
-    var trapPenaltyOn by remember { mutableStateOf(AppPrefs.isTrapPenaltyEnabled(context)) }
-    var trapPenaltyText by remember { mutableStateOf("%.2f".format(AppPrefs.getTrapPenaltyAmount(context))) }
 
     var minPayoutOn by remember { mutableStateOf(AppPrefs.isMinPayoutFilterEnabled(context)) }
     var minPayoutText by remember { mutableStateOf("%.2f".format(AppPrefs.getMinPayout(context))) }
@@ -316,6 +338,12 @@ private fun FiltersAndArTypedSection() {
     var maxMpmOn by remember { mutableStateOf(AppPrefs.isMaxMinPerMileEnabled(context)) }
     var maxMpmText by remember { mutableStateOf("%.1f".format(AppPrefs.getMaxMinPerMile(context))) }
 
+    var minPerStopOn by remember { mutableStateOf(AppPrefs.isMinPerStopFilterEnabled(context)) }
+    var minPerStopText by remember { mutableStateOf("%.2f".format(AppPrefs.getMinPerStop(context))) }
+
+    var highRateOverrideOn by remember { mutableStateOf(AppPrefs.isHighRateOverrideEnabled(context)) }
+    var highRateOverrideText by remember { mutableStateOf("%.2f".format(AppPrefs.getHighRateOverrideDpm(context))) }
+
     var minArOn by remember { mutableStateOf(AppPrefs.isMinArFilterEnabled(context)) }
     var minArText by remember { mutableStateOf(AppPrefs.getMinAr(context).toString()) }
 
@@ -329,10 +357,10 @@ private fun FiltersAndArTypedSection() {
         AppPrefs.setAutoAcceptEnabled(context, autoAccept)
         AppPrefs.setAutoRejectStep1Enabled(context, autoReject1)
         AppPrefs.setAutoRejectStep2Enabled(context, autoReject2)
-        AppPrefs.setAutoNavEnabled(context, autoNav)
+        AppPrefs.setStoreDirectionsAutoEnabled(context, storeDirectionsOn)
+        AppPrefs.setPickupRouteAutoEnabled(context, pickupRouteOn)
+        AppPrefs.setPauseWhenSearchingEnabled(context, pauseWhenSearchingOn)
         AppPrefs.setDismissPopupsEnabled(context, dismissPopups)
-        AppPrefs.setTrapPenaltyEnabled(context, trapPenaltyOn)
-        trapPenaltyText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setTrapPenaltyAmount(context, it) }
 
         AppPrefs.setMinPayoutFilterEnabled(context, minPayoutOn)
         minPayoutText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMinPayout(context, it) }
@@ -348,6 +376,12 @@ private fun FiltersAndArTypedSection() {
 
         AppPrefs.setMaxMinPerMileEnabled(context, maxMpmOn)
         maxMpmText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMaxMinPerMile(context, it) }
+
+        AppPrefs.setMinPerStopFilterEnabled(context, minPerStopOn)
+        minPerStopText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMinPerStop(context, it) }
+
+        AppPrefs.setHighRateOverrideEnabled(context, highRateOverrideOn)
+        highRateOverrideText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setHighRateOverrideDpm(context, it) }
 
         AppPrefs.setMinArFilterEnabled(context, minArOn)
         minArText.trim().toIntOrNull()?.let { AppPrefs.setMinAr(context, it) }
@@ -376,8 +410,14 @@ private fun FiltersAndArTypedSection() {
             ToggleOnlyRow("Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
                 autoReject2 = it; applyTypedConfig()
             }
-            ToggleOnlyRow("Auto-Navegación (Maps al aceptar)", autoNav, Color(0xFF2563EB)) {
-                autoNav = it; applyTypedConfig()
+            ToggleOnlyRow("Ruta 'Direcciones' a tienda (en DoorDash)", storeDirectionsOn, Color(0xFF2563EB)) {
+                storeDirectionsOn = it; applyTypedConfig()
+            }
+            ToggleOnlyRow("Ruta automática al recoger en tienda (DoorDash)", pickupRouteOn, Color(0xFF2563EB)) {
+                pickupRouteOn = it; applyTypedConfig()
+            }
+            ToggleOnlyRow("Liberar toques al estar en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
+                pauseWhenSearchingOn = it; applyTypedConfig()
             }
             ToggleOnlyRow("Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
                 dismissPopups = it; applyTypedConfig()
@@ -405,13 +445,17 @@ private fun FiltersAndArTypedSection() {
                 onValueChange = { maxMpmText = it },
                 onToggle = { maxMpmOn = it; applyTypedConfig() }
             )
+            TypedFilterRow("Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
+                onValueChange = { minPerStopText = it },
+                onToggle = { minPerStopOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
+                onValueChange = { highRateOverrideText = it },
+                onToggle = { highRateOverrideOn = it; applyTypedConfig() }
+            )
             TypedFilterRow("AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
                 onValueChange = { minArText = it },
                 onToggle = { minArOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Descuento tienda trampa ($)", trapPenaltyText, trapPenaltyOn, KeyboardType.Decimal,
-                onValueChange = { trapPenaltyText = it },
-                onToggle = { trapPenaltyOn = it; applyTypedConfig() }
             )
 
             HorizontalDivider(color = Color(0xFF1F2937))
