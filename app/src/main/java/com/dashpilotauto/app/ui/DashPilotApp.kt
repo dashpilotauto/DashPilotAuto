@@ -1,7 +1,9 @@
 package com.dashpilotauto.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -35,7 +37,7 @@ fun DashPilotRoot() {
             when (currentRoute) {
                 NavRoute.HOME -> DashboardScreen()
                 NavRoute.SIMULATOR -> WebStyleDasherSimulatorTab()
-                NavRoute.GATES -> PlaceholderScreen("Gestión de Portones (v2.4.0)")
+                NavRoute.GATES -> PlaceholderScreen("Gestión de Portones (v2.6.0)")
             }
         }
     }
@@ -44,71 +46,72 @@ fun DashPilotRoot() {
 @Composable
 fun DashboardScreen() {
     val context = LocalContext.current
-    var autoClick by remember { mutableStateOf(AppPrefs.isAutoClickEnabled(context)) }
-    var autoNavBot by remember { mutableStateOf(AppPrefs.isAutoNavBotEnabled(context)) }
-    var autoNavManual by remember { mutableStateOf(AppPrefs.isAutoNavManualEnabled(context)) }
+    val scrollState = rememberScrollState()
+    
+    var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
+    var autoReject by remember { mutableStateOf(AppPrefs.isAutoRejectEnabled(context)) }
+    var autoNav by remember { mutableStateOf(AppPrefs.isAutoNavEnabled(context)) }
     
     var minPayout by remember { mutableStateOf(AppPrefs.getMinPayout(context)) }
     var minDpm by remember { mutableStateOf(AppPrefs.getMinDpm(context)) }
     var maxMiles by remember { mutableStateOf(AppPrefs.getMaxMiles(context)) }
+    var maxTime by remember { mutableStateOf(AppPrefs.getMaxTime(context).toFloat()) }
 
-    LaunchedEffect(autoClick, autoNavBot, autoNavManual, minPayout, minDpm, maxMiles) {
-        AppPrefs.setAutoClickEnabled(context, autoClick)
-        AppPrefs.setAutoNavBotEnabled(context, autoNavBot)
-        AppPrefs.setAutoNavManualEnabled(context, autoNavManual)
+    LaunchedEffect(autoAccept, autoReject, autoNav, minPayout, minDpm, maxMiles, maxTime) {
+        AppPrefs.setAutoAcceptEnabled(context, autoAccept)
+        AppPrefs.setAutoRejectEnabled(context, autoReject)
+        AppPrefs.setAutoNavEnabled(context, autoNav)
         AppPrefs.setMinPayout(context, minPayout)
         AppPrefs.setMinDpm(context, minDpm)
         AppPrefs.setMaxMiles(context, maxMiles)
+        AppPrefs.setMaxTime(context, maxTime.toInt())
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("DashPilot Auto", fontSize = 28.sp, fontWeight = FontWeight.Black, color = TextPrimary)
         
-        // TARJETA DE CONTROL MAESTRO
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Centro de Automatización", color = AccentBlue, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text("Interruptores de Acción", color = AccentBlue, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 
-                // Toggle 1: Auto-Clicker
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Clicker (Bot)", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Acepta/Rechaza automáticamente", color = TextSecondary, fontSize = 12.sp)
+                        Text("Auto-Aceptar", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Pulsa Aceptar si es buena", color = TextSecondary, fontSize = 12.sp)
                     }
-                    Switch(checked = autoClick, onCheckedChange = { autoClick = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentGreen))
+                    Switch(checked = autoAccept, onCheckedChange = { autoAccept = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentGreen))
                 }
                 HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
                 
-                // Toggle 2: Auto-Nav del Bot
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Navegación del Bot", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Abre Maps si el bot acepta", color = TextSecondary, fontSize = 12.sp)
+                        Text("Auto-Rechazar", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Rechaza automáticamente", color = TextSecondary, fontSize = 12.sp)
                     }
-                    Switch(checked = autoNavBot, onCheckedChange = { autoNavBot = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentBlue))
+                    Switch(checked = autoReject, onCheckedChange = { autoReject = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentRed))
                 }
                 HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
                 
-                // Toggle 3: Auto-Nav Manual (Tú tocas)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Navegación Manual", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Abre Maps si TÚ tocas Aceptar", color = TextSecondary, fontSize = 12.sp)
+                        Text("Auto-Navegación", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Abre Maps al aceptar orden", color = TextSecondary, fontSize = 12.sp)
                     }
-                    Switch(checked = autoNavManual, onCheckedChange = { autoNavManual = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentAmber))
+                    Switch(checked = autoNav, onCheckedChange = { autoNav = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AccentAmber))
                 }
             }
         }
 
-        // TARJETA DE FILTROS
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Reglas de Rentabilidad", color = AccentGreen, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text("Filtros de Evaluación", color = AccentGreen, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 FilterSliderRow("Pago Mínimo", "$%.2f".format(minPayout), minPayout, 3f..20f) { minPayout = (it * 4).toInt() / 4f }
                 FilterSliderRow("Mínimo $/Milla", "$%.2f/mi".format(minDpm), minDpm, 0.5f..4f) { minDpm = (it * 4).toInt() / 4f }
-                FilterSliderRow("Millas Máximas", "%.1f mi".format(maxMiles), maxMiles, 1f..15f) { maxMiles = (it * 2).toInt() / 2f }
+                FilterSliderRow("Millas Máximas", "%.1f mi".format(maxMiles), maxMiles, 1f..25f) { maxMiles = (it * 2).toInt() / 2f }
+                FilterSliderRow("Tiempo Máximo", "${maxTime.toInt()} min", maxTime, 10f..60f) { maxTime = it.toInt().toFloat() }
             }
         }
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 

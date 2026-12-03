@@ -34,14 +34,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
         
-        // EVENTO 1: DETECCIÓN DE CLIC MANUAL POR EL USUARIO
+        // Navegación Manual (Si el usuario toca)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             val nodeText = event.source?.text?.toString()?.lowercase() ?: event.source?.contentDescription?.toString()?.lowercase() ?: ""
             val rawText = event.text?.joinToString(" ")?.lowercase() ?: ""
             
             if (nodeText.contains("aceptar") || nodeText.contains("accept") || rawText.contains("aceptar") || rawText.contains("accept")) {
-                if (AppPrefs.isAutoNavManualEnabled(this)) {
-                    Toast.makeText(this, "DashPilot: Abriendo Maps (Clic Manual)", Toast.LENGTH_SHORT).show()
+                if (AppPrefs.isAutoNavEnabled(this)) {
+                    Toast.makeText(this, "Maps abierto por Clic Manual", Toast.LENGTH_SHORT).show()
                     autoNavigate()
                 }
             }
@@ -77,7 +77,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val confirmKeywords = listOf("rechazar oferta", "confirmar rechazo", "decline offer")
         if (outTexts.any { t -> confirmKeywords.any { it.equals(t, ignoreCase = true) } }) {
-            if (AppPrefs.isAutoClickEnabled(this)) AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+            if (AppPrefs.isAutoRejectEnabled(this)) AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
             return
         }
 
@@ -88,15 +88,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val joined = outTexts.joinToString(" | ")
         val payoutMatch = Regex("""\$\s*(\d+(?:\.\d+)?)""").find(joined)
         val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(joined)
+        val timeMatch = Regex("""(\d+)\s*(min|minutos|minutes)""", RegexOption.IGNORE_CASE).find(joined)
         
         val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 1.0
+        val minutes = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
 
         if (!AutoAcceptRejectOptimizer.shouldProcessOffer("$payout-$miles")) return
         
         val minPayout = AppPrefs.getMinPayout(this).toDouble()
         val minDpm = AppPrefs.getMinDpm(this).toDouble()
         val maxMiles = AppPrefs.getMaxMiles(this).toDouble()
+        val maxTime = AppPrefs.getMaxTime(this)
 
         val storeName = joined
         val storeProfile = RouteIntelligenceSuite.getStoreSpeedProfile(storeName)
@@ -104,23 +107,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (storeProfile == RouteIntelligenceSuite.StoreSpeedProfile.TRAP) effectivePayout -= 3.0
         
         val dpm = if (miles > 0.1) effectivePayout / miles else effectivePayout
-        val shouldAccept = effectivePayout >= minPayout && dpm >= minDpm && miles <= maxMiles
+        
+        // Evaluación estricta considerando el tiempo también
+        val shouldAccept = effectivePayout >= minPayout && dpm >= minDpm && miles <= maxMiles && minutes <= maxTime
+        
+        val verdict = if(shouldAccept) "ACEPTAR" else "RECHAZAR"
+        Toast.makeText(this, "Eval: \$${effectivePayout} | ${minutes}m -> $verdict", Toast.LENGTH_SHORT).show()
 
-        // EVENTO 2: EL BOT DECIDE SI TOCA O NO SEGÚN EL TOGGLE
-        if (AppPrefs.isAutoClickEnabled(this)) {
-            Toast.makeText(this, "Bot Evaluó: \$${effectivePayout} -> ${if(shouldAccept) "ACEPTAR" else "RECHAZAR"}", Toast.LENGTH_SHORT).show()
-            val ok = if (shouldAccept) AutoAcceptRejectOptimizer.clickAcceptButton(root, this) 
-                     else AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
-            
-            if (ok && shouldAccept && AppPrefs.isAutoNavBotEnabled(this)) {
-                Toast.makeText(this, "DashPilot: Abriendo Maps (Bot Aceptó)", Toast.LENGTH_SHORT).show()
-                autoNavigate()
-            } else if (!ok) {
-                AutoAcceptRejectOptimizer.resetOfferCycle()
-            }
+        val autoAcc = AppPrefs.isAutoAcceptEnabled(this)
+        val autoRej = AppPrefs.isAutoRejectEnabled(this)
+
+        if (shouldAccept && autoAcc) {
+            val ok = AutoAcceptRejectOptimizer.clickAcceptButton(root, this)
+            if (ok && AppPrefs.isAutoNavEnabled(this)) autoNavigate()
+            if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
+        } else if (!shouldAccept && autoRej) {
+            val ok = AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+            if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
         } else {
-            // Solo log para ti (porque el bot no tocará nada)
-            Toast.makeText(this, "Sugiero: ${if(shouldAccept) "ACEPTAR" else "RECHAZAR"} (Modo Manual)", Toast.LENGTH_SHORT).show()
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }
     }
