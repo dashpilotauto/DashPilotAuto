@@ -24,22 +24,29 @@ class MainActivity : ComponentActivity() {
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         } catch (_: Exception) {}
                     },
-                    onRequestOverlayAndStartBubble = {
-                        if (!Settings.canDrawOverlays(this)) {
-                            try {
-                                val intent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:$packageName")
-                                )
-                                startActivity(intent)
-                            } catch (_: Exception) {}
-                        } else {
-                            val svc = Intent(this, FloatingOfferBubbleService::class.java)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(svc)
+                    onToggleBubbleService = { enabled ->
+                        val svc = Intent(this, FloatingOfferBubbleService::class.java)
+                        if (enabled) {
+                            if (!Settings.canDrawOverlays(this)) {
+                                AppPrefs.setBubbleEnabled(applicationContext, false)
+                                try {
+                                    val intent = Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:$packageName")
+                                    )
+                                    startActivity(intent)
+                                } catch (_: Exception) {}
                             } else {
-                                startService(svc)
+                                AppPrefs.setBubbleEnabled(applicationContext, true)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    startForegroundService(svc)
+                                } else {
+                                    startService(svc)
+                                }
                             }
+                        } else {
+                            AppPrefs.setBubbleEnabled(applicationContext, false)
+                            stopService(svc)
                         }
                     }
                 )

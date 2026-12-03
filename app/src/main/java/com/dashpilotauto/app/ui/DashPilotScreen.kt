@@ -1,12 +1,9 @@
 package com.dashpilotauto.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +36,7 @@ private enum class ClassicSection(val title: String) {
 @Composable
 fun DashPilotScreen(
     onOpenAccessibilitySettings: () -> Unit,
-    onRequestOverlayAndStartBubble: () -> Unit
+    onToggleBubbleService: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
@@ -50,7 +46,9 @@ fun DashPilotScreen(
     var section by remember { mutableStateOf(ClassicSection.FILTROS_AR) }
     var menuExpanded by remember { mutableStateOf(false) }
 
+    val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
     val bubbleState by AppPrefs.bubbleState.collectAsState()
+    val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
 
     val acceptedSum = remember(historyList) { historyList.filter { it.accepted }.sumOf { it.payout } }
@@ -78,7 +76,7 @@ fun DashPilotScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("DashPilotAuto • v3.4.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("DashPilotAuto • v3.5.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                         Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
@@ -124,32 +122,42 @@ fun DashPilotScreen(
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onOpenAccessibilitySettings,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                    ) {
-                        Text("Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Burbuja flotante (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (bubbleEnabled) "Activa • Despliega a la derecha sin bloquear toques" else "Desactivada",
+                            color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
+                            fontSize = 11.sp
+                        )
                     }
-                    Button(
-                        onClick = onRequestOverlayAndStartBubble,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                    ) {
-                        Text("Iniciar Burbuja", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Switch(
+                        checked = bubbleEnabled,
+                        onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                    )
+                }
+
+                Button(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                ) {
+                    Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        BubbleExpandableCard(
-            state = bubbleState,
-            onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
-            onForceScan = { AppPrefs.requestImmediateScan() },
-            onClearOffer = { AppPrefs.clearBubbleOffer() }
+        SavedBubbleReadsCard(
+            currentState = bubbleState,
+            snapshots = savedSnapshots,
+            onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
+            onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
         )
 
         when (section) {
@@ -172,64 +180,48 @@ fun DashPilotScreen(
 }
 
 @Composable
-private fun BubbleExpandableCard(
-    state: com.dashpilotauto.app.data.BubbleLiveOfferState,
-    onToggleExpand: () -> Unit,
-    onForceScan: () -> Unit,
-    onClearOffer: () -> Unit
+private fun SavedBubbleReadsCard(
+    currentState: com.dashpilotauto.app.data.BubbleLiveOfferState,
+    snapshots: List<com.dashpilotauto.app.data.BubbleLiveOfferState>,
+    onSaveSnapshot: () -> Unit,
+    onClearSnapshots: () -> Unit
 ) {
-    val verdictColor = when {
-        state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
-        state.verdict.contains("RECHAZ", true) -> Color(0xFFDC2626)
-        else -> Color(0xFF2563EB)
-    }
-
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, verdictColor.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleExpand() },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(verdictColor))
-                    Text("Lectura en Vivo • ${state.phase} • ${state.verdict}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Lectura en Burbuja y Guardadas (${snapshots.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = onSaveSnapshot) {
+                        Text("Guardar lectura", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (snapshots.isNotEmpty()) {
+                        TextButton(onClick = onClearSnapshots) {
+                            Text("Limpiar", color = Color(0xFFF87171), fontSize = 12.sp)
+                        }
+                    }
                 }
-                Icon(
-                    imageVector = if (state.expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = "Desplegar",
-                    tint = Color.White
-                )
             }
 
-            AnimatedVisibility(visible = state.expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider(color = Color(0xFF1F2937))
-                    Text("Tienda: ${state.merchant}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Dirección: ${state.address}", color = Color(0xFFD1D5DB), fontSize = 12.sp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Precio: $${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Millas: ${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Tiempo: ${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                    Text("Detalle: ${state.statusSummary}", color = Color(0xFFE5E7EB), fontSize = 12.sp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = onForceScan) {
-                            Text("Leer orden ahora", color = Color(0xFF60A5FA), fontSize = 12.sp)
-                        }
-                        TextButton(onClick = onClearOffer) {
-                            Text("Limpiar", color = Color(0xFF9CA3AF), fontSize = 12.sp)
-                        }
-                    }
-                }
+            Text(
+                text = "Actual: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
+                color = Color(0xFFD1D5DB),
+                fontSize = 12.sp
+            )
+
+            snapshots.take(5).forEach { snap ->
+                Text(
+                    text = "• ${snap.merchant} | ${snap.address} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
+                    color = Color(0xFF9CA3AF),
+                    fontSize = 11.sp
+                )
             }
         }
     }

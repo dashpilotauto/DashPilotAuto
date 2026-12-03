@@ -13,6 +13,11 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +78,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             return
         }
 
+        AppPrefs.setBubbleEnabled(applicationContext, true)
         startForegroundBubbleNotification()
         attachFloatingBubble()
     }
@@ -92,7 +98,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Lectura en vivo de órdenes y estado de autoclick")
+            .setContentText("Banner lateral en vivo sin interrumpir el autoclick")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -113,15 +119,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 220
+            x = 12
+            y = 210
         }
     }
 
     private fun applyTouchPassthrough(passthrough: Boolean) {
         val params = bubbleLayoutParams ?: return
         val view = bubbleView ?: return
-        val nextFlags = if (passthrough) {
+        params.flags = if (passthrough) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -129,7 +135,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
-        params.flags = nextFlags
         try {
             windowManager?.updateViewLayout(view, params)
         } catch (_: Exception) {}
@@ -152,11 +157,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     applyTouchPassthrough(passthrough)
                 }
 
-                FloatingBubbleOverlayContent(
+                RightBannerBubbleOverlay(
                     state = bubbleState,
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onForceScan = { AppPrefs.requestImmediateScan() },
-                    onCloseBubble = { stopSelf() }
+                    onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(applicationContext) },
+                    onDisableBubble = {
+                        AppPrefs.setBubbleEnabled(applicationContext, false)
+                        stopSelf()
+                    }
                 )
             }
         }
@@ -173,7 +182,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - lastRawX
                     val dy = event.rawY - lastRawY
-                    if (abs(dx) > 4f || abs(dy) > 4f) {
+                    if (abs(dx) > 5f || abs(dy) > 5f) {
                         lastRawX = event.rawX
                         lastRawY = event.rawY
                         val p = bubbleLayoutParams
@@ -212,86 +221,104 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 }
 
 @Composable
-private fun FloatingBubbleOverlayContent(
+private fun RightBannerBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     onToggleExpand: () -> Unit,
     onForceScan: () -> Unit,
-    onCloseBubble: () -> Unit
+    onSaveSnapshot: () -> Unit,
+    onDisableBubble: () -> Unit
 ) {
-    val badgeColor = when {
+    val accent = when {
         state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
         state.verdict.contains("RECHAZ", true) -> Color(0xFFDC2626)
         else -> Color(0xFF2563EB)
     }
 
-    if (!state.expanded) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Burbuja anclada a la izquierda
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xF0111827))
-                .border(1.5.dp, badgeColor, RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF2111827))
+                .border(1.5.dp, accent, RoundedCornerShape(20.dp))
                 .clickable { onToggleExpand() }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(badgeColor))
+            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
             Text(
-                text = if (state.hasOffer) "$${"%.2f".format(state.payout)} • ${state.verdict}" else "DP • ${state.phase}",
+                text = if (state.hasOffer) "$${"%.2f".format(state.payout)}" else "DP",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black
             )
-            Icon(Icons.Rounded.ExpandMore, contentDescription = "Abrir menú", tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(
+                imageVector = if (state.expanded) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
+                contentDescription = "Desplegar hacia la derecha",
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
         }
-    } else {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xF5111827)),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .width(290.dp)
-                .border(1.5.dp, badgeColor, RoundedCornerShape(18.dp))
+
+        // Banner desplegable hacia la derecha
+        AnimatedVisibility(
+            visible = state.expanded,
+            enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+            exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut()
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(badgeColor))
-                        Text("${state.phase} • ${state.verdict}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xF5111827)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .width(268.dp)
+                    .border(1.5.dp, accent, RoundedCornerShape(16.dp))
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${state.phase} • ${state.verdict}",
+                            color = accent,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 11.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.BookmarkAdd,
+                                contentDescription = "Guardar lectura",
+                                tint = Color(0xFF4ADE80),
+                                modifier = Modifier.size(18.dp).clickable { onSaveSnapshot() }
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Leer orden",
+                                tint = Color(0xFF60A5FA),
+                                modifier = Modifier.size(18.dp).clickable { onForceScan() }
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Desactivar burbuja",
+                                tint = Color(0xFFF87171),
+                                modifier = Modifier.size(18.dp).clickable { onDisableBubble() }
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Leer orden",
-                            tint = Color(0xFF60A5FA),
-                            modifier = Modifier.size(20.dp).clickable { onForceScan() }
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ExpandLess,
-                            contentDescription = "Minimizar",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp).clickable { onToggleExpand() }
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Ocultar burbuja",
-                            tint = Color(0xFFF87171),
-                            modifier = Modifier.size(20.dp).clickable { onCloseBubble() }
-                        )
+                    Text(state.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                    Text(state.address, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 1)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        Text("${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
+                    Text(state.statusSummary, color = Color(0xFFE5E7EB), fontSize = 10.sp, maxLines = 2)
                 }
-                HorizontalDivider(color = Color(0xFF1F2937))
-                Text("Tienda: ${state.merchant}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
-                Text("Dir: ${state.address}", color = Color(0xFFD1D5DB), fontSize = 11.sp, maxLines = 2)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 12.sp)
-                    Text("${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Text(state.statusSummary, color = Color(0xFFE5E7EB), fontSize = 11.sp)
             }
         }
     }

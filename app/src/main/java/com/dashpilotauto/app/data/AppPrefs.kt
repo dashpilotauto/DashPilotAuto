@@ -5,12 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
+import org.json.JSONObject
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v340"
+    private const val PREFS = "dashpilot_prefs_v350"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
+
+    private val _savedBubbleSnapshots = MutableStateFlow<List<BubbleLiveOfferState>>(emptyList())
+    val savedBubbleSnapshots: StateFlow<List<BubbleLiveOfferState>> = _savedBubbleSnapshots.asStateFlow()
 
     private val _historyRecords = MutableStateFlow<List<OrderHistoryRecord>>(emptyList())
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
@@ -21,8 +25,13 @@ object AppPrefs {
     private val _bubbleTouchPassthrough = MutableStateFlow(false)
     val bubbleTouchPassthrough: StateFlow<Boolean> = _bubbleTouchPassthrough.asStateFlow()
 
+    private val _bubbleEnabledFlow = MutableStateFlow(false)
+    val bubbleEnabledFlow: StateFlow<Boolean> = _bubbleEnabledFlow.asStateFlow()
+
     fun init(context: Context) {
+        _bubbleEnabledFlow.value = isBubbleEnabled(context)
         loadHistory(context)
+        loadSavedBubbleSnapshots(context)
     }
 
     fun requestImmediateScan() {
@@ -35,7 +44,12 @@ object AppPrefs {
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // Interruptores de acciones
+    fun isBubbleEnabled(c: Context) = prefs(c).getBoolean("bubble_enabled", false)
+    fun setBubbleEnabled(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("bubble_enabled", v).apply()
+        _bubbleEnabledFlow.value = v
+    }
+
     fun isAutoAcceptEnabled(c: Context) = prefs(c).getBoolean("auto_accept", false)
     fun setAutoAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_accept", v).apply()
 
@@ -59,7 +73,6 @@ object AppPrefs {
     fun getTrapPenaltyAmount(c: Context) = prefs(c).getFloat("trap_penalty_amount", 3.0f)
     fun setTrapPenaltyAmount(c: Context, v: Float) = prefs(c).edit().putFloat("trap_penalty_amount", v.coerceAtLeast(0f)).apply()
 
-    // Interruptores y valores escritos de filtros
     fun isMinPayoutFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_payout_on", true)
     fun setMinPayoutFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_payout_on", v).apply()
     fun getMinPayout(c: Context) = prefs(c).getFloat("min_payout", 7.0f)
@@ -90,7 +103,6 @@ object AppPrefs {
     fun getMinAr(c: Context) = prefs(c).getInt("min_ar", 0)
     fun setMinAr(c: Context, v: Int) = prefs(c).edit().putInt("min_ar", v.coerceIn(0, 100)).apply()
 
-    // Tiempos de ejecución configurables con interruptor
     fun isStep1DelayEnabled(c: Context) = prefs(c).getBoolean("delay_step1_on", true)
     fun setStep1DelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("delay_step1_on", v).apply()
     fun getActionDelay(c: Context) = prefs(c).getInt("action_delay", 2).coerceIn(0, 15)
@@ -145,6 +157,62 @@ object AppPrefs {
             statusSummary = "Sin oferta en pantalla",
             expanded = _bubbleState.value.expanded
         )
+    }
+
+    fun saveCurrentBubbleSnapshot(context: Context) {
+        val current = _bubbleState.value
+        val updated = listOf(current) + _savedBubbleSnapshots.value
+        val trimmed = updated.take(40)
+        val arr = JSONArray()
+        trimmed.forEach { snap ->
+            arr.put(
+                JSONObject().apply {
+                    put("hasOffer", snap.hasOffer)
+                    put("phase", snap.phase)
+                    put("merchant", snap.merchant)
+                    put("address", snap.address)
+                    put("payout", snap.payout)
+                    put("miles", snap.miles)
+                    put("minutes", snap.minutes)
+                    put("verdict", snap.verdict)
+                    put("statusSummary", snap.statusSummary)
+                }
+            )
+        }
+        prefs(context).edit().putString("saved_bubble_snapshots", arr.toString()).apply()
+        _savedBubbleSnapshots.value = trimmed
+    }
+
+    fun loadSavedBubbleSnapshots(context: Context): List<BubbleLiveOfferState> {
+        val raw = prefs(context).getString("saved_bubble_snapshots", "[]") ?: "[]"
+        val out = ArrayList<BubbleLiveOfferState>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                out.add(
+                    BubbleLiveOfferState(
+                        hasOffer = obj.optBoolean("hasOffer", true),
+                        phase = obj.optString("phase", "GUARDADA"),
+                        merchant = obj.optString("merchant", "Tienda"),
+                        address = obj.optString("address", "Dirección"),
+                        payout = obj.optDouble("payout", 0.0),
+                        miles = obj.optDouble("miles", 0.0),
+                        minutes = obj.optInt("minutes", 0),
+                        verdict = obj.optString("verdict", "GUARDADA"),
+                        statusSummary = obj.optString("statusSummary", ""),
+                        expanded = false
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        _savedBubbleSnapshots.value = out
+        return out
+    }
+
+    fun clearSavedBubbleSnapshots(context: Context) {
+        prefs(context).edit().putString("saved_bubble_snapshots", "[]").apply()
+        _savedBubbleSnapshots.value = emptyList()
     }
 
     fun loadHistory(context: Context): List<OrderHistoryRecord> {
