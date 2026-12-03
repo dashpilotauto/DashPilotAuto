@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v350"
+    private const val PREFS = "dashpilot_prefs_v360"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -28,6 +28,9 @@ object AppPrefs {
     private val _bubbleEnabledFlow = MutableStateFlow(false)
     val bubbleEnabledFlow: StateFlow<Boolean> = _bubbleEnabledFlow.asStateFlow()
 
+    @Volatile private var lastAutoExpandedOfferKey: String = ""
+    @Volatile private var manualCollapseOverride: Boolean = false
+
     fun init(context: Context) {
         _bubbleEnabledFlow.value = isBubbleEnabled(context)
         loadHistory(context)
@@ -35,6 +38,8 @@ object AppPrefs {
     }
 
     fun requestImmediateScan() {
+        manualCollapseOverride = false
+        lastAutoExpandedOfferKey = ""
         _manualScanTrigger.value = System.currentTimeMillis()
     }
 
@@ -125,43 +130,58 @@ object AppPrefs {
         statusSummary: String,
         autoExpand: Boolean = true
     ) {
-        val prevExpanded = _bubbleState.value.expanded
+        val cleanMerchant = merchant.ifBlank { "Tienda" }
+        val offerKey = "$cleanMerchant|$payout|$miles|$minutes"
+        val isNewOffer = hasOffer && offerKey != lastAutoExpandedOfferKey
+        if (isNewOffer) {
+            lastAutoExpandedOfferKey = offerKey
+            manualCollapseOverride = false
+        }
+        val nextExpanded = when {
+            !hasOffer -> false
+            manualCollapseOverride -> false
+            isNewOffer && autoExpand -> true
+            else -> _bubbleState.value.expanded
+        }
         _bubbleState.value = BubbleLiveOfferState(
             hasOffer = hasOffer,
             phase = phase,
-            merchant = merchant.ifBlank { "Tienda" },
+            merchant = cleanMerchant,
             address = address.ifBlank { "Dirección pendiente" },
             payout = payout,
             miles = miles,
             minutes = minutes,
             verdict = verdict,
             statusSummary = statusSummary,
-            expanded = if (hasOffer && autoExpand) true else prevExpanded
+            expanded = nextExpanded
         )
     }
 
     fun setBubbleExpanded(expanded: Boolean) {
+        manualCollapseOverride = !expanded
         _bubbleState.value = _bubbleState.value.copy(expanded = expanded)
     }
 
     fun clearBubbleOffer() {
+        lastAutoExpandedOfferKey = ""
+        manualCollapseOverride = true
         _bubbleState.value = BubbleLiveOfferState(
             hasOffer = false,
-            phase = "ESPERA",
+            phase = "MINIMIZADA",
             merchant = "Sin oferta activa",
             address = "Esperando próxima orden",
             payout = 0.0,
             miles = 0.0,
             minutes = 0,
             verdict = "LISTO",
-            statusSummary = "Sin oferta en pantalla",
-            expanded = _bubbleState.value.expanded
+            statusSummary = "Minimizada en espera de orden",
+            expanded = false
         )
     }
 
     fun saveCurrentBubbleSnapshot(context: Context) {
         val current = _bubbleState.value
-        val updated = listOf(current) + _savedBubbleSnapshots.value
+        val updated = listOf(current.copy(expanded = false)) + _savedBubbleSnapshots.value
         val trimmed = updated.take(40)
         val arr = JSONArray()
         trimmed.forEach { snap ->

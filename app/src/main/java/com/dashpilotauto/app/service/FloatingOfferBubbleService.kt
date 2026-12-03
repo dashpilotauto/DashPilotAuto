@@ -74,6 +74,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
         if (!Settings.canDrawOverlays(this)) {
+            AppPrefs.setBubbleEnabled(applicationContext, false)
             stopSelf()
             return
         }
@@ -98,7 +99,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Banner lateral en vivo sin interrumpir el autoclick")
+            .setContentText("Banner lateral en vivo sin bloquear el autoclick")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -120,7 +121,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 12
-            y = 210
+            y = 220
         }
     }
 
@@ -160,6 +161,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 RightBannerBubbleOverlay(
                     state = bubbleState,
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
+                    onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onForceScan = { AppPrefs.requestImmediateScan() },
                     onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(applicationContext) },
                     onDisableBubble = {
@@ -172,17 +174,20 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
         var lastRawX = 0f
         var lastRawY = 0f
+        var moved = false
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     lastRawX = event.rawX
                     lastRawY = event.rawY
+                    moved = false
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - lastRawX
                     val dy = event.rawY - lastRawY
-                    if (abs(dx) > 5f || abs(dy) > 5f) {
+                    if (abs(dx) > 6f || abs(dy) > 6f) {
+                        moved = true
                         lastRawX = event.rawX
                         lastRawY = event.rawY
                         val p = bubbleLayoutParams
@@ -195,8 +200,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         }
                         true
                     } else {
-                        false
+                        moved
                     }
+                }
+                MotionEvent.ACTION_UP -> {
+                    val consumeClick = moved
+                    moved = false
+                    consumeClick
                 }
                 else -> false
             }
@@ -206,6 +216,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         try {
             windowManager?.addView(view, params)
         } catch (_: Exception) {
+            AppPrefs.setBubbleEnabled(applicationContext, false)
             stopSelf()
         }
     }
@@ -224,6 +235,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 private fun RightBannerBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     onToggleExpand: () -> Unit,
+    onMinimize: () -> Unit,
     onForceScan: () -> Unit,
     onSaveSnapshot: () -> Unit,
     onDisableBubble: () -> Unit
@@ -238,7 +250,7 @@ private fun RightBannerBubbleOverlay(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Burbuja anclada a la izquierda
+        // Burbuja compacta anclada a la izquierda: toca para abrir o minimizar
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
@@ -257,8 +269,8 @@ private fun RightBannerBubbleOverlay(
                 fontWeight = FontWeight.Black
             )
             Icon(
-                imageVector = if (state.expanded) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
-                contentDescription = "Desplegar hacia la derecha",
+                imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
+                contentDescription = if (state.expanded) "Minimizar burbuja" else "Expandir burbuja",
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
             )
@@ -301,6 +313,12 @@ private fun RightBannerBubbleOverlay(
                                 contentDescription = "Leer orden",
                                 tint = Color(0xFF60A5FA),
                                 modifier = Modifier.size(18.dp).clickable { onForceScan() }
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Remove,
+                                contentDescription = "Minimizar",
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(18.dp).clickable { onMinimize() }
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Close,

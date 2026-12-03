@@ -3,10 +3,10 @@ package com.dashpilotauto.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.*
@@ -55,125 +55,187 @@ fun DashPilotScreen(
     val rejectedSum = remember(historyList) { historyList.filter { !it.accepted }.sumOf { it.payout } }
     val acceptedCount = remember(historyList) { historyList.count { it.accepted } }
     val rejectedCount = remember(historyList) { historyList.count { !it.accepted } }
+    val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0A0E17))
-            .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("DashPilotAuto • v3.5.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    Box {
-                        Button(
-                            onClick = { menuExpanded = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Rounded.Menu, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Secciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("DashPilotAuto • v3.6.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            ClassicSection.entries.forEach { item ->
-                                DropdownMenuItem(
-                                    text = { Text(item.title) },
-                                    onClick = {
-                                        section = item
-                                        menuExpanded = false
-                                    }
-                                )
+
+                        Box {
+                            Button(
+                                onClick = { menuExpanded = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Rounded.Menu, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Secciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                ClassicSection.entries.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.title) },
+                                        onClick = {
+                                            section = item
+                                            menuExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ClassicSection.entries.forEach { tab ->
-                        val active = section == tab
-                        Button(
-                            onClick = { section = tab },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ClassicSection.entries.forEach { tab ->
+                            val active = section == tab
+                            Button(
+                                onClick = { section = tab },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Burbuja flotante (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (bubbleEnabled) "Activa • Despliega a la derecha sin bloquear toques" else "Desactivada",
-                            color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
-                            fontSize = 11.sp
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Burbuja flotante (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (bubbleEnabled) "Activa • Despliega a la derecha y minimiza limpio" else "Desactivada",
+                                color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
+                                fontSize = 11.sp
+                            )
+                        }
+                        Switch(
+                            checked = bubbleEnabled,
+                            onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
                         )
                     }
-                    Switch(
-                        checked = bubbleEnabled,
-                        onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
-                    )
-                }
 
-                Button(
-                    onClick = onOpenAccessibilitySettings,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
-                ) {
-                    Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = onOpenAccessibilitySettings,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                    ) {
+                        Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
-        SavedBubbleReadsCard(
-            currentState = bubbleState,
-            snapshots = savedSnapshots,
-            onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
-            onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
-        )
+        item {
+            SavedBubbleReadsCard(
+                currentState = bubbleState,
+                snapshots = savedSnapshots,
+                onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
+                onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
+            )
+        }
 
         when (section) {
-            ClassicSection.FILTROS_AR -> FiltersAndArTypedSection()
-            ClassicSection.HISTORIAL -> OrderHistorySection(
-                records = historyList,
-                acceptedSum = acceptedSum,
-                rejectedSum = rejectedSum,
-                acceptedCount = acceptedCount,
-                rejectedCount = rejectedCount,
-                onClear = { AppPrefs.clearHistory(context) }
-            )
-            ClassicSection.SIMULADOR -> NativeDasherSimulatorTab()
+            ClassicSection.SIMULADOR -> {
+                item { NativeDasherSimulatorTab() }
+            }
+            ClassicSection.FILTROS_AR -> {
+                item { FiltersAndArTypedSection() }
+            }
             ClassicSection.INICIO -> {
-                SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount)
-                FiltersAndArTypedSection()
+                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+                item { FiltersAndArTypedSection() }
+            }
+            ClassicSection.HISTORIAL -> {
+                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = Color.White)
+                            Text("Historial del Automatizador (${historyList.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        if (historyList.isNotEmpty()) {
+                            TextButton(onClick = { AppPrefs.clearHistory(context) }) {
+                                Text("Borrar historial", color = Color(0xFFF87171), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                if (historyList.isEmpty()) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Aún no hay órdenes procesadas por el autoclick.",
+                                color = Color(0xFF9CA3AF),
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(historyList, key = { it.id }) { item ->
+                        val accent = if (item.accepted) Color(0xFF22C55E) else Color(0xFFEF4444)
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(if (item.accepted) "ACEPTADA" else "RECHAZADA", color = accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                    Text(formatter.format(Date(item.timestampMs)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                                }
+                                Text(item.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("$${"%.2f".format(item.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                    Text("${"%.1f".format(item.miles)} mi", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("${item.minutes} min", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (item.reason.isNotBlank()) {
+                                    Text(item.reason, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -197,7 +259,7 @@ private fun SavedBubbleReadsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Lectura en Burbuja y Guardadas (${snapshots.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Lecturas Guardadas en App (${snapshots.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = onSaveSnapshot) {
                         Text("Guardar lectura", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -211,12 +273,12 @@ private fun SavedBubbleReadsCard(
             }
 
             Text(
-                text = "Actual: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
+                text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
                 color = Color(0xFFD1D5DB),
                 fontSize = 12.sp
             )
 
-            snapshots.take(5).forEach { snap ->
+            snapshots.take(4).forEach { snap ->
                 Text(
                     text = "• ${snap.merchant} | ${snap.address} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
                     color = Color(0xFF9CA3AF),
@@ -462,79 +524,6 @@ private fun SummaryTotalsBanner(
             Column(modifier = Modifier.padding(14.dp)) {
                 Text("RECHAZADAS ($rejectedCount)", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Black)
                 Text("$${"%.2f".format(rejectedSum)}", color = Color(0xFFEF4444), fontSize = 22.sp, fontWeight = FontWeight.Black)
-            }
-        }
-    }
-}
-
-@Composable
-private fun OrderHistorySection(
-    records: List<OrderHistoryRecord>,
-    acceptedSum: Double,
-    rejectedSum: Double,
-    acceptedCount: Int,
-    rejectedCount: Int,
-    onClear: () -> Unit
-) {
-    val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = Color.White)
-                Text("Historial del Automatizador (${records.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-            if (records.isNotEmpty()) {
-                TextButton(onClick = onClear) {
-                    Text("Borrar historial", color = Color(0xFFF87171), fontSize = 12.sp)
-                }
-            }
-        }
-
-        if (records.isEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Aún no hay órdenes procesadas por el autoclick.",
-                    color = Color(0xFF9CA3AF),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        } else {
-            records.forEach { item ->
-                val accent = if (item.accepted) Color(0xFF22C55E) else Color(0xFFEF4444)
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (item.accepted) "ACEPTADA" else "RECHAZADA", color = accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            Text(formatter.format(Date(item.timestampMs)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
-                        }
-                        Text(item.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("$${"%.2f".format(item.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                            Text("${"%.1f".format(item.miles)} mi", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("${item.minutes} min", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                        if (item.reason.isNotBlank()) {
-                            Text(item.reason, color = Color(0xFF9CA3AF), fontSize = 11.sp)
-                        }
-                    }
-                }
             }
         }
     }
