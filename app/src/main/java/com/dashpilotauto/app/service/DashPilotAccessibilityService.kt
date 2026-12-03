@@ -34,14 +34,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try { evaluateAndActOnSimulatorOrLiveScreen(rootInActiveWindow) } catch (_: Exception) {}
         
-        // Navegación Manual (Si el usuario toca)
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             val nodeText = event.source?.text?.toString()?.lowercase() ?: event.source?.contentDescription?.toString()?.lowercase() ?: ""
             val rawText = event.text?.joinToString(" ")?.lowercase() ?: ""
             
             if (nodeText.contains("aceptar") || nodeText.contains("accept") || rawText.contains("aceptar") || rawText.contains("accept")) {
                 if (AppPrefs.isAutoNavEnabled(this)) {
-                    Toast.makeText(this, "Maps abierto por Clic Manual", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "DashPilot: Abriendo Maps (Manual)", Toast.LENGTH_SHORT).show()
                     autoNavigate()
                 }
             }
@@ -56,6 +55,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } catch(e: Exception){}
+    }
+
+    private fun sendSimulatorClick(actionType: String) {
+        val intent = Intent("com.dashpilotauto.SIMULATOR_ACTION")
+        intent.putExtra("action_type", actionType)
+        sendBroadcast(intent)
     }
 
     private fun evaluateAndActOnSimulatorOrLiveScreen(root: AccessibilityNodeInfo?) {
@@ -75,9 +80,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         if (outTexts.isEmpty()) return
 
+        val isSimulator = (pkg == packageName)
+
         val confirmKeywords = listOf("rechazar oferta", "confirmar rechazo", "decline offer")
         if (outTexts.any { t -> confirmKeywords.any { it.equals(t, ignoreCase = true) } }) {
-            if (AppPrefs.isAutoRejectEnabled(this)) AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+            if (AppPrefs.isAutoRejectEnabled(this)) {
+                if (isSimulator) sendSimulatorClick("REJECT2")
+                else AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+            }
             return
         }
 
@@ -107,8 +117,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (storeProfile == RouteIntelligenceSuite.StoreSpeedProfile.TRAP) effectivePayout -= 3.0
         
         val dpm = if (miles > 0.1) effectivePayout / miles else effectivePayout
-        
-        // Evaluación estricta considerando el tiempo también
         val shouldAccept = effectivePayout >= minPayout && dpm >= minDpm && miles <= maxMiles && minutes <= maxTime
         
         val verdict = if(shouldAccept) "ACEPTAR" else "RECHAZAR"
@@ -118,12 +126,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val autoRej = AppPrefs.isAutoRejectEnabled(this)
 
         if (shouldAccept && autoAcc) {
-            val ok = AutoAcceptRejectOptimizer.clickAcceptButton(root, this)
-            if (ok && AppPrefs.isAutoNavEnabled(this)) autoNavigate()
-            if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
+            if (isSimulator) {
+                sendSimulatorClick("ACCEPT")
+                if (AppPrefs.isAutoNavEnabled(this)) autoNavigate()
+            } else {
+                val ok = AutoAcceptRejectOptimizer.clickAcceptButton(root, this)
+                if (ok && AppPrefs.isAutoNavEnabled(this)) autoNavigate()
+                if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
+            }
         } else if (!shouldAccept && autoRej) {
-            val ok = AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
-            if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
+            if (isSimulator) {
+                sendSimulatorClick("REJECT1")
+            } else {
+                val ok = AutoAcceptRejectOptimizer.clickRejectStepOneOrConfirm(root, this)
+                if (!ok) AutoAcceptRejectOptimizer.resetOfferCycle()
+            }
         } else {
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }
