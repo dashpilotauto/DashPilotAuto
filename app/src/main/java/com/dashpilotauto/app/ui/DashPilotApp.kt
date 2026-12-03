@@ -36,7 +36,7 @@ fun DashPilotRoot() {
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (currentRoute) {
                 NavRoute.HOME -> DashboardScreen()
-                NavRoute.SIMULATOR -> WebStyleDasherSimulatorTab()
+                NavRoute.SIMULATOR -> NativeDasherSimulatorTab()
                 NavRoute.GATES -> PlaceholderScreen("Gestión de Portones (v2.6.0)")
             }
         }
