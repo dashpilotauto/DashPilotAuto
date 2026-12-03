@@ -40,8 +40,8 @@ object AutoAcceptRejectOptimizer {
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
-            val textVal = current.text?.toString()?.trim()?.lowercase().orEmpty()
-            val descVal = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+            val textVal = try { current.text?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
+            val descVal = try { current.contentDescription?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
             if (targets.any { t ->
                     textVal == t || descVal == t ||
                         textVal.startsWith("$t ") || descVal.startsWith("$t ") ||
@@ -50,8 +50,9 @@ object AutoAcceptRejectOptimizer {
             ) {
                 return current
             }
-            for (i in 0 until current.childCount) {
-                current.getChild(i)?.let { queue.add(it) }
+            val count = try { current.childCount } catch (_: Exception) { 0 }
+            for (i in 0 until count) {
+                try { current.getChild(i)?.let { queue.add(it) } } catch (_: Exception) {}
             }
         }
         return null
@@ -64,11 +65,11 @@ object AutoAcceptRejectOptimizer {
         var hops = 0
         while (targetNode != null && hops < 7) {
             val r = Rect()
-            targetNode.getBoundsInScreen(r)
+            try { targetNode.getBoundsInScreen(r) } catch (_: Exception) {}
             if (!r.isEmpty && r.width() > 4 && r.height() > 4 && (r.width() * r.height()) > (bestRect.width() * bestRect.height())) {
                 bestRect = r
             }
-            targetNode = targetNode.parent
+            targetNode = try { targetNode.parent } catch (_: Exception) { null }
             hops++
         }
         if (bestRect.isEmpty || bestRect.width() <= 4 || bestRect.height() <= 4) return false
@@ -77,9 +78,13 @@ object AutoAcceptRejectOptimizer {
         val cy = bestRect.exactCenterY().coerceAtLeast(1f)
         val path = Path().apply { moveTo(cx, cy) }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 110L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 120L))
             .build()
-        return service.dispatchGesture(gesture, null, null)
+        return try {
+            service.dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun triggerNodeOrGesture(service: AccessibilityService?, node: AccessibilityNodeInfo?): Boolean {
@@ -88,20 +93,26 @@ object AutoAcceptRejectOptimizer {
         var clickableNode: AccessibilityNodeInfo? = node
         var hops = 0
         while (clickableNode != null && hops < 6) {
-            if (clickableNode.isClickable && clickableNode.isEnabled) {
-                if (clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            val canClick = try { clickableNode.isClickable && clickableNode.isEnabled } catch (_: Exception) { false }
+            if (canClick) {
+                val ok = try { clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
+                if (ok) {
                     markActionDispatched()
                     return true
                 }
                 break
             }
-            clickableNode = clickableNode.parent
+            clickableNode = try { clickableNode.parent } catch (_: Exception) { null }
             hops++
         }
 
-        if (node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            markActionDispatched()
-            return true
+        val nodeEnabled = try { node.isEnabled } catch (_: Exception) { false }
+        if (nodeEnabled) {
+            val ok = try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
+            if (ok) {
+                markActionDispatched()
+                return true
+            }
         }
 
         if (dispatchTapAtLargestRect(service, node)) {
