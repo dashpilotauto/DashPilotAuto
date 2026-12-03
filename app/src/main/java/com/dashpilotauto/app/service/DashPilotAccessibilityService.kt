@@ -19,7 +19,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val merchant: String,
         val address: String,
         val payout: Double,
-        val effectivePayout: Double,
         val miles: Double,
         val minutes: Int,
         val shouldAccept: Boolean,
@@ -31,9 +30,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var isActionLocked = false
     @Volatile private var pendingEval: PendingOfferEval? = null
     @Volatile private var lastConfirmedRejectMs: Long = 0L
+    @Volatile private var lastManualScanSeen: Long = 0L
 
     private val scanRunnable = object : Runnable {
         override fun run() {
+            val manualTrigger = AppPrefs.manualScanTrigger.value
+            if (manualTrigger != lastManualScanSeen) {
+                lastManualScanSeen = manualTrigger
+                AutoAcceptRejectOptimizer.resetOfferCycle()
+            }
             if (!isActionLocked) {
                 try {
                     evaluateScreen(rootInActiveWindow)
@@ -52,6 +57,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         handler.removeCallbacks(scanRunnable)
         handler.removeCallbacksAndMessages(null)
+        AppPrefs.setBubbleTouchPassthrough(false)
         isActionLocked = false
         pendingEval = null
         return super.onUnbind(intent)
@@ -77,7 +83,23 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() {
+        AppPrefs.setBubbleTouchPassthrough(false)
+    }
+
+    private fun runGestureWithoutBubbleCollision(action: () -> Boolean): Boolean {
+        // Evita que la burbuja intercepte o choque con el toque del autoclick
+        AppPrefs.setBubbleTouchPassthrough(true)
+        val result = try {
+            action()
+        } catch (_: Exception) {
+            false
+        }
+        handler.postDelayed({
+            AppPrefs.setBubbleTouchPassthrough(false)
+        }, 350L)
+        return result
+    }
 
     private fun launchMapsNavigation(destination: String) {
         try {
@@ -88,9 +110,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
+    private fun dismissPopupsIfEnabled(root: AccessibilityNodeInfo): Boolean {
+        if (!AppPrefs.isDismissPopupsEnabled(applicationContext)) return false
+        val labels = listOf("ahora no", "no gracias", "descartar", "cerrar", "dismiss", "close", "not now")
+        val node = AutoAcceptRejectOptimizer.findNodeByLabels(root, labels) ?: return false
+        return runGestureWithoutBubbleCollision {
+            AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)
+        }
+    }
+
     private fun collectTexts(root: AccessibilityNodeInfo?): List<String> {
         if (root == null) return emptyList()
-        val list = ArrayList<String>(72)
+        val list = ArrayList<String>(80)
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
@@ -107,7 +138,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val ignoredExact = setOf(
             "aceptar", "accept", "rechazar", "decline", "rechazar oferta",
             "confirmar rechazo", "decline offer", "pedido estándar", "incl. propinas",
-            "punto de entrega al cliente", "¡nueva entrega!", "nueva entrega!"
+            "punto de entrega al cliente", "¡nueva entrega!", "nueva entrega!",
+            "buscando ofertas...", "buscando pedidos...", "volver"
         )
         val filtered = texts.filter { t ->
             val low = t.lowercase()
@@ -119,7 +151,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 !low.contains("recogida estimada", true) &&
                 !low.contains("paradas", true) &&
                 !low.contains("tasa de aceptación", true) &&
-                !low.contains("índice de aceptación", true)
+                !low.contains("índice de aceptación", true) &&
+                !low.contains("¿confirmas", true) &&
+                !low.contains("reduce el índice", true) &&
+                !low.contains("pago elevado", true)
         }
 
         val addressCandidate = filtered.firstOrNull { line ->
@@ -129,10 +164,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val merchantCandidate = filtered.firstOrNull { line ->
             line != addressCandidate &&
-                line.length in 2..48 &&
-                !line.contains("¿confirmas", true) &&
-                !line.contains("recompensa", true) &&
-                !line.contains("pausar ofertas", true)
+                line.length in 2..52 &&
+                !line.startsWith("DP •") &&
+                !line.startsWith("ANTES") &&
+                !line.startsWith("DESPUES")
         } ?: "Tienda"
 
         return merchantCandidate to addressCandidate
@@ -168,29 +203,35 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     statusSummary = "Antes de confirmar rechazo (Capa 2)"
                 )
             }
-            if (AppPrefs.isAutoRejectEnabled(applicationContext)) {
+            if (AppPrefs.isAutoRejectStep2Enabled(applicationContext)) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastConfirmedRejectMs > 2200L) {
+                if (now - lastConfirmedRejectMs > 2000L) {
                     isActionLocked = true
                     lastConfirmedRejectMs = now
-                    val step2DelayMs = AppPrefs.getStep2Delay(applicationContext) * 1000L
+                    val step2DelayMs = if (AppPrefs.isStep2DelayEnabled(applicationContext)) {
+                        AppPrefs.getStep2Delay(applicationContext) * 1000L
+                    } else {
+                        0L
+                    }
                     handler.postDelayed({
-                        val clicked = AutoAcceptRejectOptimizer.clickRejectConfirmStepTwo(
-                            rootInActiveWindow ?: root,
-                            this@DashPilotAccessibilityService
-                        )
-                        val record = OrderHistoryRecord(
-                            id = System.currentTimeMillis(),
-                            timestampMs = System.currentTimeMillis(),
-                            merchant = active?.merchant ?: "Tienda",
-                            address = active?.address ?: "Dirección no detectada",
-                            payout = active?.payout ?: 0.0,
-                            miles = active?.miles ?: 0.0,
-                            minutes = active?.minutes ?: 0,
-                            accepted = false,
-                            reason = active?.reason ?: "No cumplió filtros (2 capas)"
-                        )
+                        val clicked = runGestureWithoutBubbleCollision {
+                            AutoAcceptRejectOptimizer.clickRejectConfirmStepTwo(
+                                rootInActiveWindow ?: root,
+                                this@DashPilotAccessibilityService
+                            )
+                        }
                         if (clicked) {
+                            val record = OrderHistoryRecord(
+                                id = System.currentTimeMillis(),
+                                timestampMs = System.currentTimeMillis(),
+                                merchant = active?.merchant ?: "Tienda",
+                                address = active?.address ?: "Dirección no detectada",
+                                payout = active?.payout ?: 0.0,
+                                miles = active?.miles ?: 0.0,
+                                minutes = active?.minutes ?: 0,
+                                accepted = false,
+                                reason = active?.reason ?: "Rechazada en 2 capas"
+                            )
                             AppPrefs.addHistoryRecord(applicationContext, record)
                             AppPrefs.updateBubbleOffer(
                                 hasOffer = true,
@@ -201,12 +242,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                                 miles = record.miles,
                                 minutes = record.minutes,
                                 verdict = "RECHAZADA",
-                                statusSummary = "Después: Rechazo confirmado en 2 capas"
+                                statusSummary = "Después: Rechazo confirmado (Capa 2)"
                             )
                             AutoAcceptRejectOptimizer.resetOfferCycle()
                             pendingEval = null
                         }
-                        handler.postDelayed({ isActionLocked = false }, 700L)
+                        handler.postDelayed({ isActionLocked = false }, 650L)
                     }, step2DelayMs)
                 }
             }
@@ -215,7 +256,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val hasAccept = texts.any { it.contains("aceptar", true) || it.contains("accept", true) }
         val hasReject = texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
-        if (!hasAccept || !hasReject) return
+        if (!hasAccept || !hasReject) {
+            dismissPopupsIfEnabled(root)
+            return
+        }
 
         val joined = texts.joinToString(" | ")
         val payoutMatch = Regex("""\$\s*(\d+(?:\.\d+)?)""").find(joined)
@@ -229,33 +273,53 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val (merchant, address) = extractMerchantAndAddress(texts)
         val fingerprint = "$merchant|$payout|$miles|$minutes"
 
-        val minPayout = AppPrefs.getMinPayout(applicationContext).toDouble()
-        val minDpm = AppPrefs.getMinDpm(applicationContext).toDouble()
-        val maxMiles = AppPrefs.getMaxMiles(applicationContext).toDouble()
-        val maxTime = AppPrefs.getMaxTime(applicationContext)
+        if (!AutoAcceptRejectOptimizer.shouldProcessOffer(fingerprint)) return
 
         val lowMerchant = merchant.lowercase()
         val isTrapStore = lowMerchant.contains("wingstop") || lowMerchant.contains("popeyes") || lowMerchant.contains("ihop")
-        val effectivePayout = if (isTrapStore) (payout - 3.0).coerceAtLeast(0.0) else payout
+        val penalty = if (AppPrefs.isTrapPenaltyEnabled(applicationContext) && isTrapStore) {
+            AppPrefs.getTrapPenaltyAmount(applicationContext).toDouble()
+        } else {
+            0.0
+        }
+        val effectivePayout = (payout - penalty).coerceAtLeast(0.0)
         val dpm = if (miles > 0.05) effectivePayout / miles else effectivePayout
+        val minPerMile = if (miles > 0.05 && minutes > 0) minutes.toDouble() / miles else 0.0
 
-        val reasons = ArrayList<String>()
-        if (effectivePayout < minPayout) reasons.add("Pago $${"%.2f".format(effectivePayout)} < $${"%.2f".format(minPayout)}")
-        if (dpm < minDpm) reasons.add("$/mi ${"%.2f".format(dpm)} < ${"%.2f".format(minDpm)}")
-        if (miles > maxMiles) reasons.add("Millas ${"%.1f".format(miles)} > ${"%.1f".format(maxMiles)}")
-        if (minutes > 0 && minutes > maxTime) reasons.add("Tiempo ${minutes}m > ${maxTime}m")
+        val failures = ArrayList<String>()
+        if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
+            val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
+            if (effectivePayout < minP) failures.add("Pago $${"%.2f".format(effectivePayout)} < $${"%.2f".format(minP)}")
+        }
+        if (AppPrefs.isMinDpmFilterEnabled(applicationContext)) {
+            val minD = AppPrefs.getMinDpm(applicationContext).toDouble()
+            if (dpm < minD) failures.add("$/mi ${"%.2f".format(dpm)} < ${"%.2f".format(minD)}")
+        }
+        if (AppPrefs.isMaxMilesFilterEnabled(applicationContext)) {
+            val maxMi = AppPrefs.getMaxMiles(applicationContext).toDouble()
+            if (miles > maxMi) failures.add("Millas ${"%.1f".format(miles)} > ${"%.1f".format(maxMi)}")
+        }
+        if (AppPrefs.isMaxTimeFilterEnabled(applicationContext) && minutes > 0) {
+            val maxMin = AppPrefs.getMaxTime(applicationContext)
+            if (minutes > maxMin) failures.add("Tiempo ${minutes}m > ${maxMin}m")
+        }
+        if (AppPrefs.isMaxMinPerMileEnabled(applicationContext) && minPerMile > 0.0) {
+            val maxMpm = AppPrefs.getMaxMinPerMile(applicationContext).toDouble()
+            if (minPerMile > maxMpm) failures.add("Ritmo ${"%.1f".format(minPerMile)}m/mi > ${"%.1f".format(maxMpm)}")
+        }
 
-        val shouldAccept = reasons.isEmpty()
-        val reasonText = if (shouldAccept) "Cumple filtros" else reasons.joinToString(" • ")
-
-        if (!AutoAcceptRejectOptimizer.shouldProcessOffer(fingerprint)) return
+        val shouldAccept = failures.isEmpty()
+        val reasonText = if (shouldAccept) {
+            if (penalty > 0.0) "Cumple filtros (ajuste -$${"%.2f".format(penalty)})" else "Cumple filtros activos"
+        } else {
+            failures.joinToString(" • ")
+        }
 
         val eval = PendingOfferEval(
             fingerprint = fingerprint,
             merchant = merchant,
             address = address,
             payout = payout,
-            effectivePayout = effectivePayout,
             miles = miles,
             minutes = minutes,
             shouldAccept = shouldAccept,
@@ -263,11 +327,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
         )
         pendingEval = eval
 
-        val delaySecs = AppPrefs.getActionDelay(applicationContext)
+        val delaySecs = if (AppPrefs.isStep1DelayEnabled(applicationContext)) {
+            AppPrefs.getActionDelay(applicationContext)
+        } else {
+            0
+        }
         val autoAcc = AppPrefs.isAutoAcceptEnabled(applicationContext)
-        val autoRej = AppPrefs.isAutoRejectEnabled(applicationContext)
+        val autoRej1 = AppPrefs.isAutoRejectStep1Enabled(applicationContext)
 
-        // MENÚ DESPLEGABLE ANTES DE EJECUTAR EL AUTOCLICK
+        // BURBUJA: Vista ANTES de ejecutar el autoclick
         AppPrefs.updateBubbleOffer(
             hasOffer = true,
             phase = "ANTES",
@@ -283,10 +351,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (shouldAccept && autoAcc) {
             isActionLocked = true
             handler.postDelayed({
-                val clicked = AutoAcceptRejectOptimizer.clickAcceptButton(
-                    rootInActiveWindow ?: root,
-                    this@DashPilotAccessibilityService
-                )
+                val clicked = runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.clickAcceptButton(
+                        rootInActiveWindow ?: root,
+                        this@DashPilotAccessibilityService
+                    )
+                }
                 if (clicked) {
                     AppPrefs.addHistoryRecord(
                         applicationContext,
@@ -311,22 +381,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         miles = miles,
                         minutes = minutes,
                         verdict = "ACEPTADA",
-                        statusSummary = "Después: Orden aceptada y guardada"
+                        statusSummary = "Después: Aceptada y guardada en historial"
                     )
                     AutoAcceptRejectOptimizer.resetOfferCycle()
                     if (AppPrefs.isAutoNavEnabled(applicationContext)) {
                         launchMapsNavigation(address)
                     }
                 }
-                handler.postDelayed({ isActionLocked = false }, 700L)
+                handler.postDelayed({ isActionLocked = false }, 650L)
             }, delaySecs * 1000L)
-        } else if (!shouldAccept && autoRej) {
+        } else if (!shouldAccept && autoRej1) {
             isActionLocked = true
             handler.postDelayed({
-                AutoAcceptRejectOptimizer.clickRejectStepOne(
-                    rootInActiveWindow ?: root,
-                    this@DashPilotAccessibilityService
-                )
+                runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.clickRejectStepOne(
+                        rootInActiveWindow ?: root,
+                        this@DashPilotAccessibilityService
+                    )
+                }
                 AppPrefs.updateBubbleOffer(
                     hasOffer = true,
                     phase = "DESPUES_CAPA_1",
@@ -336,9 +408,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     miles = miles,
                     minutes = minutes,
                     verdict = "RECHAZANDO",
-                    statusSummary = "Después Capa 1: Esperando confirmar rechazo"
+                    statusSummary = "Después Capa 1: Esperando confirmación"
                 )
-                handler.postDelayed({ isActionLocked = false }, 400L)
+                handler.postDelayed({ isActionLocked = false }, 450L)
             }, delaySecs * 1000L)
         } else {
             AppPrefs.updateBubbleOffer(
@@ -349,8 +421,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 payout = payout,
                 miles = miles,
                 minutes = minutes,
-                verdict = if (shouldAccept) "ACEPTAR (MANUAL)" else "RECHAZAR (MANUAL)",
-                statusSummary = "Después: Solo evaluación (toggle apagado)"
+                verdict = if (shouldAccept) "ACEPTAR (SIN AUTO)" else "RECHAZAR (SIN AUTO)",
+                statusSummary = "Después: Solo lectura (${reasonText})"
             )
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }

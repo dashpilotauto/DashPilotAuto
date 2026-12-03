@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v330"
+    private const val PREFS = "dashpilot_prefs_v340"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -15,41 +15,91 @@ object AppPrefs {
     private val _historyRecords = MutableStateFlow<List<OrderHistoryRecord>>(emptyList())
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
 
+    private val _manualScanTrigger = MutableStateFlow(0L)
+    val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
+
+    private val _bubbleTouchPassthrough = MutableStateFlow(false)
+    val bubbleTouchPassthrough: StateFlow<Boolean> = _bubbleTouchPassthrough.asStateFlow()
+
     fun init(context: Context) {
         loadHistory(context)
     }
 
+    fun requestImmediateScan() {
+        _manualScanTrigger.value = System.currentTimeMillis()
+    }
+
+    fun setBubbleTouchPassthrough(passthrough: Boolean) {
+        _bubbleTouchPassthrough.value = passthrough
+    }
+
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Interruptores de acciones
     fun isAutoAcceptEnabled(c: Context) = prefs(c).getBoolean("auto_accept", false)
     fun setAutoAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_accept", v).apply()
 
-    fun isAutoRejectEnabled(c: Context) = prefs(c).getBoolean("auto_reject", false)
-    fun setAutoRejectEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject", v).apply()
+    fun isAutoRejectStep1Enabled(c: Context) = prefs(c).getBoolean("auto_reject_step1", false)
+    fun setAutoRejectStep1Enabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_step1", v).apply()
+
+    fun isAutoRejectStep2Enabled(c: Context) = prefs(c).getBoolean("auto_reject_step2", false)
+    fun setAutoRejectStep2Enabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_step2", v).apply()
+
+    fun isAutoRejectEnabled(c: Context) = isAutoRejectStep1Enabled(c) || isAutoRejectStep2Enabled(c)
 
     fun isAutoNavEnabled(c: Context) = prefs(c).getBoolean("auto_nav", false)
     fun setAutoNavEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_nav", v).apply()
 
-    fun getActionDelay(c: Context) = prefs(c).getInt("action_delay", 2).coerceIn(0, 10)
-    fun setActionDelay(c: Context, v: Int) = prefs(c).edit().putInt("action_delay", v.coerceIn(0, 10)).apply()
+    fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", true)
+    fun setDismissPopupsEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dismiss_popups", v).apply()
 
-    fun getStep2Delay(c: Context) = prefs(c).getInt("step2_delay", 1).coerceIn(0, 5)
-    fun setStep2Delay(c: Context, v: Int) = prefs(c).edit().putInt("step2_delay", v.coerceIn(0, 5)).apply()
+    fun isTrapPenaltyEnabled(c: Context) = prefs(c).getBoolean("trap_penalty_enabled", true)
+    fun setTrapPenaltyEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("trap_penalty_enabled", v).apply()
 
+    fun getTrapPenaltyAmount(c: Context) = prefs(c).getFloat("trap_penalty_amount", 3.0f)
+    fun setTrapPenaltyAmount(c: Context, v: Float) = prefs(c).edit().putFloat("trap_penalty_amount", v.coerceAtLeast(0f)).apply()
+
+    // Interruptores y valores escritos de filtros
+    fun isMinPayoutFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_payout_on", true)
+    fun setMinPayoutFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_payout_on", v).apply()
     fun getMinPayout(c: Context) = prefs(c).getFloat("min_payout", 7.0f)
     fun setMinPayout(c: Context, v: Float) = prefs(c).edit().putFloat("min_payout", v.coerceAtLeast(0f)).apply()
 
+    fun isMinDpmFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_dpm_on", true)
+    fun setMinDpmFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_dpm_on", v).apply()
     fun getMinDpm(c: Context) = prefs(c).getFloat("min_dpm", 1.5f)
     fun setMinDpm(c: Context, v: Float) = prefs(c).edit().putFloat("min_dpm", v.coerceAtLeast(0f)).apply()
 
+    fun isMaxMilesFilterEnabled(c: Context) = prefs(c).getBoolean("filter_max_miles_on", true)
+    fun setMaxMilesFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_miles_on", v).apply()
     fun getMaxMiles(c: Context) = prefs(c).getFloat("max_miles", 8.5f)
     fun setMaxMiles(c: Context, v: Float) = prefs(c).edit().putFloat("max_miles", v.coerceAtLeast(0.1f)).apply()
 
+    fun isMaxTimeFilterEnabled(c: Context) = prefs(c).getBoolean("filter_max_time_on", true)
+    fun setMaxTimeFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_time_on", v).apply()
     fun getMaxTime(c: Context) = prefs(c).getInt("max_time", 30)
     fun setMaxTime(c: Context, v: Int) = prefs(c).edit().putInt("max_time", v.coerceAtLeast(1)).apply()
 
+    fun isMaxMinPerMileEnabled(c: Context) = prefs(c).getBoolean("filter_max_mpm_on", false)
+    fun setMaxMinPerMileEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_mpm_on", v).apply()
+    fun getMaxMinPerMile(c: Context) = prefs(c).getFloat("max_mpm", 6.5f)
+    fun setMaxMinPerMile(c: Context, v: Float) = prefs(c).edit().putFloat("max_mpm", v.coerceAtLeast(0.5f)).apply()
+
+    fun isMinArFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_ar_on", false)
+    fun setMinArFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_ar_on", v).apply()
     fun getMinAr(c: Context) = prefs(c).getInt("min_ar", 0)
     fun setMinAr(c: Context, v: Int) = prefs(c).edit().putInt("min_ar", v.coerceIn(0, 100)).apply()
+
+    // Tiempos de ejecución configurables con interruptor
+    fun isStep1DelayEnabled(c: Context) = prefs(c).getBoolean("delay_step1_on", true)
+    fun setStep1DelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("delay_step1_on", v).apply()
+    fun getActionDelay(c: Context) = prefs(c).getInt("action_delay", 2).coerceIn(0, 15)
+    fun setActionDelay(c: Context, v: Int) = prefs(c).edit().putInt("action_delay", v.coerceIn(0, 15)).apply()
+
+    fun isStep2DelayEnabled(c: Context) = prefs(c).getBoolean("delay_step2_on", true)
+    fun setStep2DelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("delay_step2_on", v).apply()
+    fun getStep2Delay(c: Context) = prefs(c).getInt("step2_delay", 1).coerceIn(0, 10)
+    fun setStep2Delay(c: Context, v: Int) = prefs(c).edit().putInt("step2_delay", v.coerceIn(0, 10)).apply()
 
     fun updateBubbleOffer(
         hasOffer: Boolean,
@@ -114,7 +164,7 @@ object AppPrefs {
     fun addHistoryRecord(context: Context, record: OrderHistoryRecord) {
         val current = loadHistory(context).toMutableList()
         current.add(0, record)
-        val trimmed = current.take(150)
+        val trimmed = current.take(200)
         val arr = JSONArray()
         trimmed.forEach { arr.put(it.toJson()) }
         prefs(context).edit().putString("history_json", arr.toString()).apply()

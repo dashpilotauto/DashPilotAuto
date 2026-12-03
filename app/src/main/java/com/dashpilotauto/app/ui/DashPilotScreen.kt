@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
@@ -51,12 +53,8 @@ fun DashPilotScreen(
     val bubbleState by AppPrefs.bubbleState.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
 
-    val acceptedSum = remember(historyList) {
-        historyList.filter { it.accepted }.sumOf { it.payout }
-    }
-    val rejectedSum = remember(historyList) {
-        historyList.filter { !it.accepted }.sumOf { it.payout }
-    }
+    val acceptedSum = remember(historyList) { historyList.filter { it.accepted }.sumOf { it.payout } }
+    val rejectedSum = remember(historyList) { historyList.filter { !it.accepted }.sumOf { it.payout } }
     val acceptedCount = remember(historyList) { historyList.count { it.accepted } }
     val rejectedCount = remember(historyList) { historyList.count { !it.accepted } }
 
@@ -68,7 +66,6 @@ fun DashPilotScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Encabezado clásico con selector de sección y accesos rápidos
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
             shape = RoundedCornerShape(16.dp),
@@ -81,18 +78,8 @@ fun DashPilotScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text(
-                            text = "DashPilotAuto • v3.3.0",
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 18.sp
-                        )
-                        Text(
-                            text = "Sección: ${section.title}",
-                            color = Color(0xFF60A5FA),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Text("DashPilotAuto • v3.4.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Box {
@@ -119,7 +106,6 @@ fun DashPilotScreen(
                     }
                 }
 
-                // Selector rápido en píldoras/cuadros
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ClassicSection.entries.forEach { tab ->
                         val active = section == tab
@@ -153,21 +139,21 @@ fun DashPilotScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
                     ) {
-                        Text("Burbuja / Permiso", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Iniciar Burbuja", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        // Menú desplegable de la burbuja: muestra información de la orden antes y después del autoclick
         BubbleExpandableCard(
             state = bubbleState,
             onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
+            onForceScan = { AppPrefs.requestImmediateScan() },
             onClearOffer = { AppPrefs.clearBubbleOffer() }
         )
 
         when (section) {
-            ClassicSection.FILTROS_AR -> FiltersAndArCoupledSection()
+            ClassicSection.FILTROS_AR -> FiltersAndArTypedSection()
             ClassicSection.HISTORIAL -> OrderHistorySection(
                 records = historyList,
                 acceptedSum = acceptedSum,
@@ -179,7 +165,7 @@ fun DashPilotScreen(
             ClassicSection.SIMULADOR -> NativeDasherSimulatorTab()
             ClassicSection.INICIO -> {
                 SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount)
-                FiltersAndArCoupledSection()
+                FiltersAndArTypedSection()
             }
         }
     }
@@ -189,6 +175,7 @@ fun DashPilotScreen(
 private fun BubbleExpandableCard(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     onToggleExpand: () -> Unit,
+    onForceScan: () -> Unit,
     onClearOffer: () -> Unit
 ) {
     val verdictColor = when {
@@ -213,18 +200,8 @@ private fun BubbleExpandableCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(verdictColor)
-                    )
-                    Text(
-                        text = "Burbuja • ${state.phase} • ${state.verdict}",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                    Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(verdictColor))
+                    Text("Lectura en Vivo • ${state.phase} • ${state.verdict}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Icon(
                     imageVector = if (state.expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -243,14 +220,13 @@ private fun BubbleExpandableCard(
                         Text("Millas: ${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("Tiempo: ${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
-                    Text(
-                        text = "Estado del autoclick: ${state.statusSummary}",
-                        color = Color(0xFFE5E7EB),
-                        fontSize = 12.sp
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text("Detalle: ${state.statusSummary}", color = Color(0xFFE5E7EB), fontSize = 12.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = onForceScan) {
+                            Text("Leer orden ahora", color = Color(0xFF60A5FA), fontSize = 12.sp)
+                        }
                         TextButton(onClick = onClearOffer) {
-                            Text("Limpiar lectura", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                            Text("Limpiar", color = Color(0xFF9CA3AF), fontSize = 12.sp)
                         }
                     }
                 }
@@ -260,32 +236,73 @@ private fun BubbleExpandableCard(
 }
 
 @Composable
-private fun FiltersAndArCoupledSection() {
+private fun FiltersAndArTypedSection() {
     val context = LocalContext.current
 
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
-    var autoReject by remember { mutableStateOf(AppPrefs.isAutoRejectEnabled(context)) }
+    var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
+    var autoReject2 by remember { mutableStateOf(AppPrefs.isAutoRejectStep2Enabled(context)) }
     var autoNav by remember { mutableStateOf(AppPrefs.isAutoNavEnabled(context)) }
+    var dismissPopups by remember { mutableStateOf(AppPrefs.isDismissPopupsEnabled(context)) }
+    var trapPenaltyOn by remember { mutableStateOf(AppPrefs.isTrapPenaltyEnabled(context)) }
+    var trapPenaltyText by remember { mutableStateOf("%.2f".format(AppPrefs.getTrapPenaltyAmount(context))) }
 
-    var minPayout by remember { mutableStateOf(AppPrefs.getMinPayout(context)) }
-    var minDpm by remember { mutableStateOf(AppPrefs.getMinDpm(context)) }
-    var maxMiles by remember { mutableStateOf(AppPrefs.getMaxMiles(context)) }
-    var maxTime by remember { mutableStateOf(AppPrefs.getMaxTime(context).toFloat()) }
-    var actionDelay by remember { mutableStateOf(AppPrefs.getActionDelay(context).toFloat()) }
-    var step2Delay by remember { mutableStateOf(AppPrefs.getStep2Delay(context).toFloat()) }
-    var minAr by remember { mutableStateOf(AppPrefs.getMinAr(context).toFloat()) }
+    var minPayoutOn by remember { mutableStateOf(AppPrefs.isMinPayoutFilterEnabled(context)) }
+    var minPayoutText by remember { mutableStateOf("%.2f".format(AppPrefs.getMinPayout(context))) }
 
-    fun syncAll() {
+    var minDpmOn by remember { mutableStateOf(AppPrefs.isMinDpmFilterEnabled(context)) }
+    var minDpmText by remember { mutableStateOf("%.2f".format(AppPrefs.getMinDpm(context))) }
+
+    var maxMilesOn by remember { mutableStateOf(AppPrefs.isMaxMilesFilterEnabled(context)) }
+    var maxMilesText by remember { mutableStateOf("%.1f".format(AppPrefs.getMaxMiles(context))) }
+
+    var maxTimeOn by remember { mutableStateOf(AppPrefs.isMaxTimeFilterEnabled(context)) }
+    var maxTimeText by remember { mutableStateOf(AppPrefs.getMaxTime(context).toString()) }
+
+    var maxMpmOn by remember { mutableStateOf(AppPrefs.isMaxMinPerMileEnabled(context)) }
+    var maxMpmText by remember { mutableStateOf("%.1f".format(AppPrefs.getMaxMinPerMile(context))) }
+
+    var minArOn by remember { mutableStateOf(AppPrefs.isMinArFilterEnabled(context)) }
+    var minArText by remember { mutableStateOf(AppPrefs.getMinAr(context).toString()) }
+
+    var step1DelayOn by remember { mutableStateOf(AppPrefs.isStep1DelayEnabled(context)) }
+    var step1DelayText by remember { mutableStateOf(AppPrefs.getActionDelay(context).toString()) }
+
+    var step2DelayOn by remember { mutableStateOf(AppPrefs.isStep2DelayEnabled(context)) }
+    var step2DelayText by remember { mutableStateOf(AppPrefs.getStep2Delay(context).toString()) }
+
+    fun applyTypedConfig() {
         AppPrefs.setAutoAcceptEnabled(context, autoAccept)
-        AppPrefs.setAutoRejectEnabled(context, autoReject)
+        AppPrefs.setAutoRejectStep1Enabled(context, autoReject1)
+        AppPrefs.setAutoRejectStep2Enabled(context, autoReject2)
         AppPrefs.setAutoNavEnabled(context, autoNav)
-        AppPrefs.setMinPayout(context, minPayout)
-        AppPrefs.setMinDpm(context, minDpm)
-        AppPrefs.setMaxMiles(context, maxMiles)
-        AppPrefs.setMaxTime(context, maxTime.toInt())
-        AppPrefs.setActionDelay(context, actionDelay.toInt())
-        AppPrefs.setStep2Delay(context, step2Delay.toInt())
-        AppPrefs.setMinAr(context, minAr.toInt())
+        AppPrefs.setDismissPopupsEnabled(context, dismissPopups)
+        AppPrefs.setTrapPenaltyEnabled(context, trapPenaltyOn)
+        trapPenaltyText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setTrapPenaltyAmount(context, it) }
+
+        AppPrefs.setMinPayoutFilterEnabled(context, minPayoutOn)
+        minPayoutText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMinPayout(context, it) }
+
+        AppPrefs.setMinDpmFilterEnabled(context, minDpmOn)
+        minDpmText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMinDpm(context, it) }
+
+        AppPrefs.setMaxMilesFilterEnabled(context, maxMilesOn)
+        maxMilesText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMaxMiles(context, it) }
+
+        AppPrefs.setMaxTimeFilterEnabled(context, maxTimeOn)
+        maxTimeText.trim().toIntOrNull()?.let { AppPrefs.setMaxTime(context, it) }
+
+        AppPrefs.setMaxMinPerMileEnabled(context, maxMpmOn)
+        maxMpmText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setMaxMinPerMile(context, it) }
+
+        AppPrefs.setMinArFilterEnabled(context, minArOn)
+        minArText.trim().toIntOrNull()?.let { AppPrefs.setMinAr(context, it) }
+
+        AppPrefs.setStep1DelayEnabled(context, step1DelayOn)
+        step1DelayText.trim().toIntOrNull()?.let { AppPrefs.setActionDelay(context, it) }
+
+        AppPrefs.setStep2DelayEnabled(context, step2DelayOn)
+        step2DelayText.trim().toIntOrNull()?.let { AppPrefs.setStep2Delay(context, it) }
     }
 
     Card(
@@ -294,92 +311,135 @@ private fun FiltersAndArCoupledSection() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Filtros y AR • Automatización de Autoclick",
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                fontSize = 16.sp
-            )
+            Text("Filtros y AR • Interruptores y Valores Escritos", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-Aceptar órdenes", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Switch(
-                    checked = autoAccept,
-                    onCheckedChange = { autoAccept = it; syncAll() },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
-                )
+            ToggleOnlyRow("Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
+                autoAccept = it; applyTypedConfig()
             }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-Rechazar (2 capas)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Switch(
-                    checked = autoReject,
-                    onCheckedChange = { autoReject = it; syncAll() },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFDC2626))
-                )
+            ToggleOnlyRow("Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
+                autoReject1 = it; applyTypedConfig()
             }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-Navegación (Maps al aceptar)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Switch(
-                    checked = autoNav,
-                    onCheckedChange = { autoNav = it; syncAll() },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
-                )
+            ToggleOnlyRow("Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
+                autoReject2 = it; applyTypedConfig()
+            }
+            ToggleOnlyRow("Auto-Navegación (Maps al aceptar)", autoNav, Color(0xFF2563EB)) {
+                autoNav = it; applyTypedConfig()
+            }
+            ToggleOnlyRow("Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
+                dismissPopups = it; applyTypedConfig()
             }
 
             HorizontalDivider(color = Color(0xFF1F2937))
 
-            CoupledSlider("Pago mínimo", "$${"%.2f".format(minPayout)}", minPayout, 1f..25f) {
-                minPayout = (it * 4f).toInt() / 4f
-                syncAll()
-            }
-            CoupledSlider("Mínimo $/milla", "$${"%.2f".format(minDpm)}/mi", minDpm, 0.5f..5f) {
-                minDpm = (it * 4f).toInt() / 4f
-                syncAll()
-            }
-            CoupledSlider("Millas máximas", "${"%.1f".format(maxMiles)} mi", maxMiles, 1f..25f) {
-                maxMiles = (it * 2f).toInt() / 2f
-                syncAll()
-            }
-            CoupledSlider("Tiempo máximo de orden", "${maxTime.toInt()} min", maxTime, 5f..75f) {
-                maxTime = it.toInt().toFloat()
-                syncAll()
-            }
-            CoupledSlider("Espera tras llegar orden (Capa 1)", "${actionDelay.toInt()} seg", actionDelay, 0f..10f) {
-                actionDelay = it.toInt().toFloat()
-                syncAll()
-            }
-            CoupledSlider("Espera confirmar rechazo (Capa 2)", "${step2Delay.toInt()} seg", step2Delay, 0f..5f) {
-                step2Delay = it.toInt().toFloat()
-                syncAll()
-            }
-            CoupledSlider("AR mínimo de referencia", "${minAr.toInt()}%", minAr, 0f..100f) {
-                minAr = it.toInt().toFloat()
-                syncAll()
+            TypedFilterRow("Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
+                onValueChange = { minPayoutText = it },
+                onToggle = { minPayoutOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
+                onValueChange = { minDpmText = it },
+                onToggle = { minDpmOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
+                onValueChange = { maxMilesText = it },
+                onToggle = { maxMilesOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
+                onValueChange = { maxTimeText = it },
+                onToggle = { maxTimeOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
+                onValueChange = { maxMpmText = it },
+                onToggle = { maxMpmOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
+                onValueChange = { minArText = it },
+                onToggle = { minArOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Descuento tienda trampa ($)", trapPenaltyText, trapPenaltyOn, KeyboardType.Decimal,
+                onValueChange = { trapPenaltyText = it },
+                onToggle = { trapPenaltyOn = it; applyTypedConfig() }
+            )
+
+            HorizontalDivider(color = Color(0xFF1F2937))
+
+            TypedFilterRow("Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
+                onValueChange = { step1DelayText = it },
+                onToggle = { step1DelayOn = it; applyTypedConfig() }
+            )
+            TypedFilterRow("Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
+                onValueChange = { step2DelayText = it },
+                onToggle = { step2DelayOn = it; applyTypedConfig() }
+            )
+
+            Button(
+                onClick = { applyTypedConfig() },
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+            ) {
+                Text("Guardar y aplicar valores escritos", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
 }
 
 @Composable
-private fun CoupledSlider(
+private fun ToggleOnlyRow(
     label: String,
-    valueText: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit
+    checked: Boolean,
+    activeColor: Color,
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color(0xFFD1D5DB), fontSize = 13.sp)
-            Text(valueText, color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(thumbColor = Color(0xFF2563EB), activeTrackColor = Color(0xFF2563EB))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = activeColor)
+        )
+    }
+}
+
+@Composable
+private fun TypedFilterRow(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    keyboardType: KeyboardType,
+    onValueChange: (String) -> Unit,
+    onToggle: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label, fontSize = 11.sp) },
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                disabledTextColor = Color(0xFF6B7280),
+                focusedBorderColor = Color(0xFF2563EB),
+                unfocusedBorderColor = Color(0xFF374151),
+                focusedLabelColor = Color(0xFF60A5FA),
+                unfocusedLabelColor = Color(0xFF9CA3AF)
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
         )
     }
 }
@@ -395,9 +455,7 @@ private fun SummaryTotalsBanner(
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF052E16)),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .weight(1f)
-                .border(1.dp, Color(0xFF16A34A), RoundedCornerShape(16.dp))
+            modifier = Modifier.weight(1f).border(1.dp, Color(0xFF16A34A), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text("ACEPTADAS ($acceptedCount)", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Black)
@@ -407,9 +465,7 @@ private fun SummaryTotalsBanner(
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A)),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .weight(1f)
-                .border(1.dp, Color(0xFFDC2626), RoundedCornerShape(16.dp))
+            modifier = Modifier.weight(1f).border(1.dp, Color(0xFFDC2626), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text("RECHAZADAS ($rejectedCount)", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Black)
@@ -468,23 +524,12 @@ private fun OrderHistorySection(
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                text = if (item.accepted) "ACEPTADA" else "RECHAZADA",
-                                color = accent,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = formatter.format(Date(item.timestampMs)),
-                                color = Color(0xFF9CA3AF),
-                                fontSize = 11.sp
-                            )
+                            Text(if (item.accepted) "ACEPTADA" else "RECHAZADA", color = accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            Text(formatter.format(Date(item.timestampMs)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                         }
                         Text(item.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
