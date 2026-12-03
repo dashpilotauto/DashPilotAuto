@@ -13,7 +13,7 @@ object AutoAcceptRejectOptimizer {
     @Volatile private var lastHandledOfferFingerprint: String = ""
     @Volatile private var lastHandledTimestampMs: Long = 0L
 
-    fun canDispatchAction(nowMs: Long = SystemClock.elapsedRealtime()): Boolean = (nowMs - lastActionTimestampMs) >= 250L
+    fun canDispatchAction(nowMs: Long = SystemClock.elapsedRealtime()): Boolean = (nowMs - lastActionTimestampMs) >= 300L
     fun markActionDispatched(nowMs: Long = SystemClock.elapsedRealtime()) { lastActionTimestampMs = nowMs }
     
     fun shouldProcessOffer(fingerprint: String, nowMs: Long = SystemClock.elapsedRealtime()): Boolean {
@@ -32,16 +32,13 @@ object AutoAcceptRejectOptimizer {
 
     fun findNodeByLabels(root: AccessibilityNodeInfo?, labels: List<String>): AccessibilityNodeInfo? {
         if (root == null) return null
-        val targets = labels.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val targets = labels.map { it.trim().lowercase() }
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             val textVal = current.text?.toString()?.trim()?.lowercase().orEmpty()
             val descVal = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
-            
-            // Búsqueda flexible: Encuentra el texto aunque tenga temporizadores (ej. "Decline (45s)")
             if (targets.any { t -> textVal.contains(t) || descVal.contains(t) }) return current
-            
             for (i in 0 until current.childCount) current.getChild(i)?.let { queue.add(it) }
         }
         return null
@@ -51,14 +48,27 @@ object AutoAcceptRejectOptimizer {
         if (service == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
         val rect = Rect()
         node.getBoundsInScreen(rect)
+        
+        // Si el nodo de texto dice 0,0, buscamos las coordenadas de su padre visible
+        var targetNode: AccessibilityNodeInfo? = node
+        while (targetNode != null && (rect.isEmpty || rect.width() <= 2 || rect.height() <= 2)) {
+            targetNode = targetNode.parent
+            targetNode?.getBoundsInScreen(rect)
+        }
+        
         if (rect.isEmpty || rect.width() <= 2 || rect.height() <= 2) return false
-        val path = Path().apply { moveTo(rect.exactCenterX().coerceAtLeast(1f), rect.exactCenterY().coerceAtLeast(1f)) }
+        
+        val x = rect.exactCenterX().coerceAtLeast(1f)
+        val y = rect.exactCenterY().coerceAtLeast(1f)
+        val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, 60L)).build()
         return service.dispatchGesture(gesture, null, null)
     }
 
     fun triggerNodeOrGesture(service: AccessibilityService?, node: AccessibilityNodeInfo?): Boolean {
         if (node == null) return false
+        
+        // 1. Intento Suave: Buscar si él o su padre responden a ACTION_CLICK
         var clickableNode: AccessibilityNodeInfo? = node
         var hops = 0
         while (clickableNode != null && hops < 6) {
@@ -70,7 +80,10 @@ object AutoAcceptRejectOptimizer {
             hops++
         }
         if (node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { markActionDispatched(); return true }
+        
+        // 2. Intento Agresivo: Respaldo por Coordenadas Físicas (Dedo virtual)
         if (dispatchTapAtCenter(service, node)) { markActionDispatched(); return true }
+        
         return false
     }
 
