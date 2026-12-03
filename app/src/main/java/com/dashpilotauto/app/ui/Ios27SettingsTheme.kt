@@ -74,7 +74,7 @@ fun Ios27Switch(
         modifier = modifier
             .width(47.dp)
             .height(27.dp)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(trackColor)
             .clickable { onCheckedChange(!checked) }
     ) {
@@ -102,11 +102,11 @@ fun Ios27DropdownTabSelector(
 
     Box(modifier = modifier.fillMaxWidth()) {
         Surface(
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Color(0xFF1C1C1E).copy(alpha = 0.96f),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                 .clickable { expanded = true }
         ) {
             Row(
@@ -124,7 +124,7 @@ fun Ios27DropdownTabSelector(
                         modifier = Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(if (hasUpdateBadge) Color(0xFF34C759) else Color(0xFF0A84FF))
+                            .background(if (hasUpdateBadge) Color(0xFF34C759) else Color(0xFF2563EB))
                     )
                     Text(
                         text = "Menú • $currentTitle",
@@ -162,7 +162,7 @@ fun Ios27DropdownTabSelector(
                             Text(
                                 text = label,
                                 color = when {
-                                    isSelected -> Color(0xFF0A84FF)
+                                    isSelected -> Color(0xFF2563EB)
                                     isUpdateTab && hasUpdateBadge -> Color(0xFF34C759)
                                     else -> Color.White
                                 },
@@ -176,11 +176,11 @@ fun Ios27DropdownTabSelector(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
-                                        .background(Color(0xFF34C759), RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF34C759), RoundedCornerShape(16.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             } else if (isSelected) {
-                                Text("✓", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                                Text("✓", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
                             }
                         }
                     },
@@ -213,11 +213,11 @@ fun Ios27LeftSidebarDrawer(
     ) {
         Surface(
             color = Color(0xFF161618).copy(alpha = 0.97f),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxHeight()
                 .width(275.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                 .clickable(enabled = false) {}
         ) {
             Column(
@@ -264,8 +264,8 @@ fun Ios27LeftSidebarDrawer(
                     val selected = idx == selectedIndex
                     val isUpdate = label.equals("Actualización", ignoreCase = true)
                     Surface(
-                        color = if (selected) Color(0xFF0A84FF).copy(alpha = 0.22f) else Color(0xFF242426),
-                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) Color(0xFF2563EB).copy(alpha = 0.22f) else Color(0xFF242426),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -283,7 +283,7 @@ fun Ios27LeftSidebarDrawer(
                             Text(
                                 text = label,
                                 color = when {
-                                    selected -> Color(0xFF0A84FF)
+                                    selected -> Color(0xFF2563EB)
                                     isUpdate && hasUpdateBadge -> Color(0xFF34C759)
                                     else -> Color.White
                                 },
@@ -297,11 +297,11 @@ fun Ios27LeftSidebarDrawer(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
-                                        .background(Color(0xFF34C759), RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF34C759), RoundedCornerShape(16.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             } else if (selected) {
-                                Text("●", color = Color(0xFF0A84FF), fontSize = 11.sp)
+                                Text("●", color = Color(0xFF2563EB), fontSize = 11.sp)
                             }
                         }
                     }
@@ -340,7 +340,7 @@ fun HelpExampleDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Entendido", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                Text("Entendido", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
             }
         },
         title = { Text(text = "Ayuda: $activeTitle", fontWeight = FontWeight.Bold) },

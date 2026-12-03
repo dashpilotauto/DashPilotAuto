@@ -130,7 +130,7 @@ fun SystemPermissionsTabScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val dark = isSystemInDarkTheme()
 
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -189,7 +189,7 @@ fun SystemPermissionsTabScreen(
             colors = CardDefaults.cardColors(
                 containerColor = if (missingCount == 0) Color(0xFF132A1C) else Color(0xFF2B1818)
             ),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -199,7 +199,7 @@ fun SystemPermissionsTabScreen(
                     } else {
                         "Atención: $missingCount ajuste(s) pendiente(s) o por reactivar"
                     },
-                    color = if (missingCount == 0) Color(0xFF34C759) else Color(0xFFFF453A),
+                    color = if (missingCount == 0) Color(0xFF34C759) else Color(0xFFDC2626),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
@@ -329,7 +329,7 @@ fun SystemPermissionsTabScreen(
 
         Button(
             onClick = { refreshAudit() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Reescanear Estado de Permisos y Batería", color = Color.White, fontWeight = FontWeight.Bold)
@@ -354,7 +354,7 @@ private fun PermissionActionCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -372,7 +372,7 @@ private fun PermissionActionCard(
                 )
                 Text(
                     text = if (granted) statusGrantedText else statusPendingText,
-                    color = if (granted) Color(0xFF34C759) else Color(0xFFFF453A),
+                    color = if (granted) Color(0xFF34C759) else Color(0xFFDC2626),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp
                 )
@@ -381,7 +381,7 @@ private fun PermissionActionCard(
             Button(
                 onClick = onClick,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (granted) Color(0xFF30D158) else Color(0xFF0A84FF)
+                    containerColor = if (granted) Color(0xFF30D158) else Color(0xFF2563EB)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {

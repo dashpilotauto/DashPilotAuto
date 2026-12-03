@@ -422,7 +422,7 @@ fun UpdateAvailablePopupDialog() {
         },
         dismissButton = {
             TextButton(onClick = { AppUpdateManager.dismissPopupDialog() }) {
-                Text("Despues", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                Text("Despues", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
             }
         },
         title = {
@@ -449,7 +449,7 @@ fun NewUpdateAlertTag(onNavigateToUpdateTab: () -> Unit) {
     val info = update ?: return
     Surface(
         color = Color(0xFF34C759),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.clickable { onNavigateToUpdateTab() }
     ) {
         Text(
@@ -492,7 +492,7 @@ fun UpdateTabScreen() {
     }
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
 
     Column(
@@ -519,7 +519,7 @@ fun UpdateTabScreen() {
             Button(
                 onClick = { scope.launch { AppUpdateManager.checkForUpdates(context, manualTrigger = true, showPopupIfFound = true) } },
                 enabled = !checking && !downloading,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
             ) {
                 Text(
                     text = if (checking) "Buscando..." else "Buscar actualizaciones",
@@ -547,7 +547,7 @@ fun UpdateTabScreen() {
         if (downloading || progress > 0f) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF14241B)),
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -570,7 +570,7 @@ fun UpdateTabScreen() {
         update?.let { info ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF14241B)),
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

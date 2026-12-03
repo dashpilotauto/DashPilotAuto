@@ -88,7 +88,7 @@ fun CommandCenterHomeScreen(
         item {
             if (!allPermissionsGranted) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = Color(0xFF2B1810),
                     border = BorderStroke(1.dp, Color(0xFFFF6D00))
                 ) {
@@ -131,7 +131,7 @@ fun CommandCenterHomeScreen(
         }
 
         item {
-            Surface(shape = RoundedCornerShape(999.dp), color = surfaceBg, border = cardBorder) {
+            Surface(shape = RoundedCornerShape(16.dp), color = surfaceBg, border = cardBorder) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -153,7 +153,7 @@ fun CommandCenterHomeScreen(
                                 fontSize = 12.sp
                             )
                         }
-                        Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF00E676).copy(alpha = 0.16f)) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF00E676).copy(alpha = 0.16f)) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
                                 Text("RITMO REAL", color = Color(0xFF00E676), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(String.format("$%.2f/hr", telemetry.realHourlyRate), color = Color(0xFF00E676), fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -184,7 +184,7 @@ fun CommandCenterHomeScreen(
         }
 
         item {
-            Surface(shape = RoundedCornerShape(999.dp), color = surfaceBg, border = cardBorder) {
+            Surface(shape = RoundedCornerShape(16.dp), color = surfaceBg, border = cardBorder) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +215,7 @@ fun CommandCenterHomeScreen(
                     Button(
                         onClick = onToggleBubble,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isBubbleVisible) Color(0xFF1E293B) else Color(0xFF00E5FF)
                         )
@@ -240,7 +240,7 @@ fun CommandCenterHomeScreen(
             AnimatedVisibility(visible = nearbyGateCode != null) {
                 nearbyGateCode?.let { gate ->
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color(0xFF132A1E),
                         border = BorderStroke(1.dp, Color(0xFF00E676))
                     ) {
@@ -285,14 +285,14 @@ fun CommandCenterHomeScreen(
         }
 
         item {
-            Surface(shape = RoundedCornerShape(999.dp), color = surfaceBg, border = cardBorder) {
+            Surface(shape = RoundedCornerShape(16.dp), color = surfaceBg, border = cardBorder) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Motor Visual Activo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     UiDesignEngine.entries.forEach { engine ->
                         val active = engine == selectedEngine
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable { onSelectEngine(engine) },
-                            shape = RoundedCornerShape(999.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = if (active) Color(0xFF00E5FF).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f),
                             border = if (active) BorderStroke(1.dp, Color(0xFF00E5FF)) else null
                         ) {
@@ -331,7 +331,7 @@ private fun ModuleQuickTile(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color(0xFF121822),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
     ) {
@@ -363,7 +363,7 @@ fun ContactAndMonetizationScreen(
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF121824),
                 border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(0.3f))
             ) {
@@ -395,7 +395,7 @@ fun ContactAndMonetizationScreen(
 
         item {
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF141D18),
                 border = BorderStroke(1.dp, Color(0xFFFFD740).copy(0.45f))
             ) {
@@ -452,7 +452,7 @@ fun ContactAndMonetizationScreen(
         }
 
         item {
-            Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF121824)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF121824)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Bandeja Directa a WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     OutlinedTextField(

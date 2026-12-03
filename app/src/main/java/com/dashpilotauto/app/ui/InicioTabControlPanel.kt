@@ -29,7 +29,7 @@ fun InicioTabControlPanel(
 
     val hiddenTabs by TabVisibilityManager.hiddenTabs.collectAsState()
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -55,7 +55,7 @@ fun InicioTabControlPanel(
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -106,14 +106,14 @@ fun InicioTabControlPanel(
                     onClick = onOpenPermissionsTab,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Ir a Permisos y Comandos del Sistema", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                    Text("Ir a Permisos y Comandos del Sistema", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
                 }
             }
         }
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +130,7 @@ fun InicioTabControlPanel(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { showVisibilitySelector = !showVisibilitySelector }) {
-                        Text(if (showVisibilitySelector) "Ocultar" else "Mostrar", color = Color(0xFF0A84FF))
+                        Text(if (showVisibilitySelector) "Ocultar" else "Mostrar", color = Color(0xFF2563EB))
                     }
                 }
 

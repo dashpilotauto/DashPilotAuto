@@ -183,7 +183,7 @@ fun LiveNotificationTabScreen() {
     val showAr by LiveStatusNotificationManager.showAr.collectAsState()
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -208,7 +208,7 @@ fun LiveNotificationTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -276,7 +276,7 @@ fun LiveNotificationTabScreen() {
                     Button(
                         onClick = { LiveStatusNotificationManager.refreshNotification(context) },
                         enabled = enabled,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
                     ) {
                         Text("Actualizar Ahora", color = Color.White, fontWeight = FontWeight.Bold)
                     }

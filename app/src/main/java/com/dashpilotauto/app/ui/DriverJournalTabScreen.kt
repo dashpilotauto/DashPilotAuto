@@ -218,7 +218,7 @@ fun DriverJournalTabScreen() {
     val detectedName by DriverJournalManager.detectedCustomerName.collectAsState()
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -294,14 +294,14 @@ fun DriverJournalTabScreen() {
                 text = "Cliente detectado automáticamente: $detectedName",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF0A84FF)
+                color = Color(0xFF2563EB)
             )
         }
 
         // Interruptor iOS 27 para sumar órdenes aceptadas/rechazadas automáticamente
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -334,7 +334,7 @@ fun DriverJournalTabScreen() {
         // Asistente de ánimo emocional
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,8 +351,8 @@ fun DriverJournalTabScreen() {
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
-                                    if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.14f),
-                                    RoundedCornerShape(999.dp)
+                                    if (active) Color(0xFF2563EB) else Color.Gray.copy(alpha = 0.14f),
+                                    RoundedCornerShape(16.dp)
                                 )
                                 .clickable { selectedMood = moodLabel }
                                 .padding(vertical = 8.dp, horizontal = 6.dp),
@@ -374,8 +374,8 @@ fun DriverJournalTabScreen() {
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
-                                    if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.14f),
-                                    RoundedCornerShape(999.dp)
+                                    if (active) Color(0xFF2563EB) else Color.Gray.copy(alpha = 0.14f),
+                                    RoundedCornerShape(16.dp)
                                 )
                                 .clickable { selectedMood = moodLabel }
                                 .padding(vertical = 8.dp, horizontal = 6.dp),
@@ -402,7 +402,7 @@ fun DriverJournalTabScreen() {
         // Métricas e instrumentos del turno
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -482,7 +482,7 @@ fun DriverJournalTabScreen() {
                             rejectedCount += 1
                             DriverJournalManager.recordOrderEvent(context, accepted = false)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("+1 Rechazada", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -515,7 +515,7 @@ fun DriverJournalTabScreen() {
                 LinearProgressIndicator(
                     progress = { (goalProgress / 100.0).toFloat() },
                     modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = Color(0xFF0A84FF)
+                    color = Color(0xFF2563EB)
                 )
 
                 Button(
@@ -538,7 +538,7 @@ fun DriverJournalTabScreen() {
                         )
                         savedBanner = "Guardado en historial por día ($todayStr)"
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Guardar Día en Historial", color = Color.White, fontWeight = FontWeight.Bold)
@@ -570,10 +570,10 @@ fun DriverJournalTabScreen() {
                 val dayNet = day.earnings - dayGas
                 Card(
                     colors = CardDefaults.cardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(999.dp))
+                        .border(1.dp, Color.Gray.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -589,7 +589,7 @@ fun DriverJournalTabScreen() {
                             )
                             Text(
                                 text = "Borrar",
-                                color = Color(0xFFFF453A),
+                                color = Color(0xFFDC2626),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { DriverJournalManager.deleteEntry(context, day.id) }

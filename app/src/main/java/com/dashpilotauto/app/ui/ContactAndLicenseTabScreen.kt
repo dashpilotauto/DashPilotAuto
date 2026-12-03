@@ -38,7 +38,7 @@ fun ContactTabScreen() {
     val licenseMsg by LicenseGateManager.lastActivationMessage.collectAsState()
 
     val dark = isSystemInDarkTheme()
-    val titleColor = if (dark) Color.White else Color(0xE61C1C1E)
+    val titleColor = if (dark) Color.White else Color(0xFF111827)
     val subColor = if (dark) Color(0xFFB0BEC5) else Color(0xFF4B5563)
     val cardBg = if (dark) Color(0xFF1C1C1E) else Color.White
 
@@ -85,7 +85,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -145,7 +145,7 @@ fun ContactTabScreen() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Enviar Diagnóstico de Sistema por WhatsApp", color = Color(0xFF0A84FF), fontWeight = FontWeight.Bold)
+                    Text("Enviar Diagnóstico de Sistema por WhatsApp", color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
                 }
 
                 copiedNotice?.let {
@@ -156,7 +156,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -183,7 +183,7 @@ fun ContactTabScreen() {
                                 Button(
                                     onClick = { messageTopic = t },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) Color(0xFF0A84FF) else Color.Gray.copy(alpha = 0.2f)
+                                        containerColor = if (active) Color(0xFF2563EB) else Color.Gray.copy(alpha = 0.2f)
                                     ),
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -217,7 +217,7 @@ fun ContactTabScreen() {
                         }
                         openWhatsAppWithText(composed)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Enviar por WhatsApp (+1 682 683 1558)", color = Color.White, fontWeight = FontWeight.Bold)
@@ -227,7 +227,7 @@ fun ContactTabScreen() {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

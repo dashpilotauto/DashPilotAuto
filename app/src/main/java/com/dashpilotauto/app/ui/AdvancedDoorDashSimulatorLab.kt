@@ -314,8 +314,8 @@ fun AdvancedDoorDashSimulatorLab() {
                         fontSize = 12.sp
                     )
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (offerActive) Color(0xFFFF453A).copy(alpha = 0.22f) else Color(0xFF1E293B)
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (offerActive) Color(0xFFDC2626).copy(alpha = 0.22f) else Color(0xFF1E293B)
                     ) {
                         Text(
                             text = if (offerActive) "⏱ ${remainingSeconds}s / ${windowSec}s" else "0s",
@@ -361,12 +361,12 @@ fun AdvancedDoorDashSimulatorLab() {
 
                 LinearProgressIndicator(
                     progress = { (remainingSeconds.toFloat() / windowSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
-                    color = if (remainingSeconds <= 4) Color(0xFFFF453A) else Color(0xFF34C759),
+                    color = if (remainingSeconds <= 4) Color(0xFFDC2626) else Color(0xFF34C759),
                     modifier = Modifier.fillMaxWidth().height(8.dp)
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (lastOutcomeSuccess) Color(0xFF132A1C) else Color(0xFF2D1618),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -381,8 +381,8 @@ fun AdvancedDoorDashSimulatorLab() {
 
                 sentMessagePreview?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0xFF0A84FF).copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF2563EB).copy(alpha = 0.2f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(

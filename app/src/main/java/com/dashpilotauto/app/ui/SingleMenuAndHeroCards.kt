@@ -33,8 +33,8 @@ fun SingleMenuTopBar(
     ) {
         Button(
             onClick = onOpenMenu,
-            shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xE61C1C1E)),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111827)),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Icon(
@@ -55,7 +55,7 @@ fun SingleMenuTopBar(
         }
 
         Surface(
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Color(0xFF1F2937),
             modifier = Modifier.weight(1f)
         ) {
@@ -91,11 +91,11 @@ fun LiveRouteStatusHeroCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(999.dp))
+            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -125,7 +125,7 @@ fun LiveRouteStatusHeroCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color(0xFFEFF6FF),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -150,7 +150,7 @@ private fun StatusPillBadge(
     val bg = if (active) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
     val fg = if (active) Color(0xFF166534) else Color(0xFF991B1B)
     Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bg,
         modifier = modifier
     ) {
