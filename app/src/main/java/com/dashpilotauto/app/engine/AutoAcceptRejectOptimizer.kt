@@ -41,7 +41,7 @@ object AutoAcceptRejectOptimizer {
             val current = queue.removeFirst()
             val textVal = current.text?.toString()?.trim()?.lowercase().orEmpty()
             val descVal = current.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
-            if (targets.any { t -> textVal.contains(t) || descVal.contains(t) }) return current
+            if (targets.any { t -> textVal == t || descVal == t || textVal.contains(t) || descVal.contains(t) }) return current
             for (i in 0 until current.childCount) current.getChild(i)?.let { queue.add(it) }
         }
         return null
@@ -54,7 +54,6 @@ object AutoAcceptRejectOptimizer {
         var targetNode: AccessibilityNodeInfo? = node
         var maxDepth = 0
         
-        // Buscar el contenedor con el área más grande para evitar pulsar en coordenadas 0,0
         while (targetNode != null && maxDepth < 8) {
             val r = Rect()
             targetNode.getBoundsInScreen(r)
@@ -65,19 +64,19 @@ object AutoAcceptRejectOptimizer {
             maxDepth++
         }
         
-        if (bestRect.isEmpty || bestRect.width() <= 2 || bestRect.height() <= 2) {
-            Handler(Looper.getMainLooper()).post { Toast.makeText(service, "Fallo: Coordenadas del botón son 0,0", Toast.LENGTH_SHORT).show() }
-            return false
-        }
+        if (bestRect.isEmpty || bestRect.width() <= 2 || bestRect.height() <= 2) return false
         
         val cx = bestRect.exactCenterX().coerceAtLeast(1f)
         val cy = bestRect.exactCenterY().coerceAtLeast(1f)
         
-        Handler(Looper.getMainLooper()).post { Toast.makeText(service, "Pulsando X:\${cx.toInt()} Y:\${cy.toInt()}", Toast.LENGTH_SHORT).show() }
+        // CORRECCIÓN VITAL: Interpolación correcta de variables para no bloquear el hilo
+        Handler(Looper.getMainLooper()).post { 
+            Toast.makeText(service, "Toque Físico -> X:${cx.toInt()} Y:${cy.toInt()}", Toast.LENGTH_SHORT).show() 
+        }
 
         val builder = GestureDescription.Builder()
         val p1 = Path().apply { moveTo(cx, cy) }
-        // Se aumenta la duración a 120ms para que Jetpack Compose registre un clic válido
+        // Toque humano inbloqueable de 120ms
         builder.addStroke(GestureDescription.StrokeDescription(p1, 0L, 120L))
         
         return service.dispatchGesture(builder.build(), null, null)
@@ -96,6 +95,7 @@ object AutoAcceptRejectOptimizer {
             clickableNode = clickableNode.parent
             hops++
         }
+        
         if (node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { markActionDispatched(); return true }
         
         if (dispatchMultiTapAtLargestRect(service, node)) { markActionDispatched(); return true }

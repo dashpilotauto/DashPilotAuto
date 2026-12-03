@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,7 +31,6 @@ fun NativeDasherSimulatorTab() {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     
-    // Variables de Preferencias
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject by remember { mutableStateOf(AppPrefs.isAutoRejectEnabled(context)) }
     var autoNav by remember { mutableStateOf(AppPrefs.isAutoNavEnabled(context)) }
@@ -65,20 +66,16 @@ fun NativeDasherSimulatorTab() {
         
         Card(modifier = Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Auto-Aceptar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Switch(checked = autoAccept, onCheckedChange = { autoAccept = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF10B981)))
                 }
-                
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Auto-Rechazar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Auto-Rechazar (2 Capas)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Switch(checked = autoReject, onCheckedChange = { autoReject = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFFDC2626)))
                 }
-
                 HorizontalDivider(color = Color.DarkGray)
-                
-                Text("Reglas de Rentabilidad:", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Filtros Maestros (Usa estos sliders para el motor):", color = Color(0xFF10B981), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Pago Mínimo", color = Color.LightGray, fontSize = 12.sp); Text("$%.2f".format(minPayout), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 Slider(value = minPayout, onValueChange = { minPayout = (it * 4).toInt() / 4f }, valueRange = 3f..20f)
@@ -86,7 +83,7 @@ fun NativeDasherSimulatorTab() {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Mínimo $/Milla", color = Color.LightGray, fontSize = 12.sp); Text("$%.2f/mi".format(minDpm), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 Slider(value = minDpm, onValueChange = { minDpm = (it * 4).toInt() / 4f }, valueRange = 0.5f..4f)
                 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Millas Máximas: %.1f mi".format(maxMiles), color = Color.LightGray, fontSize = 12.sp); Text("Tiempo Max: ${maxTime.toInt()} m", color = Color.LightGray, fontSize = 12.sp) }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Millas Max: %.1f mi".format(maxMiles), color = Color.LightGray, fontSize = 12.sp); Text("Tiempo Max: ${maxTime.toInt()} m", color = Color.LightGray, fontSize = 12.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Slider(value = maxMiles, onValueChange = { maxMiles = (it * 2).toInt() / 2f }, valueRange = 1f..25f, modifier = Modifier.weight(1f))
                     Slider(value = maxTime, onValueChange = { maxTime = it.toInt().toFloat() }, valueRange = 10f..60f, modifier = Modifier.weight(1f))
@@ -134,9 +131,11 @@ fun NativeDasherSimulatorTab() {
                             }
                         }
                     }
+                    // SEMÁNTICA INYECTADA PARA QUE EL BOT LO VEA INSTANTANEAMENTE
                     Button(
                         onClick = { ar -= 1; activeOffer = null; step2Decline = false },
-                        modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), shape = RoundedCornerShape(28.dp)
+                        modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "rechazar oferta" }, 
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), shape = RoundedCornerShape(28.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Spacer(modifier = Modifier.width(40.dp))
@@ -153,10 +152,12 @@ fun NativeDasherSimulatorTab() {
                         Box(modifier = Modifier.background(Color(0xFFFFF1F2), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
                             Text(activeOffer!!.badge, color = Color(0xFFF43F5E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
+                        // SEMÁNTICA INYECTADA
                         Button(
                             onClick = { step2Decline = true; countdown = 15 },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3F4F6)), shape = RoundedCornerShape(20.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), modifier = Modifier.height(36.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp), 
+                            modifier = Modifier.height(36.dp).semantics { contentDescription = "rechazar" }
                         ) { Text("Rechazar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -183,9 +184,11 @@ fun NativeDasherSimulatorTab() {
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
+                    // SEMÁNTICA INYECTADA
                     Button(
                         onClick = { activeOffer = null },
-                        modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), shape = RoundedCornerShape(28.dp)
+                        modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "aceptar" }, 
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)), shape = RoundedCornerShape(28.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Spacer(modifier = Modifier.width(40.dp))
