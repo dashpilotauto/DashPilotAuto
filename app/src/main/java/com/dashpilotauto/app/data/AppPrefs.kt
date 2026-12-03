@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v360"
+    private const val PREFS = "dashpilot_prefs_v380"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -28,11 +28,15 @@ object AppPrefs {
     private val _bubbleEnabledFlow = MutableStateFlow(false)
     val bubbleEnabledFlow: StateFlow<Boolean> = _bubbleEnabledFlow.asStateFlow()
 
+    private val _botPausedFlow = MutableStateFlow(false)
+    val botPausedFlow: StateFlow<Boolean> = _botPausedFlow.asStateFlow()
+
     @Volatile private var lastAutoExpandedOfferKey: String = ""
     @Volatile private var manualCollapseOverride: Boolean = false
 
     fun init(context: Context) {
         _bubbleEnabledFlow.value = isBubbleEnabled(context)
+        _botPausedFlow.value = isBotPaused(context)
         loadHistory(context)
         loadSavedBubbleSnapshots(context)
     }
@@ -48,6 +52,15 @@ object AppPrefs {
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)
+    fun setBotPaused(c: Context, paused: Boolean) {
+        prefs(c).edit().putBoolean("bot_paused", paused).apply()
+        _botPausedFlow.value = paused
+    }
+
+    fun isPauseWhenSearchingEnabled(c: Context) = prefs(c).getBoolean("pause_when_searching", true)
+    fun setPauseWhenSearchingEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pause_when_searching", v).apply()
 
     fun isBubbleEnabled(c: Context) = prefs(c).getBoolean("bubble_enabled", false)
     fun setBubbleEnabled(c: Context, v: Boolean) {
@@ -69,7 +82,7 @@ object AppPrefs {
     fun isAutoNavEnabled(c: Context) = prefs(c).getBoolean("auto_nav", false)
     fun setAutoNavEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_nav", v).apply()
 
-    fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", true)
+    fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", false)
     fun setDismissPopupsEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dismiss_popups", v).apply()
 
     fun isTrapPenaltyEnabled(c: Context) = prefs(c).getBoolean("trap_penalty_enabled", true)
@@ -167,14 +180,14 @@ object AppPrefs {
         manualCollapseOverride = true
         _bubbleState.value = BubbleLiveOfferState(
             hasOffer = false,
-            phase = "MINIMIZADA",
-            merchant = "Sin oferta activa",
-            address = "Esperando próxima orden",
+            phase = "LIBRE",
+            merchant = "Buscando ofertas",
+            address = "Pantalla libre para Finalizar Dash",
             payout = 0.0,
             miles = 0.0,
             minutes = 0,
             verdict = "LISTO",
-            statusSummary = "Minimizada en espera de orden",
+            statusSummary = "Sin oferta activa • Toques libres",
             expanded = false
         )
     }
