@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -145,7 +146,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.20.4",
+                                text = "DashPilotAuto • v3.20.5",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -331,7 +332,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.20.4",
+                        text = "DashPilotAuto • v3.20.5",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -777,22 +778,23 @@ private fun CenteredMasterCircleSwitch(
 ) {
     val circleBg = if (isActive) Color(0xFF052E16) else Color(0xFF450A0A)
     val circleBorder = if (isActive) Color(0xFF22C55E) else Color(0xFFEF4444)
-    val labelText = if (isActive) "ENCENDER" else "STOP"
+    val badgeBg = if (isActive) Color(0xFF14532D) else Color(0xFF7F1D1D)
+    val stateWord = if (isActive) "ACTIVO" else "APAGADO"
     val labelColor = if (isActive) Color(0xFF4ADE80) else Color(0xFFF87171)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
             color = circleBg,
             shape = CircleShape,
             modifier = Modifier
-                .size(92.dp)
-                .border(3.dp, circleBorder, CircleShape)
+                .size(98.dp)
+                .border(3.5.dp, circleBorder, CircleShape)
                 .clickable { onToggleMaster(!isActive) }
         ) {
             Column(
@@ -801,25 +803,44 @@ private fun CenteredMasterCircleSwitch(
                 verticalArrangement = Arrangement.Center
             ) {
                 Icon(
-                    imageVector = if (isActive) Icons.Rounded.PowerSettingsNew else Icons.Rounded.StopCircle,
-                    contentDescription = labelText,
+                    imageVector = if (isActive) Icons.Rounded.PowerSettingsNew else Icons.Rounded.PowerOff,
+                    contentDescription = stateWord,
                     tint = labelColor,
                     modifier = Modifier.size(30.dp)
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    text = labelText,
+                    text = stateWord,
+                    color = labelColor,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Surface(
+            color = badgeBg,
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.border(1.5.dp, circleBorder, RoundedCornerShape(20.dp))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(labelColor)
+                )
+                Text(
+                    text = if (isActive) "SISTEMA ACTIVO" else "SISTEMA APAGADO",
                     color = labelColor,
                     fontWeight = FontWeight.Black,
                     fontSize = 11.sp
                 )
             }
         }
-        Text(
-            text = if (isActive) "Funciones y burbuja activas" else "Todas las funciones y burbuja detenidas",
-            color = theme.textSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }

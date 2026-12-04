@@ -53,6 +53,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.dashpilotauto.app.MainActivity
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
@@ -108,7 +109,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Estado neón • Métricas en vivo")
+            .setContentText("Acceso rápido • Control de autoclick")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -130,7 +131,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 16
-            y = 320
+            y = 260
         }
     }
 
@@ -168,6 +169,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         } catch (_: Exception) {}
     }
 
+    private fun openDashPilotMainApp() {
+        try {
+            val intent = Intent(applicationContext, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            applicationContext.startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
     private fun attachFloatingBubble() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val params = baseLayoutParams()
@@ -180,6 +190,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             setContent {
                 val bubbleState by AppPrefs.bubbleState.collectAsState()
                 val passthrough by AppPrefs.bubbleTouchPassthrough.collectAsState()
+                val botPaused by AppPrefs.botPausedFlow.collectAsState()
                 val templates by AppPrefs.messageTemplates.collectAsState()
                 val dynVarsOn by AppPrefs.dynamicVarsEnabledFlow.collectAsState()
                 val activeCust by AppPrefs.activeCustomerName.collectAsState()
@@ -197,14 +208,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val cmdSaveSnap = AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext)
                 val cmdScanNow = AppPrefs.isBubbleCmdScanNowEnabled(applicationContext)
 
-                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded, bubbleState.verdict) {
+                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded, bubbleState.verdict, botPaused) {
                     forceOverlayRefresh(passthrough)
                 }
 
-                NeonVerdictBubbleOverlay(
+                CompactActionBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
                     expandEffect = currentEffect,
+                    autoclickActive = !botPaused,
                     templates = templates,
                     autoMessagesEnabled = autoMsgOn,
                     dynamicVarsEnabled = dynVarsOn,
@@ -217,6 +229,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     cmdQuickMsg = cmdQuickMsg,
                     cmdSaveSnap = cmdSaveSnap,
                     cmdScanNow = cmdScanNow,
+                    onToggleAutoclick = { activeNow ->
+                        AppPrefs.setBotPaused(applicationContext, !activeNow)
+                    },
+                    onOpenMainApp = {
+                        AppPrefs.setBubbleExpanded(false)
+                        openDashPilotMainApp()
+                    },
                     onToggleAutoMessages = { next ->
                         autoMsgOn = next
                         AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
@@ -295,10 +314,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 }
 
 @Composable
-private fun NeonVerdictBubbleOverlay(
+private fun CompactActionBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     theme: AppThemeStyle,
     expandEffect: BubbleExpandEffect,
+    autoclickActive: Boolean,
     templates: List<QuickMessageTemplate>,
     autoMessagesEnabled: Boolean,
     dynamicVarsEnabled: Boolean,
@@ -311,6 +331,8 @@ private fun NeonVerdictBubbleOverlay(
     cmdQuickMsg: Boolean,
     cmdSaveSnap: Boolean,
     cmdScanNow: Boolean,
+    onToggleAutoclick: (Boolean) -> Unit,
+    onOpenMainApp: () -> Unit,
     onToggleAutoMessages: (Boolean) -> Unit,
     onToggleDynamicVars: (Boolean) -> Unit,
     onSendQuickMessage: (QuickMessageTemplate) -> Unit,
@@ -352,24 +374,53 @@ private fun NeonVerdictBubbleOverlay(
                 .clip(RoundedCornerShape(24.dp))
                 .background(theme.cardSurface.copy(alpha = 0.96f))
                 .border(2.dp, neonBorderColor, RoundedCornerShape(24.dp))
-                .clickable { onToggleExpand() }
-                .padding(horizontal = 11.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(neonBorderColor))
-            Text(
-                text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
-                color = theme.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black
+            // Punto verde de estado + insignia rápida para abrir DashPilotAuto
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(if (autoclickActive) neonGreen else neonRed)
             )
-            Icon(
-                imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = neonBorderColor,
-                modifier = Modifier.size(16.dp)
-            )
+            Surface(
+                color = theme.elevatedSurface,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(22.dp)
+                    .border(1.dp, neonGreen.copy(alpha = 0.8f), CircleShape)
+                    .clickable { onOpenMainApp() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.RocketLaunch,
+                        contentDescription = "Abrir DashPilotAuto",
+                        tint = Color(0xFF4ADE80),
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.clickable { onToggleExpand() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
+                    color = theme.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Icon(
+                    imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = neonBorderColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 
@@ -403,7 +454,7 @@ private fun NeonVerdictBubbleOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(
                                 color = if (bubbleTab == 0) theme.primaryAccent else theme.elevatedSurface,
                                 shape = RoundedCornerShape(8.dp),
@@ -431,6 +482,19 @@ private fun NeonVerdictBubbleOverlay(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
+                            }
+                            Surface(
+                                color = theme.elevatedSurface,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { onOpenMainApp() }
+                            ) {
+                                Text(
+                                    "App",
+                                    color = Color(0xFF4ADE80),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
                             }
                         }
 
@@ -464,6 +528,29 @@ private fun NeonVerdictBubbleOverlay(
                                 modifier = Modifier.size(17.dp).clickable { onDisableBubble() }
                             )
                         }
+                    }
+
+                    // Interruptor compacto de Autoclick (sin palabras extra)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (autoclickActive) "Autoclick • ON" else "Autoclick • OFF",
+                            color = if (autoclickActive) Color(0xFF4ADE80) else Color(0xFFF87171),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Switch(
+                            checked = autoclickActive,
+                            onCheckedChange = onToggleAutoclick,
+                            modifier = Modifier.height(22.dp),
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = neonGreen,
+                                uncheckedTrackColor = neonRed
+                            )
+                        )
                     }
 
                     if (bubbleTab == 0) {
