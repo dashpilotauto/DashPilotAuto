@@ -2,6 +2,7 @@ package com.dashpilotauto.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,15 +11,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
@@ -29,7 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class ClassicSection(
+private enum class AppMenuTab(
     val title: String,
     val shortLabel: String,
     val icon: ImageVector
@@ -40,7 +42,7 @@ private enum class ClassicSection(
     HISTORIAL("Historial", "Historial", Icons.Rounded.History),
     USUARIOS("Usuarios", "Usuarios", Icons.Rounded.People),
     TEMAS("Temas", "Temas", Icons.Rounded.Palette),
-    SIMULADOR("Simulador", "Simul.", Icons.Rounded.Speed)
+    SIMULADOR("Simulador", "Simulador", Icons.Rounded.Speed)
 }
 
 private enum class HistoryFilterMode(val label: String) {
@@ -59,9 +61,9 @@ fun DashPilotScreen(
         AppPrefs.init(context)
     }
 
-    var section by remember { mutableStateOf(ClassicSection.INICIO) }
+    // null = menú principal en cuadrícula 3x3; no null = vista completa de la pestaña elegida
+    var activeTab by remember { mutableStateOf<AppMenuTab?>(null) }
     var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
-    var menuExpanded by remember { mutableStateOf(false) }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
     val botPaused by AppPrefs.botPausedFlow.collectAsState()
@@ -84,6 +86,16 @@ fun DashPilotScreen(
     val rejectedCount = remember(historyList) { historyList.count { !it.accepted } }
     val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
+    val currentSelection = activeTab
+    if (currentSelection == null) {
+        ThreeByThreeLauncherGrid(
+            theme = theme,
+            tabs = AppMenuTab.entries,
+            onSelectTab = { chosen -> activeTab = chosen }
+        )
+        return
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -91,7 +103,6 @@ fun DashPilotScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Barra superior limpia de navegación (sin interruptores fuera de Inicio)
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -100,74 +111,64 @@ fun DashPilotScreen(
                     .fillMaxWidth()
                     .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
+                        Icon(
+                            imageVector = currentSelection.icon,
+                            contentDescription = currentSelection.title,
+                            tint = theme.primaryAccent,
+                            modifier = Modifier.size(22.dp)
+                        )
                         Column {
-                            Text("DashPilotAuto • v3.17.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Sección • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Box {
-                            Button(
-                                onClick = { menuExpanded = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.Rounded.Menu, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Secciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                ClassicSection.entries.forEach { item ->
-                                    DropdownMenuItem(
-                                        leadingIcon = { Icon(item.icon, contentDescription = null) },
-                                        text = { Text(item.title) },
-                                        onClick = {
-                                            section = item
-                                            menuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
+                            Text(
+                                text = currentSelection.title,
+                                color = theme.textPrimary,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 17.sp
+                            )
+                            Text(
+                                text = "DashPilotAuto • v3.18.0",
+                                color = theme.textSecondary,
+                                fontSize = 11.sp
+                            )
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ClassicSection.entries.forEach { tab ->
-                            val active = section == tab
-                            Button(
-                                onClick = { section = tab },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (active) theme.primaryAccent else theme.elevatedSurface,
-                                    contentColor = theme.textPrimary
-                                )
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(14.dp))
-                                    Text(tab.shortLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                            }
-                        }
+                    Button(
+                        onClick = { activeTab = null },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = theme.primaryAccent,
+                            contentColor = theme.textPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Home,
+                            contentDescription = "Volver al menú",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Casa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        when (section) {
-            ClassicSection.INICIO -> {
+        when (currentSelection) {
+            AppMenuTab.INICIO -> {
                 item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
 
-                // Bloque de 2 interruptores (SOLO visible en Inicio)
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -177,7 +178,7 @@ fun DashPilotScreen(
                             .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Control Principal", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Text("Control Principal", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 15.sp)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -185,10 +186,10 @@ fun DashPilotScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Burbuja flotante movible (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Burbuja flotante movible (banner lateral)", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         if (bubbleEnabled) "Activa • Orden y Mensajes rápidos sin bloquear toques" else "Desactivada",
-                                        color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
+                                        color = if (bubbleEnabled) Color(0xFF4ADE80) else theme.textSecondary,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -205,10 +206,10 @@ fun DashPilotScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Pausar autoclick (modo manual / Finalizar Dash)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Pausar autoclick (modo manual / Finalizar Dash)", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         if (botPaused) "Pausado • Toques libres" else "Motor activo según filtros",
-                                        color = if (botPaused) Color(0xFFFBBF24) else Color(0xFF60A5FA),
+                                        color = if (botPaused) Color(0xFFFBBF24) else theme.secondaryAccent,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -225,7 +226,7 @@ fun DashPilotScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = theme.elevatedSurface)
                             ) {
-                                Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary)
                             }
                         }
                     }
@@ -242,26 +243,27 @@ fun DashPilotScreen(
                 }
             }
 
-            ClassicSection.FILTROS_AR -> {
+            AppMenuTab.FILTROS_AR -> {
                 item { FiltersAndArTypedSection(theme) }
             }
 
-            ClassicSection.MENSAJES -> {
+            AppMenuTab.MENSAJES -> {
                 item { MessagesTabSection(theme) }
             }
 
-            ClassicSection.USUARIOS -> {
+            AppMenuTab.USUARIOS -> {
                 item { CustomersTabSection() }
             }
-            ClassicSection.TEMAS -> {
+
+            AppMenuTab.TEMAS -> {
                 item { ThemesTabSection(theme) }
             }
 
-            ClassicSection.SIMULADOR -> {
+            AppMenuTab.SIMULADOR -> {
                 item { NativeDasherSimulatorTab() }
             }
 
-            ClassicSection.HISTORIAL -> {
+            AppMenuTab.HISTORIAL -> {
                 item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -276,7 +278,7 @@ fun DashPilotScreen(
                                     containerColor = if (selected) theme.primaryAccent else theme.elevatedSurface
                                 )
                             ) {
-                                Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary)
                             }
                         }
                     }
@@ -288,8 +290,8 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = Color.White)
-                            Text("Historial limpio (${filteredHistory.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = theme.textPrimary)
+                            Text("Historial limpio (${filteredHistory.size})", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                         if (historyList.isNotEmpty()) {
                             TextButton(onClick = { AppPrefs.clearHistory(context) }) {
@@ -307,7 +309,7 @@ fun DashPilotScreen(
                         ) {
                             Text(
                                 text = "Sin registros válidos en este filtro.",
-                                color = Color(0xFF9CA3AF),
+                                color = theme.textSecondary,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(16.dp)
                             )
@@ -324,22 +326,140 @@ fun DashPilotScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(if (item.accepted) "ACEPTADA" else "RECHAZADA", color = accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                                    Text(formatter.format(Date(item.timestampMs)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                                    Text(formatter.format(Date(item.timestampMs)), color = theme.textSecondary, fontSize = 11.sp)
                                 }
-                                Text(item.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(item.merchant, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 if (item.address.isNotBlank() && item.address != "Sin dirección") {
-                                    Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                                    Text(item.address, color = theme.textSecondary, fontSize = 12.sp)
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$${"%.2f".format(item.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                                    Text("${"%.1f".format(item.miles)} mi", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("${"%.1f".format(item.miles)} mi", color = theme.secondaryAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text("${item.minutes} min", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                                 if (item.reason.isNotBlank()) {
-                                    Text(item.reason, color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                                    Text(item.reason, color = theme.textSecondary, fontSize = 11.sp)
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreeByThreeLauncherGrid(
+    theme: AppThemeStyle,
+    tabs: List<AppMenuTab>,
+    onSelectTab: (AppMenuTab) -> Unit
+) {
+    val rows = remember(tabs) { tabs.chunked(3) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(theme.background)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "DashPilotAuto • v3.18.0",
+                        color = theme.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 18.sp
+                    )
+                    Text(
+                        text = "Toca una pestaña para abrir su panel",
+                        color = theme.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.GridView,
+                    contentDescription = null,
+                    tint = theme.primaryAccent
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            rows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { tab ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
+                                .clickable { onSelectTab(tab) }
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.title,
+                                            tint = theme.primaryAccent,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = tab.shortLabel,
+                                    color = theme.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // Mantiene el ancho uniforme de 3 columnas si una fila tiene menos de 3 elementos
+                    val missingSlots = 3 - rowItems.size
+                    repeat(missingSlots) {
+                        Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             }
@@ -366,7 +486,7 @@ private fun SavedBubbleReadsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Lecturas Guardadas en App (${snapshots.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Lecturas Guardadas en App (${snapshots.size})", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = onSaveSnapshot) {
                         Text("Guardar lectura", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -382,17 +502,17 @@ private fun SavedBubbleReadsCard(
             if (currentState.hasOffer && currentState.payout > 0.0) {
                 Text(
                     text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
-                    color = Color(0xFFD1D5DB),
+                    color = theme.textSecondary,
                     fontSize = 12.sp
                 )
             } else {
-                Text("Sin oferta activa en lectura.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                Text("Sin oferta activa en lectura.", color = theme.textSecondary, fontSize = 12.sp)
             }
 
             snapshots.take(4).forEach { snap ->
                 Text(
                     text = "• ${snap.merchant} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
-                    color = Color(0xFF9CA3AF),
+                    color = theme.textSecondary,
                     fontSize = 11.sp
                 )
             }
@@ -495,7 +615,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
             modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("1. Acciones y Tiempos de Ejecución", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text("1. Acciones y Tiempos de Ejecución", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 15.sp)
 
                 ToggleOnlyRow(theme, "Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
                     autoAccept = it; applyTypedConfig()
@@ -595,7 +715,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
                 ) {
-                    Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = theme.textPrimary)
                 }
             }
         }
@@ -615,7 +735,7 @@ private fun ToggleOnlyRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(label, color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -647,13 +767,13 @@ private fun TypedFilterRow(
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
+                focusedTextColor = theme.textPrimary,
+                unfocusedTextColor = theme.textPrimary,
                 disabledTextColor = Color(0xFF6B7280),
                 focusedBorderColor = theme.primaryAccent,
-                unfocusedBorderColor = Color(0xFF374151),
-                focusedLabelColor = Color(0xFF60A5FA),
-                unfocusedLabelColor = Color(0xFF9CA3AF)
+                unfocusedBorderColor = theme.borderColor,
+                focusedLabelColor = theme.secondaryAccent,
+                unfocusedLabelColor = theme.textSecondary
             ),
             modifier = Modifier.weight(1f)
         )
