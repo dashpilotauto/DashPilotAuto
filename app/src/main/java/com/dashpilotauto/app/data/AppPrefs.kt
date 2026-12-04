@@ -6,9 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v3100"
+    private const val PREFS = "dashpilot_prefs_v3110"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -79,12 +80,21 @@ object AppPrefs {
 
     fun isAutoRejectEnabled(c: Context) = isAutoRejectStep1Enabled(c) || isAutoRejectStep2Enabled(c)
 
-    // Navegación interna en DoorDash (sin abrir Google Maps externo)
-    fun isStoreDirectionsAutoEnabled(c: Context) = prefs(c).getBoolean("dd_store_directions_on", true)
-    fun setStoreDirectionsAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_store_directions_on", v).apply()
+    // Botón "Indicaciones" dentro de DoorDash (sin abrir Google Maps externo)
+    fun isStoreDirectionsAutoEnabled(c: Context) = prefs(c).getBoolean("dd_store_indications_on", true)
+    fun setStoreDirectionsAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_store_indications_on", v).apply()
 
-    fun isPickupRouteAutoEnabled(c: Context) = prefs(c).getBoolean("dd_pickup_route_on", true)
-    fun setPickupRouteAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_pickup_route_on", v).apply()
+    fun isPickupRouteAutoEnabled(c: Context) = prefs(c).getBoolean("dd_pickup_indications_on", true)
+    fun setPickupRouteAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_pickup_indications_on", v).apply()
+
+    fun isRouteDelayEnabled(c: Context) = prefs(c).getBoolean("dd_route_delay_on", true)
+    fun setRouteDelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_route_delay_on", v).apply()
+
+    fun getRouteDelaySeconds(c: Context) = prefs(c).getInt("dd_route_delay_sec", 1).coerceIn(0, 8)
+    fun setRouteDelaySeconds(c: Context, v: Int) = prefs(c).edit().putInt("dd_route_delay_sec", v.coerceIn(0, 8)).apply()
+
+    fun isAptFlagEnabled(c: Context) = prefs(c).getBoolean("dd_apt_flag_on", true)
+    fun setAptFlagEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_apt_flag_on", v).apply()
 
     fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", false)
     fun setDismissPopupsEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dismiss_popups", v).apply()
@@ -202,6 +212,7 @@ object AppPrefs {
 
     fun saveCurrentBubbleSnapshot(context: Context) {
         val current = _bubbleState.value
+        if (!current.hasOffer || current.payout <= 0.0) return
         val updated = listOf(current.copy(expanded = false)) + _savedBubbleSnapshots.value
         val trimmed = updated.take(40)
         val arr = JSONArray()
@@ -256,6 +267,21 @@ object AppPrefs {
         _savedBubbleSnapshots.value = emptyList()
     }
 
+    private fun isJunkMerchant(name: String): Boolean {
+        val low = name.trim().lowercase()
+        if (low.length < 2 || low.length > 50) return true
+        val junkTokens = listOf(
+            "dashpilotauto", "abrir configuración", "abrir configuracion",
+            "lecturas guardadas", "historial del automatizador", "ganancias garantizadas",
+            "alcohol, edad 21+", "activa • despliega", "burbuja flotante",
+            "motor activo según filtros", "dirección no detectada", "direccion no detectada",
+            "antes de confirmar", "después:", "despues:"
+        )
+        if (junkTokens.any { low.contains(it) }) return true
+        if (low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$"""))) return true
+        return false
+    }
+
     fun loadHistory(context: Context): List<OrderHistoryRecord> {
         val raw = prefs(context).getString("history_json", "[]") ?: "[]"
         val list = ArrayList<OrderHistoryRecord>()
@@ -263,7 +289,11 @@ object AppPrefs {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                OrderHistoryRecord.fromJson(obj)?.let { list.add(it) }
+                OrderHistoryRecord.fromJson(obj)?.let { rec ->
+                    if (!isJunkMerchant(rec.merchant) && rec.payout > 0.0) {
+                        list.add(rec)
+                    }
+                }
             }
         } catch (_: Exception) {}
         _historyRecords.value = list
@@ -271,13 +301,23 @@ object AppPrefs {
     }
 
     fun addHistoryRecord(context: Context, record: OrderHistoryRecord) {
-        val current = loadHistory(context).toMutableList()
-        current.add(0, record)
-        val trimmed = current.take(200)
+        if (isJunkMerchant(record.merchant) || record.payout <= 0.0) return
+        val current = loadHistory(context)
+        // Evita duplicados exactos de la misma orden dentro de 45 segundos
+        val isDuplicate = current.any { existing ->
+            existing.merchant.equals(record.merchant, ignoreCase = true) &&
+                abs(existing.payout - record.payout) < 0.01 &&
+                abs(existing.miles - record.miles) < 0.15 &&
+                existing.accepted == record.accepted &&
+                abs(record.timestampMs - existing.timestampMs) < 45_000L
+        }
+        if (isDuplicate) return
+
+        val updated = (listOf(record) + current).take(200)
         val arr = JSONArray()
-        trimmed.forEach { arr.put(it.toJson()) }
+        updated.forEach { arr.put(it.toJson()) }
         prefs(context).edit().putString("history_json", arr.toString()).apply()
-        _historyRecords.value = trimmed
+        _historyRecords.value = updated
     }
 
     fun clearHistory(context: Context) {

@@ -34,6 +34,12 @@ private enum class ClassicSection(val title: String) {
     SIMULADOR("Simulador")
 }
 
+private enum class HistoryFilterMode(val label: String) {
+    TODAS("Todas"),
+    ACEPTADAS("Aceptadas"),
+    RECHAZADAS("Rechazadas")
+}
+
 @Composable
 fun DashPilotScreen(
     onOpenAccessibilitySettings: () -> Unit,
@@ -45,6 +51,7 @@ fun DashPilotScreen(
     }
 
     var section by remember { mutableStateOf(ClassicSection.FILTROS_AR) }
+    var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
     var menuExpanded by remember { mutableStateOf(false) }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
@@ -52,6 +59,14 @@ fun DashPilotScreen(
     val bubbleState by AppPrefs.bubbleState.collectAsState()
     val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
+
+    val filteredHistory = remember(historyList, historyMode) {
+        when (historyMode) {
+            HistoryFilterMode.TODAS -> historyList
+            HistoryFilterMode.ACEPTADAS -> historyList.filter { it.accepted }
+            HistoryFilterMode.RECHAZADAS -> historyList.filter { !it.accepted }
+        }
+    }
 
     val acceptedSum = remember(historyList) { historyList.filter { it.accepted }.sumOf { it.payout } }
     val rejectedSum = remember(historyList) { historyList.filter { !it.accepted }.sumOf { it.payout } }
@@ -62,15 +77,17 @@ fun DashPilotScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0E17))
+            .background(Color(0xFF070B14))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -79,8 +96,8 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.10.3", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Sección: ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("DashPilotAuto • v3.11.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("Panel elegante • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Box {
@@ -131,9 +148,9 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Burbuja flotante (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Burbuja flotante movible (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                if (bubbleEnabled) "Activa • Despliega a la derecha sin bloquear toques" else "Desactivada",
+                                if (bubbleEnabled) "Activa • Arrastra y despliega a la derecha" else "Desactivada",
                                 color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
                                 fontSize = 11.sp
                             )
@@ -200,6 +217,24 @@ fun DashPilotScreen(
             ClassicSection.HISTORIAL -> {
                 item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
                 item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HistoryFilterMode.entries.forEach { mode ->
+                            val selected = historyMode == mode
+                            Button(
+                                onClick = { historyMode = mode },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selected) Color(0xFF2563EB) else Color(0xFF1E293B)
+                                )
+                            ) {
+                                Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,7 +242,7 @@ fun DashPilotScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = Color.White)
-                            Text("Historial del Automatizador (${historyList.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Historial limpio (${filteredHistory.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                         if (historyList.isNotEmpty()) {
                             TextButton(onClick = { AppPrefs.clearHistory(context) }) {
@@ -216,7 +251,7 @@ fun DashPilotScreen(
                         }
                     }
                 }
-                if (historyList.isEmpty()) {
+                if (filteredHistory.isEmpty()) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
@@ -224,7 +259,7 @@ fun DashPilotScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Aún no hay órdenes procesadas por el autoclick.",
+                                text = "Sin registros válidos en este filtro.",
                                 color = Color(0xFF9CA3AF),
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(16.dp)
@@ -232,7 +267,7 @@ fun DashPilotScreen(
                         }
                     }
                 } else {
-                    items(historyList, key = { it.id }) { item ->
+                    items(filteredHistory, key = { it.id }) { item ->
                         val accent = if (item.accepted) Color(0xFF22C55E) else Color(0xFFEF4444)
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
@@ -245,7 +280,9 @@ fun DashPilotScreen(
                                     Text(formatter.format(Date(item.timestampMs)), color = Color(0xFF9CA3AF), fontSize = 11.sp)
                                 }
                                 Text(item.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                                if (item.address.isNotBlank() && item.address != "Sin dirección") {
+                                    Text(item.address, color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("$${"%.2f".format(item.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
                                     Text("${"%.1f".format(item.miles)} mi", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -272,8 +309,8 @@ private fun SavedBubbleReadsCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -294,15 +331,19 @@ private fun SavedBubbleReadsCard(
                 }
             }
 
-            Text(
-                text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
-                color = Color(0xFFD1D5DB),
-                fontSize = 12.sp
-            )
+            if (currentState.hasOffer && currentState.payout > 0.0) {
+                Text(
+                    text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
+                    color = Color(0xFFD1D5DB),
+                    fontSize = 12.sp
+                )
+            } else {
+                Text("Sin oferta activa en lectura.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            }
 
             snapshots.take(4).forEach { snap ->
                 Text(
-                    text = "• ${snap.merchant} | ${snap.address} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
+                    text = "• ${snap.merchant} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
                     color = Color(0xFF9CA3AF),
                     fontSize = 11.sp
                 )
@@ -318,8 +359,11 @@ private fun FiltersAndArTypedSection() {
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
     var autoReject2 by remember { mutableStateOf(AppPrefs.isAutoRejectStep2Enabled(context)) }
-    var storeDirectionsOn by remember { mutableStateOf(AppPrefs.isStoreDirectionsAutoEnabled(context)) }
-    var pickupRouteOn by remember { mutableStateOf(AppPrefs.isPickupRouteAutoEnabled(context)) }
+    var storeIndicationsOn by remember { mutableStateOf(AppPrefs.isStoreDirectionsAutoEnabled(context)) }
+    var pickupIndicationsOn by remember { mutableStateOf(AppPrefs.isPickupRouteAutoEnabled(context)) }
+    var routeDelayOn by remember { mutableStateOf(AppPrefs.isRouteDelayEnabled(context)) }
+    var routeDelayText by remember { mutableStateOf(AppPrefs.getRouteDelaySeconds(context).toString()) }
+    var aptFlagOn by remember { mutableStateOf(AppPrefs.isAptFlagEnabled(context)) }
     var pauseWhenSearchingOn by remember { mutableStateOf(AppPrefs.isPauseWhenSearchingEnabled(context)) }
     var dismissPopups by remember { mutableStateOf(AppPrefs.isDismissPopupsEnabled(context)) }
 
@@ -357,8 +401,11 @@ private fun FiltersAndArTypedSection() {
         AppPrefs.setAutoAcceptEnabled(context, autoAccept)
         AppPrefs.setAutoRejectStep1Enabled(context, autoReject1)
         AppPrefs.setAutoRejectStep2Enabled(context, autoReject2)
-        AppPrefs.setStoreDirectionsAutoEnabled(context, storeDirectionsOn)
-        AppPrefs.setPickupRouteAutoEnabled(context, pickupRouteOn)
+        AppPrefs.setStoreDirectionsAutoEnabled(context, storeIndicationsOn)
+        AppPrefs.setPickupRouteAutoEnabled(context, pickupIndicationsOn)
+        AppPrefs.setRouteDelayEnabled(context, routeDelayOn)
+        routeDelayText.trim().toIntOrNull()?.let { AppPrefs.setRouteDelaySeconds(context, it) }
+        AppPrefs.setAptFlagEnabled(context, aptFlagOn)
         AppPrefs.setPauseWhenSearchingEnabled(context, pauseWhenSearchingOn)
         AppPrefs.setDismissPopupsEnabled(context, dismissPopups)
 
@@ -393,89 +440,118 @@ private fun FiltersAndArTypedSection() {
         step2DelayText.trim().toIntOrNull()?.let { AppPrefs.setStep2Delay(context, it) }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Filtros y AR • Interruptores y Valores Escritos", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Bloque 1: Acciones y Tiempos
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("1. Acciones y Tiempos de Ejecución", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-            ToggleOnlyRow("Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
-                autoAccept = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
-                autoReject1 = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
-                autoReject2 = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Ruta 'Direcciones' a tienda (en DoorDash)", storeDirectionsOn, Color(0xFF2563EB)) {
-                storeDirectionsOn = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Ruta automática al recoger en tienda (DoorDash)", pickupRouteOn, Color(0xFF2563EB)) {
-                pickupRouteOn = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Liberar toques al estar en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
-                pauseWhenSearchingOn = it; applyTypedConfig()
-            }
-            ToggleOnlyRow("Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
-                dismissPopups = it; applyTypedConfig()
-            }
+                ToggleOnlyRow("Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
+                    autoAccept = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
+                    autoReject1 = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
+                    autoReject2 = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
+                    pauseWhenSearchingOn = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
+                    dismissPopups = it; applyTypedConfig()
+                }
 
-            HorizontalDivider(color = Color(0xFF1F2937))
+                TypedFilterRow("Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
+                    onValueChange = { step1DelayText = it },
+                    onToggle = { step1DelayOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
+                    onValueChange = { step2DelayText = it },
+                    onToggle = { step2DelayOn = it; applyTypedConfig() }
+                )
+            }
+        }
 
-            TypedFilterRow("Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
-                onValueChange = { minPayoutText = it },
-                onToggle = { minPayoutOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
-                onValueChange = { minDpmText = it },
-                onToggle = { minDpmOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
-                onValueChange = { maxMilesText = it },
-                onToggle = { maxMilesOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
-                onValueChange = { maxTimeText = it },
-                onToggle = { maxTimeOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
-                onValueChange = { maxMpmText = it },
-                onToggle = { maxMpmOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
-                onValueChange = { minPerStopText = it },
-                onToggle = { minPerStopOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
-                onValueChange = { highRateOverrideText = it },
-                onToggle = { highRateOverrideOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
-                onValueChange = { minArText = it },
-                onToggle = { minArOn = it; applyTypedConfig() }
-            )
+        // Bloque 2: Navegación interna en DoorDash ("Indicaciones")
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("2. Ruta Interna en DoorDash ('Indicaciones')", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-            HorizontalDivider(color = Color(0xFF1F2937))
+                ToggleOnlyRow("Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, Color(0xFF2563EB)) {
+                    storeIndicationsOn = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, Color(0xFF2563EB)) {
+                    pickupIndicationsOn = it; applyTypedConfig()
+                }
+                ToggleOnlyRow("Marcar entrega en Apto / Suite / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
+                    aptFlagOn = it; applyTypedConfig()
+                }
+                TypedFilterRow("Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
+                    onValueChange = { routeDelayText = it },
+                    onToggle = { routeDelayOn = it; applyTypedConfig() }
+                )
+            }
+        }
 
-            TypedFilterRow("Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
-                onValueChange = { step1DelayText = it },
-                onToggle = { step1DelayOn = it; applyTypedConfig() }
-            )
-            TypedFilterRow("Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
-                onValueChange = { step2DelayText = it },
-                onToggle = { step2DelayOn = it; applyTypedConfig() }
-            )
+        // Bloque 3: Filtros de Rentabilidad y AR
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("3. Filtros y AR (Valores Escritos)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-            Button(
-                onClick = { applyTypedConfig() },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
-            ) {
-                Text("Guardar y aplicar valores escritos", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                TypedFilterRow("Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
+                    onValueChange = { minPayoutText = it },
+                    onToggle = { minPayoutOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
+                    onValueChange = { minDpmText = it },
+                    onToggle = { minDpmOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
+                    onValueChange = { maxMilesText = it },
+                    onToggle = { maxMilesOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
+                    onValueChange = { maxTimeText = it },
+                    onToggle = { maxTimeOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
+                    onValueChange = { maxMpmText = it },
+                    onToggle = { maxMpmOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
+                    onValueChange = { minPerStopText = it },
+                    onToggle = { minPerStopOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
+                    onValueChange = { highRateOverrideText = it },
+                    onToggle = { highRateOverrideOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow("AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
+                    onValueChange = { minArText = it },
+                    onToggle = { minArOn = it; applyTypedConfig() }
+                )
+
+                Button(
+                    onClick = { applyTypedConfig() },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                ) {
+                    Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
             }
         }
     }

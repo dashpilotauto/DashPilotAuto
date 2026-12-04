@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +50,6 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.dashpilotauto.app.data.AppPrefs
-import kotlin.math.abs
 
 class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
@@ -99,7 +100,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Banner lateral en vivo sin bloquear el autoclick")
+            .setContentText("Arrastra para mover • Despliega a la derecha sin bloquear toques")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -120,8 +121,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 12
-            y = 220
+            x = 16
+            y = 320
         }
     }
 
@@ -136,6 +137,16 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
+        try {
+            windowManager?.updateViewLayout(view, params)
+        } catch (_: Exception) {}
+    }
+
+    private fun moveBubbleBy(dx: Float, dy: Float) {
+        val params = bubbleLayoutParams ?: return
+        val view = bubbleView ?: return
+        params.x = (params.x + dx.toInt()).coerceIn(0, 900)
+        params.y = (params.y + dy.toInt()).coerceIn(40, 2100)
         try {
             windowManager?.updateViewLayout(view, params)
         } catch (_: Exception) {}
@@ -167,46 +178,41 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onDisableBubble = {
                         AppPrefs.setBubbleEnabled(applicationContext, false)
                         stopSelf()
-                    }
+                    },
+                    onDrag = { dx, dy -> moveBubbleBy(dx, dy) }
                 )
             }
         }
 
-        var lastRawX = 0f
-        var lastRawY = 0f
-        var moved = false
-        view.setOnTouchListener { v, event ->
+        // Respaldo táctil directo en la ventana para mover en cualquier punto
+        var startX = 0f
+        var startY = 0f
+        var dragging = false
+        view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    lastRawX = event.rawX
-                    lastRawY = event.rawY
-                    moved = false
+                    startX = event.rawX
+                    startY = event.rawY
+                    dragging = false
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - lastRawX
-                    val dy = event.rawY - lastRawY
-                    if (abs(dx) > 6f || abs(dy) > 6f) {
-                        moved = true
-                        lastRawX = event.rawX
-                        lastRawY = event.rawY
-                        val p = bubbleLayoutParams
-                        if (p != null) {
-                            p.x = (p.x + dx.toInt()).coerceAtLeast(0)
-                            p.y = (p.y + dy.toInt()).coerceAtLeast(0)
-                            try {
-                                windowManager?.updateViewLayout(v, p)
-                            } catch (_: Exception) {}
-                        }
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    if (dragging || kotlin.math.hypot(dx, dy) > 10f) {
+                        dragging = true
+                        startX = event.rawX
+                        startY = event.rawY
+                        moveBubbleBy(dx, dy)
                         true
                     } else {
-                        moved
+                        false
                     }
                 }
-                MotionEvent.ACTION_UP -> {
-                    val consumeClick = moved
-                    moved = false
-                    consumeClick
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = dragging
+                    dragging = false
+                    wasDragging
                 }
                 else -> false
             }
@@ -238,7 +244,8 @@ private fun RightBannerBubbleOverlay(
     onMinimize: () -> Unit,
     onForceScan: () -> Unit,
     onSaveSnapshot: () -> Unit,
-    onDisableBubble: () -> Unit
+    onDisableBubble: () -> Unit,
+    onDrag: (Float, Float) -> Unit
 ) {
     val accent = when {
         state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
@@ -248,9 +255,14 @@ private fun RightBannerBubbleOverlay(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.pointerInput(Unit) {
+            detectDragGestures { change, dragAmount ->
+                change.consume()
+                onDrag(dragAmount.x, dragAmount.y)
+            }
+        }
     ) {
-        // Burbuja compacta anclada a la izquierda: toca para abrir o minimizar
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
@@ -263,20 +275,19 @@ private fun RightBannerBubbleOverlay(
         ) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
             Text(
-                text = if (state.hasOffer) "$${"%.2f".format(state.payout)}" else "DP",
+                text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black
             )
             Icon(
                 imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
-                contentDescription = if (state.expanded) "Minimizar burbuja" else "Expandir burbuja",
+                contentDescription = if (state.expanded) "Minimizar" else "Expandir",
                 tint = Color.White,
                 modifier = Modifier.size(16.dp)
             )
         }
 
-        // Banner desplegable hacia la derecha
         AnimatedVisibility(
             visible = state.expanded,
             enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
