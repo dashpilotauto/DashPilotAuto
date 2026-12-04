@@ -27,12 +27,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class ClassicSection(val title: String) {
-    INICIO("Inicio"),
-    FILTROS_AR("Filtros y AR"),
-    HISTORIAL("Historial"),
-    USUARIOS("Usuarios"),
-    SIMULADOR("Simulador")
+private enum class ClassicSection(val title: String, val shortLabel: String) {
+    INICIO("Inicio", "Inicio"),
+    FILTROS_AR("Filtros y AR", "Filtros"),
+    MENSAJES("Mensajes", "Mensajes"),
+    HISTORIAL("Historial", "Historial"),
+    USUARIOS("Usuarios", "Usuarios"),
+    SIMULADOR("Simulador", "Simul.")
 }
 
 private enum class HistoryFilterMode(val label: String) {
@@ -51,7 +52,7 @@ fun DashPilotScreen(
         AppPrefs.init(context)
     }
 
-    var section by remember { mutableStateOf(ClassicSection.USUARIOS) }
+    var section by remember { mutableStateOf(ClassicSection.INICIO) }
     var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -82,6 +83,7 @@ fun DashPilotScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Barra superior limpia de navegación (sin interruptores fuera de Inicio)
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
@@ -97,8 +99,8 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.13.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Panel • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("DashPilotAuto • v3.14.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("Sección • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Box {
@@ -128,100 +130,118 @@ fun DashPilotScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ClassicSection.entries.forEach { tab ->
                             val active = section == tab
-                            val shortTitle = when (tab) {
-                                ClassicSection.FILTROS_AR -> "Filtros"
-                                else -> tab.title
-                            }
                             Button(
                                 onClick = { section = tab },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
                                     contentColor = Color.White
                                 )
                             ) {
-                                Text(shortTitle, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(tab.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Burbuja flotante movible (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (bubbleEnabled) "Activa • Arrastra y despliega a la derecha" else "Desactivada",
-                                color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = bubbleEnabled,
-                            onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Pausar autoclick (modo manual / Finalizar Dash)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (botPaused) "Pausado • Toques libres" else "Motor activo según filtros",
-                                color = if (botPaused) Color(0xFFFBBF24) else Color(0xFF60A5FA),
-                                fontSize = 11.sp
-                            )
-                        }
-                        Switch(
-                            checked = botPaused,
-                            onCheckedChange = { paused -> AppPrefs.setBotPaused(context, paused) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFD97706))
-                        )
-                    }
-
-                    Button(
-                        onClick = onOpenAccessibilitySettings,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
-                    ) {
-                        Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        item {
-            SavedBubbleReadsCard(
-                currentState = bubbleState,
-                snapshots = savedSnapshots,
-                onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
-                onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
-            )
-        }
-
         when (section) {
-            ClassicSection.USUARIOS -> {
-                item { CustomersTabSection() }
+            ClassicSection.INICIO -> {
+                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+
+                // Bloque de 2 interruptores (SOLO visible en Inicio)
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Control Principal", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Burbuja flotante movible (banner lateral)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (bubbleEnabled) "Activa • Orden y Mensajes rápidos sin bloquear toques" else "Desactivada",
+                                        color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFF9CA3AF),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = bubbleEnabled,
+                                    onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
+                                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Pausar autoclick (modo manual / Finalizar Dash)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (botPaused) "Pausado • Toques libres" else "Motor activo según filtros",
+                                        color = if (botPaused) Color(0xFFFBBF24) else Color(0xFF60A5FA),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = botPaused,
+                                    onCheckedChange = { paused -> AppPrefs.setBotPaused(context, paused) },
+                                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFD97706))
+                                )
+                            }
+
+                            Button(
+                                onClick = onOpenAccessibilitySettings,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                            ) {
+                                Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    SavedBubbleReadsCard(
+                        currentState = bubbleState,
+                        snapshots = savedSnapshots,
+                        onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
+                        onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
+                    )
+                }
             }
-            ClassicSection.SIMULADOR -> {
-                item { NativeDasherSimulatorTab() }
-            }
+
             ClassicSection.FILTROS_AR -> {
                 item { FiltersAndArTypedSection() }
             }
-            ClassicSection.INICIO -> {
-                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
-                item { FiltersAndArTypedSection() }
+
+            ClassicSection.MENSAJES -> {
+                item { MessagesTabSection() }
             }
+
+            ClassicSection.USUARIOS -> {
+                item { CustomersTabSection() }
+            }
+
+            ClassicSection.SIMULADOR -> {
+                item { NativeDasherSimulatorTab() }
+            }
+
             ClassicSection.HISTORIAL -> {
                 item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
                 item {

@@ -1,0 +1,396 @@
+package com.dashpilotauto.app.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.MessageStage
+import com.dashpilotauto.app.data.QuickMessageTemplate
+
+@Composable
+fun MessagesTabSection() {
+    val context = LocalContext.current
+    val templates by AppPrefs.messageTemplates.collectAsState()
+
+    var autoMasterOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(context)) }
+    var autoPressSendOn by remember { mutableStateOf(AppPrefs.isMsgAutoPressSendEnabled(context)) }
+
+    var arriveStoreOn by remember { mutableStateOf(AppPrefs.isMsgArriveStoreEnabled(context)) }
+    var arriveStoreDelayText by remember { mutableStateOf(AppPrefs.getMsgArriveStoreDelay(context).toString()) }
+
+    var afterConfirmOn by remember { mutableStateOf(AppPrefs.isMsgAfterConfirmEnabled(context)) }
+    var afterConfirmDelayText by remember { mutableStateOf(AppPrefs.getMsgAfterConfirmDelay(context).toString()) }
+
+    var beforeDeliveryOn by remember { mutableStateOf(AppPrefs.isMsgBeforeDeliveryEnabled(context)) }
+    var beforeDeliveryDelayText by remember { mutableStateOf(AppPrefs.getMsgBeforeDeliveryDelay(context).toString()) }
+
+    var newTitle by remember { mutableStateOf("") }
+    var newBody by remember { mutableStateOf("") }
+    var newStage by remember { mutableStateOf(MessageStage.QUICK_ONLY) }
+    var editingTemplate by remember { mutableStateOf<QuickMessageTemplate?>(null) }
+
+    fun saveStageTimings() {
+        AppPrefs.setAutoMessagesMasterEnabled(context, autoMasterOn)
+        AppPrefs.setMsgAutoPressSendEnabled(context, autoPressSendOn)
+        AppPrefs.setMsgArriveStoreEnabled(context, arriveStoreOn)
+        arriveStoreDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgArriveStoreDelay(context, it) }
+        AppPrefs.setMsgAfterConfirmEnabled(context, afterConfirmOn)
+        afterConfirmDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgAfterConfirmDelay(context, it) }
+        AppPrefs.setMsgBeforeDeliveryEnabled(context, beforeDeliveryOn)
+        beforeDeliveryDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgBeforeDeliveryDelay(context, it) }
+    }
+
+    fun copyAndQueue(text: String) {
+        try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("DashPilot Mensaje", text))
+        } catch (_: Exception) {}
+        AppPrefs.queueBubbleManualMessage(text)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Bloque 1: Automatización por etapas y tiempos de ejecución
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, tint = Color(0xFF4ADE80))
+                    Text("1. Envío Automático por Etapas", color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Activar mensajes automáticos", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Switch(
+                        checked = autoMasterOn,
+                        onCheckedChange = { autoMasterOn = it; saveStageTimings() },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pulsar botón 'Enviar' automáticamente", color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                    Switch(
+                        checked = autoPressSendOn,
+                        onCheckedChange = { autoPressSendOn = it; saveStageTimings() },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                    )
+                }
+
+                HorizontalDivider(color = Color(0xFF1F2937))
+
+                StageDelayRow(
+                    title = "1) Al llegar a tienda (antes de confirmar)",
+                    delayText = arriveStoreDelayText,
+                    enabled = arriveStoreOn,
+                    onDelayChange = { arriveStoreDelayText = it },
+                    onToggle = { arriveStoreOn = it; saveStageTimings() }
+                )
+                StageDelayRow(
+                    title = "2) Después de confirmar la orden",
+                    delayText = afterConfirmDelayText,
+                    enabled = afterConfirmOn,
+                    onDelayChange = { afterConfirmDelayText = it },
+                    onToggle = { afterConfirmOn = it; saveStageTimings() }
+                )
+                StageDelayRow(
+                    title = "3) Antes de entregar la orden",
+                    delayText = beforeDeliveryDelayText,
+                    enabled = beforeDeliveryOn,
+                    onDelayChange = { beforeDeliveryDelayText = it },
+                    onToggle = { beforeDeliveryOn = it; saveStageTimings() }
+                )
+
+                Button(
+                    onClick = { saveStageTimings() },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                ) {
+                    Text("Guardar tiempos de mensajes", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Bloque 2: Crear nuevo texto rápido (se sincroniza con la burbuja)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("2. Crear Texto Rápido (Disponible en Burbuja)", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
+
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text("Título corto (ej. En tienda)", fontSize = 11.sp) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newBody,
+                    onValueChange = { newBody = it },
+                    label = { Text("Texto del mensaje", fontSize = 11.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MessageStage.entries.forEach { st ->
+                        val active = newStage == st
+                        val shortLabel = when (st) {
+                            MessageStage.ARRIVE_STORE -> "Tienda"
+                            MessageStage.AFTER_CONFIRM_ORDER -> "Confirmada"
+                            MessageStage.BEFORE_DELIVERY -> "Entrega"
+                            MessageStage.QUICK_ONLY -> "Rápido"
+                        }
+                        Button(
+                            onClick = { newStage = st },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B)
+                            )
+                        ) {
+                            Text(shortLabel, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (newTitle.isNotBlank() && newBody.isNotBlank()) {
+                                AppPrefs.upsertMessageTemplate(
+                                    context,
+                                    QuickMessageTemplate(
+                                        id = System.currentTimeMillis(),
+                                        title = newTitle.trim(),
+                                        body = newBody.trim(),
+                                        stage = newStage,
+                                        enabled = true
+                                    )
+                                )
+                                newTitle = ""
+                                newBody = ""
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Agregar texto rápido", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = { AppPrefs.restoreDefaultMessages(context) },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Predeterminados", fontSize = 11.sp, color = Color.White)
+                    }
+                }
+            }
+        }
+
+        val currentEdit = editingTemplate
+        if (currentEdit != null) {
+            EditMessageDialog(
+                template = currentEdit,
+                onDismiss = { editingTemplate = null },
+                onSave = { updated ->
+                    AppPrefs.upsertMessageTemplate(context, updated)
+                    editingTemplate = null
+                }
+            )
+        }
+
+        // Bloque 3: Lista de mensajes predeterminados y personalizados
+        templates.forEach { tpl ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(16.dp))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(tpl.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(tpl.stage.label, color = Color(0xFF60A5FA), fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = tpl.enabled,
+                            onCheckedChange = { on ->
+                                AppPrefs.upsertMessageTemplate(context, tpl.copy(enabled = on))
+                            },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                        )
+                    }
+
+                    Text(tpl.body, color = Color(0xFFD1D5DB), fontSize = 12.sp)
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { copyAndQueue(tpl.body) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF4ADE80))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Enviar / Copiar", fontSize = 11.sp, color = Color(0xFF4ADE80))
+                        }
+                        OutlinedButton(
+                            onClick = { editingTemplate = tpl },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFFFBBF24))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Editar", fontSize = 11.sp, color = Color(0xFFFBBF24))
+                        }
+                        OutlinedButton(
+                            onClick = { AppPrefs.deleteMessageTemplate(context, tpl.id) },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFFF87171))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StageDelayRow(
+    title: String,
+    delayText: String,
+    enabled: Boolean,
+    onDelayChange: (String) -> Unit,
+    onToggle: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = delayText,
+            onValueChange = onDelayChange,
+            label = { Text("$title (seg)", fontSize = 10.sp) },
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                disabledTextColor = Color(0xFF6B7280)
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+        )
+    }
+}
+
+@Composable
+private fun EditMessageDialog(
+    template: QuickMessageTemplate,
+    onDismiss: () -> Unit,
+    onSave: (QuickMessageTemplate) -> Unit
+) {
+    var title by remember(template.id) { mutableStateOf(template.title) }
+    var body by remember(template.id) { mutableStateOf(template.body) }
+    var stage by remember(template.id) { mutableStateOf(template.stage) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF111827),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFD1D5DB),
+        title = { Text("Editar Mensaje", fontWeight = FontWeight.Black, fontSize = 16.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título", fontSize = 11.sp) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text("Mensaje", fontSize = 11.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MessageStage.entries.forEach { st ->
+                        val shortLabel = when (st) {
+                            MessageStage.ARRIVE_STORE -> "Tienda"
+                            MessageStage.AFTER_CONFIRM_ORDER -> "Confirm."
+                            MessageStage.BEFORE_DELIVERY -> "Entrega"
+                            MessageStage.QUICK_ONLY -> "Rápido"
+                        }
+                        Button(
+                            onClick = { stage = st },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (stage == st) Color(0xFF2563EB) else Color(0xFF1F2937)
+                            )
+                        ) {
+                            Text(shortLabel, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.isNotBlank() && body.isNotBlank()) {
+                        onSave(template.copy(title = title.trim(), body = body.trim(), stage = stage))
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+            ) {
+                Text("Guardar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+            }
+        }
+    )
+}

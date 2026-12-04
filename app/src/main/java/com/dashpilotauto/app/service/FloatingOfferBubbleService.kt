@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -50,6 +52,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.QuickMessageTemplate
 
 class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
@@ -100,7 +103,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Arrastra para mover • Despliega a la derecha sin bloquear toques")
+            .setContentText("Arrastra para mover • Orden y Mensajes rápidos")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -152,6 +155,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         } catch (_: Exception) {}
     }
 
+    private fun copyText(text: String) {
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("DashPilot Mensaje", text))
+        } catch (_: Exception) {}
+    }
+
     private fun attachFloatingBubble() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val params = baseLayoutParams()
@@ -164,6 +174,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             setContent {
                 val bubbleState by AppPrefs.bubbleState.collectAsState()
                 val passthrough by AppPrefs.bubbleTouchPassthrough.collectAsState()
+                val templates by AppPrefs.messageTemplates.collectAsState()
+                var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
 
                 LaunchedEffect(passthrough) {
                     applyTouchPassthrough(passthrough)
@@ -171,6 +183,16 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 RightBannerBubbleOverlay(
                     state = bubbleState,
+                    templates = templates,
+                    autoMessagesEnabled = autoMsgOn,
+                    onToggleAutoMessages = { next ->
+                        autoMsgOn = next
+                        AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
+                    },
+                    onSendQuickMessage = { msg ->
+                        copyText(msg.body)
+                        AppPrefs.queueBubbleManualMessage(msg.body)
+                    },
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onForceScan = { AppPrefs.requestImmediateScan() },
@@ -184,7 +206,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             }
         }
 
-        // Respaldo táctil directo en la ventana para mover en cualquier punto
         var startX = 0f
         var startY = 0f
         var dragging = false
@@ -240,6 +261,10 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 @Composable
 private fun RightBannerBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
+    templates: List<QuickMessageTemplate>,
+    autoMessagesEnabled: Boolean,
+    onToggleAutoMessages: (Boolean) -> Unit,
+    onSendQuickMessage: (QuickMessageTemplate) -> Unit,
     onToggleExpand: () -> Unit,
     onMinimize: () -> Unit,
     onForceScan: () -> Unit,
@@ -247,6 +272,8 @@ private fun RightBannerBubbleOverlay(
     onDisableBubble: () -> Unit,
     onDrag: (Float, Float) -> Unit
 ) {
+    var bubbleTab by remember { mutableStateOf(0) } // 0 = Orden, 1 = Mensajes
+
     val accent = when {
         state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
         state.verdict.contains("RECHAZ", true) -> Color(0xFFDC2626)
@@ -297,56 +324,115 @@ private fun RightBannerBubbleOverlay(
                 colors = CardDefaults.cardColors(containerColor = Color(0xF5111827)),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
-                    .width(268.dp)
+                    .width(282.dp)
                     .border(1.5.dp, accent, RoundedCornerShape(16.dp))
             ) {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${state.phase} • ${state.verdict}",
-                            color = accent,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                color = if (bubbleTab == 0) Color(0xFF2563EB) else Color(0xFF1F2937),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { bubbleTab = 0 }
+                            ) {
+                                Text(
+                                    "Orden",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(
+                                color = if (bubbleTab == 1) Color(0xFF16A34A) else Color(0xFF1F2937),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { bubbleTab = 1 }
+                            ) {
+                                Text(
+                                    "Mensajes",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.BookmarkAdd,
                                 contentDescription = "Guardar lectura",
                                 tint = Color(0xFF4ADE80),
-                                modifier = Modifier.size(18.dp).clickable { onSaveSnapshot() }
+                                modifier = Modifier.size(17.dp).clickable { onSaveSnapshot() }
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Leer orden",
+                                contentDescription = "Leer pantalla",
                                 tint = Color(0xFF60A5FA),
-                                modifier = Modifier.size(18.dp).clickable { onForceScan() }
+                                modifier = Modifier.size(17.dp).clickable { onForceScan() }
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
                                 contentDescription = "Minimizar",
                                 tint = Color(0xFFFBBF24),
-                                modifier = Modifier.size(18.dp).clickable { onMinimize() }
+                                modifier = Modifier.size(17.dp).clickable { onMinimize() }
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Desactivar burbuja",
+                                contentDescription = "Cerrar burbuja",
                                 tint = Color(0xFFF87171),
-                                modifier = Modifier.size(18.dp).clickable { onDisableBubble() }
+                                modifier = Modifier.size(17.dp).clickable { onDisableBubble() }
                             )
                         }
                     }
-                    Text(state.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                    Text(state.address, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 1)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 11.sp)
-                        Text("${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+
+                    if (bubbleTab == 0) {
+                        Text("${state.phase} • ${state.verdict}", color = accent, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        Text(state.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        Text(state.address, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 1)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                            Text("${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                        Text(state.statusSummary, color = Color(0xFFE5E7EB), fontSize = 10.sp, maxLines = 2)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Envío automático por etapa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Switch(
+                                checked = autoMessagesEnabled,
+                                onCheckedChange = onToggleAutoMessages,
+                                modifier = Modifier.height(22.dp),
+                                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                            )
+                        }
+                        templates.take(4).forEach { msg ->
+                            Surface(
+                                color = Color(0xFF0B1220),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(10.dp))
+                                    .clickable { onSendQuickMessage(msg) }
+                            ) {
+                                Column(modifier = Modifier.padding(7.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(msg.title, color = Color(0xFF60A5FA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Enviar / Copiar", color = Color(0xFF4ADE80), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(msg.body, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 2)
+                                }
+                            }
+                        }
                     }
-                    Text(state.statusSummary, color = Color(0xFFE5E7EB), fontSize = 10.sp, maxLines = 2)
                 }
             }
         }

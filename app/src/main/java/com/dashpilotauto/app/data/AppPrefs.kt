@@ -10,7 +10,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v3130"
+    private const val PREFS = "dashpilot_prefs_v3140"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -26,6 +26,12 @@ object AppPrefs {
 
     private val _selectedCustomerKey = MutableStateFlow<String?>(null)
     val selectedCustomerKey: StateFlow<String?> = _selectedCustomerKey.asStateFlow()
+
+    private val _messageTemplates = MutableStateFlow<List<QuickMessageTemplate>>(emptyList())
+    val messageTemplates: StateFlow<List<QuickMessageTemplate>> = _messageTemplates.asStateFlow()
+
+    private val _pendingBubbleMessage = MutableStateFlow<String?>(null)
+    val pendingBubbleMessage: StateFlow<String?> = _pendingBubbleMessage.asStateFlow()
 
     private val _manualScanTrigger = MutableStateFlow(0L)
     val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
@@ -49,6 +55,7 @@ object AppPrefs {
         loadHistory(context)
         loadSavedBubbleSnapshots(context)
         loadCustomers(context)
+        loadMessages(context)
     }
 
     fun requestImmediateScan() {
@@ -57,26 +64,40 @@ object AppPrefs {
         _manualScanTrigger.value = System.currentTimeMillis()
     }
 
+    fun queueBubbleManualMessage(text: String) {
+        if (text.isNotBlank()) {
+            _pendingBubbleMessage.value = text.trim()
+        }
+    }
+
+    fun consumePendingBubbleMessage(): String? {
+        val msg = _pendingBubbleMessage.value
+        _pendingBubbleMessage.value = null
+        return msg
+    }
+
     fun setBubbleTouchPassthrough(passthrough: Boolean) {
         _bubbleTouchPassthrough.value = passthrough
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Interruptores maestros (solo en Inicio)
     fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)
     fun setBotPaused(c: Context, paused: Boolean) {
         prefs(c).edit().putBoolean("bot_paused", paused).apply()
         _botPausedFlow.value = paused
     }
 
-    fun isPauseWhenSearchingEnabled(c: Context) = prefs(c).getBoolean("pause_when_searching", true)
-    fun setPauseWhenSearchingEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pause_when_searching", v).apply()
-
     fun isBubbleEnabled(c: Context) = prefs(c).getBoolean("bubble_enabled", false)
     fun setBubbleEnabled(c: Context, v: Boolean) {
         prefs(c).edit().putBoolean("bubble_enabled", v).apply()
         _bubbleEnabledFlow.value = v
     }
+
+    // Acciones y tiempos de oferta (pestaña Filtros)
+    fun isPauseWhenSearchingEnabled(c: Context) = prefs(c).getBoolean("pause_when_searching", true)
+    fun setPauseWhenSearchingEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pause_when_searching", v).apply()
 
     fun isAutoAcceptEnabled(c: Context) = prefs(c).getBoolean("auto_accept", false)
     fun setAutoAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_accept", v).apply()
@@ -86,8 +107,6 @@ object AppPrefs {
 
     fun isAutoRejectStep2Enabled(c: Context) = prefs(c).getBoolean("auto_reject_step2", false)
     fun setAutoRejectStep2Enabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_step2", v).apply()
-
-    fun isAutoRejectEnabled(c: Context) = isAutoRejectStep1Enabled(c) || isAutoRejectStep2Enabled(c)
 
     fun isAutoRejectBlacklistEnabled(c: Context) = prefs(c).getBoolean("auto_reject_blacklist_on", false)
     fun setAutoRejectBlacklistEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_blacklist_on", v).apply()
@@ -160,6 +179,79 @@ object AppPrefs {
     fun getStep2Delay(c: Context) = prefs(c).getInt("step2_delay", 1).coerceIn(0, 10)
     fun setStep2Delay(c: Context, v: Int) = prefs(c).edit().putInt("step2_delay", v.coerceIn(0, 10)).apply()
 
+    // Configuración de Mensajes Automáticos (pestaña Mensajes + Burbuja)
+    fun isAutoMessagesMasterEnabled(c: Context) = prefs(c).getBoolean("msg_auto_master_on", false)
+    fun setAutoMessagesMasterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_auto_master_on", v).apply()
+
+    fun isMsgArriveStoreEnabled(c: Context) = prefs(c).getBoolean("msg_arrive_store_on", true)
+    fun setMsgArriveStoreEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_arrive_store_on", v).apply()
+    fun getMsgArriveStoreDelay(c: Context) = prefs(c).getInt("msg_arrive_store_delay", 2).coerceIn(0, 15)
+    fun setMsgArriveStoreDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_arrive_store_delay", v.coerceIn(0, 15)).apply()
+
+    fun isMsgAfterConfirmEnabled(c: Context) = prefs(c).getBoolean("msg_after_confirm_on", true)
+    fun setMsgAfterConfirmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_after_confirm_on", v).apply()
+    fun getMsgAfterConfirmDelay(c: Context) = prefs(c).getInt("msg_after_confirm_delay", 2).coerceIn(0, 15)
+    fun setMsgAfterConfirmDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_after_confirm_delay", v.coerceIn(0, 15)).apply()
+
+    fun isMsgBeforeDeliveryEnabled(c: Context) = prefs(c).getBoolean("msg_before_delivery_on", true)
+    fun setMsgBeforeDeliveryEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_before_delivery_on", v).apply()
+    fun getMsgBeforeDeliveryDelay(c: Context) = prefs(c).getInt("msg_before_delivery_delay", 2).coerceIn(0, 15)
+    fun setMsgBeforeDeliveryDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_before_delivery_delay", v.coerceIn(0, 15)).apply()
+
+    fun isMsgAutoPressSendEnabled(c: Context) = prefs(c).getBoolean("msg_auto_press_send_on", true)
+    fun setMsgAutoPressSendEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_auto_press_send_on", v).apply()
+
+    fun loadMessages(context: Context): List<QuickMessageTemplate> {
+        val raw = prefs(context).getString("quick_messages_json", null)
+        if (raw == null) {
+            val defs = QuickMessageTemplate.defaults()
+            persistMessages(context, defs)
+            return defs
+        }
+        val list = ArrayList<QuickMessageTemplate>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                QuickMessageTemplate.fromJson(obj)?.let { list.add(it) }
+            }
+        } catch (_: Exception) {}
+        _messageTemplates.value = list
+        return list
+    }
+
+    private fun persistMessages(context: Context, list: List<QuickMessageTemplate>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs(context).edit().putString("quick_messages_json", arr.toString()).apply()
+        _messageTemplates.value = list
+    }
+
+    fun upsertMessageTemplate(context: Context, template: QuickMessageTemplate) {
+        val current = loadMessages(context).toMutableList()
+        val idx = current.indexOfFirst { it.id == template.id }
+        if (idx >= 0) {
+            current[idx] = template
+        } else {
+            current.add(0, template)
+        }
+        persistMessages(context, current)
+    }
+
+    fun deleteMessageTemplate(context: Context, id: Long) {
+        val updated = loadMessages(context).filterNot { it.id == id }
+        persistMessages(context, updated)
+    }
+
+    fun restoreDefaultMessages(context: Context) {
+        persistMessages(context, QuickMessageTemplate.defaults())
+    }
+
+    fun getActiveTemplateForStage(context: Context, stage: MessageStage): QuickMessageTemplate? {
+        return loadMessages(context).firstOrNull { it.stage == stage && it.enabled && it.body.isNotBlank() }
+    }
+
+    // Estado de burbuja
     fun updateBubbleOffer(
         hasOffer: Boolean,
         phase: String,
@@ -180,7 +272,7 @@ object AppPrefs {
             manualCollapseOverride = false
         }
         val nextExpanded = when {
-            !hasOffer -> false
+            !hasOffer -> _bubbleState.value.expanded && phase.startsWith("MSG")
             manualCollapseOverride -> false
             isNewOffer && autoExpand -> true
             else -> _bubbleState.value.expanded
@@ -287,7 +379,7 @@ object AppPrefs {
             "alcohol, edad 21+", "activa • despliega", "burbuja flotante",
             "motor activo según filtros", "dirección no detectada", "direccion no detectada",
             "antes de confirmar", "después:", "despues:", "usuarios guardados",
-            "filtros y ar", "simulador"
+            "filtros y ar", "simulador", "mensajes"
         )
         if (junkTokens.any { low.contains(it) }) return true
         if (low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$"""))) return true
@@ -336,6 +428,7 @@ object AppPrefs {
         _historyRecords.value = emptyList()
     }
 
+    // Gestión de Usuarios
     private fun normalizeCustomerKey(name: String): String =
         name.trim().lowercase(Locale.getDefault()).replace(Regex("""\s+"""), " ")
 

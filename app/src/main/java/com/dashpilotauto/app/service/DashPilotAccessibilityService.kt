@@ -1,7 +1,11 @@
 package com.dashpilotauto.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -9,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
 
@@ -35,6 +40,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var lastStoreRouteClickMs: Long = 0L
     @Volatile private var lastPickupRouteClickMs: Long = 0L
     @Volatile private var lastManualScanSeen: Long = 0L
+
+    // Banderas anti-repetición para los 3 momentos de mensajes automáticos
+    @Volatile private var sentArriveStoreMsg = false
+    @Volatile private var sentAfterConfirmMsg = false
+    @Volatile private var sentBeforeDeliveryMsg = false
+    @Volatile private var lastMessageDispatchMs: Long = 0L
 
     private val scanRunnable = object : Runnable {
         override fun run() {
@@ -84,6 +95,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 raw.contains("aceptar") || raw.contains("accept")
             ) {
                 awaitingStoreRouteAfterAccept = true
+                sentArriveStoreMsg = false
+                sentAfterConfirmMsg = false
+                sentBeforeDeliveryMsg = false
             }
         }
     }
@@ -129,6 +143,192 @@ class DashPilotAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
         return list
+    }
+
+    private fun findEditableChatField(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            try {
+                val cls = node.className?.toString().orEmpty()
+                if (node.isEditable || cls.contains("EditText", ignoreCase = true)) {
+                    return node
+                }
+                for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { queue.add(it) }
+                }
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    private fun pasteAndSendInDoorDashChat(root: AccessibilityNodeInfo, messageText: String, stageTag: String) {
+        if (messageText.isBlank()) return
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("DashPilot", messageText))
+        } catch (_: Exception) {}
+
+        val currentRoot = rootInActiveWindow ?: root
+        val editNode = findEditableChatField(currentRoot)
+        if (editNode != null) {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, messageText)
+            }
+            val setOk = try {
+                editNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            } catch (_: Exception) {
+                false
+            }
+            if (setOk && AppPrefs.isMsgAutoPressSendEnabled(applicationContext)) {
+                handler.postDelayed({
+                    val afterRoot = rootInActiveWindow ?: currentRoot
+                    val sendNode = AutoAcceptRejectOptimizer.findNodeByLabels(
+                        afterRoot,
+                        listOf("enviar", "send", "enviar mensaje", "send message")
+                    )
+                    if (sendNode != null) {
+                        runGestureWithoutBubbleCollision {
+                            AutoAcceptRejectOptimizer.triggerNodeOrGesture(this@DashPilotAccessibilityService, sendNode)
+                        }
+                    }
+                }, 450L)
+            }
+            return
+        }
+
+        // Si el chat está cerrado, toca "Mensaje" para abrirlo y luego pega/envía
+        val msgButton = AutoAcceptRejectOptimizer.findNodeByLabels(currentRoot, listOf("mensaje", "message"))
+        if (msgButton != null) {
+            runGestureWithoutBubbleCollision {
+                AutoAcceptRejectOptimizer.triggerNodeOrGesture(this@DashPilotAccessibilityService, msgButton)
+            }
+            handler.postDelayed({
+                val chatRoot = rootInActiveWindow ?: return@postDelayed
+                val inputBox = findEditableChatField(chatRoot) ?: return@postDelayed
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, messageText)
+                }
+                val ok = try {
+                    inputBox.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                } catch (_: Exception) {
+                    false
+                }
+                if (ok && AppPrefs.isMsgAutoPressSendEnabled(applicationContext)) {
+                    handler.postDelayed({
+                        val sRoot = rootInActiveWindow ?: chatRoot
+                        val sendBtn = AutoAcceptRejectOptimizer.findNodeByLabels(
+                            sRoot,
+                            listOf("enviar", "send", "enviar mensaje", "send message")
+                        )
+                        if (sendBtn != null) {
+                            runGestureWithoutBubbleCollision {
+                                AutoAcceptRejectOptimizer.triggerNodeOrGesture(this@DashPilotAccessibilityService, sendBtn)
+                            }
+                        }
+                    }, 450L)
+                }
+            }, 950L)
+        }
+    }
+
+    private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
+        if (pkg != "com.doordash.driverapp") return false
+        val now = SystemClock.elapsedRealtime()
+
+        // 1) Mensaje manual disparado desde la burbuja
+        val manualQueued = AppPrefs.consumePendingBubbleMessage()
+        if (!manualQueued.isNullOrBlank()) {
+            isActionLocked = true
+            lastMessageDispatchMs = now
+            pasteAndSendInDoorDashChat(root, manualQueued, "MSG_MANUAL")
+            handler.postDelayed({
+                isActionLocked = false
+                AppPrefs.setBubbleTouchPassthrough(false)
+            }, 1200L)
+            return true
+        }
+
+        if (!AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) return false
+        if (now - lastMessageDispatchMs < 5000L) return false
+
+        // Detección exclusiva de cada momento (sin cruzarse con ofertas ni búsqueda)
+        val isAtStoreBeforeConfirm = texts.any {
+            it.contains("llegué a la tienda", ignoreCase = true) ||
+                it.contains("recoger pedido", ignoreCase = true) ||
+                it.contains("confirmar recogida", ignoreCase = true) ||
+                it.contains("recoger desde", ignoreCase = true)
+        } && texts.none { it.contains("entrega para", ignoreCase = true) }
+
+        val isAfterConfirmOrder = texts.any {
+            it.contains("entrega para", ignoreCase = true) ||
+                it.contains("en camino al cliente", ignoreCase = true)
+        } && texts.none {
+            it.contains("completar entrega", ignoreCase = true) ||
+                it.contains("finalizar entrega", ignoreCase = true) ||
+                it.contains("tomar foto", ignoreCase = true)
+        }
+
+        val isBeforeDelivery = texts.any {
+            it.contains("completar entrega", ignoreCase = true) ||
+                it.contains("finalizar entrega", ignoreCase = true) ||
+                it.contains("tomar foto", ignoreCase = true) ||
+                it.contains("entregado al cliente", ignoreCase = true)
+        }
+
+        // Momento 1: Al llegar a la tienda (antes de confirmar orden)
+        if (!sentArriveStoreMsg && isAtStoreBeforeConfirm && AppPrefs.isMsgArriveStoreEnabled(applicationContext)) {
+            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.ARRIVE_STORE) ?: return false
+            sentArriveStoreMsg = true
+            isActionLocked = true
+            lastMessageDispatchMs = now
+            val delayMs = AppPrefs.getMsgArriveStoreDelay(applicationContext) * 1000L
+            handler.postDelayed({
+                pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_TIENDA")
+                handler.postDelayed({
+                    isActionLocked = false
+                    AppPrefs.setBubbleTouchPassthrough(false)
+                }, 1100L)
+            }, delayMs)
+            return true
+        }
+
+        // Momento 2: Después de confirmar la orden
+        if (!sentAfterConfirmMsg && isAfterConfirmOrder && AppPrefs.isMsgAfterConfirmEnabled(applicationContext)) {
+            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.AFTER_CONFIRM_ORDER) ?: return false
+            sentAfterConfirmMsg = true
+            isActionLocked = true
+            lastMessageDispatchMs = now
+            val delayMs = AppPrefs.getMsgAfterConfirmDelay(applicationContext) * 1000L
+            handler.postDelayed({
+                pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_CONFIRMADA")
+                handler.postDelayed({
+                    isActionLocked = false
+                    AppPrefs.setBubbleTouchPassthrough(false)
+                }, 1100L)
+            }, delayMs)
+            return true
+        }
+
+        // Momento 3: Antes de entregar la orden
+        if (!sentBeforeDeliveryMsg && isBeforeDelivery && AppPrefs.isMsgBeforeDeliveryEnabled(applicationContext)) {
+            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.BEFORE_DELIVERY) ?: return false
+            sentBeforeDeliveryMsg = true
+            isActionLocked = true
+            lastMessageDispatchMs = now
+            val delayMs = AppPrefs.getMsgBeforeDeliveryDelay(applicationContext) * 1000L
+            handler.postDelayed({
+                pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_ENTREGA")
+                handler.postDelayed({
+                    isActionLocked = false
+                    AppPrefs.setBubbleTouchPassthrough(false)
+                }, 1100L)
+            }, delayMs)
+            return true
+        }
+
+        return false
     }
 
     private fun extractStopsCount(joined: String): Int {
@@ -391,8 +591,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val hasAccept = texts.any { it.contains("aceptar", true) || it.contains("accept", true) }
         val hasReject = texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
 
+        // ESTADO 1: Esperando orden -> reinicia banderas y libera toques completamente
         if (isSearchingOffers && !hasAccept && !hasReject && !isConfirmScreen) {
             awaitingStoreRouteAfterAccept = false
+            sentArriveStoreMsg = false
+            sentAfterConfirmMsg = false
+            sentBeforeDeliveryMsg = false
             AppPrefs.setBubbleTouchPassthrough(false)
             if (AppPrefs.isPauseWhenSearchingEnabled(applicationContext)) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
@@ -407,7 +611,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
-        // CAPA 2: Confirmación de rechazo
+        // ESTADO 2A: Confirmación de rechazo (Capa 2)
         if (isConfirmScreen) {
             val active = pendingEval
             if (active != null && active.payout > 0.0) {
@@ -481,12 +685,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
+        // ESTADO 3: Sin tarjeta de oferta -> maneja Mensajes por etapa e Indicaciones sin chocar
         if (!hasAccept || !hasReject) {
+            if (tryHandleDoorDashMessages(root, pkg, texts)) return
             if (tryHandleInAppDoorDashIndications(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)
             return
         }
 
+        // ESTADO 2B: Tarjeta de oferta activa -> solo autoclick de filtros
         val joined = texts.joinToString(" | ")
         val payoutMatch = Regex("""\$\s*(\d+(?:\.\d+)?)""").find(joined)
         val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(joined)
@@ -512,9 +719,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.isAutoRejectBlacklistEnabled(applicationContext)
 
         val failures = ArrayList<String>()
-        if (isBlacklisted) {
-            failures.add("Cliente/dirección en Lista Negra")
-        }
+        if (isBlacklisted) failures.add("Cliente/dirección en Lista Negra")
         if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
             val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
             if (payout < minP) failures.add("Pago $${"%.2f".format(payout)} < $${"%.2f".format(minP)}")
@@ -596,6 +801,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
                 if (clicked) {
                     awaitingStoreRouteAfterAccept = true
+                    sentArriveStoreMsg = false
+                    sentAfterConfirmMsg = false
+                    sentBeforeDeliveryMsg = false
                     AppPrefs.addHistoryRecord(
                         applicationContext,
                         OrderHistoryRecord(
