@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,46 @@ private enum class SaveModalTab(val title: String) {
     ORDEN("Orden"),
     DIARIO("Diario"),
     SEMANA("Semana")
+}
+
+@Composable
+private fun dialogFieldColors(theme: AppThemeStyle): TextFieldColors =
+    OutlinedTextFieldDefaults.colors(
+        focusedTextColor = theme.textPrimary,
+        unfocusedTextColor = theme.textPrimary,
+        disabledTextColor = theme.textSecondary,
+        cursorColor = theme.secondaryAccent,
+        focusedContainerColor = theme.elevatedSurface.copy(alpha = 0.65f),
+        unfocusedContainerColor = theme.elevatedSurface.copy(alpha = 0.45f),
+        focusedBorderColor = theme.secondaryAccent,
+        unfocusedBorderColor = theme.borderColor,
+        focusedLabelColor = theme.secondaryAccent,
+        unfocusedLabelColor = theme.textSecondary
+    )
+
+@Composable
+private fun HighContrastField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    labelText: String,
+    theme: AppThemeStyle,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+        textStyle = TextStyle(
+            color = theme.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        ),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = dialogFieldColors(theme),
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
 private fun formatSpanishFullDate(dateMillis: Long): String {
@@ -147,7 +188,6 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     val formatter = remember { SimpleDateFormat("EEE HH:mm", Locale.getDefault()) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Panel de control de ganancias + botón Guardar con 3 pestañas (Orden / Diario / Semana)
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -222,7 +262,6 @@ fun HistoryTabSection(theme: AppThemeStyle) {
             }
         }
 
-        // Tarjetas de Totales Semanales guardados (editables y eliminables)
         if (weeklyList.isNotEmpty()) {
             Text("Totales Semanales Guardados (${weeklyList.size})", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
             weeklyList.forEach { wEntry ->
@@ -257,7 +296,6 @@ fun HistoryTabSection(theme: AppThemeStyle) {
             }
         }
 
-        // Tarjetas de Totales Diarios guardados (editables y eliminables)
         if (dailyList.isNotEmpty()) {
             Text("Totales Diarios Guardados (${dailyList.size})", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 13.sp)
             dailyList.forEach { dEntry ->
@@ -291,7 +329,6 @@ fun HistoryTabSection(theme: AppThemeStyle) {
             }
         }
 
-        // Selector de vista de órdenes
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -480,7 +517,6 @@ private fun SaveThreeTabsDialog(
 ) {
     var selectedTab by remember { mutableStateOf(initialTab) }
 
-    // Estado pestaña ORDEN
     var merchant by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
     var customerAddress by remember { mutableStateOf("") }
@@ -488,12 +524,10 @@ private fun SaveThreeTabsDialog(
     var milesText by remember { mutableStateOf("0.0") }
     var minutesText by remember { mutableStateOf("0") }
 
-    // Estado pestaña DIARIO
     var selectedDayMillis by remember { mutableStateOf(startOfTodayMs()) }
     var dailyAmountText by remember { mutableStateOf("0.00") }
     val formattedDay = remember(selectedDayMillis) { formatSpanishFullDate(selectedDayMillis) }
 
-    // Estado pestaña SEMANA (Lunes a Domingo)
     val defaultMonday = remember { mondayOfWeekMillis(System.currentTimeMillis()) }
     val defaultSunday = remember(defaultMonday) { sundayOfWeekMillis(defaultMonday) }
     var weekStartMillis by remember { mutableStateOf(defaultMonday) }
@@ -540,49 +574,13 @@ private fun SaveThreeTabsDialog(
             when (selectedTab) {
                 SaveModalTab.ORDEN -> {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = merchant,
-                            onValueChange = { merchant = it },
-                            label = { Text("Tienda / Restaurante", fontSize = 11.sp) },
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = customerName,
-                            onValueChange = { customerName = it },
-                            label = { Text("Nombre del cliente", fontSize = 11.sp) },
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = customerAddress,
-                            onValueChange = { customerAddress = it },
-                            label = { Text("Dirección del cliente", fontSize = 11.sp) },
-                            singleLine = true
-                        )
+                        HighContrastField(merchant, { merchant = it }, "Tienda / Restaurante", theme)
+                        HighContrastField(customerName, { customerName = it }, "Nombre del cliente", theme)
+                        HighContrastField(customerAddress, { customerAddress = it }, "Dirección del cliente", theme)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
-                                value = payoutText,
-                                onValueChange = { payoutText = it },
-                                label = { Text("Pago ($)", fontSize = 11.sp) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = milesText,
-                                onValueChange = { milesText = it },
-                                label = { Text("Millas", fontSize = 11.sp) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = minutesText,
-                                onValueChange = { minutesText = it },
-                                label = { Text("Min", fontSize = 11.sp) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f)
-                            )
+                            HighContrastField(payoutText, { payoutText = it }, "Pago ($)", theme, Modifier.weight(1f), KeyboardType.Decimal)
+                            HighContrastField(milesText, { milesText = it }, "Millas", theme, Modifier.weight(1f), KeyboardType.Decimal)
+                            HighContrastField(minutesText, { minutesText = it }, "Min", theme, Modifier.weight(1f), KeyboardType.Number)
                         }
                     }
                 }
@@ -615,13 +613,7 @@ private fun SaveThreeTabsDialog(
                                 }
                             }
                         }
-                        OutlinedTextField(
-                            value = dailyAmountText,
-                            onValueChange = { dailyAmountText = it },
-                            label = { Text("Monto total del día ($)", fontSize = 11.sp) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                        )
+                        HighContrastField(dailyAmountText, { dailyAmountText = it }, "Monto total del día ($)", theme, keyboardType = KeyboardType.Decimal)
                     }
                 }
 
@@ -665,13 +657,7 @@ private fun SaveThreeTabsDialog(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        OutlinedTextField(
-                            value = weeklyAmountText,
-                            onValueChange = { weeklyAmountText = it },
-                            label = { Text("Monto total semanal ($)", fontSize = 11.sp) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                        )
+                        HighContrastField(weeklyAmountText, { weeklyAmountText = it }, "Monto total semanal ($)", theme, keyboardType = KeyboardType.Decimal)
                     }
                 }
             }
@@ -757,20 +743,9 @@ private fun DailyEditorDialog(
         containerColor = theme.cardSurface,
         title = { Text("Editar Total Diario", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = dateLabel,
-                    onValueChange = { dateLabel = it },
-                    label = { Text("Fecha", fontSize = 11.sp) },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Monto total ($)", fontSize = 11.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HighContrastField(dateLabel, { dateLabel = it }, "Fecha", theme)
+                HighContrastField(amountText, { amountText = it }, "Monto total ($)", theme, keyboardType = KeyboardType.Decimal)
             }
         },
         confirmButton = {
@@ -805,20 +780,9 @@ private fun WeeklyEditorDialog(
         containerColor = theme.cardSurface,
         title = { Text("Editar Total Semanal", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = rangeLabel,
-                    onValueChange = { rangeLabel = it },
-                    label = { Text("Rango de fechas", fontSize = 11.sp) },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Monto total semanal ($)", fontSize = 11.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HighContrastField(rangeLabel, { rangeLabel = it }, "Rango de fechas", theme)
+                HighContrastField(amountText, { amountText = it }, "Monto total semanal ($)", theme, keyboardType = KeyboardType.Decimal)
             }
         },
         confirmButton = {
@@ -861,49 +825,13 @@ private fun HistoryOrderEditorDialog(
         title = { Text(title, color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = merchant,
-                    onValueChange = { merchant = it },
-                    label = { Text("Tienda / Restaurante", fontSize = 11.sp) },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = customerName,
-                    onValueChange = { customerName = it },
-                    label = { Text("Nombre del cliente", fontSize = 11.sp) },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = customerAddress,
-                    onValueChange = { customerAddress = it },
-                    label = { Text("Dirección del cliente", fontSize = 11.sp) },
-                    singleLine = true
-                )
+                HighContrastField(merchant, { merchant = it }, "Tienda / Restaurante", theme)
+                HighContrastField(customerName, { customerName = it }, "Nombre del cliente", theme)
+                HighContrastField(customerAddress, { customerAddress = it }, "Dirección del cliente", theme)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(
-                        value = payoutText,
-                        onValueChange = { payoutText = it },
-                        label = { Text("Pago ($)", fontSize = 11.sp) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = milesText,
-                        onValueChange = { milesText = it },
-                        label = { Text("Millas", fontSize = 11.sp) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = minutesText,
-                        onValueChange = { minutesText = it },
-                        label = { Text("Min", fontSize = 11.sp) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
+                    HighContrastField(payoutText, { payoutText = it }, "Pago ($)", theme, Modifier.weight(1f), KeyboardType.Decimal)
+                    HighContrastField(milesText, { milesText = it }, "Millas", theme, Modifier.weight(1f), KeyboardType.Decimal)
+                    HighContrastField(minutesText, { minutesText = it }, "Min", theme, Modifier.weight(1f), KeyboardType.Number)
                 }
             }
         },
