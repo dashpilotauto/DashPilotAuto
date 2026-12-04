@@ -9,6 +9,24 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.abs
 
+
+data class DailyEarningsEntry(
+    val id: Long,
+    val dateMillis: Long,
+    val dateLabel: String,
+    val totalAmount: Double,
+    val ordersCount: Int = 0
+)
+
+data class WeeklyEarningsEntry(
+    val id: Long,
+    val rangeLabel: String,
+    val startMillis: Long,
+    val endMillis: Long,
+    val totalAmount: Double,
+    val daysIncluded: Int = 0
+)
+
 object AppPrefs {
     private const val PREFS = "dashpilot_prefs_v3190"
 
@@ -20,6 +38,12 @@ object AppPrefs {
 
     private val _historyRecords = MutableStateFlow<List<OrderHistoryRecord>>(emptyList())
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
+
+    private val _dailyEarningsFlow = MutableStateFlow<List<DailyEarningsEntry>>(emptyList())
+    val dailyEarningsFlow: StateFlow<List<DailyEarningsEntry>> = _dailyEarningsFlow.asStateFlow()
+
+    private val _weeklyEarningsFlow = MutableStateFlow<List<WeeklyEarningsEntry>>(emptyList())
+    val weeklyEarningsFlow: StateFlow<List<WeeklyEarningsEntry>> = _weeklyEarningsFlow.asStateFlow()
 
     private val _customerProfiles = MutableStateFlow<List<CustomerProfile>>(emptyList())
     val customerProfiles: StateFlow<List<CustomerProfile>> = _customerProfiles.asStateFlow()
@@ -563,6 +587,115 @@ object AppPrefs {
         _historyRecords.value = updated
     }
 
+
+
+    private fun loadDailyWeeklyFromPrefs(context: Context) {
+        try {
+            val dRaw = prefs(context).getString("daily_earnings_json_v3202", "[]") ?: "[]"
+            val dArr = org.json.JSONArray(dRaw)
+            val dList = ArrayList<DailyEarningsEntry>(dArr.length())
+            for (i in 0 until dArr.length()) {
+                val o = dArr.getJSONObject(i)
+                dList.add(
+                    DailyEarningsEntry(
+                        id = o.optLong("id", System.currentTimeMillis() + i),
+                        dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
+                        dateLabel = o.optString("dateLabel", ""),
+                        totalAmount = o.optDouble("totalAmount", 0.0),
+                        ordersCount = o.optInt("ordersCount", 0)
+                    )
+                )
+            }
+            _dailyEarningsFlow.value = dList
+        } catch (_: Exception) {}
+
+        try {
+            val wRaw = prefs(context).getString("weekly_earnings_json_v3202", "[]") ?: "[]"
+            val wArr = org.json.JSONArray(wRaw)
+            val wList = ArrayList<WeeklyEarningsEntry>(wArr.length())
+            for (i in 0 until wArr.length()) {
+                val o = wArr.getJSONObject(i)
+                wList.add(
+                    WeeklyEarningsEntry(
+                        id = o.optLong("id", System.currentTimeMillis() + i),
+                        rangeLabel = o.optString("rangeLabel", ""),
+                        startMillis = o.optLong("startMillis", System.currentTimeMillis()),
+                        endMillis = o.optLong("endMillis", System.currentTimeMillis()),
+                        totalAmount = o.optDouble("totalAmount", 0.0),
+                        daysIncluded = o.optInt("daysIncluded", 0)
+                    )
+                )
+            }
+            _weeklyEarningsFlow.value = wList
+        } catch (_: Exception) {}
+    }
+
+    private fun saveDailyList(context: Context, list: List<DailyEarningsEntry>) {
+        _dailyEarningsFlow.value = list
+        try {
+            val arr = org.json.JSONArray()
+            list.forEach { e ->
+                val o = org.json.JSONObject()
+                o.put("id", e.id)
+                o.put("dateMillis", e.dateMillis)
+                o.put("dateLabel", e.dateLabel)
+                o.put("totalAmount", e.totalAmount)
+                o.put("ordersCount", e.ordersCount)
+                arr.put(o)
+            }
+            prefs(context).edit().putString("daily_earnings_json_v3202", arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun saveWeeklyList(context: Context, list: List<WeeklyEarningsEntry>) {
+        _weeklyEarningsFlow.value = list
+        try {
+            val arr = org.json.JSONArray()
+            list.forEach { e ->
+                val o = org.json.JSONObject()
+                o.put("id", e.id)
+                o.put("rangeLabel", e.rangeLabel)
+                o.put("startMillis", e.startMillis)
+                o.put("endMillis", e.endMillis)
+                o.put("totalAmount", e.totalAmount)
+                o.put("daysIncluded", e.daysIncluded)
+                arr.put(o)
+            }
+            prefs(context).edit().putString("weekly_earnings_json_v3202", arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun addDailyEarnings(context: Context, entry: DailyEarningsEntry) {
+        if (_dailyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        val next = listOf(entry) + _dailyEarningsFlow.value.filterNot { it.id == entry.id }
+        saveDailyList(context, next)
+    }
+
+    fun updateDailyEarnings(context: Context, updated: DailyEarningsEntry) {
+        val next = _dailyEarningsFlow.value.map { if (it.id == updated.id) updated else it }
+        saveDailyList(context, next)
+    }
+
+    fun deleteDailyEarnings(context: Context, id: Long) {
+        val next = _dailyEarningsFlow.value.filterNot { it.id == id }
+        saveDailyList(context, next)
+    }
+
+    fun addWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) {
+        if (_weeklyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        val next = listOf(entry) + _weeklyEarningsFlow.value.filterNot { it.id == entry.id }
+        saveWeeklyList(context, next)
+    }
+
+    fun updateWeeklyEarnings(context: Context, updated: WeeklyEarningsEntry) {
+        val next = _weeklyEarningsFlow.value.map { if (it.id == updated.id) updated else it }
+        saveWeeklyList(context, next)
+    }
+
+    fun deleteWeeklyEarnings(context: Context, id: Long) {
+        val next = _weeklyEarningsFlow.value.filterNot { it.id == id }
+        saveWeeklyList(context, next)
+    }
 
     fun updateHistoryRecord(context: Context, updated: OrderHistoryRecord) {
         val next = _historyRecords.value.map { if (it.id == updated.id) updated else it }
