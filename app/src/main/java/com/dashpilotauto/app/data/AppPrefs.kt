@@ -54,12 +54,20 @@ object AppPrefs {
     private val _botPausedFlow = MutableStateFlow(false)
     val botPausedFlow: StateFlow<Boolean> = _botPausedFlow.asStateFlow()
 
+    private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.OBSIDIAN_TELEMETRY)
+    val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
+
+    private val _bubbleEffectFlow = MutableStateFlow(BubbleExpandEffect.RIGHT_BANNER)
+    val bubbleEffectFlow: StateFlow<BubbleExpandEffect> = _bubbleEffectFlow.asStateFlow()
+
     @Volatile private var lastAutoExpandedOfferKey: String = ""
     @Volatile private var manualCollapseOverride: Boolean = false
 
     fun init(context: Context) {
         _bubbleEnabledFlow.value = isBubbleEnabled(context)
         _botPausedFlow.value = isBotPaused(context)
+        _themeStyleFlow.value = getThemeStyle(context)
+        _bubbleEffectFlow.value = getBubbleExpandEffect(context)
         _dynamicVarsEnabledFlow.value = isDynamicVarsEnabled(context)
         _selectedCustomerKey.value = prefs(context).getString("selected_customer_key", null)
         loadHistory(context)
@@ -91,6 +99,23 @@ object AppPrefs {
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+
+    fun getThemeStyle(c: Context): AppThemeStyle =
+        AppThemeStyle.fromName(prefs(c).getString("app_theme_style", AppThemeStyle.OBSIDIAN_TELEMETRY.name))
+
+    fun setThemeStyle(c: Context, style: AppThemeStyle) {
+        prefs(c).edit().putString("app_theme_style", style.name).apply()
+        _themeStyleFlow.value = style
+    }
+
+    fun getBubbleExpandEffect(c: Context): BubbleExpandEffect =
+        BubbleExpandEffect.fromName(prefs(c).getString("bubble_expand_effect", BubbleExpandEffect.RIGHT_BANNER.name))
+
+    fun setBubbleExpandEffect(c: Context, effect: BubbleExpandEffect) {
+        prefs(c).edit().putString("bubble_expand_effect", effect.name).apply()
+        _bubbleEffectFlow.value = effect
+    }
 
     // Interruptores maestros (solo en Inicio)
     fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)

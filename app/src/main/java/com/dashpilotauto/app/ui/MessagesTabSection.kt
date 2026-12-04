@@ -23,13 +23,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.QuickMessageTemplate
 
 @Composable
-fun MessagesTabSection() {
+fun MessagesTabSection(theme: AppThemeStyle? = null) {
     val context = LocalContext.current
     val templates by AppPrefs.messageTemplates.collectAsState()
+    val activeTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val uiTheme = theme ?: activeTheme
 
     var autoMasterOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(context)) }
     var dynamicVarsOn by remember { mutableStateOf(AppPrefs.isDynamicVarsEnabled(context)) }

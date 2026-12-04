@@ -51,7 +51,11 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.AppThemeStyle
+import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.data.QuickMessageTemplate
 
 class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -179,6 +183,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val dynVarsOn by AppPrefs.dynamicVarsEnabledFlow.collectAsState()
                 val activeCust by AppPrefs.activeCustomerName.collectAsState()
                 val activeStore by AppPrefs.activeStoreName.collectAsState()
+                val currentTheme by AppPrefs.themeStyleFlow.collectAsState()
+                val currentEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
                 LaunchedEffect(passthrough) {
                     applyTouchPassthrough(passthrough)
@@ -186,6 +192,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 RightBannerBubbleOverlay(
                     state = bubbleState,
+                    theme = currentTheme,
+                    expandEffect = currentEffect,
                     templates = templates,
                     autoMessagesEnabled = autoMsgOn,
                     onToggleAutoMessages = { next ->
@@ -269,6 +277,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 @Composable
 private fun RightBannerBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
+    theme: AppThemeStyle,
+    expandEffect: BubbleExpandEffect,
     templates: List<QuickMessageTemplate>,
     autoMessagesEnabled: Boolean,
     dynamicVarsEnabled: Boolean,
@@ -305,7 +315,7 @@ private fun RightBannerBubbleOverlay(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xF2111827))
+                .background(theme.cardSurface.copy(alpha = 0.96f))
                 .border(1.5.dp, accent, RoundedCornerShape(20.dp))
                 .clickable { onToggleExpand() }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -327,13 +337,23 @@ private fun RightBannerBubbleOverlay(
             )
         }
 
+        val enterAnim = when (expandEffect) {
+            BubbleExpandEffect.RIGHT_BANNER -> expandHorizontally(expandFrom = Alignment.Start) + fadeIn()
+            BubbleExpandEffect.EXPAND_DOWN -> expandVertically(expandFrom = Alignment.Top) + fadeIn()
+            BubbleExpandEffect.COMPACT_PANEL -> fadeIn()
+        }
+        val exitAnim = when (expandEffect) {
+            BubbleExpandEffect.RIGHT_BANNER -> shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut()
+            BubbleExpandEffect.EXPAND_DOWN -> shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            BubbleExpandEffect.COMPACT_PANEL -> fadeOut()
+        }
         AnimatedVisibility(
             visible = state.expanded,
-            enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-            exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut()
+            enter = enterAnim,
+            exit = exitAnim
         ) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xF5111827)),
+                colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.97f)),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .width(282.dp)

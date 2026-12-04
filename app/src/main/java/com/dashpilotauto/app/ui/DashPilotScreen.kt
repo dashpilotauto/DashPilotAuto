@@ -9,7 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,19 +22,25 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class ClassicSection(val title: String, val shortLabel: String) {
-    INICIO("Inicio", "Inicio"),
-    FILTROS_AR("Filtros y AR", "Filtros"),
-    MENSAJES("Mensajes", "Mensajes"),
-    HISTORIAL("Historial", "Historial"),
-    USUARIOS("Usuarios", "Usuarios"),
-    SIMULADOR("Simulador", "Simul.")
+private enum class ClassicSection(
+    val title: String,
+    val shortLabel: String,
+    val icon: ImageVector
+) {
+    INICIO("Inicio", "Inicio", Icons.Rounded.Home),
+    FILTROS_AR("Filtros y AR", "Filtros", Icons.Rounded.Tune),
+    MENSAJES("Mensajes", "Mensajes", Icons.Rounded.ChatBubble),
+    HISTORIAL("Historial", "Historial", Icons.Rounded.History),
+    USUARIOS("Usuarios", "Usuarios", Icons.Rounded.People),
+    TEMAS("Temas", "Temas", Icons.Rounded.Palette),
+    SIMULADOR("Simulador", "Simul.", Icons.Rounded.Speed)
 }
 
 private enum class HistoryFilterMode(val label: String) {
@@ -61,6 +68,7 @@ fun DashPilotScreen(
     val bubbleState by AppPrefs.bubbleState.collectAsState()
     val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
+    val theme by AppPrefs.themeStyleFlow.collectAsState()
 
     val filteredHistory = remember(historyList, historyMode) {
         when (historyMode) {
@@ -79,14 +87,14 @@ fun DashPilotScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070B14))
+            .background(theme.background)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Barra superior limpia de navegación (sin interruptores fuera de Inicio)
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -99,14 +107,14 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.14.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("DashPilotAuto • v3.16.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text("Sección • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Box {
                             Button(
                                 onClick = { menuExpanded = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Rounded.Menu, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -116,6 +124,7 @@ fun DashPilotScreen(
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                                 ClassicSection.entries.forEach { item ->
                                     DropdownMenuItem(
+                                        leadingIcon = { Icon(item.icon, contentDescription = null) },
                                         text = { Text(item.title) },
                                         onClick = {
                                             section = item
@@ -136,11 +145,17 @@ fun DashPilotScreen(
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
-                                    contentColor = Color.White
+                                    containerColor = if (active) theme.primaryAccent else theme.elevatedSurface,
+                                    contentColor = theme.textPrimary
                                 )
                             ) {
-                                Text(tab.shortLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(14.dp))
+                                    Text(tab.shortLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -150,12 +165,12 @@ fun DashPilotScreen(
 
         when (section) {
             ClassicSection.INICIO -> {
-                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+                item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
 
                 // Bloque de 2 interruptores (SOLO visible en Inicio)
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -208,7 +223,7 @@ fun DashPilotScreen(
                                 onClick = onOpenAccessibilitySettings,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                                colors = ButtonDefaults.buttonColors(containerColor = theme.elevatedSurface)
                             ) {
                                 Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
@@ -218,6 +233,7 @@ fun DashPilotScreen(
 
                 item {
                     SavedBubbleReadsCard(
+                        theme = theme,
                         currentState = bubbleState,
                         snapshots = savedSnapshots,
                         onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
@@ -227,15 +243,18 @@ fun DashPilotScreen(
             }
 
             ClassicSection.FILTROS_AR -> {
-                item { FiltersAndArTypedSection() }
+                item { FiltersAndArTypedSection(theme) }
             }
 
             ClassicSection.MENSAJES -> {
-                item { MessagesTabSection() }
+                item { MessagesTabSection(theme) }
             }
 
             ClassicSection.USUARIOS -> {
                 item { CustomersTabSection() }
+            }
+            ClassicSection.TEMAS -> {
+                item { ThemesTabSection(theme) }
             }
 
             ClassicSection.SIMULADOR -> {
@@ -243,7 +262,7 @@ fun DashPilotScreen(
             }
 
             ClassicSection.HISTORIAL -> {
-                item { SummaryTotalsBanner(acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+                item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HistoryFilterMode.entries.forEach { mode ->
@@ -282,7 +301,7 @@ fun DashPilotScreen(
                 if (filteredHistory.isEmpty()) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -298,7 +317,7 @@ fun DashPilotScreen(
                     items(filteredHistory, key = { it.id }) { item ->
                         val accent = if (item.accepted) Color(0xFF22C55E) else Color(0xFFEF4444)
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                         ) {
@@ -330,13 +349,14 @@ fun DashPilotScreen(
 
 @Composable
 private fun SavedBubbleReadsCard(
+    theme: AppThemeStyle,
     currentState: BubbleLiveOfferState,
     snapshots: List<BubbleLiveOfferState>,
     onSaveSnapshot: () -> Unit,
     onClearSnapshots: () -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
     ) {
@@ -381,7 +401,7 @@ private fun SavedBubbleReadsCard(
 }
 
 @Composable
-private fun FiltersAndArTypedSection() {
+private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
     val context = LocalContext.current
 
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
@@ -470,34 +490,34 @@ private fun FiltersAndArTypedSection() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Acciones y Tiempos de Ejecución", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-                ToggleOnlyRow("Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
+                ToggleOnlyRow(theme, "Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
                     autoAccept = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
+                ToggleOnlyRow(theme, "Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
                     autoReject1 = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
+                ToggleOnlyRow(theme, "Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
                     autoReject2 = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
+                ToggleOnlyRow(theme, "Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
                     pauseWhenSearchingOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
                     dismissPopups = it; applyTypedConfig()
                 }
 
-                TypedFilterRow("Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
+                TypedFilterRow(theme, "Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
                     onValueChange = { step1DelayText = it },
                     onToggle = { step1DelayOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
+                TypedFilterRow(theme, "Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
                     onValueChange = { step2DelayText = it },
                     onToggle = { step2DelayOn = it; applyTypedConfig() }
                 )
@@ -505,23 +525,23 @@ private fun FiltersAndArTypedSection() {
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("2. Ruta Interna en DoorDash ('Indicaciones')", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-                ToggleOnlyRow("Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, Color(0xFF2563EB)) {
                     storeIndicationsOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, Color(0xFF2563EB)) {
                     pickupIndicationsOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
+                ToggleOnlyRow(theme, "Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
                     aptFlagOn = it; applyTypedConfig()
                 }
-                TypedFilterRow("Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
+                TypedFilterRow(theme, "Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
                     onValueChange = { routeDelayText = it },
                     onToggle = { routeDelayOn = it; applyTypedConfig() }
                 )
@@ -529,42 +549,42 @@ private fun FiltersAndArTypedSection() {
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3. Filtros y AR (Valores Escritos)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-                TypedFilterRow("Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
                     onValueChange = { minPayoutText = it },
                     onToggle = { minPayoutOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
                     onValueChange = { minDpmText = it },
                     onToggle = { minDpmOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
                     onValueChange = { maxMilesText = it },
                     onToggle = { maxMilesOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
+                TypedFilterRow(theme, "Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
                     onValueChange = { maxTimeText = it },
                     onToggle = { maxTimeOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
                     onValueChange = { maxMpmText = it },
                     onToggle = { maxMpmOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
                     onValueChange = { minPerStopText = it },
                     onToggle = { minPerStopOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
+                TypedFilterRow(theme, "Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
                     onValueChange = { highRateOverrideText = it },
                     onToggle = { highRateOverrideOn = it; applyTypedConfig() }
                 )
-                TypedFilterRow("AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
+                TypedFilterRow(theme, "AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
                     onValueChange = { minArText = it },
                     onToggle = { minArOn = it; applyTypedConfig() }
                 )
@@ -573,7 +593,7 @@ private fun FiltersAndArTypedSection() {
                     onClick = { applyTypedConfig() },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
                 ) {
                     Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
@@ -584,6 +604,7 @@ private fun FiltersAndArTypedSection() {
 
 @Composable
 private fun ToggleOnlyRow(
+    theme: AppThemeStyle,
     label: String,
     checked: Boolean,
     activeColor: Color,
@@ -605,6 +626,7 @@ private fun ToggleOnlyRow(
 
 @Composable
 private fun TypedFilterRow(
+    theme: AppThemeStyle,
     label: String,
     value: String,
     enabled: Boolean,
@@ -645,6 +667,7 @@ private fun TypedFilterRow(
 
 @Composable
 private fun SummaryTotalsBanner(
+    theme: AppThemeStyle,
     acceptedSum: Double,
     rejectedSum: Double,
     acceptedCount: Int,
