@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
@@ -115,7 +116,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun collectTexts(root: AccessibilityNodeInfo?): List<String> {
         if (root == null) return emptyList()
-        val list = ArrayList<String>(90)
+        val list = ArrayList<String>(96)
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
@@ -139,7 +140,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return joined.contains("apt", ignoreCase = true) ||
             joined.contains("suite", ignoreCase = true) ||
             joined.contains("edificio", ignoreCase = true) ||
-            joined.contains("apartamento", ignoreCase = true)
+            joined.contains("apartamento", ignoreCase = true) ||
+            joined.contains("bldg", ignoreCase = true) ||
+            joined.contains("unit", ignoreCase = true)
     }
 
     private fun extractMerchantAndAddress(texts: List<String>): Pair<String, String> {
@@ -193,6 +196,56 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return merchantCandidate to addressCandidate
     }
 
+    private fun extractCustomerInfoFromDelivery(texts: List<String>, fallbackAddress: String): Triple<String, String, String>? {
+        val entregaIdx = texts.indexOfFirst { it.equals("entrega para", ignoreCase = true) || it.startsWith("entrega para", ignoreCase = true) }
+        var customerName = ""
+        if (entregaIdx >= 0) {
+            val inline = texts[entregaIdx].replace(Regex("entrega para[:\\s]*", RegexOption.IGNORE_CASE), "").trim()
+            if (inline.length >= 2 && !inline.equals("cliente", ignoreCase = true)) {
+                customerName = inline
+            } else {
+                for (offset in 1..4) {
+                    val candidate = texts.getOrNull(entregaIdx + offset)?.trim().orEmpty()
+                    if (candidate.length in 2..42 &&
+                        !candidate.equals("cliente", ignoreCase = true) &&
+                        !candidate.equals("indicaciones", ignoreCase = true) &&
+                        !candidate.equals("llamar", ignoreCase = true) &&
+                        !candidate.equals("mensaje", ignoreCase = true) &&
+                        !candidate.startsWith("$")
+                    ) {
+                        customerName = candidate
+                        break
+                    }
+                }
+            }
+        }
+        if (customerName.isBlank()) return null
+
+        val addressLines = texts.filter { line ->
+            Regex("""\b\d{2,6}\s+[A-Za-z0-9\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\b""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(line) || line.contains("TX", ignoreCase = true)
+        }
+        val detailLines = texts.filter { line ->
+            line.contains("apt", ignoreCase = true) ||
+                line.contains("suite", ignoreCase = true) ||
+                line.contains("edificio", ignoreCase = true) ||
+                line.contains("apartamento", ignoreCase = true) ||
+                line.contains("bldg", ignoreCase = true) ||
+                line.contains("unit", ignoreCase = true) ||
+                line.contains("código", ignoreCase = true) ||
+                line.contains("codigo", ignoreCase = true) ||
+                line.contains("gate", ignoreCase = true) ||
+                line.contains("pin", ignoreCase = true) ||
+                line.contains("acceso", ignoreCase = true) ||
+                line.contains("#")
+        }
+        val baseAddr = (addressLines.firstOrNull() ?: fallbackAddress).ifBlank { "Dirección pendiente" }
+        val extraDetail = detailLines.firstOrNull { !baseAddr.contains(it, ignoreCase = true) && it != customerName && it.length < 45 }
+        val fullCustomerAddr = if (!extraDetail.isNullOrBlank()) "$baseAddr • $extraDetail" else baseAddr
+        val dwellingHint = (detailLines + addressLines).joinToString(" | ")
+        return Triple(customerName, fullCustomerAddr, dwellingHint)
+    }
+
     private fun tryHandleInAppDoorDashIndications(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         if (pkg != "com.doordash.driverapp") return false
         val now = SystemClock.elapsedRealtime()
@@ -220,7 +273,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             0L
         }
 
-        // Caso A: Ir a la tienda ("Indicaciones" tras aceptar o en pantalla de recogida en tienda)
         if (!isDeliveringToCustomer &&
             AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
             (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) &&
@@ -260,7 +312,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return true
         }
 
-        // Caso B: Tras recoger la orden, abrir ruta ("Indicaciones") hacia el cliente en DoorDash
         if (isDeliveringToCustomer &&
             AppPrefs.isPickupRouteAutoEnabled(applicationContext) &&
             (now - lastPickupRouteClickMs) > 4500L
@@ -307,6 +358,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val texts = collectTexts(root)
         if (texts.isEmpty()) return
+
+        val detectedCode = AccessCodeDetector.extractCode(texts, pendingEval?.address ?: "")
+        val customerDelivery = extractCustomerInfoFromDelivery(texts, pendingEval?.address ?: "")
+        if (customerDelivery != null) {
+            val active = pendingEval
+            AppPrefs.upsertCustomerOrder(
+                context = applicationContext,
+                customerName = customerDelivery.first,
+                customerAddress = customerDelivery.second,
+                dwellingHintText = customerDelivery.third,
+                detectedAccessCode = detectedCode,
+                storeName = active?.merchant ?: "Tienda",
+                storeAddress = active?.address ?: "Dirección de tienda no detectada",
+                payout = active?.payout ?: 0.0,
+                miles = active?.miles ?: 0.0,
+                minutes = active?.minutes ?: 0
+            )
+        }
 
         val isSearchingOffers = texts.any {
             it.contains("buscando ofertas", ignoreCase = true) ||
@@ -439,8 +508,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val dpm = payout / miles
         val minPerMile = if (minutes > 0) minutes.toDouble() / miles else 0.0
         val perStop = payout / stops.coerceAtLeast(1)
+        val isBlacklisted = AppPrefs.isAddressBlacklisted(applicationContext, "$merchant $address") &&
+            AppPrefs.isAutoRejectBlacklistEnabled(applicationContext)
 
         val failures = ArrayList<String>()
+        if (isBlacklisted) {
+            failures.add("Cliente/dirección en Lista Negra")
+        }
         if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
             val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
             if (payout < minP) failures.add("Pago $${"%.2f".format(payout)} < $${"%.2f".format(minP)}")
@@ -466,7 +540,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (perStop < minStop) failures.add("Por parada $${"%.2f".format(perStop)} < $${"%.2f".format(minStop)}")
         }
 
-        val highRateOverride = AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
+        val highRateOverride = !isBlacklisted &&
+            AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
             dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
 
         val shouldAccept = failures.isEmpty() || highRateOverride

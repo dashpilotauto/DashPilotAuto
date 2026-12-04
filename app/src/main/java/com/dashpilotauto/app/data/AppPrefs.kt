@@ -6,10 +6,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import kotlin.math.abs
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v3110"
+    private const val PREFS = "dashpilot_prefs_v3130"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -19,6 +20,12 @@ object AppPrefs {
 
     private val _historyRecords = MutableStateFlow<List<OrderHistoryRecord>>(emptyList())
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
+
+    private val _customerProfiles = MutableStateFlow<List<CustomerProfile>>(emptyList())
+    val customerProfiles: StateFlow<List<CustomerProfile>> = _customerProfiles.asStateFlow()
+
+    private val _selectedCustomerKey = MutableStateFlow<String?>(null)
+    val selectedCustomerKey: StateFlow<String?> = _selectedCustomerKey.asStateFlow()
 
     private val _manualScanTrigger = MutableStateFlow(0L)
     val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
@@ -38,8 +45,10 @@ object AppPrefs {
     fun init(context: Context) {
         _bubbleEnabledFlow.value = isBubbleEnabled(context)
         _botPausedFlow.value = isBotPaused(context)
+        _selectedCustomerKey.value = prefs(context).getString("selected_customer_key", null)
         loadHistory(context)
         loadSavedBubbleSnapshots(context)
+        loadCustomers(context)
     }
 
     fun requestImmediateScan() {
@@ -80,7 +89,9 @@ object AppPrefs {
 
     fun isAutoRejectEnabled(c: Context) = isAutoRejectStep1Enabled(c) || isAutoRejectStep2Enabled(c)
 
-    // Botón "Indicaciones" dentro de DoorDash (sin abrir Google Maps externo)
+    fun isAutoRejectBlacklistEnabled(c: Context) = prefs(c).getBoolean("auto_reject_blacklist_on", false)
+    fun setAutoRejectBlacklistEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_blacklist_on", v).apply()
+
     fun isStoreDirectionsAutoEnabled(c: Context) = prefs(c).getBoolean("dd_store_indications_on", true)
     fun setStoreDirectionsAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_store_indications_on", v).apply()
 
@@ -269,13 +280,14 @@ object AppPrefs {
 
     private fun isJunkMerchant(name: String): Boolean {
         val low = name.trim().lowercase()
-        if (low.length < 2 || low.length > 50) return true
+        if (low.length < 2 || low.length > 52) return true
         val junkTokens = listOf(
             "dashpilotauto", "abrir configuración", "abrir configuracion",
             "lecturas guardadas", "historial del automatizador", "ganancias garantizadas",
             "alcohol, edad 21+", "activa • despliega", "burbuja flotante",
             "motor activo según filtros", "dirección no detectada", "direccion no detectada",
-            "antes de confirmar", "después:", "despues:"
+            "antes de confirmar", "después:", "despues:", "usuarios guardados",
+            "filtros y ar", "simulador"
         )
         if (junkTokens.any { low.contains(it) }) return true
         if (low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$"""))) return true
@@ -303,7 +315,6 @@ object AppPrefs {
     fun addHistoryRecord(context: Context, record: OrderHistoryRecord) {
         if (isJunkMerchant(record.merchant) || record.payout <= 0.0) return
         val current = loadHistory(context)
-        // Evita duplicados exactos de la misma orden dentro de 45 segundos
         val isDuplicate = current.any { existing ->
             existing.merchant.equals(record.merchant, ignoreCase = true) &&
                 abs(existing.payout - record.payout) < 0.01 &&
@@ -323,5 +334,185 @@ object AppPrefs {
     fun clearHistory(context: Context) {
         prefs(context).edit().putString("history_json", "[]").apply()
         _historyRecords.value = emptyList()
+    }
+
+    private fun normalizeCustomerKey(name: String): String =
+        name.trim().lowercase(Locale.getDefault()).replace(Regex("""\s+"""), " ")
+
+    fun loadCustomers(context: Context): List<CustomerProfile> {
+        val raw = prefs(context).getString("customers_json", "[]") ?: "[]"
+        val list = ArrayList<CustomerProfile>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                CustomerProfile.fromJson(obj)?.let { list.add(it) }
+            }
+        } catch (_: Exception) {}
+        _customerProfiles.value = list
+        return list
+    }
+
+    private fun persistCustomers(context: Context, list: List<CustomerProfile>) {
+        val arr = JSONArray()
+        list.take(300).forEach { arr.put(it.toJson()) }
+        prefs(context).edit().putString("customers_json", arr.toString()).apply()
+        _customerProfiles.value = list.take(300)
+    }
+
+    fun selectCustomer(context: Context, customerKey: String?) {
+        _selectedCustomerKey.value = customerKey
+        prefs(context).edit().putString("selected_customer_key", customerKey).apply()
+    }
+
+    fun isAddressBlacklisted(context: Context, addressOrName: String): Boolean {
+        val q = addressOrName.trim().lowercase(Locale.getDefault())
+        if (q.isBlank()) return false
+        return _customerProfiles.value.any { c ->
+            c.blacklisted && (
+                (c.customerName.isNotBlank() && q.contains(c.customerName.lowercase(Locale.getDefault()))) ||
+                    (c.customerAddress.isNotBlank() && c.customerAddress != "Dirección pendiente" &&
+                        q.contains(c.customerAddress.lowercase(Locale.getDefault()).take(18)))
+                )
+        }
+    }
+
+    fun upsertCustomerOrder(
+        context: Context,
+        customerName: String,
+        customerAddress: String,
+        dwellingHintText: String,
+        detectedAccessCode: String,
+        storeName: String,
+        storeAddress: String,
+        payout: Double,
+        miles: Double,
+        minutes: Int
+    ) {
+        val cleanName = customerName.trim()
+        if (cleanName.length < 2 || isJunkMerchant(cleanName)) return
+        val key = normalizeCustomerKey(cleanName)
+        val combinedHint = "$customerAddress $dwellingHintText"
+        val detectedType = DwellingType.detect(combinedHint)
+        val cleanCustomerAddr = customerAddress.trim().ifBlank { "Dirección pendiente" }
+        val cleanStore = storeName.trim().ifBlank { "Tienda" }
+        val cleanStoreAddr = storeAddress.trim().ifBlank { "Dirección de tienda no detectada" }
+        val cleanCode = detectedAccessCode.trim()
+
+        val current = loadCustomers(context).toMutableList()
+        val idx = current.indexOfFirst { it.customerKey == key }
+        val now = System.currentTimeMillis()
+
+        val newOrder = CustomerStoreOrder(
+            orderId = now,
+            timestampMs = now,
+            storeName = cleanStore,
+            storeAddress = cleanStoreAddr,
+            payout = payout.coerceAtLeast(0.0),
+            miles = miles.coerceAtLeast(0.0),
+            minutes = minutes.coerceAtLeast(0)
+        )
+
+        if (idx >= 0) {
+            val existing = current[idx]
+            val isDup = existing.orders.any { ord ->
+                ord.storeName.equals(cleanStore, ignoreCase = true) &&
+                    abs(ord.payout - newOrder.payout) < 0.01 &&
+                    abs(now - ord.timestampMs) < 90_000L
+            }
+            val updatedOrders = if (isDup || newOrder.payout <= 0.0) {
+                existing.orders
+            } else {
+                listOf(newOrder) + existing.orders
+            }
+            val mergedAddr = if (cleanCustomerAddr != "Dirección pendiente") cleanCustomerAddr else existing.customerAddress
+            val mergedType = if (detectedType != DwellingType.CASA) detectedType else existing.dwellingType
+            val mergedCode = if (cleanCode.isNotBlank()) cleanCode else existing.accessCode
+            val updatedProfile = existing.copy(
+                customerAddress = mergedAddr,
+                dwellingType = mergedType,
+                accessCode = mergedCode,
+                lastUpdatedMs = now,
+                orders = updatedOrders
+            )
+            current.removeAt(idx)
+            current.add(0, updatedProfile)
+        } else {
+            val initialOrders = if (newOrder.payout > 0.0) listOf(newOrder) else emptyList()
+            current.add(
+                0,
+                CustomerProfile(
+                    customerKey = key,
+                    customerName = cleanName,
+                    customerAddress = cleanCustomerAddr,
+                    dwellingType = detectedType,
+                    accessCode = cleanCode,
+                    lastUpdatedMs = now,
+                    orders = initialOrders
+                )
+            )
+        }
+        if (_selectedCustomerKey.value == null) {
+            selectCustomer(context, key)
+        }
+        persistCustomers(context, current)
+    }
+
+    fun updateCustomerDetails(
+        context: Context,
+        originalKey: String,
+        newName: String,
+        newAddress: String,
+        newDwellingType: DwellingType,
+        newAccessCode: String,
+        newNote: String,
+        blacklisted: Boolean
+    ) {
+        val cleanName = newName.trim().ifBlank { return }
+        val newKey = normalizeCustomerKey(cleanName)
+        val current = loadCustomers(context).toMutableList()
+        val idx = current.indexOfFirst { it.customerKey == originalKey }
+        if (idx < 0) return
+        val existing = current[idx]
+        current[idx] = existing.copy(
+            customerKey = newKey,
+            customerName = cleanName,
+            customerAddress = newAddress.trim().ifBlank { "Dirección pendiente" },
+            dwellingType = newDwellingType,
+            accessCode = newAccessCode.trim(),
+            note = newNote.trim(),
+            blacklisted = blacklisted,
+            lastUpdatedMs = System.currentTimeMillis()
+        )
+        if (_selectedCustomerKey.value == originalKey) {
+            selectCustomer(context, newKey)
+        }
+        persistCustomers(context, current)
+    }
+
+    fun toggleCustomerBlacklist(context: Context, customerKey: String) {
+        val current = loadCustomers(context).toMutableList()
+        val idx = current.indexOfFirst { it.customerKey == customerKey }
+        if (idx < 0) return
+        val existing = current[idx]
+        current[idx] = existing.copy(
+            blacklisted = !existing.blacklisted,
+            lastUpdatedMs = System.currentTimeMillis()
+        )
+        persistCustomers(context, current)
+    }
+
+    fun deleteCustomer(context: Context, customerKey: String) {
+        val updated = loadCustomers(context).filterNot { it.customerKey == customerKey }
+        if (_selectedCustomerKey.value == customerKey) {
+            selectCustomer(context, updated.firstOrNull()?.customerKey)
+        }
+        persistCustomers(context, updated)
+    }
+
+    fun clearCustomers(context: Context) {
+        selectCustomer(context, null)
+        prefs(context).edit().putString("customers_json", "[]").apply()
+        _customerProfiles.value = emptyList()
     }
 }

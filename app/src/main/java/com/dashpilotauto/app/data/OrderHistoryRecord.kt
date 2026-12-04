@@ -1,6 +1,5 @@
 package com.dashpilotauto.app.data
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 data class OrderHistoryRecord(
@@ -33,7 +32,7 @@ data class OrderHistoryRecord(
                     id = obj.optLong("id", System.currentTimeMillis()),
                     timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
                     merchant = obj.optString("merchant", "Tienda").ifBlank { "Tienda" },
-                    address = obj.optString("address", "Dirección no detectada").ifBlank { "Dirección no detectada" },
+                    address = obj.optString("address", "Sin dirección").ifBlank { "Sin dirección" },
                     payout = obj.optDouble("payout", 0.0),
                     miles = obj.optDouble("miles", 0.0),
                     minutes = obj.optInt("minutes", 0),
@@ -51,11 +50,11 @@ data class BubbleLiveOfferState(
     val hasOffer: Boolean = false,
     val phase: String = "ESPERA",
     val merchant: String = "Sin oferta activa",
-    val address: String = "Esperando lectura en pantalla",
+    val address: String = "Esperando próxima orden",
     val payout: Double = 0.0,
     val miles: Double = 0.0,
     val minutes: Int = 0,
-    val verdict: String = "PENDIENTE",
-    val statusSummary: String = "Esperando orden...",
+    val verdict: String = "LISTO",
+    val statusSummary: String = "Sin oferta en pantalla",
     val expanded: Boolean = false
 )

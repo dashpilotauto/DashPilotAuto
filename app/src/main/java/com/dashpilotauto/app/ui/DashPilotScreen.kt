@@ -31,6 +31,7 @@ private enum class ClassicSection(val title: String) {
     INICIO("Inicio"),
     FILTROS_AR("Filtros y AR"),
     HISTORIAL("Historial"),
+    USUARIOS("Usuarios"),
     SIMULADOR("Simulador")
 }
 
@@ -50,7 +51,7 @@ fun DashPilotScreen(
         AppPrefs.init(context)
     }
 
-    var section by remember { mutableStateOf(ClassicSection.FILTROS_AR) }
+    var section by remember { mutableStateOf(ClassicSection.USUARIOS) }
     var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -96,8 +97,8 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.11.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                            Text("Panel elegante • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("DashPilotAuto • v3.13.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("Panel • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Box {
@@ -124,20 +125,24 @@ fun DashPilotScreen(
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ClassicSection.entries.forEach { tab ->
                             val active = section == tab
+                            val shortTitle = when (tab) {
+                                ClassicSection.FILTROS_AR -> "Filtros"
+                                else -> tab.title
+                            }
                             Button(
                                 onClick = { section = tab },
                                 modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B),
                                     contentColor = Color.White
                                 )
                             ) {
-                                Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(shortTitle, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
@@ -204,6 +209,9 @@ fun DashPilotScreen(
         }
 
         when (section) {
+            ClassicSection.USUARIOS -> {
+                item { CustomersTabSection() }
+            }
             ClassicSection.SIMULADOR -> {
                 item { NativeDasherSimulatorTab() }
             }
@@ -441,7 +449,6 @@ private fun FiltersAndArTypedSection() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Bloque 1: Acciones y Tiempos
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
             shape = RoundedCornerShape(18.dp),
@@ -477,7 +484,6 @@ private fun FiltersAndArTypedSection() {
             }
         }
 
-        // Bloque 2: Navegación interna en DoorDash ("Indicaciones")
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
             shape = RoundedCornerShape(18.dp),
@@ -492,7 +498,7 @@ private fun FiltersAndArTypedSection() {
                 ToggleOnlyRow("Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, Color(0xFF2563EB)) {
                     pickupIndicationsOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow("Marcar entrega en Apto / Suite / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
+                ToggleOnlyRow("Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
                     aptFlagOn = it; applyTypedConfig()
                 }
                 TypedFilterRow("Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
@@ -502,7 +508,6 @@ private fun FiltersAndArTypedSection() {
             }
         }
 
-        // Bloque 3: Filtros de Rentabilidad y AR
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
             shape = RoundedCornerShape(18.dp),
