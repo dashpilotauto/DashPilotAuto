@@ -1,6 +1,9 @@
 package com.dashpilotauto.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path as AndroidPath
+import android.graphics.Rect
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -37,6 +40,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var isActionLocked = false
     @Volatile private var pendingEval: PendingOfferEval? = null
     @Volatile private var awaitingStoreRouteAfterAccept = false
+    @Volatile private var awaitingDeliveryRouteAfterPickup = false
     @Volatile private var lastConfirmedRejectMs: Long = 0L
     @Volatile private var lastStoreRouteClickMs: Long = 0L
     @Volatile private var lastPickupRouteClickMs: Long = 0L
@@ -99,14 +103,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
             val txt = event.source?.text?.toString()?.lowercase().orEmpty()
             val desc = event.source?.contentDescription?.toString()?.lowercase().orEmpty()
             val raw = event.text?.joinToString(" ")?.lowercase().orEmpty()
-            if (txt.contains("aceptar") || txt.contains("accept") ||
-                desc.contains("aceptar") || desc.contains("accept") ||
-                raw.contains("aceptar") || raw.contains("accept")
-            ) {
+            val combinedClick = "$txt $desc $raw"
+            if (combinedClick.contains("aceptar") || combinedClick.contains("accept")) {
                 awaitingStoreRouteAfterAccept = true
+                awaitingDeliveryRouteAfterPickup = false
                 sentArriveStoreMsg = false
                 sentAfterConfirmMsg = false
                 sentBeforeDeliveryMsg = false
+            }
+            if (combinedClick.contains("confirmar recogida") ||
+                combinedClick.contains("confirm pickup") ||
+                combinedClick.contains("recoger pedido") ||
+                combinedClick.contains("desliza para recoger")
+            ) {
+                awaitingDeliveryRouteAfterPickup = true
             }
         }
 
@@ -474,25 +484,88 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return false
     }
 
+
+    private fun clickNodeOrCenterBounds(node: AccessibilityNodeInfo): Boolean {
+        if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) {
+            return true
+        }
+        var current: AccessibilityNodeInfo? = node
+        for (i in 0..3) {
+            if (current == null) break
+            if (current.isClickable) {
+                try {
+                    if (current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                } catch (_: Exception) {}
+            }
+            current = current.parent
+        }
+        val rect = Rect()
+        try {
+            node.getBoundsInScreen(rect)
+        } catch (_: Exception) {
+            return false
+        }
+        if (rect.width() <= 0 || rect.height() <= 0) return false
+        val cx = rect.centerX().toFloat()
+        val cy = rect.centerY().toFloat()
+        val path = AndroidPath().apply { moveTo(cx, cy) }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 70L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return try {
+            dispatchGesture(gesture, null, null)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun tryHandleInAppDoorDashIndications(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
-        if (pkg != "com.doordash.driverapp") return false
+        val isRouteCapablePkg = pkg == "com.doordash.driverapp" ||
+            (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
+        if (!isRouteCapablePkg) return false
+
         val now = SystemClock.elapsedRealtime()
         val active = pendingEval
 
+        val isOfferCard = texts.any {
+            it.equals("aceptar", true) || it.equals("accept", true) ||
+                it.contains("aceptar orden", true) || it.contains("accept offer", true)
+        } && texts.any {
+            it.equals("rechazar", true) || it.equals("decline", true) ||
+                it.contains("rechazar orden", true) || it.contains("decline offer", true)
+        }
+        if (isOfferCard) return false
+
+        val isConfirmRejectScreen = texts.any { t ->
+            val low = t.lowercase()
+            low == "rechazar oferta" || low == "confirmar rechazo" ||
+                low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
+        }
+        if (isConfirmRejectScreen) return false
+
         val indicationsNode = AutoAcceptRejectOptimizer.findNodeByLabels(
             root,
-            listOf("indicaciones", "directions", "direcciones")
+            listOf(
+                "indicaciones", "directions", "direcciones",
+                "ir a la tienda", "navigate", "navegar", "ruta"
+            )
         ) ?: return false
-
-        val isOfferCard = texts.any { it.contains("aceptar", true) || it.contains("accept", true) } &&
-            texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
-        if (isOfferCard) return false
 
         val isDeliveringToCustomer = texts.any {
             it.contains("entrega para", ignoreCase = true) ||
+                it.contains("entregar a", ignoreCase = true) ||
+                it.contains("deliver to", ignoreCase = true) ||
                 it.contains("déjalo en la puerta", ignoreCase = true) ||
                 it.contains("apt./suite", ignoreCase = true) ||
-                it.contains("apt./ suite", ignoreCase = true)
+                it.contains("apt./ suite", ignoreCase = true) ||
+                it.contains("completar entrega", ignoreCase = true) ||
+                it.contains("finalizar entrega", ignoreCase = true)
+        }
+
+        if (isDeliveringToCustomer) {
+            awaitingDeliveryRouteAfterPickup = true
+            awaitingStoreRouteAfterAccept = false
+            awaitingDeliveryRouteAfterPickup = false
         }
 
         val routeDelayMs = if (AppPrefs.isRouteDelayEnabled(applicationContext)) {
@@ -501,33 +574,38 @@ class DashPilotAccessibilityService : AccessibilityService() {
             0L
         }
 
-        if (!isDeliveringToCustomer &&
+        // 1) Autoclick Indicaciones para ir a la tienda después de aceptar la orden
+        val shouldGoToStore = !isDeliveringToCustomer &&
             AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
             (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) &&
-            (now - lastStoreRouteClickMs) > 4500L
-        ) {
+            (now - lastStoreRouteClickMs) > 2200L
+
+        if (shouldGoToStore) {
             isActionLocked = true
             lastStoreRouteClickMs = now
             handler.postDelayed({
+                val targetRoot = rootInActiveWindow ?: root
+                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(
+                    targetRoot,
+                    listOf("indicaciones", "directions", "direcciones", "ir a la tienda", "navigate", "navegar", "ruta")
+                ) ?: indicationsNode
                 val ok = runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.triggerNodeOrGesture(
-                        this@DashPilotAccessibilityService,
-                        indicationsNode
-                    )
+                    clickNodeOrCenterBounds(btn)
                 }
                 if (ok) {
                     awaitingStoreRouteAfterAccept = false
+            awaitingDeliveryRouteAfterPickup = false
                     if (active != null && active.payout > 0.0) {
                         AppPrefs.updateBubbleOffer(
                             hasOffer = true,
                             phase = "INDICACIONES_TIENDA",
                             merchant = active.merchant,
-                            address = active.address.ifBlank { "Ruta a tienda en DoorDash" },
+                            address = active.address.ifBlank { "Ruta a tienda" },
                             payout = active.payout,
                             miles = active.miles,
                             minutes = active.minutes,
-                            verdict = "INDICACIONES",
-                            statusSummary = "Indicaciones iniciadas hacia la tienda en DoorDash",
+                            verdict = "INDICACIONES TIENDA",
+                            statusSummary = "Indicaciones activadas hacia la tienda",
                             autoExpand = false
                         )
                     }
@@ -535,43 +613,50 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 handler.postDelayed({
                     isActionLocked = false
                     AppPrefs.setBubbleTouchPassthrough(false)
-                }, 600L)
+                }, 550L)
             }, routeDelayMs)
             return true
         }
 
-        if (isDeliveringToCustomer &&
+        // 2) Autoclick Indicaciones para llevar la orden al cliente
+        val shouldDeliverToCustomer = (isDeliveringToCustomer || awaitingDeliveryRouteAfterPickup) &&
             AppPrefs.isPickupRouteAutoEnabled(applicationContext) &&
-            (now - lastPickupRouteClickMs) > 4500L
-        ) {
+            (now - lastPickupRouteClickMs) > 2200L
+
+        if (shouldDeliverToCustomer) {
             isActionLocked = true
             lastPickupRouteClickMs = now
             handler.postDelayed({
+                val targetRoot = rootInActiveWindow ?: root
+                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(
+                    targetRoot,
+                    listOf("indicaciones", "directions", "direcciones", "navigate", "navegar", "ruta")
+                ) ?: indicationsNode
                 val ok = runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.triggerNodeOrGesture(
-                        this@DashPilotAccessibilityService,
-                        indicationsNode
-                    )
+                    clickNodeOrCenterBounds(btn)
                 }
-                if (ok && active != null && active.payout > 0.0) {
-                    val aptTag = if (active.isAptOrBuilding && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
-                    AppPrefs.updateBubbleOffer(
-                        hasOffer = true,
-                        phase = "INDICACIONES_ENTREGA",
-                        merchant = active.merchant,
-                        address = active.address.ifBlank { "Ruta al cliente en DoorDash" },
-                        payout = active.payout,
-                        miles = active.miles,
-                        minutes = active.minutes,
-                        verdict = "EN RUTA",
-                        statusSummary = "Indicaciones activas tras recoger$aptTag",
-                        autoExpand = false
-                    )
+                if (ok) {
+                    awaitingDeliveryRouteAfterPickup = false
+                    if (active != null && active.payout > 0.0) {
+                        val aptTag = if (active.isAptOrBuilding && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
+                        AppPrefs.updateBubbleOffer(
+                            hasOffer = true,
+                            phase = "INDICACIONES_ENTREGA",
+                            merchant = active.merchant,
+                            address = active.address.ifBlank { "Ruta al cliente" },
+                            payout = active.payout,
+                            miles = active.miles,
+                            minutes = active.minutes,
+                            verdict = "LLEVANDO ORDEN",
+                            statusSummary = "Indicaciones activas para llevar la orden$aptTag",
+                            autoExpand = false
+                        )
+                    }
                 }
                 handler.postDelayed({
                     isActionLocked = false
                     AppPrefs.setBubbleTouchPassthrough(false)
-                }, 600L)
+                }, 550L)
             }, routeDelayMs)
             return true
         }
@@ -685,6 +770,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (isSearchingOffers && !hasAccept && !hasReject && !isConfirmScreen) {
             awaitingStoreRouteAfterAccept = false
+            awaitingDeliveryRouteAfterPickup = false
             AppPrefs.clearActiveDeliveryContext()
             sentArriveStoreMsg = false
             sentAfterConfirmMsg = false
