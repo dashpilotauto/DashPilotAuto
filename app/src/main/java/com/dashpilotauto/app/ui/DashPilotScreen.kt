@@ -101,7 +101,11 @@ fun DashPilotScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.background)
-            .padding(14.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -138,7 +142,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.19.1",
+                                text = "DashPilotAuto • v3.19.2",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -365,7 +369,9 @@ private fun ThreeByThreeLauncherGrid(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.background)
-            .padding(14.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
@@ -384,7 +390,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.19.1",
+                        text = "DashPilotAuto • v3.19.2",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
