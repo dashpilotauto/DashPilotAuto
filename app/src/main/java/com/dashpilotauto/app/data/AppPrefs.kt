@@ -158,6 +158,29 @@ object AppPrefs {
     fun isBubbleCmdScanNowEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_scan_now", true)
     fun setBubbleCmdScanNowEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_scan_now", v).apply()
 
+
+    fun isExternalPackagesEnabled(c: Context) = prefs(c).getBoolean("pkg_external_enabled", true)
+    fun setExternalPackagesEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pkg_external_enabled", v).apply()
+
+    fun isDasherSimProEnabled(c: Context) = prefs(c).getBoolean("pkg_dasher_sim_pro_enabled", true)
+    fun setDasherSimProEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pkg_dasher_sim_pro_enabled", v).apply()
+
+    fun getExtraPackages(c: Context): String = prefs(c).getString("pkg_extra_list", "") ?: ""
+    fun setExtraPackages(c: Context, raw: String) = prefs(c).edit().putString("pkg_extra_list", raw.trim()).apply()
+
+    fun isPackageAllowedForOffers(c: Context, targetPkg: String, ownPkg: String): Boolean {
+        if (targetPkg.isBlank()) return false
+        if (targetPkg == ownPkg || targetPkg == "com.doordash.driverapp") return true
+        if (!isExternalPackagesEnabled(c)) return false
+        if (targetPkg == "com.dashersim.pro") return isDasherSimProEnabled(c)
+        val extraSet = getExtraPackages(c)
+            .split(",")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        return targetPkg.lowercase() in extraSet
+    }
+
     // Interruptores maestros (solo en Inicio)
     fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)
     fun setBotPaused(c: Context, paused: Boolean) {

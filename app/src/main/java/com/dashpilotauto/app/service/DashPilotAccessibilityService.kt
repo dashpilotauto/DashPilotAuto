@@ -581,7 +581,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun evaluateScreen(root: AccessibilityNodeInfo?) {
         if (root == null) return
         val pkg = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
-        if (pkg != packageName && pkg != "com.doordash.driverapp") return
+        if (!AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName)) return
 
         val manualCmd = AppPrefs.consumeManualBubbleAction()
         if (manualCmd != null) {
