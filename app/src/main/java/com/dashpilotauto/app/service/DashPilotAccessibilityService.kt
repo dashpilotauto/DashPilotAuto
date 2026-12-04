@@ -188,8 +188,17 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun extractStopsCount(joined: String): Int {
-        val stopsMatch = Regex("""(\d+)\s*(paradas|stops|pedidos|orders)""", RegexOption.IGNORE_CASE).find(joined)
-        return stopsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val stopsMatch = Regex("""(\d+)\s*(paradas|stops|pedidos|orders|entregas|pickups)""", RegexOption.IGNORE_CASE).find(joined)
+        val explicitStops = stopsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (explicitStops != null && explicitStops >= 2) return explicitStops
+        val plusMatches = Regex("""\+\s*(\d+)?\s*(parada|stop|pedido|order|entrega)?""", RegexOption.IGNORE_CASE).findAll(joined).count()
+        val hasPlusToken = joined.contains(" + ") || joined.endsWith("+") || joined.contains("orden doble", true) || joined.contains("double order", true)
+        return when {
+            explicitStops != null -> explicitStops.coerceAtLeast(1)
+            plusMatches >= 2 -> 3
+            plusMatches == 1 || hasPlusToken -> 2
+            else -> 1
+        }
     }
 
     private fun isAptOrBuilding(joined: String): Boolean {
@@ -923,6 +932,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (AppPrefs.isMinPerStopFilterEnabled(applicationContext) && stops > 1) {
             val minStop = AppPrefs.getMinPerStop(applicationContext).toDouble()
             if (perStop < minStop) failures.add("Por parada $${"%.2f".format(perStop)} < $${"%.2f".format(minStop)}")
+        }
+        if (AppPrefs.isStackSmartFilterEnabled(applicationContext)) {
+            val minStopsTrigger = AppPrefs.getStackMinStopsTrigger(applicationContext)
+            if (stops >= minStopsTrigger) {
+                val stackMinPerStop = AppPrefs.getStackMinPerStop(applicationContext).toDouble()
+                if (perStop < stackMinPerStop) {
+                    failures.add("Stack ($stops p): $${"%.2f".format(perStop)}/parada < $${"%.2f".format(stackMinPerStop)}")
+                }
+                val stackMaxMpm = AppPrefs.getStackMaxMpm(applicationContext).toDouble()
+                val effectiveStackMpm = if (minutes > 0) (minutes * 0.90) / miles else 0.0
+                if (effectiveStackMpm > 0.0 && effectiveStackMpm > stackMaxMpm) {
+                    failures.add("Ritmo stack ${"%.1f".format(effectiveStackMpm)}m/mi > ${"%.1f".format(stackMaxMpm)}m/mi")
+                }
+            }
         }
 
         val highRateOverride = !isBlacklisted &&

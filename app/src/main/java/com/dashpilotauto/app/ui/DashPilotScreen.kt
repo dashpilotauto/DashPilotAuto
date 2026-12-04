@@ -146,7 +146,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.20.6",
+                                text = "DashPilotAuto • v3.20.9",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -332,7 +332,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.20.6",
+                        text = "DashPilotAuto • v3.20.9",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -485,6 +485,10 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
     var routeDelayText by remember { mutableStateOf(AppPrefs.getRouteDelaySeconds(context).toString()) }
     var aptFlagOn by remember { mutableStateOf(AppPrefs.isAptFlagEnabled(context)) }
     var pauseWhenSearchingOn by remember { mutableStateOf(AppPrefs.isPauseWhenSearchingEnabled(context)) }
+    var stackSmartOn by remember { mutableStateOf(AppPrefs.isStackSmartFilterEnabled(context)) }
+    var stackMinPerStopText by remember { mutableStateOf("%.2f".format(AppPrefs.getStackMinPerStop(context))) }
+    var stackMinStopsText by remember { mutableStateOf(AppPrefs.getStackMinStopsTrigger(context).toString()) }
+    var stackMaxMpmText by remember { mutableStateOf("%.1f".format(AppPrefs.getStackMaxMpm(context))) }
     var dismissPopups by remember { mutableStateOf(AppPrefs.isDismissPopupsEnabled(context)) }
 
     var minPayoutOn by remember { mutableStateOf(AppPrefs.isMinPayoutFilterEnabled(context)) }
@@ -527,6 +531,10 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         routeDelayText.trim().toIntOrNull()?.let { AppPrefs.setRouteDelaySeconds(context, it) }
         AppPrefs.setAptFlagEnabled(context, aptFlagOn)
         AppPrefs.setPauseWhenSearchingEnabled(context, pauseWhenSearchingOn)
+        AppPrefs.setStackSmartFilterEnabled(context, stackSmartOn)
+        stackMinPerStopText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setStackMinPerStop(context, it) }
+        stackMinStopsText.trim().toIntOrNull()?.let { AppPrefs.setStackMinStopsTrigger(context, it) }
+        stackMaxMpmText.replace(",", ".").toFloatOrNull()?.let { AppPrefs.setStackMaxMpm(context, it) }
         AppPrefs.setDismissPopupsEnabled(context, dismissPopups)
 
         AppPrefs.setMinPayoutFilterEnabled(context, minPayoutOn)
@@ -616,6 +624,31 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
                 TypedFilterRow(theme, "Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
                     onValueChange = { routeDelayText = it },
                     onToggle = { routeDelayOn = it; applyTypedConfig() }
+                )
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("2B. Stacks (+, 2 o 3 Paradas) y Ritmo", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                ToggleOnlyRow(theme, "Filtro inteligente de Stacks (+ / múltiples paradas)", stackSmartOn, Color(0xFF0284C7)) {
+                    stackSmartOn = it; applyTypedConfig()
+                }
+                TypedFilterRow(theme, "Mínimo por parada en stack ($)", stackMinPerStopText, stackSmartOn, KeyboardType.Decimal,
+                    onValueChange = { stackMinPerStopText = it },
+                    onToggle = { stackSmartOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow(theme, "A partir de cuántas paradas (ej. 2 o 3)", stackMinStopsText, stackSmartOn, KeyboardType.Number,
+                    onValueChange = { stackMinStopsText = it },
+                    onToggle = { stackSmartOn = it; applyTypedConfig() }
+                )
+                TypedFilterRow(theme, "Ritmo máx. stack (min/mi)", stackMaxMpmText, stackSmartOn, KeyboardType.Decimal,
+                    onValueChange = { stackMaxMpmText = it },
+                    onToggle = { stackSmartOn = it; applyTypedConfig() }
                 )
             }
         }

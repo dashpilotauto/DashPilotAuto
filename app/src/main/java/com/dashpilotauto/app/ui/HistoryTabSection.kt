@@ -79,6 +79,30 @@ private fun HighContrastField(
     )
 }
 
+private fun startOfDayMillis(ms: Long): Long {
+    val cal = Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return cal.timeInMillis
+}
+
+private fun endOfDayMillis(dayStartMs: Long): Long {
+    val cal = Calendar.getInstance().apply {
+        timeInMillis = dayStartMs
+        set(Calendar.HOUR_OF_DAY, 23)
+        set(Calendar.MINUTE, 59)
+        set(Calendar.SECOND, 59)
+        set(Calendar.MILLISECOND, 999)
+    }
+    return cal.timeInMillis
+}
+
+private fun startOfTodayMs(): Long = startOfDayMillis(System.currentTimeMillis())
+
 private fun formatSpanishFullDate(dateMillis: Long): String {
     val cal = Calendar.getInstance().apply { timeInMillis = dateMillis }
     val days = listOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
@@ -132,39 +156,6 @@ private fun sundayOfWeekMillis(mondayMillis: Long): Long {
     return cal.timeInMillis
 }
 
-
-private fun startOfDayMillis(ms: Long): Long {
-    val cal = Calendar.getInstance().apply {
-        timeInMillis = ms
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    return cal.timeInMillis
-}
-
-private fun endOfDayMillis(dayStartMs: Long): Long {
-    val cal = Calendar.getInstance().apply {
-        timeInMillis = dayStartMs
-        set(Calendar.HOUR_OF_DAY, 23)
-        set(Calendar.MINUTE, 59)
-        set(Calendar.SECOND, 59)
-        set(Calendar.MILLISECOND, 999)
-    }
-    return cal.timeInMillis
-}
-
-private fun startOfTodayMs(): Long {
-    val cal = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    return cal.timeInMillis
-}
-
 @Composable
 fun HistoryTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
@@ -199,6 +190,22 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     val totalAcceptedEarnings = remember(acceptedOrders) {
         acceptedOrders.sumOf { it.payout }
     }
+    val totalAcceptedMiles = remember(acceptedOrders) {
+        acceptedOrders.sumOf { it.miles }
+    }
+    val totalAcceptedMinutes = remember(acceptedOrders) {
+        acceptedOrders.sumOf { it.minutes }
+    }
+    val avgDollarsPerMile = remember(totalAcceptedEarnings, totalAcceptedMiles) {
+        if (totalAcceptedMiles > 0.05) totalAcceptedEarnings / totalAcceptedMiles else 0.0
+    }
+    val avgDollarsPerHour = remember(totalAcceptedEarnings, totalAcceptedMinutes) {
+        if (totalAcceptedMinutes > 0) totalAcceptedEarnings / (totalAcceptedMinutes.toDouble() / 60.0) else 0.0
+    }
+
+    var dailyGoal by remember { mutableStateOf(AppPrefs.getDailyEarningsGoal(context)) }
+    var weeklyGoal by remember { mutableStateOf(AppPrefs.getWeeklyEarningsGoal(context)) }
+    var showGoalsEditor by remember { mutableStateOf(false) }
 
     val visibleRecords = remember(historyList, filterMode) {
         when (filterMode) {
@@ -266,6 +273,72 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                             Text("$${"%.2f".format(weekAcceptedSum)}", color = theme.secondaryAccent, fontSize = 16.sp, fontWeight = FontWeight.Black)
                         }
                     }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        color = theme.elevatedSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text("PROMEDIO $/MI", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("$${"%.2f".format(avgDollarsPerMile)}/mi", color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Surface(
+                        color = theme.elevatedSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text("PROMEDIO $/H", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("$${"%.2f".format(avgDollarsPerHour)}/h", color = Color(0xFFFBBF24), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+
+                val dailyProgress = (dayAcceptedSum / dailyGoal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+                val weeklyProgress = (weekAcceptedSum / weeklyGoal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Meta Hoy: $${"%.2f".format(dayAcceptedSum)} / $${"%.0f".format(dailyGoal)} (${(dailyProgress * 100).toInt()}%)",
+                            color = theme.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(
+                            onClick = { showGoalsEditor = true },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("Metas", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { dailyProgress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = Color(0xFF22C55E),
+                        trackColor = theme.elevatedSurface
+                    )
+
+                    Text(
+                        text = "Meta Semana (Lun-Dom): $${"%.2f".format(weekAcceptedSum)} / $${"%.0f".format(weeklyGoal)} (${(weeklyProgress * 100).toInt()}%)",
+                        color = theme.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LinearProgressIndicator(
+                        progress = { weeklyProgress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = Color(0xFF38BDF8),
+                        trackColor = theme.elevatedSurface
+                    )
                 }
 
                 Surface(
@@ -463,6 +536,43 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     }
                 }
             }
+        }
+
+        if (showGoalsEditor) {
+            var dText by remember(dailyGoal) { mutableStateOf("%.2f".format(dailyGoal)) }
+            var wText by remember(weeklyGoal) { mutableStateOf("%.2f".format(weeklyGoal)) }
+            AlertDialog(
+                onDismissRequest = { showGoalsEditor = false },
+                containerColor = theme.cardSurface,
+                title = { Text("Metas de Ganancias", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HighContrastField(dText, { dText = it }, "Meta diaria ($)", theme, keyboardType = KeyboardType.Decimal)
+                        HighContrastField(wText, { wText = it }, "Meta semanal Lun-Dom ($)", theme, keyboardType = KeyboardType.Decimal)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val nextD = dText.replace(",", ".").toDoubleOrNull()?.coerceAtLeast(1.0) ?: dailyGoal
+                            val nextW = wText.replace(",", ".").toDoubleOrNull()?.coerceAtLeast(1.0) ?: weeklyGoal
+                            AppPrefs.setDailyEarningsGoal(context, nextD)
+                            AppPrefs.setWeeklyEarningsGoal(context, nextW)
+                            dailyGoal = nextD
+                            weeklyGoal = nextW
+                            showGoalsEditor = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showGoalsEditor = false }) {
+                        Text("Cancelar", color = theme.textSecondary)
+                    }
+                }
+            )
         }
     }
 

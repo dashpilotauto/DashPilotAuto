@@ -219,6 +219,25 @@ object AppPrefs {
 
     // Interruptores maestros (solo en Inicio)
 
+
+    fun isStackSmartFilterEnabled(c: Context): Boolean = prefs(c).getBoolean("stack_smart_filter_v3207", true)
+    fun setStackSmartFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("stack_smart_filter_v3207", v).apply()
+
+    fun getStackMinPerStop(c: Context): Float = prefs(c).getFloat("stack_min_per_stop_v3207", 5.5f)
+    fun setStackMinPerStop(c: Context, v: Float) = prefs(c).edit().putFloat("stack_min_per_stop_v3207", v.coerceAtLeast(0f)).apply()
+
+    fun getStackMinStopsTrigger(c: Context): Int = prefs(c).getInt("stack_min_stops_v3207", 2)
+    fun setStackMinStopsTrigger(c: Context, v: Int) = prefs(c).edit().putInt("stack_min_stops_v3207", v.coerceAtLeast(2)).apply()
+
+    fun getStackMaxMpm(c: Context): Float = prefs(c).getFloat("stack_max_mpm_v3207", 5.8f)
+    fun setStackMaxMpm(c: Context, v: Float) = prefs(c).edit().putFloat("stack_max_mpm_v3207", v.coerceAtLeast(0.5f)).apply()
+
+    fun getDailyEarningsGoal(c: Context): Double = prefs(c).getString("daily_goal_v3207", "150.00")?.toDoubleOrNull() ?: 150.0
+    fun setDailyEarningsGoal(c: Context, v: Double) = prefs(c).edit().putString("daily_goal_v3207", v.coerceAtLeast(1.0).toString()).apply()
+
+    fun getWeeklyEarningsGoal(c: Context): Double = prefs(c).getString("weekly_goal_v3207", "900.00")?.toDoubleOrNull() ?: 900.0
+    fun setWeeklyEarningsGoal(c: Context, v: Double) = prefs(c).edit().putString("weekly_goal_v3207", v.coerceAtLeast(1.0).toString()).apply()
+
     fun isMasterAppActive(c: Context): Boolean = prefs(c).getBoolean("master_app_active_v3204", true)
 
     fun setMasterAppActive(c: Context, active: Boolean) {
