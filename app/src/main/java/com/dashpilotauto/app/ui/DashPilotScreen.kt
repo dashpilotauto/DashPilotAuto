@@ -98,7 +98,7 @@ fun DashPilotScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -107,7 +107,7 @@ fun DashPilotScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("DashPilotAuto • v3.16.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Text("DashPilotAuto • v3.17.0", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text("Sección • ${section.title}", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
@@ -174,7 +174,7 @@ fun DashPilotScreen(
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+                            .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Control Principal", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -273,7 +273,7 @@ fun DashPilotScreen(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) Color(0xFF2563EB) else Color(0xFF1E293B)
+                                    containerColor = if (selected) theme.primaryAccent else theme.elevatedSurface
                                 )
                             ) {
                                 Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -358,7 +358,7 @@ private fun SavedBubbleReadsCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -492,7 +492,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("1. Acciones y Tiempos de Ejecución", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -509,7 +509,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
                 ToggleOnlyRow(theme, "Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
                     pauseWhenSearchingOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow(theme, "Cerrar pop-ups molestos", dismissPopups, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Cerrar pop-ups molestos", dismissPopups, theme.primaryAccent) {
                     dismissPopups = it; applyTypedConfig()
                 }
 
@@ -527,15 +527,15 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("2. Ruta Interna en DoorDash ('Indicaciones')", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
-                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, theme.primaryAccent) {
                     storeIndicationsOn = it; applyTypedConfig()
                 }
-                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, Color(0xFF2563EB)) {
+                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, theme.primaryAccent) {
                     pickupIndicationsOn = it; applyTypedConfig()
                 }
                 ToggleOnlyRow(theme, "Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
@@ -551,7 +551,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3. Filtros y AR (Valores Escritos)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -650,7 +650,7 @@ private fun TypedFilterRow(
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White,
                 disabledTextColor = Color(0xFF6B7280),
-                focusedBorderColor = Color(0xFF2563EB),
+                focusedBorderColor = theme.primaryAccent,
                 unfocusedBorderColor = Color(0xFF374151),
                 focusedLabelColor = Color(0xFF60A5FA),
                 unfocusedLabelColor = Color(0xFF9CA3AF)

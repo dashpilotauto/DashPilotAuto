@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.CustomerProfile
+import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.DwellingType
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,6 +49,7 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
 fun CustomersTabSection() {
     val context = LocalContext.current
     val customers by AppPrefs.customerProfiles.collectAsState()
+    val uiTheme by AppPrefs.themeStyleFlow.collectAsState()
     val selectedKey by AppPrefs.selectedCustomerKey.collectAsState()
     val autoRejectBlacklist by remember(customers) { mutableStateOf(AppPrefs.isAutoRejectBlacklistEnabled(context)) }
     var rejectBlacklistedOn by remember { mutableStateOf(autoRejectBlacklist) }
@@ -87,9 +89,9 @@ fun CustomersTabSection() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -137,7 +139,7 @@ fun CustomersTabSection() {
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF2563EB),
+                        focusedBorderColor = uiTheme.primaryAccent,
                         unfocusedBorderColor = Color(0xFF374151)
                     ),
                     modifier = Modifier.fillMaxWidth()
@@ -152,7 +154,7 @@ fun CustomersTabSection() {
                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B)
+                                containerColor = if (active) uiTheme.primaryAccent else uiTheme.elevatedSurface
                             )
                         ) {
                             Text(
@@ -167,7 +169,7 @@ fun CustomersTabSection() {
 
                 AnimatedVisibility(visible = showAddForm) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HorizontalDivider(color = Color(0xFF1F2937))
+                        HorizontalDivider(color = uiTheme.borderColor)
                         Text("Registrar cliente o agregar orden a cliente existente", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = newCustomerName,
@@ -257,6 +259,7 @@ fun CustomersTabSection() {
         val currentEdit = editingProfile
         if (currentEdit != null) {
             EditCustomerDialog(
+                theme = uiTheme,
                 profile = currentEdit,
                 onDismiss = { editingProfile = null },
                 onSave = { name, addr, type, code, note, blocked ->
@@ -277,7 +280,7 @@ fun CustomersTabSection() {
 
         if (filteredCustomers.isEmpty()) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -291,6 +294,7 @@ fun CustomersTabSection() {
         } else {
             filteredCustomers.forEach { profile ->
                 CustomerGroupCard(
+                    theme = uiTheme,
                     profile = profile,
                     isSelected = profile.customerKey == selectedKey,
                     formatter = formatter,
@@ -315,6 +319,7 @@ fun CustomersTabSection() {
 
 @Composable
 private fun EditCustomerDialog(
+    theme: AppThemeStyle,
     profile: CustomerProfile,
     onDismiss: () -> Unit,
     onSave: (String, String, DwellingType, String, String, Boolean) -> Unit
@@ -328,7 +333,7 @@ private fun EditCustomerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF111827),
+        containerColor = theme.cardSurface,
         titleContentColor = Color.White,
         textContentColor = Color(0xFFD1D5DB),
         title = { Text("Editar Cliente", fontWeight = FontWeight.Black, fontSize = 16.sp) },
@@ -355,7 +360,7 @@ private fun EditCustomerDialog(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (dwellingType == t) Color(0xFF2563EB) else Color(0xFF1F2937)
+                                containerColor = if (dwellingType == t) theme.primaryAccent else theme.borderColor
                             )
                         ) {
                             Text(t.label, fontSize = 10.sp, maxLines = 1)
@@ -408,6 +413,7 @@ private fun EditCustomerDialog(
 
 @Composable
 private fun CustomerGroupCard(
+    theme: AppThemeStyle,
     profile: CustomerProfile,
     isSelected: Boolean,
     formatter: SimpleDateFormat,
@@ -429,7 +435,7 @@ private fun CustomerGroupCard(
     val borderColor = if (isSelected) Color(0xFF38BDF8) else badgeColor.copy(alpha = 0.55f)
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -542,7 +548,7 @@ private fun CustomerGroupCard(
 
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HorizontalDivider(color = Color(0xFF1F2937))
+                    HorizontalDivider(color = theme.borderColor)
                     if (profile.orders.isEmpty()) {
                         Text("Sin órdenes agrupadas aún.", color = Color(0xFF9CA3AF), fontSize = 12.sp)
                     } else {

@@ -9,13 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ViewQuilt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,7 +27,8 @@ import com.dashpilotauto.app.data.BubbleExpandEffect
 @Composable
 fun ThemesTabSection(theme: AppThemeStyle? = null) {
     val context = LocalContext.current
-    val selectedTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val selectedTheme = theme ?: flowTheme
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -36,12 +37,30 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
+                .border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = selectedTheme.primaryAccent)
-                    Text("Paletas de Diseño (Elige cuál aplicar)", color = selectedTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = selectedTheme.primaryAccent)
+                        Text("Paletas de Diseño", color = selectedTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            AppPrefs.setThemeStyle(context, selectedTheme)
+                            AppPrefs.setBubbleExpandEffect(context, selectedEffect)
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = selectedTheme.secondaryAccent)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Forzar", fontSize = 11.sp, color = selectedTheme.textPrimary)
+                    }
                 }
 
                 AppThemeStyle.entries.forEach { style ->
@@ -77,10 +96,11 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
                                     tint = style.secondaryAccent
                                 )
                             } else {
-                                OutlinedButton(
+                                Button(
                                     onClick = { AppPrefs.setThemeStyle(context, style) },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = style.primaryAccent)
                                 ) {
                                     Text("Aplicar", fontSize = 11.sp, color = style.textPrimary)
                                 }
@@ -96,7 +116,7 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
+                .border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

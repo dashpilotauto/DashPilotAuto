@@ -77,9 +77,9 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Bloque 1: Automatización por etapas y tiempos de ejecución
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -101,7 +101,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     Switch(
                         checked = autoPressSendOn,
                         onCheckedChange = { autoPressSendOn = it; saveStageTimings() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                        colors = SwitchDefaults.colors(checkedTrackColor = uiTheme.primaryAccent)
                     )
                 }
 
@@ -124,13 +124,14 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     Switch(
                         checked = dynamicVarsOn,
                         onCheckedChange = { dynamicVarsOn = it; saveStageTimings() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                        colors = SwitchDefaults.colors(checkedTrackColor = uiTheme.primaryAccent)
                     )
                 }
 
-                HorizontalDivider(color = Color(0xFF1F2937))
+                HorizontalDivider(color = uiTheme.borderColor)
 
                 StageDelayRow(
+                    theme = uiTheme,
                     title = "1) Al llegar a tienda (antes de confirmar)",
                     delayText = arriveStoreDelayText,
                     enabled = arriveStoreOn,
@@ -138,6 +139,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     onToggle = { arriveStoreOn = it; saveStageTimings() }
                 )
                 StageDelayRow(
+                    theme = uiTheme,
                     title = "2) Después de confirmar la orden",
                     delayText = afterConfirmDelayText,
                     enabled = afterConfirmOn,
@@ -145,6 +147,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     onToggle = { afterConfirmOn = it; saveStageTimings() }
                 )
                 StageDelayRow(
+                    theme = uiTheme,
                     title = "3) Antes de entregar la orden",
                     delayText = beforeDeliveryDelayText,
                     enabled = beforeDeliveryOn,
@@ -156,7 +159,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     onClick = { saveStageTimings() },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                    colors = ButtonDefaults.buttonColors(containerColor = uiTheme.primaryAccent)
                 ) {
                     Text("Guardar tiempos de mensajes", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
@@ -165,9 +168,9 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
 
         // Bloque 2: Crear nuevo texto rápido (se sincroniza con la burbuja)
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(18.dp))
+            modifier = Modifier.fillMaxWidth().border(1.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("2. Crear Texto Rápido (Disponible en Burbuja)", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -221,7 +224,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (active) Color(0xFF2563EB) else Color(0xFF1E293B)
+                                containerColor = if (active) uiTheme.primaryAccent else uiTheme.elevatedSurface
                             )
                         ) {
                             Text(shortLabel, fontSize = 10.sp, maxLines = 1)
@@ -267,6 +270,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
         val currentEdit = editingTemplate
         if (currentEdit != null) {
             EditMessageDialog(
+                theme = uiTheme,
                 template = currentEdit,
                 onDismiss = { editingTemplate = null },
                 onSave = { updated ->
@@ -279,9 +283,9 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
         // Bloque 3: Lista de mensajes predeterminados y personalizados
         templates.forEach { tpl ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1F2937), RoundedCornerShape(16.dp))
+                modifier = Modifier.fillMaxWidth().border(1.dp, uiTheme.borderColor, RoundedCornerShape(16.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -337,6 +341,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
 
 @Composable
 private fun StageDelayRow(
+    theme: AppThemeStyle,
     title: String,
     delayText: String,
     enabled: Boolean,
@@ -372,6 +377,7 @@ private fun StageDelayRow(
 
 @Composable
 private fun EditMessageDialog(
+    theme: AppThemeStyle,
     template: QuickMessageTemplate,
     onDismiss: () -> Unit,
     onSave: (QuickMessageTemplate) -> Unit
@@ -382,7 +388,7 @@ private fun EditMessageDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF111827),
+        containerColor = theme.cardSurface,
         titleContentColor = Color.White,
         textContentColor = Color(0xFFD1D5DB),
         title = { Text("Editar Mensaje", fontWeight = FontWeight.Black, fontSize = 16.sp) },
@@ -414,7 +420,7 @@ private fun EditMessageDialog(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (stage == st) Color(0xFF2563EB) else Color(0xFF1F2937)
+                                containerColor = if (stage == st) theme.primaryAccent else theme.borderColor
                             )
                         ) {
                             Text(shortLabel, fontSize = 10.sp, maxLines = 1)

@@ -17,9 +17,11 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,8 +53,6 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
@@ -87,6 +87,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             return
         }
 
+        AppPrefs.init(applicationContext)
         AppPrefs.setBubbleEnabled(applicationContext, true)
         startForegroundBubbleNotification()
         attachFloatingBubble()
@@ -107,7 +108,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Arrastra para mover • Orden y Mensajes rápidos")
+            .setContentText("Tema sincronizado • Arrastra para mover")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -133,7 +134,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
     }
 
-    private fun applyTouchPassthrough(passthrough: Boolean) {
+    private fun forceOverlayRefresh(passthrough: Boolean) {
         val params = bubbleLayoutParams ?: return
         val view = bubbleView ?: return
         params.flags = if (passthrough) {
@@ -145,6 +146,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
         try {
+            view.invalidate()
             windowManager?.updateViewLayout(view, params)
         } catch (_: Exception) {}
     }
@@ -179,31 +181,34 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val bubbleState by AppPrefs.bubbleState.collectAsState()
                 val passthrough by AppPrefs.bubbleTouchPassthrough.collectAsState()
                 val templates by AppPrefs.messageTemplates.collectAsState()
-                var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
                 val dynVarsOn by AppPrefs.dynamicVarsEnabledFlow.collectAsState()
                 val activeCust by AppPrefs.activeCustomerName.collectAsState()
                 val activeStore by AppPrefs.activeStoreName.collectAsState()
                 val currentTheme by AppPrefs.themeStyleFlow.collectAsState()
                 val currentEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
-                LaunchedEffect(passthrough) {
-                    applyTouchPassthrough(passthrough)
+                var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
+
+                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded) {
+                    forceOverlayRefresh(passthrough)
                 }
 
-                RightBannerBubbleOverlay(
+                ThemedFloatingBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
                     expandEffect = currentEffect,
                     templates = templates,
                     autoMessagesEnabled = autoMsgOn,
+                    dynamicVarsEnabled = dynVarsOn,
+                    activeCustomer = activeCust,
+                    activeStore = activeStore,
                     onToggleAutoMessages = { next ->
                         autoMsgOn = next
                         AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
                     },
-                    dynamicVarsEnabled = dynVarsOn,
-                    activeCustomer = activeCust,
-                    activeStore = activeStore,
-                    onToggleDynamicVars = { next -> AppPrefs.setDynamicVarsEnabled(applicationContext, next) },
+                    onToggleDynamicVars = { next ->
+                        AppPrefs.setDynamicVarsEnabled(applicationContext, next)
+                    },
                     onSendQuickMessage = { msg ->
                         val resolved = AppPrefs.formatMessageForCurrentContext(applicationContext, msg.body)
                         copyText(resolved)
@@ -275,7 +280,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 }
 
 @Composable
-private fun RightBannerBubbleOverlay(
+private fun ThemedFloatingBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     theme: AppThemeStyle,
     expandEffect: BubbleExpandEffect,
@@ -296,47 +301,52 @@ private fun RightBannerBubbleOverlay(
 ) {
     var bubbleTab by remember { mutableStateOf(0) } // 0 = Orden, 1 = Mensajes
 
-    val accent = when {
+    val statusColor = when {
         state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
         state.verdict.contains("RECHAZ", true) -> Color(0xFFDC2626)
-        else -> Color(0xFF2563EB)
+        else -> theme.primaryAccent
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.pointerInput(Unit) {
-            detectDragGestures { change, dragAmount ->
-                change.consume()
-                onDrag(dragAmount.x, dragAmount.y)
-            }
+    val containerModifier = Modifier.pointerInput(Unit) {
+        detectDragGestures { change, dragAmount ->
+            change.consume()
+            onDrag(dragAmount.x, dragAmount.y)
         }
-    ) {
+    }
+
+    val bubblePill: @Composable () -> Unit = {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(theme.cardSurface.copy(alpha = 0.96f))
-                .border(1.5.dp, accent, RoundedCornerShape(20.dp))
+                .border(2.dp, statusColor, RoundedCornerShape(22.dp))
                 .clickable { onToggleExpand() }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 11.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(accent))
+            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(statusColor))
             Text(
                 text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
-                color = Color.White,
+                color = theme.textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black
             )
             Icon(
-                imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
+                imageVector = when {
+                    expandEffect == BubbleExpandEffect.EXPAND_DOWN && state.expanded -> Icons.Rounded.KeyboardArrowUp
+                    expandEffect == BubbleExpandEffect.EXPAND_DOWN && !state.expanded -> Icons.Rounded.KeyboardArrowDown
+                    state.expanded -> Icons.Rounded.KeyboardArrowLeft
+                    else -> Icons.Rounded.ChevronRight
+                },
                 contentDescription = if (state.expanded) "Minimizar" else "Expandir",
-                tint = Color.White,
+                tint = theme.secondaryAccent,
                 modifier = Modifier.size(16.dp)
             )
         }
+    }
 
+    val expandedPanel: @Composable () -> Unit = {
         val enterAnim = when (expandEffect) {
             BubbleExpandEffect.RIGHT_BANNER -> expandHorizontally(expandFrom = Alignment.Start) + fadeIn()
             BubbleExpandEffect.EXPAND_DOWN -> expandVertically(expandFrom = Alignment.Top) + fadeIn()
@@ -347,6 +357,7 @@ private fun RightBannerBubbleOverlay(
             BubbleExpandEffect.EXPAND_DOWN -> shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
             BubbleExpandEffect.COMPACT_PANEL -> fadeOut()
         }
+
         AnimatedVisibility(
             visible = state.expanded,
             enter = enterAnim,
@@ -356,8 +367,8 @@ private fun RightBannerBubbleOverlay(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.97f)),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
-                    .width(282.dp)
-                    .border(1.5.dp, accent, RoundedCornerShape(16.dp))
+                    .width(284.dp)
+                    .border(2.dp, theme.borderColor, RoundedCornerShape(16.dp))
             ) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -367,26 +378,26 @@ private fun RightBannerBubbleOverlay(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Surface(
-                                color = if (bubbleTab == 0) Color(0xFF2563EB) else Color(0xFF1F2937),
+                                color = if (bubbleTab == 0) theme.primaryAccent else theme.elevatedSurface,
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.clickable { bubbleTab = 0 }
                             ) {
                                 Text(
                                     "Orden",
-                                    color = Color.White,
+                                    color = theme.textPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                             Surface(
-                                color = if (bubbleTab == 1) Color(0xFF16A34A) else Color(0xFF1F2937),
+                                color = if (bubbleTab == 1) theme.secondaryAccent else theme.elevatedSurface,
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.clickable { bubbleTab = 1 }
                             ) {
                                 Text(
                                     "Mensajes",
-                                    color = Color.White,
+                                    color = theme.textPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -398,13 +409,13 @@ private fun RightBannerBubbleOverlay(
                             Icon(
                                 imageVector = Icons.Rounded.BookmarkAdd,
                                 contentDescription = "Guardar lectura",
-                                tint = Color(0xFF4ADE80),
+                                tint = theme.secondaryAccent,
                                 modifier = Modifier.size(17.dp).clickable { onSaveSnapshot() }
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "Leer pantalla",
-                                tint = Color(0xFF60A5FA),
+                                tint = theme.primaryAccent,
                                 modifier = Modifier.size(17.dp).clickable { onForceScan() }
                             )
                             Icon(
@@ -423,30 +434,29 @@ private fun RightBannerBubbleOverlay(
                     }
 
                     if (bubbleTab == 0) {
-                        Text("${state.phase} • ${state.verdict}", color = accent, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                        Text(state.merchant, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                        Text(state.address, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 1)
+                        Text("${state.phase} • ${state.verdict}", color = statusColor, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        Text(state.merchant, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        Text(state.address, color = theme.textSecondary, fontSize = 10.sp, maxLines = 1)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 11.sp)
-                            Text("${"%.1f".format(state.miles)} mi", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("${"%.1f".format(state.miles)} mi", color = theme.secondaryAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
-                        Text(state.statusSummary, color = Color(0xFFE5E7EB), fontSize = 10.sp, maxLines = 2)
+                        Text(state.statusSummary, color = theme.textSecondary, fontSize = 10.sp, maxLines = 2)
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Envío automático por etapa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Envío automático por etapa", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Switch(
                                 checked = autoMessagesEnabled,
                                 onCheckedChange = onToggleAutoMessages,
                                 modifier = Modifier.height(22.dp),
-                                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                                colors = SwitchDefaults.colors(checkedTrackColor = theme.secondaryAccent)
                             )
                         }
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -454,7 +464,7 @@ private fun RightBannerBubbleOverlay(
                         ) {
                             Text(
                                 text = if (dynamicVarsEnabled) "Vars {cliente}/{tienda}: ${activeCustomer.ifBlank { "Auto" }}" else "Vars {cliente}/{tienda}: Off",
-                                color = Color(0xFF93C5FD),
+                                color = theme.textSecondary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -462,31 +472,50 @@ private fun RightBannerBubbleOverlay(
                                 checked = dynamicVarsEnabled,
                                 onCheckedChange = onToggleDynamicVars,
                                 modifier = Modifier.height(20.dp),
-                                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                                colors = SwitchDefaults.colors(checkedTrackColor = theme.primaryAccent)
                             )
                         }
-
                         templates.take(4).forEach { msg ->
                             Surface(
-                                color = Color(0xFF0B1220),
+                                color = theme.elevatedSurface,
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(10.dp))
+                                    .border(1.dp, theme.borderColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                                     .clickable { onSendQuickMessage(msg) }
                             ) {
                                 Column(modifier = Modifier.padding(7.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(msg.title, color = Color(0xFF60A5FA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(msg.title, color = theme.secondaryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         Text("Enviar / Copiar", color = Color(0xFF4ADE80), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    Text(msg.body, color = Color(0xFFD1D5DB), fontSize = 10.sp, maxLines = 2)
+                                    Text(msg.body, color = theme.textPrimary, fontSize = 10.sp, maxLines = 2)
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    if (expandEffect == BubbleExpandEffect.EXPAND_DOWN) {
+        Column(
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = containerModifier
+        ) {
+            bubblePill()
+            expandedPanel()
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = containerModifier
+        ) {
+            bubblePill()
+            expandedPanel()
         }
     }
 }

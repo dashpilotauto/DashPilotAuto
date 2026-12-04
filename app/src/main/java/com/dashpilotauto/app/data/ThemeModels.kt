@@ -16,39 +16,39 @@ enum class AppThemeStyle(
 ) {
     OBSIDIAN_TELEMETRY(
         title = "Obsidian Telemetry",
-        subtitle = "Oscuro limpio, azul eléctrico y tarjetas de alta legibilidad",
-        background = Color(0xFF070B14),
-        cardSurface = Color(0xFF111827),
-        elevatedSurface = Color(0xFF1E293B),
-        borderColor = Color(0xFF263349),
+        subtitle = "Obsidiana profundo, azul eléctrico y tarjetas pizarra",
+        background = Color(0xFF060911),
+        cardSurface = Color(0xFF101726),
+        elevatedSurface = Color(0xFF1B263B),
+        borderColor = Color(0xFF2D3E5E),
         primaryAccent = Color(0xFF2563EB),
         secondaryAccent = Color(0xFF22C55E),
-        textPrimary = Color.White,
+        textPrimary = Color(0xFFFFFFFF),
         textSecondary = Color(0xFF9CA3AF)
     ),
     COBALT_GLASS_HUD(
         title = "Cobalt Glass HUD",
-        subtitle = "Azul marino profundo con bordes cobalto y estilo HUD",
-        background = Color(0xFF050D1E),
-        cardSurface = Color(0xFF0C1A36),
-        elevatedSurface = Color(0xFF152A52),
-        borderColor = Color(0xFF3B82F6),
-        primaryAccent = Color(0xFF3B82F6),
+        subtitle = "Azul cobalto intenso, bordes neón cian y paneles cristal",
+        background = Color(0xFF030B1C),
+        cardSurface = Color(0xFF0A1D42),
+        elevatedSurface = Color(0xFF12306B),
+        borderColor = Color(0xFF38BDF8),
+        primaryAccent = Color(0xFF0284C7),
         secondaryAccent = Color(0xFF38BDF8),
-        textPrimary = Color(0xFFF8FAFC),
-        textSecondary = Color(0xFF93C5FD)
+        textPrimary = Color(0xFFF0F9FF),
+        textSecondary = Color(0xFF7DD3FC)
     ),
     CARBON_AMBER_PRO(
         title = "Carbon Amber Pro",
-        subtitle = "Carbón mate con acentos ámbar dorado y esmeralda",
-        background = Color(0xFF0A0A0C),
-        cardSurface = Color(0xFF151519),
-        elevatedSurface = Color(0xFF222127),
-        borderColor = Color(0xFFD97706),
-        primaryAccent = Color(0xFFF59E0B),
+        subtitle = "Carbón mate, oro ámbar y detalles verde esmeralda",
+        background = Color(0xFF0C0A08),
+        cardSurface = Color(0xFF1A1612),
+        elevatedSurface = Color(0xFF29221B),
+        borderColor = Color(0xFFF59E0B),
+        primaryAccent = Color(0xFFD97706),
         secondaryAccent = Color(0xFF10B981),
-        textPrimary = Color(0xFFFAFAFA),
-        textSecondary = Color(0xFFD4D4D8)
+        textPrimary = Color(0xFFFFFBEB),
+        textSecondary = Color(0xFFFDE68A)
     );
 
     companion object {
