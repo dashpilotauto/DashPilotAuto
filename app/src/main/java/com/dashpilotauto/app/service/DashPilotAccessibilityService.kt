@@ -547,7 +547,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             root,
             listOf(
                 "indicaciones", "directions", "direcciones",
-                "ir a la tienda", "navigate", "navegar", "ruta"
+                "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta"
             )
         ) ?: return false
 
@@ -587,7 +587,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 val targetRoot = rootInActiveWindow ?: root
                 val btn = AutoAcceptRejectOptimizer.findNodeByLabels(
                     targetRoot,
-                    listOf("indicaciones", "directions", "direcciones", "ir a la tienda", "navigate", "navegar", "ruta")
+                    listOf("indicaciones", "directions", "direcciones", "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta")
                 ) ?: indicationsNode
                 val ok = runGestureWithoutBubbleCollision {
                     clickNodeOrCenterBounds(btn)
@@ -740,6 +740,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val customerDelivery = extractCustomerInfoFromDelivery(texts, pendingEval?.address ?: "")
         if (customerDelivery != null) {
             val active = pendingEval
+            AppPrefs.enrichAcceptedOrderCustomer(
+                context = applicationContext,
+                customerName = customerDelivery.first,
+                customerAddress = customerDelivery.second
+            )
             AppPrefs.upsertCustomerOrder(
                 context = applicationContext,
                 customerName = customerDelivery.first,
@@ -979,6 +984,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     sentArriveStoreMsg = false
                     sentAfterConfirmMsg = false
                     sentBeforeDeliveryMsg = false
+                    val currentCust = AppPrefs.activeCustomerName.value.trim()
+                    val bubbleAddrWithCust = if (currentCust.isNotBlank()) {
+                        "Cliente: $currentCust • ${address.ifBlank { "Sin dirección" }}"
+                    } else {
+                        address.ifBlank { "Sin dirección" }
+                    }
                     AppPrefs.addHistoryRecord(
                         applicationContext,
                         OrderHistoryRecord(
@@ -990,19 +1001,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
                             miles = miles,
                             minutes = minutes,
                             accepted = true,
-                            reason = reasonText
+                            reason = reasonText,
+                            currentCust,
+                            address.ifBlank { "Sin dirección" }
                         )
                     )
                     AppPrefs.updateBubbleOffer(
                         hasOffer = true,
                         phase = "DESPUES",
                         merchant = merchant,
-                        address = address.ifBlank { "Sin dirección" },
+                        address = bubbleAddrWithCust,
                         payout = payout,
                         miles = miles,
                         minutes = minutes,
                         verdict = "ACEPTADO",
-                        statusSummary = "Aceptado automáticamente • $reasonText"
+                        statusSummary = if (currentCust.isNotBlank()) "Aceptado • Cliente: $currentCust" else "Aceptado automáticamente • $reasonText"
                     )
                     AutoAcceptRejectOptimizer.resetOfferCycle()
                 }

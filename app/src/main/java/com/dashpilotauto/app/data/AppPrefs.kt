@@ -563,6 +563,65 @@ object AppPrefs {
         _historyRecords.value = updated
     }
 
+
+    fun updateHistoryRecord(context: Context, updated: OrderHistoryRecord) {
+        val next = _historyRecords.value.map { if (it.id == updated.id) updated else it }
+        saveHistoryListInternal(context, next)
+    }
+
+    fun deleteHistoryRecord(context: Context, recordId: Long) {
+        val next = _historyRecords.value.filterNot { it.id == recordId }
+        saveHistoryListInternal(context, next)
+    }
+
+    fun enrichAcceptedOrderCustomer(context: Context, customerName: String, customerAddress: String) {
+        val cleanName = customerName.trim()
+        val cleanAddr = customerAddress.trim()
+        if (cleanName.isBlank() && cleanAddr.isBlank()) return
+        val current = _historyRecords.value
+        val idx = current.indexOfFirst { it.accepted }
+        if (idx >= 0) {
+            val item = current[idx]
+            val mergedCust = if (cleanName.isNotBlank()) cleanName else item.customerName
+            val mergedAddr = if (cleanAddr.isNotBlank() && cleanAddr != "Dirección pendiente") cleanAddr else item.customerAddress
+            if (mergedCust != item.customerName || mergedAddr != item.customerAddress) {
+                val updated = item.copy(customerName = mergedCust, customerAddress = mergedAddr)
+                val next = current.toMutableList().apply { set(idx, updated) }
+                saveHistoryListInternal(context, next)
+            }
+        }
+        val bState = _bubbleState.value
+        if (bState.hasOffer && cleanName.isNotBlank()) {
+            _bubbleState.value = bState.copy(
+                address = if (cleanAddr.isNotBlank()) "Cliente: $cleanName • $cleanAddr" else "Cliente: $cleanName"
+            )
+        }
+    }
+
+
+    private fun saveHistoryListInternal(context: Context, list: List<OrderHistoryRecord>) {
+        _historyRecords.value = list
+        try {
+            val arr = org.json.JSONArray()
+            list.take(250).forEach { item ->
+                val obj = org.json.JSONObject()
+                obj.put("id", item.id)
+                obj.put("timestampMs", item.timestampMs)
+                obj.put("merchant", item.merchant)
+                obj.put("address", item.address)
+                obj.put("payout", item.payout)
+                obj.put("miles", item.miles)
+                obj.put("minutes", item.minutes)
+                obj.put("accepted", item.accepted)
+                obj.put("reason", item.reason)
+                obj.put("customerName", item.customerName)
+                obj.put("customerAddress", item.customerAddress)
+                arr.put(obj)
+            }
+            prefs(context).edit().putString("history_records_json_v3198", arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
     fun clearHistory(context: Context) {
         prefs(context).edit().putString("history_json", "[]").apply()
         _historyRecords.value = emptyList()

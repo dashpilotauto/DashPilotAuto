@@ -143,7 +143,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.19.6",
+                                text = "DashPilotAuto • v3.20.1",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -276,86 +276,7 @@ fun DashPilotScreen(
             }
 
             AppMenuTab.HISTORIAL -> {
-                item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
-                item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HistoryFilterMode.entries.forEach { mode ->
-                            val selected = historyMode == mode
-                            Button(
-                                onClick = { historyMode = mode },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) theme.primaryAccent else theme.elevatedSurface
-                                )
-                            ) {
-                                Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary)
-                            }
-                        }
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = theme.textPrimary)
-                            Text("Historial limpio (${filteredHistory.size})", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        }
-                        if (historyList.isNotEmpty()) {
-                            TextButton(onClick = { AppPrefs.clearHistory(context) }) {
-                                Text("Borrar historial", color = Color(0xFFF87171), fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-                if (filteredHistory.isEmpty()) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Sin registros válidos en este filtro.",
-                                color = theme.textSecondary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-                } else {
-                    items(filteredHistory, key = { it.id }) { item ->
-                        val accent = if (item.accepted) Color(0xFF22C55E) else Color(0xFFEF4444)
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(if (item.accepted) "ACEPTADA" else "RECHAZADA", color = accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                                    Text(formatter.format(Date(item.timestampMs)), color = theme.textSecondary, fontSize = 11.sp)
-                                }
-                                Text(item.merchant, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                if (item.address.isNotBlank() && item.address != "Sin dirección") {
-                                    Text(item.address, color = theme.textSecondary, fontSize = 12.sp)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("$${"%.2f".format(item.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                                    Text("${"%.1f".format(item.miles)} mi", color = theme.secondaryAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text("${item.minutes} min", color = Color(0xFFFBBF24), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                }
-                                if (item.reason.isNotBlank()) {
-                                    Text(item.reason, color = theme.textSecondary, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
-                }
+                item { HistoryTabSection(theme) }
             }
         }
     }
@@ -394,7 +315,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.19.6",
+                        text = "DashPilotAuto • v3.20.1",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp

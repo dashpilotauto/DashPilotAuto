@@ -11,7 +11,9 @@ data class OrderHistoryRecord(
     val miles: Double,
     val minutes: Int,
     val accepted: Boolean,
-    val reason: String
+    val reason: String,
+    val customerName: String = "",
+    val customerAddress: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -23,38 +25,23 @@ data class OrderHistoryRecord(
         put("minutes", minutes)
         put("accepted", accepted)
         put("reason", reason)
+        put("customerName", customerName)
+        put("customerAddress", customerAddress)
     }
 
     companion object {
-        fun fromJson(obj: JSONObject): OrderHistoryRecord? {
-            return try {
-                OrderHistoryRecord(
-                    id = obj.optLong("id", System.currentTimeMillis()),
-                    timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
-                    merchant = obj.optString("merchant", "Tienda").ifBlank { "Tienda" },
-                    address = obj.optString("address", "Sin dirección").ifBlank { "Sin dirección" },
-                    payout = obj.optDouble("payout", 0.0),
-                    miles = obj.optDouble("miles", 0.0),
-                    minutes = obj.optInt("minutes", 0),
-                    accepted = obj.optBoolean("accepted", false),
-                    reason = obj.optString("reason", "")
-                )
-            } catch (_: Exception) {
-                null
-            }
-        }
+        fun fromJson(obj: JSONObject): OrderHistoryRecord = OrderHistoryRecord(
+            id = obj.optLong("id", System.currentTimeMillis()),
+            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
+            merchant = obj.optString("merchant", "Orden"),
+            address = obj.optString("address", "Sin dirección"),
+            payout = obj.optDouble("payout", 0.0),
+            miles = obj.optDouble("miles", 0.0),
+            minutes = obj.optInt("minutes", 0),
+            accepted = obj.optBoolean("accepted", false),
+            reason = obj.optString("reason", ""),
+            customerName = obj.optString("customerName", ""),
+            customerAddress = obj.optString("customerAddress", "")
+        )
     }
 }
-
-data class BubbleLiveOfferState(
-    val hasOffer: Boolean = false,
-    val phase: String = "ESPERA",
-    val merchant: String = "Sin oferta activa",
-    val address: String = "Esperando próxima orden",
-    val payout: Double = 0.0,
-    val miles: Double = 0.0,
-    val minutes: Int = 0,
-    val verdict: String = "LISTO",
-    val statusSummary: String = "Sin oferta en pantalla",
-    val expanded: Boolean = false
-)
