@@ -176,6 +176,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val passthrough by AppPrefs.bubbleTouchPassthrough.collectAsState()
                 val templates by AppPrefs.messageTemplates.collectAsState()
                 var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
+                val dynVarsOn by AppPrefs.dynamicVarsEnabledFlow.collectAsState()
+                val activeCust by AppPrefs.activeCustomerName.collectAsState()
+                val activeStore by AppPrefs.activeStoreName.collectAsState()
 
                 LaunchedEffect(passthrough) {
                     applyTouchPassthrough(passthrough)
@@ -189,9 +192,14 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         autoMsgOn = next
                         AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
                     },
+                    dynamicVarsEnabled = dynVarsOn,
+                    activeCustomer = activeCust,
+                    activeStore = activeStore,
+                    onToggleDynamicVars = { next -> AppPrefs.setDynamicVarsEnabled(applicationContext, next) },
                     onSendQuickMessage = { msg ->
-                        copyText(msg.body)
-                        AppPrefs.queueBubbleManualMessage(msg.body)
+                        val resolved = AppPrefs.formatMessageForCurrentContext(applicationContext, msg.body)
+                        copyText(resolved)
+                        AppPrefs.queueBubbleManualMessage(resolved)
                     },
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
@@ -263,7 +271,11 @@ private fun RightBannerBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     templates: List<QuickMessageTemplate>,
     autoMessagesEnabled: Boolean,
+    dynamicVarsEnabled: Boolean,
+    activeCustomer: String,
+    activeStore: String,
     onToggleAutoMessages: (Boolean) -> Unit,
+    onToggleDynamicVars: (Boolean) -> Unit,
     onSendQuickMessage: (QuickMessageTemplate) -> Unit,
     onToggleExpand: () -> Unit,
     onMinimize: () -> Unit,
@@ -414,6 +426,26 @@ private fun RightBannerBubbleOverlay(
                                 colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
                             )
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (dynamicVarsEnabled) "Vars {cliente}/{tienda}: ${activeCustomer.ifBlank { "Auto" }}" else "Vars {cliente}/{tienda}: Off",
+                                color = Color(0xFF93C5FD),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Switch(
+                                checked = dynamicVarsEnabled,
+                                onCheckedChange = onToggleDynamicVars,
+                                modifier = Modifier.height(20.dp),
+                                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                            )
+                        }
+
                         templates.take(4).forEach { msg ->
                             Surface(
                                 color = Color(0xFF0B1220),

@@ -32,6 +32,9 @@ fun MessagesTabSection() {
     val templates by AppPrefs.messageTemplates.collectAsState()
 
     var autoMasterOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(context)) }
+    var dynamicVarsOn by remember { mutableStateOf(AppPrefs.isDynamicVarsEnabled(context)) }
+    val activeCustomer by AppPrefs.activeCustomerName.collectAsState()
+    val activeStore by AppPrefs.activeStoreName.collectAsState()
     var autoPressSendOn by remember { mutableStateOf(AppPrefs.isMsgAutoPressSendEnabled(context)) }
 
     var arriveStoreOn by remember { mutableStateOf(AppPrefs.isMsgArriveStoreEnabled(context)) }
@@ -50,6 +53,7 @@ fun MessagesTabSection() {
 
     fun saveStageTimings() {
         AppPrefs.setAutoMessagesMasterEnabled(context, autoMasterOn)
+        AppPrefs.setDynamicVarsEnabled(context, dynamicVarsOn)
         AppPrefs.setMsgAutoPressSendEnabled(context, autoPressSendOn)
         AppPrefs.setMsgArriveStoreEnabled(context, arriveStoreOn)
         arriveStoreDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgArriveStoreDelay(context, it) }
@@ -94,6 +98,29 @@ fun MessagesTabSection() {
                     Switch(
                         checked = autoPressSendOn,
                         onCheckedChange = { autoPressSendOn = it; saveStageTimings() },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
+                    )
+                }
+
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Variables dinámicas {cliente} y {tienda}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (dynamicVarsOn) {
+                                val cLabel = activeCustomer.ifBlank { "Sin cliente aún" }
+                                val sLabel = activeStore.ifBlank { "Sin tienda aún" }
+                                "Activo • Detectado: $cLabel | $sLabel"
+                            } else {
+                                "Desactivado • Envía texto literal"
+                            },
+                            color = if (dynamicVarsOn) Color(0xFF60A5FA) else Color(0xFF9CA3AF),
+                            fontSize = 10.sp
+                        )
+                    }
+                    Switch(
+                        checked = dynamicVarsOn,
+                        onCheckedChange = { dynamicVarsOn = it; saveStageTimings() },
                         colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF2563EB))
                     )
                 }
@@ -157,6 +184,24 @@ fun MessagesTabSection() {
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { newBody = (newBody + " {cliente}").trim() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("+ {cliente}", fontSize = 11.sp, color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { newBody = (newBody + " {tienda}").trim() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("+ {tienda}", fontSize = 11.sp, color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold)
+                    }
+                }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     MessageStage.entries.forEach { st ->
@@ -258,7 +303,7 @@ fun MessagesTabSection() {
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = { copyAndQueue(tpl.body) },
+                            onClick = { copyAndQueue(AppPrefs.formatMessageForCurrentContext(context, tpl.body)) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {

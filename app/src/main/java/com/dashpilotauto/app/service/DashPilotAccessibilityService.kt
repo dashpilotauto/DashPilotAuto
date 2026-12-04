@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.DynamicMessageResolver
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
@@ -163,7 +164,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun pasteAndSendInDoorDashChat(root: AccessibilityNodeInfo, messageText: String, stageTag: String) {
+    private fun pasteAndSendInDoorDashChat(root: AccessibilityNodeInfo, rawMessageText: String, stageTag: String) {
+        val messageText = AppPrefs.formatMessageForCurrentContext(applicationContext, rawMessageText)
         if (messageText.isBlank()) return
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -559,6 +561,41 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val texts = collectTexts(root)
         if (texts.isEmpty()) return
 
+
+        val detectedStore = DynamicMessageResolver.sanitizeStoreName(pendingEval?.merchant)
+        val detectedCustFromScreen = run {
+            var found = ""
+            for (i in texts.indices) {
+                val line = texts[i].trim()
+                if (line.equals("entrega para", ignoreCase = true) ||
+                    line.startsWith("entrega para", ignoreCase = true) ||
+                    line.startsWith("entregar a", ignoreCase = true) ||
+                    line.startsWith("deliver to", ignoreCase = true)
+                ) {
+                    val inline = line.replace(Regex("""^(entrega para|entregar a|deliver to)[:\s-]*""", RegexOption.IGNORE_CASE), "").trim()
+                    val cleanInline = DynamicMessageResolver.sanitizeCustomerName(inline)
+                    if (cleanInline.isNotEmpty()) {
+                        found = cleanInline
+                        break
+                    }
+                    for (offset in 1..4) {
+                        val cand = texts.getOrNull(i + offset).orEmpty()
+                        val cleanCand = DynamicMessageResolver.sanitizeCustomerName(cand)
+                        if (cleanCand.isNotEmpty()) {
+                            found = cleanCand
+                            break
+                        }
+                    }
+                    if (found.isNotEmpty()) break
+                }
+            }
+            found
+        }
+        AppPrefs.updateActiveDeliveryContext(
+            customerName = detectedCustFromScreen,
+            storeName = detectedStore
+        )
+
         val detectedCode = AccessCodeDetector.extractCode(texts, pendingEval?.address ?: "")
         val customerDelivery = extractCustomerInfoFromDelivery(texts, pendingEval?.address ?: "")
         if (customerDelivery != null) {
@@ -594,6 +631,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         // ESTADO 1: Esperando orden -> reinicia banderas y libera toques completamente
         if (isSearchingOffers && !hasAccept && !hasReject && !isConfirmScreen) {
             awaitingStoreRouteAfterAccept = false
+            AppPrefs.clearActiveDeliveryContext()
             sentArriveStoreMsg = false
             sentAfterConfirmMsg = false
             sentBeforeDeliveryMsg = false

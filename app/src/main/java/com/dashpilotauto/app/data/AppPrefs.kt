@@ -33,6 +33,15 @@ object AppPrefs {
     private val _pendingBubbleMessage = MutableStateFlow<String?>(null)
     val pendingBubbleMessage: StateFlow<String?> = _pendingBubbleMessage.asStateFlow()
 
+    private val _activeCustomerName = MutableStateFlow("")
+    val activeCustomerName: StateFlow<String> = _activeCustomerName.asStateFlow()
+
+    private val _activeStoreName = MutableStateFlow("")
+    val activeStoreName: StateFlow<String> = _activeStoreName.asStateFlow()
+
+    private val _dynamicVarsEnabledFlow = MutableStateFlow(true)
+    val dynamicVarsEnabledFlow: StateFlow<Boolean> = _dynamicVarsEnabledFlow.asStateFlow()
+
     private val _manualScanTrigger = MutableStateFlow(0L)
     val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
 
@@ -51,6 +60,7 @@ object AppPrefs {
     fun init(context: Context) {
         _bubbleEnabledFlow.value = isBubbleEnabled(context)
         _botPausedFlow.value = isBotPaused(context)
+        _dynamicVarsEnabledFlow.value = isDynamicVarsEnabled(context)
         _selectedCustomerKey.value = prefs(context).getString("selected_customer_key", null)
         loadHistory(context)
         loadSavedBubbleSnapshots(context)
@@ -180,6 +190,38 @@ object AppPrefs {
     fun setStep2Delay(c: Context, v: Int) = prefs(c).edit().putInt("step2_delay", v.coerceIn(0, 10)).apply()
 
     // Configuración de Mensajes Automáticos (pestaña Mensajes + Burbuja)
+    
+    fun isDynamicVarsEnabled(c: Context) = prefs(c).getBoolean("msg_dynamic_vars_on", true)
+    fun setDynamicVarsEnabled(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("msg_dynamic_vars_on", v).apply()
+        _dynamicVarsEnabledFlow.value = v
+    }
+
+    fun updateActiveDeliveryContext(customerName: String?, storeName: String?) {
+        val cleanCust = DynamicMessageResolver.sanitizeCustomerName(customerName)
+        if (cleanCust.isNotEmpty()) {
+            _activeCustomerName.value = cleanCust
+        }
+        val cleanStore = DynamicMessageResolver.sanitizeStoreName(storeName)
+        if (cleanStore.isNotEmpty()) {
+            _activeStoreName.value = cleanStore
+        }
+    }
+
+    fun clearActiveDeliveryContext() {
+        _activeCustomerName.value = ""
+        _activeStoreName.value = ""
+    }
+
+    fun formatMessageForCurrentContext(context: Context, rawBody: String): String {
+        return DynamicMessageResolver.resolve(
+            templateBody = rawBody,
+            dynamicVarsEnabled = isDynamicVarsEnabled(context),
+            rawCustomerName = _activeCustomerName.value,
+            rawStoreName = _activeStoreName.value
+        )
+    }
+
     fun isAutoMessagesMasterEnabled(c: Context) = prefs(c).getBoolean("msg_auto_master_on", false)
     fun setAutoMessagesMasterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_auto_master_on", v).apply()
 
