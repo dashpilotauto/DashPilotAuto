@@ -132,6 +132,29 @@ private fun sundayOfWeekMillis(mondayMillis: Long): Long {
     return cal.timeInMillis
 }
 
+
+private fun startOfDayMillis(ms: Long): Long {
+    val cal = Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return cal.timeInMillis
+}
+
+private fun endOfDayMillis(dayStartMs: Long): Long {
+    val cal = Calendar.getInstance().apply {
+        timeInMillis = dayStartMs
+        set(Calendar.HOUR_OF_DAY, 23)
+        set(Calendar.MINUTE, 59)
+        set(Calendar.SECOND, 59)
+        set(Calendar.MILLISECOND, 999)
+    }
+    return cal.timeInMillis
+}
+
 private fun startOfTodayMs(): Long {
     val cal = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0)
@@ -447,6 +470,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
         SaveThreeTabsDialog(
             theme = theme,
             initialTab = initialSaveTab,
+            acceptedOrders = acceptedOrders,
             dailyEntries = dailyList,
             onDismiss = { showSaveModal = false },
             onSaveOrder = { created ->
@@ -509,6 +533,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
 private fun SaveThreeTabsDialog(
     theme: AppThemeStyle,
     initialTab: SaveModalTab,
+    acceptedOrders: List<OrderHistoryRecord>,
     dailyEntries: List<DailyEarningsEntry>,
     onDismiss: () -> Unit,
     onSaveOrder: (OrderHistoryRecord) -> Unit,
@@ -525,8 +550,18 @@ private fun SaveThreeTabsDialog(
     var minutesText by remember { mutableStateOf("0") }
 
     var selectedDayMillis by remember { mutableStateOf(startOfTodayMs()) }
-    var dailyAmountText by remember { mutableStateOf("0.00") }
-    val formattedDay = remember(selectedDayMillis) { formatSpanishFullDate(selectedDayMillis) }
+    val dayRangeStart = remember(selectedDayMillis) { startOfDayMillis(selectedDayMillis) }
+    val dayRangeEnd = remember(dayRangeStart) { endOfDayMillis(dayRangeStart) }
+    val acceptedOrdersForDay = remember(acceptedOrders, dayRangeStart, dayRangeEnd) {
+        acceptedOrders.filter { it.timestampMs in dayRangeStart..dayRangeEnd }
+    }
+    val autoDaySum = remember(acceptedOrdersForDay) {
+        acceptedOrdersForDay.sumOf { it.payout }
+    }
+    var dailyAmountText by remember(dayRangeStart, autoDaySum) {
+        mutableStateOf("%.2f".format(autoDaySum))
+    }
+    val formattedDay = remember(dayRangeStart) { formatSpanishFullDate(dayRangeStart) }
 
     val defaultMonday = remember { mondayOfWeekMillis(System.currentTimeMillis()) }
     val defaultSunday = remember(defaultMonday) { sundayOfWeekMillis(defaultMonday) }
@@ -534,7 +569,10 @@ private fun SaveThreeTabsDialog(
     var weekEndMillis by remember { mutableStateOf(defaultSunday) }
 
     val summedDaysInWeek = remember(dailyEntries, weekStartMillis, weekEndMillis) {
-        dailyEntries.filter { it.dateMillis in weekStartMillis..weekEndMillis }
+        dailyEntries.filter { entry ->
+            val dMs = startOfDayMillis(entry.dateMillis)
+            dMs in weekStartMillis..weekEndMillis
+        }
     }
     val autoWeekSum = remember(summedDaysInWeek) {
         summedDaysInWeek.sumOf { it.totalAmount }
@@ -613,6 +651,12 @@ private fun SaveThreeTabsDialog(
                                 }
                             }
                         }
+                        Text(
+                            text = "Órdenes aceptadas en fecha: ${acceptedOrdersForDay.size} • Detectado: $${"%.2f".format(autoDaySum)}",
+                            color = theme.secondaryAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         HighContrastField(dailyAmountText, { dailyAmountText = it }, "Monto total del día ($)", theme, keyboardType = KeyboardType.Decimal)
                     }
                 }
@@ -652,7 +696,7 @@ private fun SaveThreeTabsDialog(
                             }
                         }
                         Text(
-                            text = "Días guardados en rango: ${summedDaysInWeek.size} • Suma automática: $${"%.2f".format(autoWeekSum)}",
+                            text = "Días guardados (Lun-Dom): ${summedDaysInWeek.size} • Total días: $${"%.2f".format(autoWeekSum)}",
                             color = theme.secondaryAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
@@ -692,10 +736,10 @@ private fun SaveThreeTabsDialog(
                             onSaveDaily(
                                 DailyEarningsEntry(
                                     id = System.currentTimeMillis(),
-                                    dateMillis = selectedDayMillis,
+                                    dateMillis = dayRangeStart,
                                     dateLabel = formattedDay,
                                     totalAmount = amt,
-                                    ordersCount = 0
+                                    ordersCount = acceptedOrdersForDay.size
                                 )
                             )
                         }
