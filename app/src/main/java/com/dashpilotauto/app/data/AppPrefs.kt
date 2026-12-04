@@ -264,6 +264,83 @@ object AppPrefs {
             .apply()
     }
 
+
+    fun ensureDefaultStageTemplates(context: Context) {
+        val current = _messageTemplates.value
+        val hasStore = current.any { it.stage == MessageStage.ARRIVE_STORE && it.body.isNotBlank() }
+        val hasAfter = current.any { it.stage == MessageStage.AFTER_CONFIRM_ORDER && it.body.isNotBlank() }
+        val hasBefore = current.any { it.stage == MessageStage.BEFORE_DELIVERY && it.body.isNotBlank() }
+        if (hasStore && hasAfter && hasBefore) return
+
+        val base = current.toMutableList()
+        val now = System.currentTimeMillis()
+        if (!hasStore) {
+            base.add(
+                QuickMessageTemplate(
+                    id = now + 1L,
+                    title = "Llegada a {tienda}",
+                    body = "Hola {cliente}, ya llegué a {tienda} para recoger tu pedido.",
+                    stage = MessageStage.ARRIVE_STORE,
+                    enabled = true
+                )
+            )
+        }
+        if (!hasAfter) {
+            base.add(
+                QuickMessageTemplate(
+                    id = now + 2L,
+                    title = "Pedido recogido en {tienda}",
+                    body = "Hola {cliente}, ya recogí tu orden en {tienda} y voy en camino.",
+                    stage = MessageStage.AFTER_CONFIRM_ORDER,
+                    enabled = true
+                )
+            )
+        }
+        if (!hasBefore) {
+            base.add(
+                QuickMessageTemplate(
+                    id = now + 3L,
+                    title = "Llegando con tu pedido",
+                    body = "Hola {cliente}, estoy cerca con tu pedido de {tienda}. ¿Alguna indicación extra para la entrega?",
+                    stage = MessageStage.BEFORE_DELIVERY,
+                    enabled = true
+                )
+            )
+        }
+        _messageTemplates.value = base
+        try {
+            val arr = org.json.JSONArray()
+            base.forEach { t ->
+                val o = org.json.JSONObject()
+                o.put("id", t.id)
+                o.put("title", t.title)
+                o.put("body", t.body)
+                o.put("stage", t.stage.name)
+                o.put("enabled", t.enabled)
+                arr.put(o)
+            }
+            prefs(context).edit().putString("message_templates_json_v32015", arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun setDetectedCustomerAndStore(customerName: String, storeName: String) {
+        val cClean = customerName.trim()
+        val sClean = storeName.trim()
+        if (cClean.isNotBlank()) {
+            _activeCustomerName.value = cClean
+        }
+        if (sClean.isNotBlank()) {
+            _activeStoreName.value = sClean
+        }
+        val curBubble = _bubbleState.value
+        if (curBubble.hasOffer && cClean.isNotBlank()) {
+            _bubbleState.value = curBubble.copy(
+                merchant = if (sClean.isNotBlank()) sClean else curBubble.merchant,
+                address = if (curBubble.address.contains("Cliente:")) curBubble.address else "Cliente: $cClean • ${curBubble.address}"
+            )
+        }
+    }
+
     fun isMasterAppActive(c: Context): Boolean = prefs(c).getBoolean("master_app_active_v3204", true)
 
     fun setMasterAppActive(c: Context, active: Boolean) {
@@ -724,6 +801,7 @@ object AppPrefs {
 
     fun addDailyEarnings(context: Context, entry: DailyEarningsEntry) {
         if (_dailyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        ensureDefaultStageTemplates(context)
         _masterAppActiveFlow.value = isMasterAppActive(context)
         val next = listOf(entry) + _dailyEarningsFlow.value.filterNot { it.id == entry.id }
         saveDailyList(context, next)
@@ -741,6 +819,7 @@ object AppPrefs {
 
     fun addWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) {
         if (_weeklyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        ensureDefaultStageTemplates(context)
         _masterAppActiveFlow.value = isMasterAppActive(context)
         val next = listOf(entry) + _weeklyEarningsFlow.value.filterNot { it.id == entry.id }
         saveWeeklyList(context, next)

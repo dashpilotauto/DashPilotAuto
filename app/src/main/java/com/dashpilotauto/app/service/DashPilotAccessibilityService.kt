@@ -428,6 +428,80 @@ class DashPilotAccessibilityService : AccessibilityService() {
         AppPrefs.clearSentStagesForOrder(applicationContext)
     }
 
+
+    private fun isNoiseScreenToken(line: String): Boolean {
+        val low = line.trim().lowercase()
+        if (low.length < 2 || low.length > 55) return true
+        val blockedExact = setOf(
+            "aceptar", "accept", "rechazar", "decline", "indicaciones", "directions",
+            "direcciones", "mensaje", "message", "chat", "llamar", "call", "ayuda", "help",
+            "recoger pedido", "confirmar recogida", "completar entrega", "finalizar entrega",
+            "entrega para", "entregar a", "deliver to", "cliente", "customer", "tienda", "store",
+            "dash", "dasher", "total", "subtotal", "propina", "tip"
+        )
+        if (low in blockedExact) return true
+        if (Regex("""^\$?\d+([.,]\d+)?(\s*(mi|min|mins|minutos|miles))?$""").matches(low)) return true
+        if (Regex("""^\d+\s+(street|st|ave|avenue|blvd|rd|road|dr|drive|ln|lane|pkwy|parkway|way|ct|cir)\b""", RegexOption.IGNORE_CASE).matches(low)) return true
+        return false
+    }
+
+    private fun extractCustomerNameSmart(texts: List<String>): String {
+        val patterns = listOf(
+            Regex("""(?:entrega para|entregar a|deliver to|pedido para|recoger pedido de|cliente|customer)\s*[:\-]?\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,32})""", RegexOption.IGNORE_CASE)
+        )
+        for (i in texts.indices) {
+            val rawLine = texts[i].trim()
+            for (pat in patterns) {
+                val match = pat.find(rawLine)
+                val candidate = match?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) {
+                    return candidate.substringBefore("\n").trim()
+                }
+            }
+            val lowLine = rawLine.lowercase()
+            if (lowLine == "entrega para" || lowLine == "entregar a" || lowLine == "deliver to" || lowLine == "cliente") {
+                val nextLine = texts.getOrNull(i + 1)?.trim().orEmpty()
+                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) {
+                    return nextLine
+                }
+            }
+        }
+        return ""
+    }
+
+    private fun extractStoreNameSmart(texts: List<String>, fallbackMerchant: String): String {
+        val pickupPatterns = listOf(
+            Regex("""(?:recoger en|recoger desde|pickup at|pick up from|ir a|tienda)\s*[:\-]?\s*([A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ&'’.,\- ]{2,45})""", RegexOption.IGNORE_CASE)
+        )
+        for (i in texts.indices) {
+            val rawLine = texts[i].trim()
+            for (pat in pickupPatterns) {
+                val match = pat.find(rawLine)
+                val candidate = match?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) {
+                    return candidate.substringBefore("\n").trim()
+                }
+            }
+            val lowLine = rawLine.lowercase()
+            if (lowLine == "recoger en" || lowLine == "recoger desde" || lowLine == "pickup at" || lowLine == "pick up from") {
+                val nextLine = texts.getOrNull(i + 1)?.trim().orEmpty()
+                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) {
+                    return nextLine
+                }
+            }
+        }
+        if (fallbackMerchant.isNotBlank() && !isNoiseScreenToken(fallbackMerchant)) {
+            return fallbackMerchant.trim()
+        }
+        for (line in texts) {
+            val trimmed = line.trim()
+            if (!isNoiseScreenToken(trimmed) && !trimmed.contains(",") && trimmed.any { it.isLetter() }) {
+                return trimmed
+            }
+        }
+        return ""
+    }
+
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isMsgCapablePkg = pkg == "com.doordash.driverapp" ||
             (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
@@ -449,8 +523,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (!AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) return false
 
-        val activeStore = AppPrefs.activeStoreName.value.ifBlank { pendingEval?.merchant.orEmpty() }
-        val activeCust = AppPrefs.activeCustomerName.value
+        val detectedCust = extractCustomerNameSmart(texts)
+        val detectedStore = extractStoreNameSmart(texts, pendingEval?.merchant.orEmpty())
+        AppPrefs.setDetectedCustomerAndStore(detectedCust, detectedStore)
+        val activeStore = detectedStore.ifBlank { AppPrefs.activeStoreName.value.ifBlank { pendingEval?.merchant.orEmpty() } }
+        val activeCust = detectedCust.ifBlank { AppPrefs.activeCustomerName.value }
         ensureOrderSession(activeStore, activeCust)
 
         val hasStoreCue = texts.any {
