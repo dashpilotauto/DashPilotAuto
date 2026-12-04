@@ -48,6 +48,9 @@ object AppPrefs {
     private val _manualScanTrigger = MutableStateFlow(0L)
     val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
 
+    private val _lastDetectedPackage = MutableStateFlow("")
+    val lastDetectedPackage: StateFlow<String> = _lastDetectedPackage.asStateFlow()
+
     private val _bubbleTouchPassthrough = MutableStateFlow(false)
     val bubbleTouchPassthrough: StateFlow<Boolean> = _bubbleTouchPassthrough.asStateFlow()
 
@@ -167,6 +170,12 @@ object AppPrefs {
 
     fun getExtraPackages(c: Context): String = prefs(c).getString("pkg_extra_list", "") ?: ""
     fun setExtraPackages(c: Context, raw: String) = prefs(c).edit().putString("pkg_extra_list", raw.trim()).apply()
+
+    fun setLastDetectedPackage(pkg: String) {
+        if (pkg.isNotBlank() && _lastDetectedPackage.value != pkg) {
+            _lastDetectedPackage.value = pkg
+        }
+    }
 
     fun isPackageAllowedForOffers(c: Context, targetPkg: String, ownPkg: String): Boolean {
         if (targetPkg.isBlank()) return false

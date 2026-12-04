@@ -41,6 +41,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var lastStoreRouteClickMs: Long = 0L
     @Volatile private var lastPickupRouteClickMs: Long = 0L
     @Volatile private var lastManualScanSeen: Long = 0L
+    @Volatile private var lastSeenPackage: String = ""
     @Volatile private var lastManualTouchSeenMs: Long = 0L
 
     @Volatile private var sentArriveStoreMsg = false
@@ -581,6 +582,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun evaluateScreen(root: AccessibilityNodeInfo?) {
         if (root == null) return
         val pkg = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
+        if (pkg.isNotBlank() && pkg != lastSeenPackage) {
+            lastSeenPackage = pkg
+            AppPrefs.setLastDetectedPackage(pkg)
+            AutoAcceptRejectOptimizer.resetOfferCycle()
+            pendingEval = null
+            AppPrefs.setBubbleTouchPassthrough(false)
+        }
         if (!AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName)) return
 
         val manualCmd = AppPrefs.consumeManualBubbleAction()

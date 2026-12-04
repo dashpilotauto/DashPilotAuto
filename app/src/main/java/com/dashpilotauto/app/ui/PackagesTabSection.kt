@@ -7,9 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,19 +39,23 @@ fun PackagesTabSection(
 ) {
     val context = LocalContext.current
     val serviceActive = remember { isDashPilotAccessibilityActive(context) }
+    val lastPkg by AppPrefs.lastDetectedPackage.collectAsState()
 
     var externalPackagesOn by remember { mutableStateOf(AppPrefs.isExternalPackagesEnabled(context)) }
     var dasherSimProOn by remember { mutableStateOf(AppPrefs.isDasherSimProEnabled(context)) }
     var extraPackagesText by remember { mutableStateOf(AppPrefs.getExtraPackages(context)) }
+    var statusNotice by remember { mutableStateOf("") }
 
     fun savePackagesConfig() {
         AppPrefs.setExternalPackagesEnabled(context, externalPackagesOn)
         AppPrefs.setDasherSimProEnabled(context, dasherSimProOn)
         AppPrefs.setExtraPackages(context, extraPackagesText)
+        AppPrefs.requestImmediateScan()
+        statusNotice = "Configuración aplicada y ciclo de lectura reiniciado."
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Estado del servicio de accesibilidad
+        // Bloque 1: Estado del servicio y paquete activo
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -76,21 +78,26 @@ fun PackagesTabSection(
                         tint = if (serviceActive) Color(0xFF4ADE80) else Color(0xFFFBBF24)
                     )
                     Text(
-                        text = if (serviceActive) "Accesibilidad Activa" else "Verificar Servicio de Accesibilidad",
+                        text = if (serviceActive) "Servicio de Accesibilidad Activo" else "Activar Servicio de Accesibilidad",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 15.sp
                     )
                 }
+
                 Text(
-                    text = if (serviceActive) {
-                        "DashPilotAccessibilityService está habilitado en el sistema."
-                    } else {
-                        "Activa DashPilotAuto en Accesibilidad para leer pantallas y ejecutar el autoclick."
-                    },
-                    color = theme.textSecondary,
-                    fontSize = 12.sp
+                    text = "Último paquete detectado: ${lastPkg.ifBlank { "Ninguno aún" }}",
+                    color = theme.secondaryAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
+
+                Text(
+                    text = "Al cambiar entre DoorDash y simuladores, se limpia el estado anterior para evitar cruces de comandos.",
+                    color = theme.textSecondary,
+                    fontSize = 11.sp
+                )
+
                 Button(
                     onClick = onOpenAccessibilitySettings,
                     modifier = Modifier.fillMaxWidth(),
@@ -102,7 +109,71 @@ fun PackagesTabSection(
             }
         }
 
-        // Paquetes monitoreados y Dasher Sim Pro
+        // Bloque 2: Simulador Dasher Sim Pro (com.dashersim.pro)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Science, contentDescription = null, tint = theme.secondaryAccent)
+                    Text("Simulador Dasher Sim Pro", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
+
+                Text(
+                    text = "Paquete: com.dashersim.pro",
+                    color = theme.textSecondary,
+                    fontSize = 11.sp
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Detectar órdenes en Dasher Sim Pro",
+                            color = theme.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Permite probar filtros y autoclick antes de salir a ruta",
+                            color = theme.textSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = dasherSimProOn && externalPackagesOn,
+                        enabled = externalPackagesOn,
+                        onCheckedChange = {
+                            dasherSimProOn = it
+                            savePackagesConfig()
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        AppPrefs.requestImmediateScan()
+                        statusNotice = "Ciclo reiniciado para probar próxima oferta en simulador."
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = theme.primaryAccent)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Reiniciar ciclo de prueba ahora", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Bloque 3: Restricción oficial vs paquetes externos
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -113,14 +184,14 @@ fun PackagesTabSection(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Apps, contentDescription = null, tint = theme.primaryAccent)
-                    Text("Origen de Órdenes y Simuladores", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("Control de Paquetes Permitidos", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 15.sp)
                 }
 
                 Text(
-                    text = "App oficial monitoreada siempre: com.doordash.driverapp",
-                    color = theme.secondaryAccent,
+                    text = "App oficial siempre activa: com.doordash.driverapp",
+                    color = Color(0xFF4ADE80),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
 
                 Row(
@@ -130,48 +201,23 @@ fun PackagesTabSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Detectar órdenes fuera de DoorDash",
+                            text = "Permitir paquetes fuera de DoorDash",
                             color = theme.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (externalPackagesOn) "Permitido (simuladores / paquetes habilitados)" else "Restringido solo a la app oficial de DoorDash",
+                            text = if (externalPackagesOn) "Abierto a simuladores / paquetes configurados" else "Solo app oficial de DoorDash",
                             color = theme.textSecondary,
                             fontSize = 11.sp
                         )
                     }
                     Switch(
                         checked = externalPackagesOn,
-                        onCheckedChange = { externalPackagesOn = it; savePackagesConfig() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
-                    )
-                }
-
-                HorizontalDivider(color = theme.borderColor)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Incluir Dasher Sim Pro (com.dashersim.pro)",
-                            color = theme.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Permite probar el autoclick con tu app simuladora externa",
-                            color = theme.textSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Switch(
-                        checked = dasherSimProOn && externalPackagesOn,
-                        enabled = externalPackagesOn,
-                        onCheckedChange = { dasherSimProOn = it; savePackagesConfig() },
+                        onCheckedChange = {
+                            externalPackagesOn = it
+                            savePackagesConfig()
+                        },
                         colors = SwitchDefaults.colors(checkedTrackColor = theme.primaryAccent)
                     )
                 }
@@ -179,7 +225,7 @@ fun PackagesTabSection(
                 OutlinedTextField(
                     value = extraPackagesText,
                     onValueChange = { extraPackagesText = it },
-                    label = { Text("Otros paquetes opcionales (separados por coma)", fontSize = 11.sp) },
+                    label = { Text("Paquetes extra (separados por coma)", fontSize = 11.sp) },
                     singleLine = true,
                     enabled = externalPackagesOn,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -198,7 +244,11 @@ fun PackagesTabSection(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
                 ) {
-                    Text("Guardar configuración de paquetes", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Guardar y aplicar paquetes", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+
+                if (statusNotice.isNotBlank()) {
+                    Text(statusNotice, color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
