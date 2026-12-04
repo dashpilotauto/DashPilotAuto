@@ -10,7 +10,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 object AppPrefs {
-    private const val PREFS = "dashpilot_prefs_v3140"
+    private const val PREFS = "dashpilot_prefs_v3190"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
@@ -32,6 +32,9 @@ object AppPrefs {
 
     private val _pendingBubbleMessage = MutableStateFlow<String?>(null)
     val pendingBubbleMessage: StateFlow<String?> = _pendingBubbleMessage.asStateFlow()
+
+    private val _manualBubbleAction = MutableStateFlow<String?>(null)
+    val manualBubbleAction: StateFlow<String?> = _manualBubbleAction.asStateFlow()
 
     private val _activeCustomerName = MutableStateFlow("")
     val activeCustomerName: StateFlow<String> = _activeCustomerName.asStateFlow()
@@ -116,6 +119,44 @@ object AppPrefs {
         prefs(c).edit().putString("bubble_expand_effect", effect.name).apply()
         _bubbleEffectFlow.value = effect
     }
+
+
+    fun dispatchManualBubbleAction(action: String) {
+        _manualBubbleAction.value = action
+    }
+
+    fun consumeManualBubbleAction(): String? {
+        val act = _manualBubbleAction.value
+        _manualBubbleAction.value = null
+        return act
+    }
+
+    fun isBubbleShowTimeEnabled(c: Context) = prefs(c).getBoolean("bub_show_time", true)
+    fun setBubbleShowTimeEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_time", v).apply()
+
+    fun isBubbleShowDpmEnabled(c: Context) = prefs(c).getBoolean("bub_show_dpm", true)
+    fun setBubbleShowDpmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_dpm", v).apply()
+
+    fun isBubbleShowMpmEnabled(c: Context) = prefs(c).getBoolean("bub_show_mpm", true)
+    fun setBubbleShowMpmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_mpm", v).apply()
+
+    fun isBubbleShowCustomerEnabled(c: Context) = prefs(c).getBoolean("bub_show_customer", true)
+    fun setBubbleShowCustomerEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_customer", v).apply()
+
+    fun isBubbleCmdQuickMsgEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_quick_msg", true)
+    fun setBubbleCmdQuickMsgEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_quick_msg", v).apply()
+
+    fun isBubbleCmdAcceptEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_accept", true)
+    fun setBubbleCmdAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_accept", v).apply()
+
+    fun isBubbleCmdRejectEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_reject", true)
+    fun setBubbleCmdRejectEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_reject", v).apply()
+
+    fun isBubbleCmdSaveSnapEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_save_snap", true)
+    fun setBubbleCmdSaveSnapEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_save_snap", v).apply()
+
+    fun isBubbleCmdScanNowEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_scan_now", true)
+    fun setBubbleCmdScanNowEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_scan_now", v).apply()
 
     // Interruptores maestros (solo en Inicio)
     fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)

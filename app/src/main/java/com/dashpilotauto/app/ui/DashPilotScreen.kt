@@ -41,6 +41,7 @@ private enum class AppMenuTab(
     MENSAJES("Mensajes", "Mensajes", Icons.Rounded.ChatBubble),
     HISTORIAL("Historial", "Historial", Icons.Rounded.History),
     USUARIOS("Usuarios", "Usuarios", Icons.Rounded.People),
+    BURBUJA("Burbuja", "Burbuja", Icons.Rounded.BubbleChart),
     TEMAS("Temas", "Temas", Icons.Rounded.Palette),
     SIMULADOR("Simulador", "Simulador", Icons.Rounded.Speed)
 }
@@ -137,7 +138,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.18.0",
+                                text = "DashPilotAuto • v3.19.0",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -255,6 +256,9 @@ fun DashPilotScreen(
                 item { CustomersTabSection() }
             }
 
+            AppMenuTab.BURBUJA -> {
+                item { BubbleTabSection(theme) }
+            }
             AppMenuTab.TEMAS -> {
                 item { ThemesTabSection(theme) }
             }
@@ -380,7 +384,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.18.0",
+                        text = "DashPilotAuto • v3.19.0",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp

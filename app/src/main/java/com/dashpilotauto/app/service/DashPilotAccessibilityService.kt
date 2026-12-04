@@ -558,6 +558,30 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val pkg = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
         if (pkg != packageName && pkg != "com.doordash.driverapp") return
 
+
+        val manualCmd = AppPrefs.consumeManualBubbleAction()
+        if (manualCmd != null) {
+            when (manualCmd) {
+                "ACCEPT" -> {
+                    isActionLocked = true
+                    runGestureWithoutBubbleCollision {
+                        AutoAcceptRejectOptimizer.clickAcceptButton(root, this@DashPilotAccessibilityService)
+                    }
+                    awaitingStoreRouteAfterAccept = true
+                    handler.postDelayed({ isActionLocked = false }, 500L)
+                    return
+                }
+                "REJECT" -> {
+                    isActionLocked = true
+                    runGestureWithoutBubbleCollision {
+                        AutoAcceptRejectOptimizer.clickRejectStepOne(root, this@DashPilotAccessibilityService)
+                    }
+                    handler.postDelayed({ isActionLocked = false }, 500L)
+                    return
+                }
+            }
+        }
+
         val texts = collectTexts(root)
         if (texts.isEmpty()) return
 

@@ -108,7 +108,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Tema sincronizado • Arrastra para mover")
+            .setContentText("Métricas en vivo • Comandos configurables")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -189,11 +189,21 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
 
+                val showTime = AppPrefs.isBubbleShowTimeEnabled(applicationContext)
+                val showDpm = AppPrefs.isBubbleShowDpmEnabled(applicationContext)
+                val showMpm = AppPrefs.isBubbleShowMpmEnabled(applicationContext)
+                val showCustomer = AppPrefs.isBubbleShowCustomerEnabled(applicationContext)
+                val cmdQuickMsg = AppPrefs.isBubbleCmdQuickMsgEnabled(applicationContext)
+                val cmdAccept = AppPrefs.isBubbleCmdAcceptEnabled(applicationContext)
+                val cmdReject = AppPrefs.isBubbleCmdRejectEnabled(applicationContext)
+                val cmdSaveSnap = AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext)
+                val cmdScanNow = AppPrefs.isBubbleCmdScanNowEnabled(applicationContext)
+
                 LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded) {
                     forceOverlayRefresh(passthrough)
                 }
 
-                ThemedFloatingBubbleOverlay(
+                HudOfferBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
                     expandEffect = currentEffect,
@@ -202,6 +212,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     dynamicVarsEnabled = dynVarsOn,
                     activeCustomer = activeCust,
                     activeStore = activeStore,
+                    showTime = showTime,
+                    showDpm = showDpm,
+                    showMpm = showMpm,
+                    showCustomer = showCustomer,
+                    cmdQuickMsg = cmdQuickMsg,
+                    cmdAccept = cmdAccept,
+                    cmdReject = cmdReject,
+                    cmdSaveSnap = cmdSaveSnap,
+                    cmdScanNow = cmdScanNow,
                     onToggleAutoMessages = { next ->
                         autoMsgOn = next
                         AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
@@ -214,6 +233,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         copyText(resolved)
                         AppPrefs.queueBubbleManualMessage(resolved)
                     },
+                    onTriggerAccept = { AppPrefs.dispatchManualBubbleAction("ACCEPT") },
+                    onTriggerReject = { AppPrefs.dispatchManualBubbleAction("REJECT") },
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onForceScan = { AppPrefs.requestImmediateScan() },
@@ -280,7 +301,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 }
 
 @Composable
-private fun ThemedFloatingBubbleOverlay(
+private fun HudOfferBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     theme: AppThemeStyle,
     expandEffect: BubbleExpandEffect,
@@ -289,9 +310,20 @@ private fun ThemedFloatingBubbleOverlay(
     dynamicVarsEnabled: Boolean,
     activeCustomer: String,
     activeStore: String,
+    showTime: Boolean,
+    showDpm: Boolean,
+    showMpm: Boolean,
+    showCustomer: Boolean,
+    cmdQuickMsg: Boolean,
+    cmdAccept: Boolean,
+    cmdReject: Boolean,
+    cmdSaveSnap: Boolean,
+    cmdScanNow: Boolean,
     onToggleAutoMessages: (Boolean) -> Unit,
     onToggleDynamicVars: (Boolean) -> Unit,
     onSendQuickMessage: (QuickMessageTemplate) -> Unit,
+    onTriggerAccept: () -> Unit,
+    onTriggerReject: () -> Unit,
     onToggleExpand: () -> Unit,
     onMinimize: () -> Unit,
     onForceScan: () -> Unit,
@@ -299,7 +331,11 @@ private fun ThemedFloatingBubbleOverlay(
     onDisableBubble: () -> Unit,
     onDrag: (Float, Float) -> Unit
 ) {
-    var bubbleTab by remember { mutableStateOf(0) } // 0 = Orden, 1 = Mensajes
+    var bubbleTab by remember { mutableStateOf(0) } // 0 = Oferta, 1 = Mensajes
+
+    val dpm = if (state.miles > 0.05) state.payout / state.miles else 0.0
+    val mpm = if (state.miles > 0.05 && state.minutes > 0) state.minutes.toDouble() / state.miles else 0.0
+    val customerDisplay = activeCustomer.ifBlank { "Sin detectar" }
 
     val statusColor = when {
         state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
@@ -317,9 +353,9 @@ private fun ThemedFloatingBubbleOverlay(
     val bubblePill: @Composable () -> Unit = {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(theme.cardSurface.copy(alpha = 0.96f))
-                .border(2.dp, statusColor, RoundedCornerShape(22.dp))
+                .border(2.dp, statusColor, RoundedCornerShape(24.dp))
                 .clickable { onToggleExpand() }
                 .padding(horizontal = 11.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -333,13 +369,8 @@ private fun ThemedFloatingBubbleOverlay(
                 fontWeight = FontWeight.Black
             )
             Icon(
-                imageVector = when {
-                    expandEffect == BubbleExpandEffect.EXPAND_DOWN && state.expanded -> Icons.Rounded.KeyboardArrowUp
-                    expandEffect == BubbleExpandEffect.EXPAND_DOWN && !state.expanded -> Icons.Rounded.KeyboardArrowDown
-                    state.expanded -> Icons.Rounded.KeyboardArrowLeft
-                    else -> Icons.Rounded.ChevronRight
-                },
-                contentDescription = if (state.expanded) "Minimizar" else "Expandir",
+                imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
+                contentDescription = null,
                 tint = theme.secondaryAccent,
                 modifier = Modifier.size(16.dp)
             )
@@ -364,13 +395,13 @@ private fun ThemedFloatingBubbleOverlay(
             exit = exitAnim
         ) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.97f)),
-                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.98f)),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
-                    .width(284.dp)
-                    .border(2.dp, theme.borderColor, RoundedCornerShape(16.dp))
+                    .width(296.dp)
+                    .border(2.dp, theme.primaryAccent.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
             ) {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -383,41 +414,47 @@ private fun ThemedFloatingBubbleOverlay(
                                 modifier = Modifier.clickable { bubbleTab = 0 }
                             ) {
                                 Text(
-                                    "Orden",
+                                    "Oferta",
                                     color = theme.textPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
-                            Surface(
-                                color = if (bubbleTab == 1) theme.secondaryAccent else theme.elevatedSurface,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.clickable { bubbleTab = 1 }
-                            ) {
-                                Text(
-                                    "Mensajes",
-                                    color = theme.textPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                            if (cmdQuickMsg) {
+                                Surface(
+                                    color = if (bubbleTab == 1) theme.secondaryAccent else theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.clickable { bubbleTab = 1 }
+                                ) {
+                                    Text(
+                                        "Mensajes",
+                                        color = theme.textPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(
-                                imageVector = Icons.Rounded.BookmarkAdd,
-                                contentDescription = "Guardar lectura",
-                                tint = theme.secondaryAccent,
-                                modifier = Modifier.size(17.dp).clickable { onSaveSnapshot() }
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Leer pantalla",
-                                tint = theme.primaryAccent,
-                                modifier = Modifier.size(17.dp).clickable { onForceScan() }
-                            )
+                            if (cmdSaveSnap) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BookmarkAdd,
+                                    contentDescription = "Guardar",
+                                    tint = theme.secondaryAccent,
+                                    modifier = Modifier.size(17.dp).clickable { onSaveSnapshot() }
+                                )
+                            }
+                            if (cmdScanNow) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Leer",
+                                    tint = theme.primaryAccent,
+                                    modifier = Modifier.size(17.dp).clickable { onForceScan() }
+                                )
+                            }
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
                                 contentDescription = "Minimizar",
@@ -426,7 +463,7 @@ private fun ThemedFloatingBubbleOverlay(
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Cerrar burbuja",
+                                contentDescription = "Cerrar",
                                 tint = Color(0xFFF87171),
                                 modifier = Modifier.size(17.dp).clickable { onDisableBubble() }
                             )
@@ -434,22 +471,146 @@ private fun ThemedFloatingBubbleOverlay(
                     }
 
                     if (bubbleTab == 0) {
-                        Text("${state.phase} • ${state.verdict}", color = statusColor, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                        Text(state.merchant, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                        Text(state.address, color = theme.textSecondary, fontSize = 10.sp, maxLines = 1)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("$${"%.2f".format(state.payout)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 11.sp)
-                            Text("${"%.1f".format(state.miles)} mi", color = theme.secondaryAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("${state.minutes} min", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(
+                            text = "Oferta: $${"%.2f".format(state.payout)} • ${"%.1f".format(state.miles)} mi",
+                            color = theme.textPrimary,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = "Tienda: ${activeStore.ifBlank { state.merchant }}",
+                            color = theme.textSecondary,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                        if (showCustomer) {
+                            Text(
+                                text = "Cliente: $customerDisplay",
+                                color = theme.secondaryAccent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
                         }
-                        Text(state.statusSummary, color = theme.textSecondary, fontSize = 10.sp, maxLines = 2)
+
+                        // Fila de métricas: Tiempo, $/mi y min/mi
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (showTime) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "${state.minutes} min",
+                                        color = Color(0xFFFBBF24),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (showDpm) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "$${"%.2f".format(dpm)}/mi",
+                                        color = Color(0xFF4ADE80),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (showMpm) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = "${"%.1f".format(mpm)}m/mi",
+                                        color = theme.secondaryAccent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (cmdQuickMsg || cmdAccept || cmdReject) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (cmdQuickMsg) {
+                                    Surface(
+                                        color = theme.elevatedSurface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+                                            .clickable { bubbleTab = 1 }
+                                    ) {
+                                        Text(
+                                            text = "Mensaje Rápido",
+                                            color = theme.textPrimary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp)
+                                        )
+                                    }
+                                }
+                                if (cmdAccept) {
+                                    Surface(
+                                        color = Color(0xFF052E16),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .border(1.dp, Color(0xFF22C55E), RoundedCornerShape(10.dp))
+                                            .clickable { onTriggerAccept() }
+                                    ) {
+                                        Text(
+                                            text = "Aceptar",
+                                            color = Color(0xFF4ADE80),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp)
+                                        )
+                                    }
+                                }
+                                if (cmdReject) {
+                                    Surface(
+                                        color = Color(0xFF450A0A),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .border(1.dp, Color(0xFFEF4444), RoundedCornerShape(10.dp))
+                                            .clickable { onTriggerReject() }
+                                    ) {
+                                        Text(
+                                            text = "Rechazar",
+                                            color = Color(0xFFF87171),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Envío automático por etapa", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Envío auto por etapa", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Switch(
                                 checked = autoMessagesEnabled,
                                 onCheckedChange = onToggleAutoMessages,
@@ -463,7 +624,7 @@ private fun ThemedFloatingBubbleOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (dynamicVarsEnabled) "Vars {cliente}/{tienda}: ${activeCustomer.ifBlank { "Auto" }}" else "Vars {cliente}/{tienda}: Off",
+                                text = if (dynamicVarsEnabled) "Vars: ${activeCustomer.ifBlank { "Auto" }}" else "Vars: Off",
                                 color = theme.textSecondary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
