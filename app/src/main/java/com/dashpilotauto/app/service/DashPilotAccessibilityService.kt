@@ -55,6 +55,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var arriveStoreAttemptMs: Long = 0L
     @Volatile private var afterConfirmAttemptMs: Long = 0L
     @Volatile private var beforeDeliveryAttemptMs: Long = 0L
+    @Volatile private var currentOrderSessionKey: String = ""
+    @Volatile private var sentStagesForOrder: MutableSet<String> = mutableSetOf()
+    @Volatile private var lastSentStageName: String = "NINGUNA"
+    @Volatile private var currentDeliveryStageName: String = "ESPERA"
 
     private val scanRunnable = object : Runnable {
         override fun run() {
@@ -397,6 +401,29 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return null
     }
 
+
+    private fun ensureOrderSession(merchantHint: String, customerHint: String) {
+        val cleanM = merchantHint.trim().lowercase()
+        val cleanC = customerHint.trim().lowercase()
+        val candidateKey = listOf(cleanM, cleanC).filter { it.isNotBlank() }.joinToString("|")
+        if (candidateKey.isNotBlank() && candidateKey != currentOrderSessionKey) {
+            currentOrderSessionKey = candidateKey
+            sentStagesForOrder.clear()
+            lastSentStageName = "NINGUNA"
+            resetOrderMessageStages()
+        }
+    }
+
+    private fun resetOrderMessageStages() {
+        currentOrderSessionKey = ""
+        sentStagesForOrder.clear()
+        lastSentStageName = "NINGUNA"
+        currentDeliveryStageName = "ESPERA"
+        sentArriveStoreMsg = false
+        sentAfterConfirmMsg = false
+        sentBeforeDeliveryMsg = false
+    }
+
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isMsgCapablePkg = pkg == "com.doordash.driverapp" ||
             (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
@@ -417,9 +444,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         if (!AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) return false
-        if (now - lastMessageDispatchMs < 2500L) return false
 
-        val isAtStoreBeforeConfirm = texts.any {
+        val activeStore = AppPrefs.activeStoreName.value.ifBlank { pendingEval?.merchant.orEmpty() }
+        val activeCust = AppPrefs.activeCustomerName.value
+        ensureOrderSession(activeStore, activeCust)
+
+        val hasStoreCue = texts.any {
             it.contains("llegué a la tienda", ignoreCase = true) ||
                 it.contains("llegaste a la tienda", ignoreCase = true) ||
                 it.contains("recoger pedido", ignoreCase = true) ||
@@ -427,26 +457,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 it.contains("recoger desde", ignoreCase = true) ||
                 it.contains("arrived at store", ignoreCase = true) ||
                 it.contains("confirm pickup", ignoreCase = true)
-        } && texts.none {
-            it.contains("entrega para", ignoreCase = true) ||
-                it.contains("entregar a", ignoreCase = true) ||
-                it.contains("deliver to", ignoreCase = true)
         }
-
-        val isAfterConfirmOrder = texts.any {
+        val hasCustomerDeliveryCue = texts.any {
             it.contains("entrega para", ignoreCase = true) ||
                 it.contains("entregar a", ignoreCase = true) ||
                 it.contains("deliver to", ignoreCase = true) ||
                 it.contains("en camino al cliente", ignoreCase = true) ||
                 it.contains("en ruta al cliente", ignoreCase = true)
-        } && texts.none {
-            it.contains("completar entrega", ignoreCase = true) ||
-                it.contains("finalizar entrega", ignoreCase = true) ||
-                it.contains("tomar foto", ignoreCase = true) ||
-                it.contains("complete delivery", ignoreCase = true)
         }
-
-        val isBeforeDelivery = texts.any {
+        val hasBeforeDropoffCue = texts.any {
             it.contains("completar entrega", ignoreCase = true) ||
                 it.contains("finalizar entrega", ignoreCase = true) ||
                 it.contains("tomar foto", ignoreCase = true) ||
@@ -454,67 +473,59 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 it.contains("complete delivery", ignoreCase = true)
         }
 
-        val canRetryArrive = !sentArriveStoreMsg || (now - arriveStoreAttemptMs > 4500L)
-        if (canRetryArrive && isAtStoreBeforeConfirm && AppPrefs.isMsgArriveStoreEnabled(applicationContext)) {
-            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.ARRIVE_STORE)
-            if (tpl != null && tpl.body.isNotBlank()) {
-                sentArriveStoreMsg = true
-                arriveStoreAttemptMs = now
-                isActionLocked = true
-                lastMessageDispatchMs = now
-                val delayMs = AppPrefs.getMsgArriveStoreDelay(applicationContext) * 1000L
-                handler.postDelayed({
-                    pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_TIENDA")
-                    handler.postDelayed({
-                        isActionLocked = false
-                        AppPrefs.setBubbleTouchPassthrough(false)
-                    }, 1000L)
-                }, delayMs)
-                return true
-            }
+        val detectedStage = when {
+            hasBeforeDropoffCue -> MessageStage.BEFORE_DELIVERY
+            hasCustomerDeliveryCue -> MessageStage.AFTER_CONFIRM_ORDER
+            hasStoreCue -> MessageStage.ARRIVE_STORE
+            else -> null
+        } ?: return false
+
+        currentDeliveryStageName = detectedStage.name
+
+        // Evita reenviar el mismo mensaje 2 o más veces en la misma etapa o al reabrir el chat
+        if (sentStagesForOrder.contains(detectedStage.name)) {
+            return false
+        }
+        if (now - lastMessageDispatchMs < 2500L) return false
+
+        val stageEnabled = when (detectedStage) {
+            MessageStage.ARRIVE_STORE -> AppPrefs.isMsgArriveStoreEnabled(applicationContext)
+            MessageStage.AFTER_CONFIRM_ORDER -> AppPrefs.isMsgAfterConfirmEnabled(applicationContext)
+            MessageStage.BEFORE_DELIVERY -> AppPrefs.isMsgBeforeDeliveryEnabled(applicationContext)
+            else -> false
+        }
+        if (!stageEnabled) return false
+
+        val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)
+        if (tpl == null || tpl.body.isBlank()) return false
+
+        val delaySeconds = when (detectedStage) {
+            MessageStage.ARRIVE_STORE -> AppPrefs.getMsgArriveStoreDelay(applicationContext)
+            MessageStage.AFTER_CONFIRM_ORDER -> AppPrefs.getMsgAfterConfirmDelay(applicationContext)
+            MessageStage.BEFORE_DELIVERY -> AppPrefs.getMsgBeforeDeliveryDelay(applicationContext)
+            else -> 0
         }
 
-        val canRetryAfterConfirm = !sentAfterConfirmMsg || (now - afterConfirmAttemptMs > 4500L)
-        if (canRetryAfterConfirm && isAfterConfirmOrder && AppPrefs.isMsgAfterConfirmEnabled(applicationContext)) {
-            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.AFTER_CONFIRM_ORDER)
-            if (tpl != null && tpl.body.isNotBlank()) {
-                sentAfterConfirmMsg = true
-                afterConfirmAttemptMs = now
-                isActionLocked = true
-                lastMessageDispatchMs = now
-                val delayMs = AppPrefs.getMsgAfterConfirmDelay(applicationContext) * 1000L
-                handler.postDelayed({
-                    pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_CONFIRMADA")
-                    handler.postDelayed({
-                        isActionLocked = false
-                        AppPrefs.setBubbleTouchPassthrough(false)
-                    }, 1000L)
-                }, delayMs)
-                return true
-            }
+        sentStagesForOrder.add(detectedStage.name)
+        lastSentStageName = detectedStage.name
+        when (detectedStage) {
+            MessageStage.ARRIVE_STORE -> sentArriveStoreMsg = true
+            MessageStage.AFTER_CONFIRM_ORDER -> sentAfterConfirmMsg = true
+            MessageStage.BEFORE_DELIVERY -> sentBeforeDeliveryMsg = true
+            else -> Unit
         }
 
-        val canRetryBeforeDelivery = !sentBeforeDeliveryMsg || (now - beforeDeliveryAttemptMs > 4500L)
-        if (canRetryBeforeDelivery && isBeforeDelivery && AppPrefs.isMsgBeforeDeliveryEnabled(applicationContext)) {
-            val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, MessageStage.BEFORE_DELIVERY)
-            if (tpl != null && tpl.body.isNotBlank()) {
-                sentBeforeDeliveryMsg = true
-                beforeDeliveryAttemptMs = now
-                isActionLocked = true
-                lastMessageDispatchMs = now
-                val delayMs = AppPrefs.getMsgBeforeDeliveryDelay(applicationContext) * 1000L
-                handler.postDelayed({
-                    pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "MSG_ENTREGA")
-                    handler.postDelayed({
-                        isActionLocked = false
-                        AppPrefs.setBubbleTouchPassthrough(false)
-                    }, 1000L)
-                }, delayMs)
-                return true
-            }
-        }
+        isActionLocked = true
+        lastMessageDispatchMs = now
+        handler.postDelayed({
+            pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "STAGE_${detectedStage.name}")
+            handler.postDelayed({
+                isActionLocked = false
+                AppPrefs.setBubbleTouchPassthrough(false)
+            }, 1000L)
+        }, delaySeconds * 1000L)
 
-        return false
+        return true
     }
 
 
@@ -810,9 +821,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             awaitingStoreRouteAfterAccept = false
             awaitingDeliveryRouteAfterPickup = false
             AppPrefs.clearActiveDeliveryContext()
-            sentArriveStoreMsg = false
-            sentAfterConfirmMsg = false
-            sentBeforeDeliveryMsg = false
+            resetOrderMessageStages()
             AppPrefs.setBubbleTouchPassthrough(false)
             if (AppPrefs.isPauseWhenSearchingEnabled(applicationContext)) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
