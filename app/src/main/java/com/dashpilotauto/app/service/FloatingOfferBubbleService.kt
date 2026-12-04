@@ -108,7 +108,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Métricas en vivo • Comandos configurables")
+            .setContentText("Estado neón • Métricas en vivo")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -194,16 +194,14 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val showMpm = AppPrefs.isBubbleShowMpmEnabled(applicationContext)
                 val showCustomer = AppPrefs.isBubbleShowCustomerEnabled(applicationContext)
                 val cmdQuickMsg = AppPrefs.isBubbleCmdQuickMsgEnabled(applicationContext)
-                val cmdAccept = AppPrefs.isBubbleCmdAcceptEnabled(applicationContext)
-                val cmdReject = AppPrefs.isBubbleCmdRejectEnabled(applicationContext)
                 val cmdSaveSnap = AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext)
                 val cmdScanNow = AppPrefs.isBubbleCmdScanNowEnabled(applicationContext)
 
-                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded) {
+                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded, bubbleState.verdict) {
                     forceOverlayRefresh(passthrough)
                 }
 
-                HudOfferBubbleOverlay(
+                NeonVerdictBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
                     expandEffect = currentEffect,
@@ -217,8 +215,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     showMpm = showMpm,
                     showCustomer = showCustomer,
                     cmdQuickMsg = cmdQuickMsg,
-                    cmdAccept = cmdAccept,
-                    cmdReject = cmdReject,
                     cmdSaveSnap = cmdSaveSnap,
                     cmdScanNow = cmdScanNow,
                     onToggleAutoMessages = { next ->
@@ -233,8 +229,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         copyText(resolved)
                         AppPrefs.queueBubbleManualMessage(resolved)
                     },
-                    onTriggerAccept = { AppPrefs.dispatchManualBubbleAction("ACCEPT") },
-                    onTriggerReject = { AppPrefs.dispatchManualBubbleAction("REJECT") },
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onForceScan = { AppPrefs.requestImmediateScan() },
@@ -301,7 +295,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 }
 
 @Composable
-private fun HudOfferBubbleOverlay(
+private fun NeonVerdictBubbleOverlay(
     state: com.dashpilotauto.app.data.BubbleLiveOfferState,
     theme: AppThemeStyle,
     expandEffect: BubbleExpandEffect,
@@ -315,15 +309,11 @@ private fun HudOfferBubbleOverlay(
     showMpm: Boolean,
     showCustomer: Boolean,
     cmdQuickMsg: Boolean,
-    cmdAccept: Boolean,
-    cmdReject: Boolean,
     cmdSaveSnap: Boolean,
     cmdScanNow: Boolean,
     onToggleAutoMessages: (Boolean) -> Unit,
     onToggleDynamicVars: (Boolean) -> Unit,
     onSendQuickMessage: (QuickMessageTemplate) -> Unit,
-    onTriggerAccept: () -> Unit,
-    onTriggerReject: () -> Unit,
     onToggleExpand: () -> Unit,
     onMinimize: () -> Unit,
     onForceScan: () -> Unit,
@@ -333,15 +323,21 @@ private fun HudOfferBubbleOverlay(
 ) {
     var bubbleTab by remember { mutableStateOf(0) } // 0 = Oferta, 1 = Mensajes
 
+    val isAcceptedDecision = state.verdict.contains("ACEPTAD", true)
+    val isRejectedDecision = state.verdict.contains("RECHAZAD", true)
+
+    val neonGreen = Color(0xFF22C55E)
+    val neonRed = Color(0xFFEF4444)
+
+    val neonBorderColor = when {
+        isAcceptedDecision -> neonGreen
+        isRejectedDecision -> neonRed
+        else -> theme.primaryAccent.copy(alpha = 0.9f)
+    }
+
     val dpm = if (state.miles > 0.05) state.payout / state.miles else 0.0
     val mpm = if (state.miles > 0.05 && state.minutes > 0) state.minutes.toDouble() / state.miles else 0.0
     val customerDisplay = activeCustomer.ifBlank { "Sin detectar" }
-
-    val statusColor = when {
-        state.verdict.contains("ACEPT", true) -> Color(0xFF16A34A)
-        state.verdict.contains("RECHAZ", true) -> Color(0xFFDC2626)
-        else -> theme.primaryAccent
-    }
 
     val containerModifier = Modifier.pointerInput(Unit) {
         detectDragGestures { change, dragAmount ->
@@ -355,13 +351,13 @@ private fun HudOfferBubbleOverlay(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
                 .background(theme.cardSurface.copy(alpha = 0.96f))
-                .border(2.dp, statusColor, RoundedCornerShape(24.dp))
+                .border(2.dp, neonBorderColor, RoundedCornerShape(24.dp))
                 .clickable { onToggleExpand() }
                 .padding(horizontal = 11.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(statusColor))
+            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(neonBorderColor))
             Text(
                 text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
                 color = theme.textPrimary,
@@ -371,7 +367,7 @@ private fun HudOfferBubbleOverlay(
             Icon(
                 imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = theme.secondaryAccent,
+                tint = neonBorderColor,
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -398,8 +394,8 @@ private fun HudOfferBubbleOverlay(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.98f)),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
-                    .width(296.dp)
-                    .border(2.dp, theme.primaryAccent.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
+                    .width(292.dp)
+                    .border(2.dp, neonBorderColor, RoundedCornerShape(20.dp))
             ) {
                 Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -471,6 +467,40 @@ private fun HudOfferBubbleOverlay(
                     }
 
                     if (bubbleTab == 0) {
+                        if (isAcceptedDecision) {
+                            Surface(
+                                color = Color(0xFF052E16),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(2.dp, neonGreen, RoundedCornerShape(10.dp))
+                            ) {
+                                Text(
+                                    text = "ACEPTADO",
+                                    color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        } else if (isRejectedDecision) {
+                            Surface(
+                                color = Color(0xFF450A0A),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(2.dp, neonRed, RoundedCornerShape(10.dp))
+                            ) {
+                                Text(
+                                    text = "RECHAZADO",
+                                    color = Color(0xFFF87171),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
                         Text(
                             text = "Oferta: $${"%.2f".format(state.payout)} • ${"%.1f".format(state.miles)} mi",
                             color = theme.textPrimary,
@@ -493,7 +523,6 @@ private fun HudOfferBubbleOverlay(
                             )
                         }
 
-                        // Fila de métricas: Tiempo, $/mi y min/mi
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -541,66 +570,6 @@ private fun HudOfferBubbleOverlay(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
-                                }
-                            }
-                        }
-
-                        if (cmdQuickMsg || cmdAccept || cmdReject) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (cmdQuickMsg) {
-                                    Surface(
-                                        color = theme.elevatedSurface,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
-                                            .clickable { bubbleTab = 1 }
-                                    ) {
-                                        Text(
-                                            text = "Mensaje Rápido",
-                                            color = theme.textPrimary,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp)
-                                        )
-                                    }
-                                }
-                                if (cmdAccept) {
-                                    Surface(
-                                        color = Color(0xFF052E16),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .border(1.dp, Color(0xFF22C55E), RoundedCornerShape(10.dp))
-                                            .clickable { onTriggerAccept() }
-                                    ) {
-                                        Text(
-                                            text = "Aceptar",
-                                            color = Color(0xFF4ADE80),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp)
-                                        )
-                                    }
-                                }
-                                if (cmdReject) {
-                                    Surface(
-                                        color = Color(0xFF450A0A),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .border(1.dp, Color(0xFFEF4444), RoundedCornerShape(10.dp))
-                                            .clickable { onTriggerReject() }
-                                    ) {
-                                        Text(
-                                            text = "Rechazar",
-                                            color = Color(0xFFF87171),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp)
-                                        )
-                                    }
                                 }
                             }
                         }
