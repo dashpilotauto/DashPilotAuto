@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -73,6 +74,7 @@ fun DashPilotScreen(
     val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
     val theme by AppPrefs.themeStyleFlow.collectAsState()
+    val masterActive by AppPrefs.masterAppActiveFlow.collectAsState()
 
     val filteredHistory = remember(historyList, historyMode) {
         when (historyMode) {
@@ -143,7 +145,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.20.3",
+                                text = "DashPilotAuto • v3.20.4",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -173,6 +175,20 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
+                item {
+                    CenteredMasterCircleSwitch(
+                        theme = theme,
+                        isActive = masterActive,
+                        onToggleMaster = { nextActive ->
+                            AppPrefs.setMasterAppActive(context, nextActive)
+                            if (!nextActive) {
+                                onToggleBubbleService(false)
+                            } else if (bubbleEnabled) {
+                                onToggleBubbleService(true)
+                            }
+                        }
+                    )
+                }
                 item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
 
                 item {
@@ -315,7 +331,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.20.3",
+                        text = "DashPilotAuto • v3.20.4",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -749,5 +765,61 @@ private fun SummaryTotalsBanner(
                 Text("$${"%.2f".format(rejectedSum)}", color = Color(0xFFEF4444), fontSize = 22.sp, fontWeight = FontWeight.Black)
             }
         }
+    }
+}
+
+
+@Composable
+private fun CenteredMasterCircleSwitch(
+    theme: AppThemeStyle,
+    isActive: Boolean,
+    onToggleMaster: (Boolean) -> Unit
+) {
+    val circleBg = if (isActive) Color(0xFF052E16) else Color(0xFF450A0A)
+    val circleBorder = if (isActive) Color(0xFF22C55E) else Color(0xFFEF4444)
+    val labelText = if (isActive) "ENCENDER" else "STOP"
+    val labelColor = if (isActive) Color(0xFF4ADE80) else Color(0xFFF87171)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            color = circleBg,
+            shape = CircleShape,
+            modifier = Modifier
+                .size(92.dp)
+                .border(3.dp, circleBorder, CircleShape)
+                .clickable { onToggleMaster(!isActive) }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (isActive) Icons.Rounded.PowerSettingsNew else Icons.Rounded.StopCircle,
+                    contentDescription = labelText,
+                    tint = labelColor,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = labelText,
+                    color = labelColor,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Text(
+            text = if (isActive) "Funciones y burbuja activas" else "Todas las funciones y burbuja detenidas",
+            color = theme.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

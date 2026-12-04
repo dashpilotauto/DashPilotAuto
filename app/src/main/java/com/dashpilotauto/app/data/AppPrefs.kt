@@ -84,6 +84,9 @@ object AppPrefs {
     private val _botPausedFlow = MutableStateFlow(false)
     val botPausedFlow: StateFlow<Boolean> = _botPausedFlow.asStateFlow()
 
+    private val _masterAppActiveFlow = MutableStateFlow(true)
+    val masterAppActiveFlow: StateFlow<Boolean> = _masterAppActiveFlow.asStateFlow()
+
     private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.OBSIDIAN_TELEMETRY)
     val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
 
@@ -215,6 +218,15 @@ object AppPrefs {
     }
 
     // Interruptores maestros (solo en Inicio)
+
+    fun isMasterAppActive(c: Context): Boolean = prefs(c).getBoolean("master_app_active_v3204", true)
+
+    fun setMasterAppActive(c: Context, active: Boolean) {
+        prefs(c).edit().putBoolean("master_app_active_v3204", active).apply()
+        _masterAppActiveFlow.value = active
+        _botPausedFlow.value = !active
+    }
+
     fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)
     fun setBotPaused(c: Context, paused: Boolean) {
         prefs(c).edit().putBoolean("bot_paused", paused).apply()
@@ -667,6 +679,7 @@ object AppPrefs {
 
     fun addDailyEarnings(context: Context, entry: DailyEarningsEntry) {
         if (_dailyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        _masterAppActiveFlow.value = isMasterAppActive(context)
         val next = listOf(entry) + _dailyEarningsFlow.value.filterNot { it.id == entry.id }
         saveDailyList(context, next)
     }
@@ -683,6 +696,7 @@ object AppPrefs {
 
     fun addWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) {
         if (_weeklyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
+        _masterAppActiveFlow.value = isMasterAppActive(context)
         val next = listOf(entry) + _weeklyEarningsFlow.value.filterNot { it.id == entry.id }
         saveWeeklyList(context, next)
     }

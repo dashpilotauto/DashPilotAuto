@@ -789,7 +789,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (AppPrefs.isBotPaused(applicationContext)) {
+        if (!AppPrefs.isMasterAppActive(applicationContext) || AppPrefs.isBotPaused(applicationContext)) {
             AppPrefs.setBubbleTouchPassthrough(false)
             return
         }
