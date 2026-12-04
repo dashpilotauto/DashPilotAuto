@@ -403,14 +403,17 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
 
     private fun ensureOrderSession(merchantHint: String, customerHint: String) {
-        val cleanM = merchantHint.trim().lowercase()
-        val cleanC = customerHint.trim().lowercase()
-        val candidateKey = listOf(cleanM, cleanC).filter { it.isNotBlank() }.joinToString("|")
-        if (candidateKey.isNotBlank() && candidateKey != currentOrderSessionKey) {
-            currentOrderSessionKey = candidateKey
+        if (currentOrderSessionKey.isBlank()) {
+            val cleanM = merchantHint.trim().lowercase()
+            val cleanC = customerHint.trim().lowercase()
+            val seedKey = listOf(cleanM, cleanC).filter { it.isNotBlank() }.joinToString("|")
+            currentOrderSessionKey = if (seedKey.isNotBlank()) seedKey else "active_order_session"
+            val persisted = AppPrefs.getSentStagesForOrder(applicationContext, currentOrderSessionKey)
             sentStagesForOrder.clear()
-            lastSentStageName = "NINGUNA"
-            resetOrderMessageStages()
+            sentStagesForOrder.addAll(persisted)
+            sentArriveStoreMsg = sentStagesForOrder.contains(MessageStage.ARRIVE_STORE.name)
+            sentAfterConfirmMsg = sentStagesForOrder.contains(MessageStage.AFTER_CONFIRM_ORDER.name)
+            sentBeforeDeliveryMsg = sentStagesForOrder.contains(MessageStage.BEFORE_DELIVERY.name)
         }
     }
 
@@ -422,6 +425,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         sentArriveStoreMsg = false
         sentAfterConfirmMsg = false
         sentBeforeDeliveryMsg = false
+        AppPrefs.clearSentStagesForOrder(applicationContext)
     }
 
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
@@ -483,7 +487,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         currentDeliveryStageName = detectedStage.name
 
         // Evita reenviar el mismo mensaje 2 o más veces en la misma etapa o al reabrir el chat
-        if (sentStagesForOrder.contains(detectedStage.name)) {
+        val persistedStages = AppPrefs.getSentStagesForOrder(applicationContext, currentOrderSessionKey)
+        if (sentStagesForOrder.contains(detectedStage.name) || persistedStages.contains(detectedStage.name)) {
+            sentStagesForOrder.add(detectedStage.name)
             return false
         }
         if (now - lastMessageDispatchMs < 2500L) return false
@@ -507,6 +513,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         sentStagesForOrder.add(detectedStage.name)
+        AppPrefs.markStageSentForOrder(applicationContext, currentOrderSessionKey, detectedStage.name)
         lastSentStageName = detectedStage.name
         when (detectedStage) {
             MessageStage.ARRIVE_STORE -> sentArriveStoreMsg = true

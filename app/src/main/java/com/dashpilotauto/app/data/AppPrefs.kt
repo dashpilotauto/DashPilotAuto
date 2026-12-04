@@ -238,6 +238,32 @@ object AppPrefs {
     fun getWeeklyEarningsGoal(c: Context): Double = prefs(c).getString("weekly_goal_v3207", "900.00")?.toDoubleOrNull() ?: 900.0
     fun setWeeklyEarningsGoal(c: Context, v: Double) = prefs(c).edit().putString("weekly_goal_v3207", v.coerceAtLeast(1.0).toString()).apply()
 
+
+    fun getSentStagesForOrder(c: Context, orderKey: String): Set<String> {
+        if (orderKey.isBlank()) return emptySet()
+        val savedKey = prefs(c).getString("msg_stage_order_key_v32013", "") ?: ""
+        if (savedKey != orderKey) return emptySet()
+        val raw = prefs(c).getString("msg_stage_sent_csv_v32013", "") ?: ""
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun markStageSentForOrder(c: Context, orderKey: String, stageName: String) {
+        if (orderKey.isBlank() || stageName.isBlank()) return
+        val existing = getSentStagesForOrder(c, orderKey).toMutableSet()
+        existing.add(stageName)
+        prefs(c).edit()
+            .putString("msg_stage_order_key_v32013", orderKey)
+            .putString("msg_stage_sent_csv_v32013", existing.joinToString(","))
+            .apply()
+    }
+
+    fun clearSentStagesForOrder(c: Context) {
+        prefs(c).edit()
+            .remove("msg_stage_order_key_v32013")
+            .remove("msg_stage_sent_csv_v32013")
+            .apply()
+    }
+
     fun isMasterAppActive(c: Context): Boolean = prefs(c).getBoolean("master_app_active_v3204", true)
 
     fun setMasterAppActive(c: Context, active: Boolean) {
