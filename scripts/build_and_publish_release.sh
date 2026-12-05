@@ -2,13 +2,13 @@
 set -euo pipefail
 
 if [ "$#" -lt 2 ]; then
-  echo "Uso: $0 <versionName sin v, ej. 3.22.16> <versionCode, ej. 32216> [changelog]"
+  echo "Uso: $0 <versionName sin v, ej. 3.22.17> <versionCode, ej. 32217> [changelog]"
   exit 1
 fi
 
 NEW_VER="$1"
 NEW_CODE="$2"
-CHANGELOG="${3:-Actualización automática compilada y publicada desde Android Studio.}"
+CHANGELOG="${3:-Nueva compilación DashPilotAuto v${NEW_VER} publicada en GitHub.}"
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 PROJECT_DIR="/Users/angelinacastro/AndroidStudioProjects/DashPilotAuto"
@@ -28,16 +28,17 @@ fi
 
 mkdir -p backups
 
-log_green "[1/5] Respaldando estado actual antes de compilar v${NEW_VER}..."
+log_green "[1/5] Guardando copia de respaldo de la versión actual antes de compilar v${NEW_VER}..."
+CURRENT_VER_NAME=$(grep -oE 'versionName\s*=?\s*"[^"]+"' app/build.gradle.kts 2>/dev/null | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/' || echo "current")
 PREV_APK="app/build/outputs/apk/debug/app-debug.apk"
 if [ -f "$PREV_APK" ]; then
-  cp "$PREV_APK" "backups/DashPilotAuto-prev-$(date +%Y%m%d-%H%M%S).apk"
+  cp "$PREV_APK" "backups/DashPilotAuto-v${CURRENT_VER_NAME}-backup.apk"
 fi
 git add -A
-git commit -m "BACKUP before v${NEW_VER} (${NEW_CODE})" || true
-git tag -f "backup-before-v${NEW_VER}" HEAD
+git commit -m "BACKUP v${CURRENT_VER_NAME}: Snapshot before compiling v${NEW_VER} (${NEW_CODE})" || true
+git tag -f "backup-v${CURRENT_VER_NAME}" HEAD
 
-log_green "[2/5] Actualizando versionName=${NEW_VER} y versionCode=${NEW_CODE}..."
+log_green "[2/5] Actualizando versión a v${NEW_VER} (versionCode ${NEW_CODE})..."
 python3 - <<PYEOF
 import re
 from pathlib import Path
@@ -57,12 +58,10 @@ sp = Path("app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt")
 if sp.exists():
     stxt = sp.read_text(encoding="utf-8")
     stxt = re.sub(r"DashPilotAuto • v[0-9]+\.[0-9]+\.[0-9]+", f"DashPilotAuto • v{ver_name}", stxt)
-    stxt = re.sub(r"Versión instalada: v[0-9]+\.[0-9]+\.[0-9]+ \(\d+\)", f"Versión instalada: v{ver_name} ({ver_code})", stxt)
-    stxt = re.sub(r"info\.latestVersionCode\s*>\s*\d+", f"info.latestVersionCode > {ver_code}", stxt)
     sp.write_text(stxt, encoding="utf-8")
 PYEOF
 
-log_green "[3/5] Compilando APK debug para v${NEW_VER}..."
+log_green "[3/5] Compilando APK v${NEW_VER} y actualizando version.json..."
 ./gradlew clean >/dev/null 2>&1 || true
 ./gradlew :app:assembleDebug --no-build-cache --console=plain
 
@@ -91,14 +90,15 @@ fi
 
 log_green "[4/5] Subiendo v${NEW_VER}, APK y version.json a GitHub..."
 git add -A
-git commit -m "RELEASE v${NEW_VER} (${NEW_CODE}): Publish APK and version.json for in-app updates" || true
+git commit -m "RELEASE v${NEW_VER} (${NEW_CODE}): Compile APK, update version.json and push to GitHub" || true
 git fetch origin main || true
 git merge -s ours origin/main -m "MERGE: Sync origin/main for v${NEW_VER}" || true
 git push origin main
 
-log_green "[5/5] Listo."
+log_green "[5/5] Publicación completada."
 log_green "=========================================================="
-log_green "PUBLICADO EN GITHUB: DashPilotAuto v${NEW_VER} (${NEW_CODE})"
-log_green "APK en repo: $REPO_APK"
+log_green "NUEVA VERSION ACTIVA Y SUBIDA: v${NEW_VER} (${NEW_CODE})"
+log_green "Respaldo anterior: backups/DashPilotAuto-v${CURRENT_VER_NAME}-backup.apk"
+log_green "APK publicado: $REPO_APK"
 log_green "Manifiesto: https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json"
 log_green "=========================================================="

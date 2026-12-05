@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dashpilotauto.app.BuildConfig
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.util.ApkReleaseInfo
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
@@ -1172,7 +1173,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.22.15 (32215)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1211,10 +1212,10 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32215) {
+                                statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
-                                    "Tienes la versión más reciente (v${info.latestVersionName})"
+                                    "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                                 }
                             }.onFailure { err ->
                                 statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
