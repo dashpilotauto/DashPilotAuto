@@ -317,7 +317,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.22.0",
+                                text = "DashPilotAuto • v3.22.1",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -480,41 +480,7 @@ private fun ThreeByThreeLauncherGrid(
     tabs: List<AppMenuTab>,
     onSelectTab: (AppMenuTab) -> Unit
 ) {
-    val context = LocalContext.current
-    var showTileEditor by remember { mutableStateOf(false) }
-    var customTileLabel by remember { mutableStateOf("") }
-    var customTileTarget by remember { mutableStateOf(AppMenuTab.UPDATES) }
-    var customTileIconKey by remember { mutableStateOf("update") }
-    var extraTiles by remember {
-        mutableStateOf(
-            DashPilotAdvancedStore.getCustomGridTiles(context)
-                .filter { it.tabKey.equals("UPDATES", ignoreCase = true) || !AppMenuTab.entries.any { t -> t.name.equals(it.tabKey, ignoreCase = true) } }
-        )
-    }
-
-    fun iconForKey(key: String, fallback: ImageVector): ImageVector = when (key.lowercase()) {
-        "update" -> Icons.Rounded.SystemUpdate
-        "bubble" -> Icons.Rounded.BubbleChart
-        "pin" -> Icons.Rounded.Key
-        "speed" -> Icons.Rounded.Bolt
-        "msg" -> Icons.Rounded.ChatBubble
-        "history" -> Icons.Rounded.History
-        "settings" -> Icons.Rounded.Settings
-        else -> fallback
-    }
-
-    val allDisplayItems: List<Triple<String, AppMenuTab, ImageVector>> = remember(tabs, extraTiles) {
-        val base = tabs.map { t -> Triple(t.shortLabel, t, t.icon) }
-        val extras = extraTiles.filterNot { ex ->
-            ex.tabKey.equals("UPDATES", ignoreCase = true) && ex.label.equals("Updates", ignoreCase = true)
-        }.map { ex ->
-            val targetTab = AppMenuTab.entries.firstOrNull { it.name.equals(ex.tabKey, ignoreCase = true) } ?: AppMenuTab.UPDATES
-            Triple(ex.label, targetTab, iconForKey(ex.iconKey, targetTab.icon))
-        }
-        base + extras
-    }
-
-    val rows = remember(allDisplayItems) { allDisplayItems.chunked(3) }
+    val rows = remember(tabs) { tabs.chunked(3) }
 
     Column(
         modifier = Modifier
@@ -523,7 +489,7 @@ private fun ThreeByThreeLauncherGrid(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -535,106 +501,28 @@ private fun ThreeByThreeLauncherGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column {
                     Text(
-                        text = "DashPilotAuto • v3.22.0",
+                        text = "DashPilotAuto • v3.22.1",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
-                        fontSize = 17.sp
+                        fontSize = 18.sp
                     )
                     Text(
                         text = "Toca una pestaña para abrir su panel",
                         color = theme.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
-                TextButton(
-                    onClick = { showTileEditor = !showTileEditor },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AddCircleOutline,
-                        contentDescription = "Ajustar cuadros",
-                        tint = theme.primaryAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (showTileEditor) "Cerrar" else "+ Cuadro",
-                        color = theme.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        if (showTileEditor) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Agregar cuadro nuevo a la cuadrícula", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = customTileLabel,
-                        onValueChange = { customTileLabel = it },
-                        label = { Text("Nombre del cuadro (ej. Updates)", fontSize = 11.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(AppMenuTab.UPDATES to "Updates", AppMenuTab.BURBUJA to "Burbuja", AppMenuTab.FILTROS_AR to "Filtros", AppMenuTab.HISTORIAL to "Historial").forEach { (tabObj, lbl) ->
-                            Button(
-                                onClick = { customTileTarget = tabObj },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(2.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (customTileTarget == tabObj) theme.primaryAccent else theme.elevatedSurface
-                                )
-                            ) { Text(lbl, fontSize = 10.sp, color = Color.White) }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("update" to "Ícono Update", "bubble" to "Ícono Burbuja", "pin" to "Ícono PIN", "speed" to "Ícono Turbo").forEach { (ic, lbl) ->
-                            Button(
-                                onClick = { customTileIconKey = ic },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(2.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (customTileIconKey == ic) Color(0xFF16A34A) else theme.elevatedSurface
-                                )
-                            ) { Text(lbl, fontSize = 9.sp, color = Color.White) }
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            val title = customTileLabel.trim().ifBlank { customTileTarget.shortLabel }
-                            val newItem = DashPilotAdvancedStore.CustomGridTile(
-                                id = "extra_${System.currentTimeMillis()}",
-                                label = title,
-                                tabKey = customTileTarget.name,
-                                iconKey = customTileIconKey
-                            )
-                            val updated = extraTiles + newItem
-                            extraTiles = updated
-                            DashPilotAdvancedStore.saveCustomGridTiles(context, updated)
-                            customTileLabel = ""
-                            showTileEditor = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                    ) {
-                        Text("Agregar cuadro", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Rounded.GridView,
+                    contentDescription = null,
+                    tint = theme.primaryAccent
+                )
             }
         }
 
@@ -642,16 +530,17 @@ private fun ThreeByThreeLauncherGrid(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            rows.forEach { rowItems ->
+            rows.forEachIndexed { rowIdx, rowItems ->
+                val isLastRow = rowIdx == rows.lastIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    rowItems.forEach { (labelText, tabTarget, iconVec) ->
+                    rowItems.forEach { tab ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                             shape = RoundedCornerShape(18.dp),
@@ -659,35 +548,35 @@ private fun ThreeByThreeLauncherGrid(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
-                                .clickable { onSelectTab(tabTarget) }
+                                .clickable { onSelectTab(tab) }
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(8.dp),
+                                    .padding(10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Surface(
                                     color = theme.elevatedSurface,
                                     shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.size(42.dp)
+                                    modifier = Modifier.size(46.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = iconVec,
-                                            contentDescription = labelText,
-                                            tint = if (tabTarget == AppMenuTab.UPDATES) Color(0xFF4ADE80) else theme.primaryAccent,
-                                            modifier = Modifier.size(24.dp)
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.title,
+                                            tint = if (tab == AppMenuTab.UPDATES) Color(0xFF4ADE80) else theme.primaryAccent,
+                                            modifier = Modifier.size(26.dp)
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = labelText,
+                                    text = tab.shortLabel,
                                     color = theme.textPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1
                                 )
@@ -695,9 +584,35 @@ private fun ThreeByThreeLauncherGrid(
                         }
                     }
 
-                    val missingSlots = 3 - rowItems.size
-                    repeat(missingSlots) {
-                        Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
+                    // En la última fila, coloca un cuadro solo con el ícono '+' sin acción ni comando
+                    if (isLastRow && rowItems.size < 3) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = theme.textSecondary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        repeat(2 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
+                    } else {
+                        repeat(3 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
                     }
                 }
             }
@@ -1224,7 +1139,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.22.0 (32200)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.22.1 (32201)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1257,7 +1172,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32200) {
+                                statusText = if (info.latestVersionCode > 32201) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
