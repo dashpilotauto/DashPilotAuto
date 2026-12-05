@@ -909,3 +909,33 @@ private fun CompactActionBubbleOverlay(
         }
     }
 }
+
+
+private fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
+    val cleaned = rawName?.trim().orEmpty()
+    val genericTokens = listOf(
+        "sin detectar", "cliente plano norte", "plano norte", "plano", "dallas",
+        "mcdonald's", "mcdonalds", "dairy queen", "la salsa verde", "verdadero", "falso"
+    )
+    val isGeneric = cleaned.isBlank() || genericTokens.any {
+        cleaned.lowercase() == it || cleaned.lowercase().startsWith("cliente plano")
+    }
+    if (!isGeneric) return cleaned
+
+    val src = fallbackText.orEmpty()
+    val patterns = listOf(
+        Regex("Cliente\\s*:\\s*([A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+(?:\\s+[A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+){0,3})"),
+        Regex("INFORMACI[ÓO]N DEL CLIENTE\\s*\\n\\s*([A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+(?:\\s+[A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+){0,3})")
+    )
+    for (rx in patterns) {
+        val m = rx.find(src)
+        if (m != null) {
+            val candidate = m.groupValues[1].trim()
+            if (candidate.isNotBlank() && genericTokens.none { candidate.lowercase() == it }) {
+                return candidate
+            }
+        }
+    }
+    return if (cleaned.isNotBlank() && !cleaned.lowercase().startsWith("cliente plano")) cleaned else "Sin detectar"
+}
+
