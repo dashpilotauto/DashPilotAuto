@@ -66,7 +66,7 @@ private fun Editable3x3MenuGrid(
 ) {
     val context = LocalContext.current
     var tiles by remember { mutableStateOf(DashPilotAdvancedStore.getCustomGridTiles(context)) }
-    var editingGrid by remember { mutableStateOf(false) }
+    var editingGrid by remember { mutableStateOf(true) }
     var newTileName by remember { mutableStateOf("") }
     var newTileTab by remember { mutableStateOf("UPDATES") }
     var newTileIcon by remember { mutableStateOf("update") }
@@ -311,7 +311,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.21.7",
+                                text = "DashPilotAuto • v3.21.8",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -497,7 +497,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.21.7",
+                        text = "DashPilotAuto • v3.21.8",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1103,7 +1103,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.21.7 (32107)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.21.8 (32108)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1136,7 +1136,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32107) {
+                                statusText = if (info.latestVersionCode > 32108) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
