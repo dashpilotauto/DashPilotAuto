@@ -311,7 +311,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.21.7",
+                                text = "DashPilotAuto • v3.21.8",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -497,7 +497,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.21.7",
+                        text = "DashPilotAuto • v3.21.8",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1103,7 +1103,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.21.7 (32107)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.21.8 (32108)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1136,7 +1136,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32107) {
+                                statusText = if (info.latestVersionCode > 32108) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
@@ -1186,6 +1186,228 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                                 Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtraScrollableFunctionTiles(
+    theme: AppThemeStyle,
+    onOpenUpdatesSection: () -> Unit,
+    onOpenBubbleSection: () -> Unit,
+    onOpenFiltersSection: () -> Unit,
+    onOpenHistorySection: () -> Unit
+) {
+    val context = LocalContext.current
+    var extraTiles by remember {
+        mutableStateOf(
+            listOf(
+                Triple("Updates", "update", "OPEN_UPDATES"),
+                Triple("Sniper Auto", "speed", "TOGGLE_SNIPER"),
+                Triple("Voz TTS", "msg", "TOGGLE_TTS"),
+                Triple("PIN Portón", "pin", "COPY_LAST_PIN"),
+                Triple("+$15 Gas", "history", "ADD_GAS_15"),
+                Triple("Solo Rechazo", "filter", "TOGGLE_ONLY_REJECT")
+            )
+        )
+    }
+    var statusBanner by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var customTitle by remember { mutableStateOf("") }
+    var customAction by remember { mutableStateOf("OPEN_UPDATES") }
+
+    fun triggerTile(actionKey: String, title: String) {
+        when (actionKey) {
+            "OPEN_UPDATES" -> {
+                onOpenUpdatesSection()
+                statusBanner = "Abriendo sección Updates"
+            }
+            "TOGGLE_SNIPER" -> {
+                val next = !DashPilotAdvancedStore.isFastSniperEnabled(context)
+                DashPilotAdvancedStore.setFastSniperEnabled(context, next)
+                statusBanner = "$title: ${if (next) "ACTIVADO" else "APAGADO"}"
+            }
+            "TOGGLE_TTS" -> {
+                val next = !DashPilotAdvancedStore.isVoiceTtsEnabled(context)
+                DashPilotAdvancedStore.setVoiceTtsEnabled(context, next)
+                if (next) DashPilotVoiceCopilot.speak(context, "Voz activa", force = true)
+                statusBanner = "$title: ${if (next) "ACTIVADO" else "APAGADO"}"
+            }
+            "COPY_LAST_PIN" -> {
+                val pin = DashPilotAdvancedStore.getLastDetectedPin(context)
+                if (pin.isNotBlank()) {
+                    try {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", pin))
+                    } catch (_: Exception) {}
+                    statusBanner = "PIN copiado: $pin"
+                } else {
+                    onOpenBubbleSection()
+                    statusBanner = "Sin PIN aún; abriendo Burbuja"
+                }
+            }
+            "ADD_GAS_15" -> {
+                DashPilotAdvancedStore.addRouteExpense(context, "Gasolina", 15.0, "Cuadro rápido")
+                onOpenHistorySection()
+                statusBanner = "Registrado +$15 Gasolina"
+            }
+            "TOGGLE_ONLY_REJECT" -> {
+                val next = !DashPilotAdvancedStore.isOnlyAutoRejectMode(context)
+                DashPilotAdvancedStore.setOnlyAutoRejectMode(context, next)
+                onOpenFiltersSection()
+                statusBanner = "Solo Auto-Rechazo: ${if (next) "ON" else "OFF"}"
+            }
+            else -> {
+                onOpenUpdatesSection()
+                statusBanner = "Ejecutado: $title"
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Más Cuadros y Funciones (Desliza ↓)",
+                color = theme.secondaryAccent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black
+            )
+            TextButton(
+                onClick = { showAddDialog = !showAddDialog },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF4ADE80))
+                Spacer(Modifier.width(4.dp))
+                Text(if (showAddDialog) "Cerrar" else "Agregar cuadro", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (statusBanner.isNotBlank()) {
+            Surface(
+                color = theme.elevatedSurface,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = statusBanner,
+                    color = Color(0xFF4ADE80),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        if (showAddDialog) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = customTitle,
+                        onValueChange = { customTitle = it },
+                        label = { Text("Nombre del nuevo cuadro", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("OPEN_UPDATES" to "Updates", "TOGGLE_SNIPER" to "Sniper", "TOGGLE_TTS" to "Voz TTS").forEach { (act, lbl) ->
+                            Button(
+                                onClick = { customAction = act },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(2.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (customAction == act) theme.primaryAccent else theme.elevatedSurface
+                                )
+                            ) { Text(lbl, fontSize = 10.sp, color = Color.White) }
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val name = customTitle.trim().ifBlank { "Updates APK" }
+                            val ic = if (customAction == "OPEN_UPDATES") "update" else if (customAction == "TOGGLE_SNIPER") "speed" else "msg"
+                            extraTiles = extraTiles + Triple(name, ic, customAction)
+                            customTitle = ""
+                            showAddDialog = false
+                            statusBanner = "Cuadro '$name' agregado"
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Guardar Nuevo Cuadro", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        extraTiles.chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (i in 0 until 3) {
+                    val item = row.getOrNull(i)
+                    if (item != null) {
+                        val (title, iconKey, actionKey) = item
+                        val iconVector = when (iconKey) {
+                            "update" -> Icons.Rounded.SystemUpdate
+                            "speed" -> Icons.Rounded.Bolt
+                            "msg" -> Icons.Rounded.RecordVoiceOver
+                            "pin" -> Icons.Rounded.Key
+                            "history" -> Icons.Rounded.LocalGasStation
+                            else -> Icons.Rounded.Block
+                        }
+                        Surface(
+                            color = theme.cardSurface,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(104.dp)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
+                                .clickable { triggerTile(actionKey, title) }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = iconVector,
+                                        contentDescription = title,
+                                        tint = theme.secondaryAccent,
+                                        modifier = Modifier.padding(8.dp).size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = title,
+                                    color = theme.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
