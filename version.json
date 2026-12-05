@@ -1,7 +1,6 @@
 {
-  "packageName": "com.dashpilotauto.app",
-  "versionCode": 106,
-  "versionName": "1.0.6",
-  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v1.0.6/app-debug.apk",
-  "releaseNotes": "Añadido Scanner Activo de 700ms para sobrepasar bloqueos del WebView."
+  "versionName": "3.22.15",
+  "versionCode": 32215,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.15.apk",
+  "changelog": "Actualización directa desde GitHub y respaldo automático de v3.22.14."
 }
