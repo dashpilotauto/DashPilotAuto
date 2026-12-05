@@ -613,9 +613,9 @@ object DashPilotAutoUpdaterHelper {
                     val q = android.app.DownloadManager.Query().setFilterById(downloadId)
                     dm.query(q)?.use { cursor ->
                         if (cursor.moveToFirst()) {
-                            val statusIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_STATUS)
-                            val bytesIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_BYTES_SO_FAR)
-                            val totalIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            val statusIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_STATUS).let { if (it >= 0) it else cursor.getColumnIndex("status") }
+                            val bytesIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_BYTES_SO_FAR).let { if (it >= 0) it else cursor.getColumnIndex("bytes_so_far") }
+                            val totalIdx = cursor.getColumnIndex(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES).let { if (it >= 0) it else cursor.getColumnIndex("total_size") }
                             val status = if (statusIdx >= 0) cursor.getInt(statusIdx) else -1
                             val soFar = if (bytesIdx >= 0) cursor.getLong(bytesIdx) else 0L
                             val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else -1L
