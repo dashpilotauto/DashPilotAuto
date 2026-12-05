@@ -102,6 +102,9 @@ object DashPilotAdvancedStore {
     private fun p(c: Context) = c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
     // --- Autoclick avanzado ---
+    fun isAutoDirectionsEnabled(c: Context) = p(c).getBoolean("auto_directions_enabled", true)
+    fun setAutoDirectionsEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("auto_directions_enabled", v).apply()
+
     fun isAntiFalseTouchEnabled(c: Context) = p(c).getBoolean("anti_false_touch", true)
     fun setAntiFalseTouchEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("anti_false_touch", v).apply()
 
@@ -176,6 +179,26 @@ object DashPilotAdvancedStore {
 
     fun getVisualSkinPreset(c: Context): String = p(c).getString("visual_skin_preset", "TACTICAL_DARK_GLASS") ?: "TACTICAL_DARK_GLASS"
     fun setVisualSkinPreset(c: Context, skin: String) = p(c).edit().putString("visual_skin_preset", skin).apply()
+
+
+    // --- Interruptores individuales de funciones y comandos dentro de la Burbuja ---
+    fun isBubblePinButtonEnabled(c: Context) = p(c).getBoolean("bubble_show_pin_btn", true)
+    fun setBubblePinButtonEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_show_pin_btn", v).apply()
+
+    fun isBubbleSnoozeButtonEnabled(c: Context) = p(c).getBoolean("bubble_show_snooze_btn", true)
+    fun setBubbleSnoozeButtonEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_show_snooze_btn", v).apply()
+
+    fun isBubbleExpenseButtonEnabled(c: Context) = p(c).getBoolean("bubble_show_expense_btn", true)
+    fun setBubbleExpenseButtonEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_show_expense_btn", v).apply()
+
+    fun isBubbleSwipeGesturesEnabled(c: Context) = p(c).getBoolean("bubble_swipe_gestures", true)
+    fun setBubbleSwipeGesturesEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_swipe_gestures", v).apply()
+
+    fun isBubbleStageLedsEnabled(c: Context) = p(c).getBoolean("bubble_stage_leds", true)
+    fun setBubbleStageLedsEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_stage_leds", v).apply()
+
+    fun isBubbleSmartPayoutTintEnabled(c: Context) = p(c).getBoolean("bubble_smart_payout_tint", true)
+    fun setBubbleSmartPayoutTintEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_smart_payout_tint", v).apply()
 
     // --- Snooze de 5 minutos en burbuja ---
     fun getBubbleSnoozeUntilMs(c: Context): Long = p(c).getLong("bubble_snooze_until", 0L)
@@ -307,12 +330,12 @@ object DashPilotAdvancedStore {
             subtotalVal >= 80.0 ||
             itemsCount >= 12
 
-        val pinRegex = Regex(
-            """(?:gate|pin|código|codigo|code|clave|acceso|buzón)\s*[:#\-]?\s*([#*0-9A-Za-z]{3,10})|#(\d{3,8})""",
+        val explicitGateRegex = Regex(
+            """(?:código de portón|codigo de porton|gate code|gate|pin|código|codigo|code|clave|acceso|buzón)\s*[:#\-]?\s*([#*0-9A-Za-z]{3,10})""",
             RegexOption.IGNORE_CASE
         )
-        val pinMatch = pinRegex.find(joined)
-        val extractedPin = (pinMatch?.groupValues?.getOrNull(1)?.ifBlank { pinMatch.groupValues.getOrNull(2).orEmpty() } ?: "").trim()
+        val explicitMatch = explicitGateRegex.find(joined)
+        val extractedPin = (explicitMatch?.groupValues?.getOrNull(1) ?: "").trim()
 
         val requiresPinOrHand = extractedPin.isNotBlank() ||
             joined.contains("entregar en mano", true) ||

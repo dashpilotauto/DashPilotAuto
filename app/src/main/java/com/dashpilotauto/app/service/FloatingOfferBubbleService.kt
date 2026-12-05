@@ -535,70 +535,79 @@ private fun CompactActionBubbleOverlay(
                     }
 
 
-                    // Acceso rápido a PIN detectado + Pausa 5m + Gasto Rápido sin ocupar espacio extra
+                    // Acceso rápido condicionado a los interruptores individuales de la pestaña Burbuja
+                    val showPinBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubblePinButtonEnabled(bubbleCtx) }
+                    val showSnoozeBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubbleSnoozeButtonEnabled(bubbleCtx) }
+                    val showExpenseBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubbleExpenseButtonEnabled(bubbleCtx) }
                     val savedPin = remember(state.address, state.expanded) {
                         DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
                             .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (savedPin.isNotBlank()) {
-                            Surface(
-                                color = Color(0xFF1E3A8A),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable {
-                                        try {
-                                            val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", savedPin))
-                                        } catch (_: Exception) {}
-                                        DashPilotVoiceCopilot.speak(bubbleCtx, "PIN $savedPin copiado")
+                    if ((showPinBtn && savedPin.isNotBlank()) || showSnoozeBtn || showExpenseBtn) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (showPinBtn && savedPin.isNotBlank()) {
+                                Surface(
+                                    color = Color(0xFF1E3A8A),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            try {
+                                                val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", savedPin))
+                                            } catch (_: Exception) {}
+                                            DashPilotVoiceCopilot.speak(bubbleCtx, "PIN $savedPin copiado")
+                                        }
+                                ) {
+                                    Text(
+                                        text = "PIN: $savedPin",
+                                        color = Color(0xFF93C5FD),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (showSnoozeBtn) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.clickable {
+                                        DashPilotAdvancedStore.setBubbleSnoozeUntilMs(bubbleCtx, System.currentTimeMillis() + 300_000L)
+                                        DashPilotVoiceCopilot.speak(bubbleCtx, "Autoclick pausado 5 minutos")
                                     }
-                            ) {
-                                Text(
-                                    text = "PIN: $savedPin (Copiar)",
-                                    color = Color(0xFF93C5FD),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                )
+                                ) {
+                                    Text(
+                                        text = "Pausa 5m",
+                                        color = Color(0xFFFBBF24),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
-                        }
-                        Surface(
-                            color = theme.elevatedSurface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.clickable {
-                                DashPilotAdvancedStore.setBubbleSnoozeUntilMs(bubbleCtx, System.currentTimeMillis() + 300_000L)
-                                DashPilotVoiceCopilot.speak(bubbleCtx, "Autoclick pausado 5 minutos")
+                            if (showExpenseBtn) {
+                                Surface(
+                                    color = theme.elevatedSurface,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.clickable {
+                                        DashPilotAdvancedStore.addRouteExpense(bubbleCtx, "Gasolina", 15.0, "Carga rápida burbuja")
+                                        DashPilotVoiceCopilot.speak(bubbleCtx, "Gasto de gasolina de 15 dólares registrado")
+                                    }
+                                ) {
+                                    Text(
+                                        text = "+$15 Gas",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
-                        ) {
-                            Text(
-                                text = "Pausa 5m",
-                                color = Color(0xFFFBBF24),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            )
-                        }
-                        Surface(
-                            color = theme.elevatedSurface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.clickable {
-                                DashPilotAdvancedStore.addRouteExpense(bubbleCtx, "Gasolina", 15.0, "Carga rápida burbuja")
-                                DashPilotVoiceCopilot.speak(bubbleCtx, "Gasto de gasolina de 15 dólares registrado")
-                            }
-                        ) {
-                            Text(
-                                text = "+$15 Gas",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            )
                         }
                     }
 

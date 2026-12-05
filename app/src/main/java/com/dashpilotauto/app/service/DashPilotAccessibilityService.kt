@@ -69,6 +69,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var sentStoreWaitAlertForSession: Boolean = false
     @Volatile private var lastDoorDashForegroundMs: Long = 0L
     @Volatile private var lastSpecialAlertSignature: String = ""
+    @Volatile private var autoClickedDirectionsForOrder: Boolean = false
+    @Volatile private var lastDirectionsClickMs: Long = 0L
+    @Volatile private var queuedStageToSend: MessageStage? = null
 
 
     private val scanRunnable = object : Runnable {
@@ -440,6 +443,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         storeArrivalStartedMs = 0L
         sentStoreWaitAlertForSession = false
         lastSpecialAlertSignature = ""
+        autoClickedDirectionsForOrder = false
+        queuedStageToSend = null
     }
 
 
@@ -461,7 +466,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun extractCustomerNameSmart(texts: List<String>): String {
         val patterns = listOf(
-            Regex("""(?:entrega para|entregar a|deliver to|pedido para|recoger pedido de|cliente|customer)\s*[:\-]?\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,32})""", RegexOption.IGNORE_CASE)
+            Regex("""(?:cliente|customer|entrega para|entregar a|deliver to|pedido para|recoger pedido de)\s*[:\-]?\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,34})""", RegexOption.IGNORE_CASE)
         )
         for (i in texts.indices) {
             val rawLine = texts[i].trim()
@@ -586,6 +591,47 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
+
+    private fun tryAutoClickDirectionsButton(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
+        val isTargetPkg = pkg == "com.doordash.driverapp" ||
+            (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
+        if (!isTargetPkg) return false
+        if (!DashPilotAdvancedStore.isAutoDirectionsEnabled(applicationContext)) return false
+        if (autoClickedDirectionsForOrder) return false
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDirectionsClickMs < 2500L) return false
+
+        // Si ya dice "Ruta iniciada" o estamos en pantalla de oferta ("Aceptar"/"Rechazar"), no pulsar
+        val isOfferCard = texts.any { it.equals("Aceptar", true) || it.equals("Accept", true) }
+        val routeAlreadyStarted = texts.any {
+            it.contains("ruta iniciada", true) || it.contains("route started", true) || it.contains("en ruta", true)
+        }
+        if (isOfferCard || routeAlreadyStarted) return false
+
+        val hasDirectionsBtn = texts.any {
+            it.equals("Indicaciones", true) || it.equals("Directions", true) || it.equals("Navegar", true)
+        }
+        if (!hasDirectionsBtn) return false
+
+        val dirNode = AutoAcceptRejectOptimizer.findNodeByLabels(
+            root,
+            listOf("indicaciones", "directions", "navegar", "navigate")
+        ) ?: return false
+
+        autoClickedDirectionsForOrder = true
+        lastDirectionsClickMs = now
+        isActionLocked = true
+        val clicked = runGestureWithoutBubbleCollision {
+            clickNodeOrCenterBounds(dirNode)
+        }
+        handler.postDelayed({
+            isActionLocked = false
+            AppPrefs.setBubbleTouchPassthrough(false)
+        }, 950L)
+        return clicked
+    }
+
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isMsgCapablePkg = pkg == "com.doordash.driverapp" ||
             (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
@@ -615,45 +661,42 @@ class DashPilotAccessibilityService : AccessibilityService() {
         ensureOrderSession(activeStore, activeCust)
 
         val hasStoreCue = texts.any {
-            it.contains("llegué a la tienda", ignoreCase = true) ||
-                it.contains("llegaste a la tienda", ignoreCase = true) ||
-                it.contains("recoger pedido", ignoreCase = true) ||
-                it.contains("confirmar recogida", ignoreCase = true) ||
-                it.contains("recoger desde", ignoreCase = true) ||
-                it.contains("arrived at store", ignoreCase = true) ||
-                it.contains("confirm pickup", ignoreCase = true)
+            it.contains("llegué a la tienda", true) ||
+                it.contains("llegaste a la tienda", true) ||
+                it.contains("recoger pedido", true) ||
+                it.contains("recoger antes de", true) ||
+                it.contains("confirmar recogida", true) ||
+                it.contains("arrived at store", true) ||
+                it.contains("confirm pickup", true)
         }
         val hasCustomerDeliveryCue = texts.any {
-            it.contains("entrega para", ignoreCase = true) ||
-                it.contains("entregar a", ignoreCase = true) ||
-                it.contains("deliver to", ignoreCase = true) ||
-                it.contains("en camino al cliente", ignoreCase = true) ||
-                it.contains("en ruta al cliente", ignoreCase = true)
+            it.contains("entrega para", true) ||
+                it.contains("entregar a", true) ||
+                it.contains("deliver to", true) ||
+                it.contains("en camino al cliente", true)
         }
         val hasBeforeDropoffCue = texts.any {
-            it.contains("completar entrega", ignoreCase = true) ||
-                it.contains("finalizar entrega", ignoreCase = true) ||
-                it.contains("tomar foto", ignoreCase = true) ||
-                it.contains("entregado al cliente", ignoreCase = true) ||
-                it.contains("complete delivery", ignoreCase = true)
+            it.contains("completar entrega", true) ||
+                it.contains("finalizar entrega", true) ||
+                it.contains("tomar foto", true) ||
+                it.contains("complete delivery", true)
         }
 
         val detectedStage = when {
             hasBeforeDropoffCue -> MessageStage.BEFORE_DELIVERY
             hasCustomerDeliveryCue -> MessageStage.AFTER_CONFIRM_ORDER
             hasStoreCue -> MessageStage.ARRIVE_STORE
-            else -> null
+            else -> queuedStageToSend
         } ?: return false
 
         currentDeliveryStageName = detectedStage.name
 
-        // Evita reenviar el mismo mensaje 2 o más veces en la misma etapa o al reabrir el chat
         val persistedStages = AppPrefs.getSentStagesForOrder(applicationContext, currentOrderSessionKey)
         if (sentStagesForOrder.contains(detectedStage.name) || persistedStages.contains(detectedStage.name)) {
             sentStagesForOrder.add(detectedStage.name)
+            if (queuedStageToSend == detectedStage) queuedStageToSend = null
             return false
         }
-        if (now - lastMessageDispatchMs < 2500L) return false
 
         val stageEnabled = when (detectedStage) {
             MessageStage.ARRIVE_STORE -> AppPrefs.isMsgArriveStoreEnabled(applicationContext)
@@ -666,6 +709,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)
         if (tpl == null || tpl.body.isBlank()) return false
 
+        // Verifica si en la pantalla actual existe caja de chat o botón para abrir chat
+        val hasChatUiNow = findEditableChatField(root) != null ||
+            AutoAcceptRejectOptimizer.findNodeByLabels(
+                root,
+                listOf("mensaje", "message", "chat", "enviar mensaje", "sms")
+            ) != null
+
+        if (!hasChatUiNow) {
+            // Deja el mensaje en cola para dispararlo apenas se abra el chat o aparezca el botón, sin marcarlo como enviado antes de tiempo
+            queuedStageToSend = detectedStage
+            return false
+        }
+
+        if (now - lastMessageDispatchMs < 2500L) return false
+
         val delaySeconds = when (detectedStage) {
             MessageStage.ARRIVE_STORE -> AppPrefs.getMsgArriveStoreDelay(applicationContext)
             MessageStage.AFTER_CONFIRM_ORDER -> AppPrefs.getMsgAfterConfirmDelay(applicationContext)
@@ -673,6 +731,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             else -> 0
         }
 
+        queuedStageToSend = null
         sentStagesForOrder.add(detectedStage.name)
         AppPrefs.markStageSentForOrder(applicationContext, currentOrderSessionKey, detectedStage.name)
         lastSentStageName = detectedStage.name
@@ -1080,6 +1139,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (!hasAccept || !hasReject) {
             handleAdvancedRealTimeSignals(pkg, texts)
+        if (tryAutoClickDirectionsButton(root, pkg, texts)) return
         if (tryHandleDoorDashMessages(root, pkg, texts)) return
             if (tryHandleInAppDoorDashIndications(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)
