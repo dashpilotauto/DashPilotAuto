@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.15",
-  "versionCode": 32215,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.15.apk",
-  "changelog": "Actualización directa desde GitHub y respaldo automático de v3.22.14."
+  "versionName": "3.22.16",
+  "versionCode": 32216,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.16.apk",
+  "changelog": "Sincronización de versión real v3.22.16 en version.json y actualización en app."
 }
