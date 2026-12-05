@@ -3,6 +3,8 @@ package com.dashpilotauto.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -198,7 +200,7 @@ private fun Editable3x3MenuGrid(
                                     tabKey = newTileTab,
                                     iconKey = newTileIcon
                                 )
-                                val updated = if (tiles.size >= 9) tiles.dropLast(1) + added else tiles + added
+                                val updated = tiles + added
                                 tiles = updated
                                 DashPilotAdvancedStore.saveCustomGridTiles(context, updated)
                                 newTileName = ""
@@ -269,6 +271,7 @@ fun DashPilotScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+                .verticalScroll(rememberScrollState())
             .background(theme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -311,7 +314,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.21.8",
+                                text = "DashPilotAuto • v3.22.0",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -497,7 +500,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.21.8",
+                        text = "DashPilotAuto • v3.22.0",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1103,7 +1106,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.21.8 (32108)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.22.0 (32200)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1136,7 +1139,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32108) {
+                                statusText = if (info.latestVersionCode > 32200) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
@@ -1279,7 +1282,7 @@ private fun ExtraScrollableFunctionTiles(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Más Cuadros y Funciones (Desliza ↓)",
+                text = "Cuadros Dinámicos y Nuevas Pestañas (Desliza ↓)",
                 color = theme.secondaryAccent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Black
