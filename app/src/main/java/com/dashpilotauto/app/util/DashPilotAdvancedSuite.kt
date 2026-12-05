@@ -589,7 +589,7 @@ object DashPilotAutoUpdaterHelper {
                 fileName
             )
             if (targetFile.exists() && targetFile.length() > 100_000L) {
-                onStatus("Archivo listo (100%). Abriendo instalador de v$versionName...")
+                onStatus("Archivo listo (100%). Lanzando instalador de v$versionName...")
                 if (installApkFile(context, targetFile)) return
             }
             if (targetFile.exists()) {
@@ -627,7 +627,7 @@ object DashPilotAutoUpdaterHelper {
                                     handler.postDelayed(this, 450L)
                                 }
                                 android.app.DownloadManager.STATUS_SUCCESSFUL -> {
-                                    onStatus("Descarga completada (100%). Lanzando instalador...")
+                                    onStatus("Descarga completa (100%). Lanzando instalador...")
                                     handler.postDelayed({
                                         installApkFile(context, targetFile)
                                     }, 250L)
