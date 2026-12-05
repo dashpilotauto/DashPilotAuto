@@ -910,32 +910,43 @@ private fun CompactActionBubbleOverlay(
     }
 }
 
-
 private fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
-    val cleaned = rawName?.trim().orEmpty()
-    val genericTokens = listOf(
+    val blocked = setOf(
         "sin detectar", "cliente plano norte", "plano norte", "plano", "dallas",
-        "mcdonald's", "mcdonalds", "dairy queen", "la salsa verde", "verdadero", "falso"
+        "la orden incluye", "bebida", "instrucciones de estacionamiento",
+        "a la llegada", "instrucciones de recolección", "protección contra demoras",
+        "comenzar retiro", "orden para", "order for", "verdadero", "falso"
     )
-    val isGeneric = cleaned.isBlank() || genericTokens.any {
-        cleaned.lowercase() == it || cleaned.lowercase().startsWith("cliente plano")
-    }
-    if (!isGeneric) return cleaned
 
-    val src = fallbackText.orEmpty()
+    fun isValidCandidate(s: String): Boolean {
+        val t = s.trim()
+        if (t.length < 2 || t.length > 40) return false
+        val low = t.lowercase()
+        if (low in blocked || low.startsWith("cliente plano") || low.endsWith(" artículos") || low.endsWith(" artículo")) {
+            return false
+        }
+        if (t.contains("$") || t.any { it.isDigit() }) return false
+        return t.any { it.isLetter() }
+    }
+
+    val combined = listOfNotNull(rawName, fallbackText).joinToString("\n")
     val patterns = listOf(
-        Regex("Cliente\\s*:\\s*([A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+(?:\\s+[A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+){0,3})"),
-        Regex("INFORMACI[ÓO]N DEL CLIENTE\\s*\\n\\s*([A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+(?:\\s+[A-ZÁÉÍÓÚÑ][a-zA-ZÁÉÍÓÚáéíóúñÑ'\\-]+){0,3})")
+        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
+        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[\r\n]+\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
+        Regex("""(?im)(?:cliente|customer)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})""")
     )
+
     for (rx in patterns) {
-        val m = rx.find(src)
+        val m = rx.find(combined)
         if (m != null) {
-            val candidate = m.groupValues[1].trim()
-            if (candidate.isNotBlank() && genericTokens.none { candidate.lowercase() == it }) {
-                return candidate
-            }
+            val cand = m.groupValues[1].trim()
+            if (isValidCandidate(cand)) return cand
         }
     }
-    return if (cleaned.isNotBlank() && !cleaned.lowercase().startsWith("cliente plano")) cleaned else "Sin detectar"
+
+    val cleanedRaw = rawName?.trim().orEmpty()
+    if (isValidCandidate(cleanedRaw)) return cleanedRaw
+
+    return "Sin detectar"
 }
 
