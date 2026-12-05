@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.26",
-  "versionCode": 32226,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.26.apk",
-  "changelog": "Instalación automática directa sin tocar notificaciones y lectura real de versión instalada vs nueva."
+  "versionName": "3.22.28",
+  "versionCode": 32228,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.28.apk",
+  "changelog": "Pop-up de nueva actualización con opciones Actualizar/Omitir, descarga directa y estado de última versión instalada."
 }
