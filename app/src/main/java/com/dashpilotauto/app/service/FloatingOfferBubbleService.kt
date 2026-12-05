@@ -859,7 +859,7 @@ private fun CompactActionBubbleOverlay(
             modifier = containerModifier
         ) {
             bubblePill()
-            store()
+            expandedPanel()
         }
     } else {
         Row(
@@ -868,7 +868,7 @@ private fun CompactActionBubbleOverlay(
             modifier = containerModifier
         ) {
             bubblePill()
-            store()
+            expandedPanel()
         }
     }
 }
