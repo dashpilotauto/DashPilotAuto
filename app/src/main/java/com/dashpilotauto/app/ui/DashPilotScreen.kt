@@ -1245,11 +1245,11 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                                 onClick = {
                                     if (rel.apkUrl.isNotBlank()) {
                                         DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descargando v${info.latestVersionName} y lanzando instalador automáticamente..."
+                                        statusText = "Descargando v${(releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName} y lanzando instalador automáticamente..."
                                 com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                    context = ctx,
-                                    apkUrl = info.apkUrl,
-                                    versionName = info.latestVersionName,
+                                    context = LocalContext.current,
+                                    apkUrl = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).apkUrl,
+                                    versionName = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName,
                                     onStatus = { msg -> statusText = msg }
                                 )
                                     } else {
