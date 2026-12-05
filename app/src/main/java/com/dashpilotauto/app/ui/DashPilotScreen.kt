@@ -320,7 +320,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.22.20",
+                                text = "DashPilotAuto • v3.22.16",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -518,7 +518,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.22.20",
+                        text = "DashPilotAuto • v3.22.16",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1168,173 +1168,104 @@ private fun CenteredMasterCircleSwitch(
 
 
 @Composable
-private fun UpdatesTabSection(
-    theme: PilotUiTheme
-) {
+private fun UpdatesTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getUpdateManifestUrl(context)) }
-    var releaseInfo by remember { mutableStateOf<com.dashpilotauto.app.util.ApkReleaseInfo?>(null) }
+    var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember {
-        mutableStateOf("Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-    }
+    var statusText by remember { mutableStateOf("Versión instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") }
+    var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
-    LaunchedEffect(Unit) {
-        checking = true
-        val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            DashPilotAdvancedStore.fetchLatestRelease(manifestUrl.trim())
-        }
-        checking = false
-        if (fetched != null) {
-            releaseInfo = fetched
-            statusText = if (fetched.latestVersionCode > BuildConfig.VERSION_CODE) {
-                "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Nueva disponible: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
-            } else {
-                "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
-            }
-        }
-    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Actualizador APK en la App", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Text(statusText, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            color = theme.cardSurface,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = "Updates",
-                    color = theme.primaryText,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    text = "DashPilotAuto • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    color = theme.secondaryText,
-                    fontSize = 12.sp
-                )
-            }
-        }
+            OutlinedTextField(
+                value = manifestUrl,
+                onValueChange = {
+                    manifestUrl = it
+                    DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it)
+                },
+                label = { Text("URL de manifiesto version.json", fontSize = 11.sp, color = theme.secondaryAccent) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = theme.textPrimary,
+                    unfocusedTextColor = theme.textPrimary,
+                    focusedBorderColor = theme.primaryAccent,
+                    unfocusedBorderColor = theme.borderColor
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        Surface(
-            color = theme.cardSurface,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(14.dp)
-            ) {
-                Text(
-                    text = "Actualizador APK en la App",
-                    color = Color(0xFF22C55E),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    text = statusText,
-                    color = theme.primaryText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                OutlinedTextField(
-                    value = manifestUrl,
-                    onValueChange = {
-                        manifestUrl = it
-                        DashPilotAdvancedStore.setUpdateManifestUrl(context, it)
-                    },
-                    singleLine = true,
-                    label = { Text("URL de manifiesto version.json") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        scope.launch {
-                            checking = true
-                            statusText = "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Buscando..."
-                            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                DashPilotAdvancedStore.fetchLatestRelease(manifestUrl.trim())
-                            }
+            Button(
+                onClick = {
+                    checking = true
+                    statusText = "Buscando nueva release..."
+                    Thread {
+                        val res = DashPilotAdvancedStore.fetchLatestReleaseSync(manifestUrl)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
                             checking = false
-                            if (fetched != null) {
-                                releaseInfo = fetched
-                                statusText = if (fetched.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Nueva disponible: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
+                            res.onSuccess { info ->
+                                releaseInfo = info
+                                statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
+                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
                                 } else {
-                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
+                                    "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                                 }
-                            } else {
-                                statusText = "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Sin respuesta de version.json"
+                            }.onFailure { err ->
+                                statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
                             }
                         }
-                    },
-                    enabled = !checking,
+                    }.start()
+                },
+                enabled = !checking,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+            ) {
+                Text(if (checking) "Comprobando..." else "Buscar Actualización", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+
+            val rel = releaseInfo
+            if (rel != null) {
+                Surface(
+                    color = theme.elevatedSurface,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (checking) "Buscando..." else "Buscar Actualización",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                val currentInfo = releaseInfo
-                if (currentInfo != null) {
-                    Surface(
-                        color = theme.elevatedSurface,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, theme.borderColor, RoundedCornerShape(12.dp))
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-                            Text(
-                                text = "Release v${currentInfo.latestVersionName} (${currentInfo.latestVersionCode}) • Instalada: v${BuildConfig.VERSION_NAME}",
-                                color = Color(0xFF22C55E),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                            Text(
-                                text = currentInfo.changelog,
-                                color = theme.primaryText,
-                                fontSize = 12.sp
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Release v${rel.latestVersionName}", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (rel.apkUrl.isNotBlank()) {
+                                        DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
+                                        statusText = "Descargando v${info.latestVersionName} y lanzando instalador automáticamente..."
+                                com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
+                                    context = ctx,
+                                    apkUrl = info.apkUrl,
+                                    versionName = info.latestVersionName,
+                                    onStatus = { msg -> statusText = msg }
+                                )
+                                    } else {
+                                        statusText = "El manifiesto no contiene apkUrl válida."
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
                             ) {
-                                Button(
-                                    onClick = {
-                                        com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                            context = context,
-                                            apkUrl = currentInfo.apkUrl,
-                                            versionName = currentInfo.latestVersionName,
-                                            onStatus = { msg -> statusText = msg }
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(
-                                    onClick = { releaseInfo = null },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Omitir", color = theme.primaryText)
-                                }
+                                Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { releaseInfo = null },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
