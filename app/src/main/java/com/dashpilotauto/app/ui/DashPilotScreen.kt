@@ -1212,10 +1212,10 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
+                                statusText = if (releaseInfo.latestVersionCode > BuildConfig.VERSION_CODE) {
+                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → Nueva: v${releaseInfo.latestVersionName} (${releaseInfo.latestVersionCode})"
                                 } else {
-                                    "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
+                                    "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${releaseInfo.latestVersionName} (${releaseInfo.latestVersionCode})"
                                 }
                             }.onFailure { err ->
                                 statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
@@ -1245,19 +1245,19 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                                 onClick = {
                                     if (rel.apkUrl.isNotBlank()) {
                                         DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descargando v${info.latestVersionName} y lanzando instalador automáticamente..."
-                                com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                    context = ctx,
-                                    apkUrl = info.apkUrl,
-                                    versionName = info.latestVersionName,
-                                    onStatus = { msg -> statusText = msg }
-                                )
+                                        statusText = "Descargando v${releaseInfo.latestVersionName} y lanzando instalador automáticamente..."
                                     } else {
                                         statusText = "El manifiesto no contiene apkUrl válida."
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                                com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
+                                    context = context,
+                                    apkUrl = releaseInfo?.apkUrl ?: "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.18.apk",
+                                    versionName = releaseInfo?.versionName ?: "3.22.18",
+                                    onStatus = { msg -> statusText = msg }
+                                )
                             ) {
                                 Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold)
                             }
