@@ -50,7 +50,9 @@ private enum class AppMenuTab(
     PAQUETES("Paquetes", "Paquetes", Icons.Rounded.Apps),
     TEMAS("Temas", "Temas", Icons.Rounded.Palette),
     SIMULADOR("Simulador", "Simulador", Icons.Rounded.Speed),
-    UPDATES("Updates", "Updates", Icons.Rounded.SystemUpdate)
+    UPDATES("Updates", "Updates", Icons.Rounded.SystemUpdate),
+    PORTONES("Portones", "Portones", Icons.Rounded.Key),
+    DIAGNOSTICO("Diagnóstico", "Diagnóstico", Icons.Rounded.MonitorHeart)
 }
 
 private enum class HistoryFilterMode(val label: String) {
@@ -317,7 +319,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.22.1",
+                                text = "DashPilotAuto • v3.22.3",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -470,6 +472,14 @@ fun DashPilotScreen(
             AppMenuTab.UPDATES -> {
                 item { UpdatesTabSection(theme) }
             }
+
+            AppMenuTab.PORTONES -> {
+                item { PortonesTabSection(theme) }
+            }
+
+            AppMenuTab.DIAGNOSTICO -> {
+                item { DiagnosticoTabSection(theme) }
+            }
         }
     }
 }
@@ -507,7 +517,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.22.1",
+                        text = "DashPilotAuto • v3.22.3",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1139,7 +1149,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.22.1 (32201)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.22.3 (32203)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1157,8 +1167,14 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                     manifestUrl = it
                     DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it)
                 },
-                label = { Text("URL de manifiesto version.json", fontSize = 11.sp) },
+                label = { Text("URL de manifiesto version.json", fontSize = 11.sp, color = theme.secondaryAccent) },
                 singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = theme.textPrimary,
+                    unfocusedTextColor = theme.textPrimary,
+                    focusedBorderColor = theme.primaryAccent,
+                    unfocusedBorderColor = theme.borderColor
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1172,7 +1188,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32201) {
+                                statusText = if (info.latestVersionCode > 32203) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
@@ -1223,6 +1239,147 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortonesTabSection(theme: AppThemeStyle) {
+    val context = LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var addrInput by remember { mutableStateOf("") }
+    var pinInput by remember { mutableStateOf("") }
+    val savedPins = remember(refreshTick) { DashPilotAdvancedStore.getAllSavedGatePins(context) }
+    val blockedStores = remember(refreshTick) { DashPilotAdvancedStore.getBlockedMerchants(context).toList().sorted() }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
+            OutlinedTextField(
+                value = addrInput,
+                onValueChange = { addrInput = it },
+                label = { Text("Dirección o complejo (ej. 5811 Orchid Ln)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = pinInput,
+                onValueChange = { pinInput = it },
+                label = { Text("Código / PIN (#1144 o 4589)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    if (addrInput.isNotBlank() && pinInput.isNotBlank()) {
+                        DashPilotAdvancedStore.saveGatePinForAddress(context, addrInput, pinInput)
+                        addrInput = ""
+                        pinInput = ""
+                        refreshTick++
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+            ) {
+                Text("Guardar PIN / Código", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+
+            if (savedPins.isEmpty()) {
+                Text("Aún no hay códigos guardados.", color = theme.textSecondary, fontSize = 12.sp)
+            } else {
+                savedPins.take(10).forEach { item ->
+                    Surface(
+                        color = theme.elevatedSurface,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            try {
+                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", item.pinCode))
+                            } catch (_: Exception) {}
+                            DashPilotVoiceCopilot.speak(context, "Código ${item.pinCode} copiado")
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.displayAddress, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Toca para copiar PIN", color = theme.textSecondary, fontSize = 10.sp)
+                            }
+                            Text(item.pinCode, color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+
+            if (blockedStores.isNotEmpty()) {
+                Text("Tiendas bloqueadas (${blockedStores.size}):", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                blockedStores.forEach { st ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(st, color = theme.textPrimary, fontSize = 12.sp)
+                        TextButton(onClick = {
+                            DashPilotAdvancedStore.toggleBlockedMerchant(context, st)
+                            refreshTick++
+                        }) {
+                            Text("Desbloquear", color = theme.secondaryAccent, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticoTabSection(theme: AppThemeStyle) {
+    val context = LocalContext.current
+    val bubble by AppPrefs.bubbleState.collectAsState()
+    val isNight = remember { DashPilotAdvancedStore.isNightHoursNow() }
+    var diagMsg by remember { mutableStateOf("Listo para probar voz TTS y estado del sistema.") }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Diagnóstico en Vivo y Pruebas", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
+            Text("Horario nocturno (8 PM - 6 AM): ${if (isNight) "Sí" else "No"}", color = theme.textSecondary, fontSize = 12.sp)
+            Text("Última lectura: ${bubble.merchant.ifBlank { "Ninguna" }} • $${"%.2f".format(bubble.payout)} • ${"%.1f".format(bubble.miles)} mi", color = theme.textPrimary, fontSize = 12.sp)
+            Text("Estado en burbuja: ${bubble.verdict.ifBlank { "En espera" }}", color = theme.secondaryAccent, fontSize = 12.sp)
+            Text(diagMsg, color = Color(0xFFFBBF24), fontSize = 11.sp)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        DashPilotVoiceCopilot.speak(context, "Copiloto DashPilot listo. 14 dólares con 50 centavos, 3.2 millas, aceptada.", force = true)
+                        diagMsg = "Prueba de voz TTS enviada en español."
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+                ) {
+                    Text("Probar Voz TTS", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        DashPilotAdvancedStore.setBubbleSnoozeUntilMs(context, 0L)
+                        diagMsg = "Pausa temporal de burbuja limpiada."
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Quitar Pausa 5m", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -405,6 +405,24 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         ) {
                             Text("+$5 Peaje", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
+                        TextButton(
+                            onClick = {
+                                val acceptedList = historyList.filter { it.accepted }
+                                val grossSum = acceptedList.sumOf { it.payout }
+                                val milesSum = acceptedList.sumOf { it.miles }
+                                val minsSum = acceptedList.sumOf { it.minutes }
+                                val dpmVal = if (milesSum > 0.0) grossSum / milesSum else 0.0
+                                val dphVal = if (minsSum > 0) (grossSum / (minsSum / 60.0)) else 0.0
+                                val report = "Bruto (${acceptedList.size}): $${"%.2f".format(grossSum)} | Neto: $${"%.2f".format(netRealEarnings)} | Gastos: $${"%.2f".format(totalExpensesSum + estimatedFuelWear)} | $/mi: ${"%.2f".format(dpmVal)} | $/h: ${"%.2f".format(dphVal)}"
+                                try {
+                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Reporte", report))
+                                } catch (_: Exception) {}
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("Copiar", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
 
