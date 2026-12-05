@@ -611,9 +611,108 @@ object DashPilotAutoUpdaterHelper {
                     val q = DownloadManager.Query().setFilterById(downloadId)
                     dm.query(q)?.use { cursor ->
                         if (cursor.moveToFirst()) {
-                            val statusIdx = cursor.getColumnIndex(DownloadManager.android.app.DownloadManager.COLUMN_STATUS)
-                            val bytesIdx = cursor.getColumnIndex(DownloadManager.android.app.DownloadManager.COLUMN_BYTES_SO_FAR)
-                            val totalIdx = cursor.getColumnIndex(DownloadManager.android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            val statusIdx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                            val bytesIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_SO_FAR)
+                            val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            val status = if (statusIdx >= 0) cursor.getInt(statusIdx) else -1
+                            val soFar = if (bytesIdx >= 0) cursor.getLong(bytesIdx) else 0L
+                            val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else -1L
+
+                            when (status) {
+                                DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING -> {
+                                    val pct = if (total > 0L) ((soFar * 100L) / total).toInt().coerceIn(0, 99) else 0
+                                    onStatus("Descargando v$versionName ($pct%)...")
+                                    handler.postDelayed(this, 450L)
+                                }
+                                DownloadManager.STATUS_SUCCESSFUL -> {
+                                    onStatus("Descarga completada (100%). Lanzando instalador...")
+                                    handler.postDelayed({
+                                        installApkFile(context, targetFile)
+                                    }, 250L)
+                                }
+                                DownloadManager.STATUS_FAILED -> {
+                                    onStatus("Error al descargar el APK. Verifica la URL o conexión.")
+                                }
+                                else -> handler.postDelayed(this, 500L)
+                            }
+                        }
+                    }
+                }
+            }
+            handler.postDelayed(pollRunnable, 300L)
+        } catch (e: Exception) {
+            onStatus("Error en actualización: ${e.message ?: "fallo desconocido"}")
+        }
+    }
+}
+
+
+
+object DashPilotAutoUpdaterHelper {
+    fun installApkFile(context: android.content.Context, apkFile: File): Boolean {
+        return try {
+            if (!apkFile.exists() || apkFile.length() <= 0L) return false
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (!context.packageManager.canRequestPackageInstalls()) {
+                    val settingsIntent = Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(settingsIntent)
+                    return false
+                }
+            }
+            val authority = "${context.packageName}.fileprovider"
+            val uri: Uri = FileProvider.getUriForFile(context, authority, apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun downloadAndInstallApk(
+        context: android.content.Context,
+        apkUrl: String,
+        versionName: String,
+        onStatus: (String) -> Unit
+    ) {
+        try {
+            val fileName = "DashPilotAuto-v${versionName}.apk"
+            val targetFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+            if (targetFile.exists() && targetFile.length() > 100_000L) {
+                onStatus("Archivo listo (100%). Abriendo instalador de v$versionName...")
+                if (installApkFile(context, targetFile)) return
+            }
+            if (targetFile.exists()) {
+                targetFile.delete()
+            }
+            val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(apkUrl))
+                .setTitle("DashPilotAuto v$versionName")
+                .setDescription("Descargando actualización automática...")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationUri(Uri.fromFile(targetFile))
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+
+            val downloadId = dm.enqueue(request)
+            onStatus("Descargando v$versionName (0%)...")
+
+            val handler = Handler(Looper.getMainLooper())
+            val pollRunnable = object : Runnable {
+                override fun run() {
+                    val q = DownloadManager.Query().setFilterById(downloadId)
+                    dm.query(q)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val statusIdx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                            val bytesIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_SO_FAR)
+                            val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
                             val status = if (statusIdx >= 0) cursor.getInt(statusIdx) else -1
                             val soFar = if (bytesIdx >= 0) cursor.getLong(bytesIdx) else 0L
                             val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else -1L
