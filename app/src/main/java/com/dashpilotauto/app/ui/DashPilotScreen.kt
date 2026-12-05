@@ -1169,8 +1169,7 @@ private fun CenteredMasterCircleSwitch(
 
 @Composable
 private fun UpdatesTabSection(
-    theme: PilotUiTheme,
-    onOpenHome: () -> Unit
+    theme: PilotUiTheme
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1205,33 +1204,18 @@ private fun UpdatesTabSection(
                 .fillMaxWidth()
                 .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.padding(14.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Updates",
-                        color = theme.primaryText,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "DashPilotAuto • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        color = theme.secondaryText,
-                        fontSize = 12.sp
-                    )
-                }
-                Button(
-                    onClick = onOpenHome,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
-                ) {
-                    Icon(Icons.Rounded.Home, contentDescription = "Casa", tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Casa", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = "Updates",
+                    color = theme.primaryText,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    text = "DashPilotAuto • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    color = theme.secondaryText,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -1272,7 +1256,7 @@ private fun UpdatesTabSection(
                     onClick = {
                         scope.launch {
                             checking = true
-                            statusText = "Consultando v${BuildConfig.VERSION_NAME} vs servidor..."
+                            statusText = "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Buscando..."
                             val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 DashPilotAdvancedStore.fetchLatestRelease(manifestUrl.trim())
                             }
@@ -1280,12 +1264,12 @@ private fun UpdatesTabSection(
                             if (fetched != null) {
                                 releaseInfo = fetched
                                 statusText = if (fetched.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Nueva: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
+                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Nueva disponible: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
                                 } else {
                                     "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${fetched.latestVersionName} (${fetched.latestVersionCode})"
                                 }
                             } else {
-                                statusText = "No se pudo leer version.json desde GitHub."
+                                statusText = "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Sin respuesta de version.json"
                             }
                         }
                     },
@@ -1301,8 +1285,8 @@ private fun UpdatesTabSection(
                     )
                 }
 
-                val info = releaseInfo
-                if (info != null) {
+                val currentInfo = releaseInfo
+                if (currentInfo != null) {
                     Surface(
                         color = theme.elevatedSurface,
                         shape = RoundedCornerShape(12.dp),
@@ -1315,13 +1299,13 @@ private fun UpdatesTabSection(
                             modifier = Modifier.padding(12.dp)
                         ) {
                             Text(
-                                text = "Release v${info.latestVersionName} (${info.latestVersionCode})",
+                                text = "Release v${currentInfo.latestVersionName} (${currentInfo.latestVersionCode}) • Instalada: v${BuildConfig.VERSION_NAME}",
                                 color = Color(0xFF22C55E),
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Text(
-                                text = info.changelog,
+                                text = currentInfo.changelog,
                                 color = theme.primaryText,
                                 fontSize = 12.sp
                             )
@@ -1333,8 +1317,8 @@ private fun UpdatesTabSection(
                                     onClick = {
                                         com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
                                             context = context,
-                                            apkUrl = info.apkUrl,
-                                            versionName = info.latestVersionName,
+                                            apkUrl = currentInfo.apkUrl,
+                                            versionName = currentInfo.latestVersionName,
                                             onStatus = { msg -> statusText = msg }
                                         )
                                     },
