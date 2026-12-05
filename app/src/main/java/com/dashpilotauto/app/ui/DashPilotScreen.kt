@@ -1242,14 +1242,15 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                         Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
+val appContext = LocalContext.current
                                 onClick = {
                                     if (rel.apkUrl.isNotBlank()) {
                                         DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descargando v${(releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName} y lanzando instalador automáticamente..."
+                                        statusText = "Descargando v${(releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.22", latestVersionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName} y lanzando instalador automáticamente..."
                                 com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                    context = LocalContext.current,
-                                    apkUrl = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).apkUrl,
-                                    versionName = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(versionName = "3.22.22", versionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName,
+                                    context = appContext,
+                                    apkUrl = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.22", latestVersionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).apkUrl,
+                                    versionName = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.22", latestVersionCode = 32222, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.22.apk", changelog = "Actualización DashPilotAuto")).latestVersionName,
                                     onStatus = { msg -> statusText = msg }
                                 )
                                     } else {
