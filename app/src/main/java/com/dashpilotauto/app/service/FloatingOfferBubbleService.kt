@@ -912,19 +912,24 @@ private fun CompactActionBubbleOverlay(
 
 private fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
     val blocked = setOf(
-        "sin detectar", "cliente plano norte", "plano norte", "plano", "dallas",
-        "la orden incluye", "bebida", "instrucciones de estacionamiento",
-        "a la llegada", "instrucciones de recolección", "protección contra demoras",
+        "sin detectar", "cliente no detectado", "cliente plano norte",
+        "plano norte", "plano", "dallas", "la orden incluye", "bebida",
+        "instrucciones de estacionamiento", "a la llegada",
+        "instrucciones de recolección", "protección contra demoras",
         "comenzar retiro", "orden para", "order for", "verdadero", "falso"
     )
 
-    fun isValidCandidate(s: String): Boolean {
-        val t = s.trim()
-        if (t.length < 2 || t.length > 40) return false
+    fun isValidName(candidate: String): Boolean {
+        val t = candidate.trim()
+        if (t.length < 2 || t.length > 42) return false
         val low = t.lowercase()
-        if (low in blocked || low.startsWith("cliente plano") || low.endsWith(" artículos") || low.endsWith(" artículo")) {
-            return false
-        }
+        if (
+            low in blocked ||
+            low.startsWith("cliente plano") ||
+            low.startsWith("cliente no detectado") ||
+            low.endsWith(" artículos") ||
+            low.endsWith(" artículo")
+        ) return false
         if (t.contains("$") || t.any { it.isDigit() }) return false
         return t.any { it.isLetter() }
     }
@@ -939,13 +944,13 @@ private fun resolveCustomerName(rawName: String?, fallbackText: String? = null):
     for (rx in patterns) {
         val m = rx.find(combined)
         if (m != null) {
-            val cand = m.groupValues[1].trim()
-            if (isValidCandidate(cand)) return cand
+            val found = m.groupValues[1].trim()
+            if (isValidName(found)) return found
         }
     }
 
-    val cleanedRaw = rawName?.trim().orEmpty()
-    if (isValidCandidate(cleanedRaw)) return cleanedRaw
+    val direct = rawName?.trim().orEmpty()
+    if (isValidName(direct)) return direct
 
     return "Sin detectar"
 }
