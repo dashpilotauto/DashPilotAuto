@@ -859,8 +859,7 @@ private fun CompactActionBubbleOverlay(
             modifier = containerModifier
         ) {
             bubblePill()
-            val expandedPanel: android.view.View? = null
-            expandedPanel()
+            store()
         }
     } else {
         Row(
@@ -869,7 +868,7 @@ private fun CompactActionBubbleOverlay(
             modifier = containerModifier
         ) {
             bubblePill()
-            expandedPanel()
+            store()
         }
     }
 }
