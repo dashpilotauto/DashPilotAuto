@@ -548,26 +548,27 @@ object DashPilotAdvancedStore {
     fun setBubbleAutoDockEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_autodock_4s", v).apply()
 }
 
+
 object DashPilotAutoUpdaterHelper {
-    fun installApkFile(context: android.content.Context, apkFile: java.io.File): Boolean {
+    fun installApkFile(context: android.content.Context, apkFile: File): Boolean {
         return try {
             if (!apkFile.exists() || apkFile.length() <= 0L) return false
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 if (!context.packageManager.canRequestPackageInstalls()) {
-                    val settingsIntent = android.content.Intent(
+                    val settingsIntent = Intent(
                         android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        android.net.Uri.parse("package:${context.packageName}")
-                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(settingsIntent)
                     return false
                 }
             }
             val authority = "${context.packageName}.fileprovider"
-            val uri: android.net.Uri = androidx.core.content.FileProvider.getUriForFile(context, authority, apkFile)
-            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            val uri: Uri = FileProvider.getUriForFile(context, authority, apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
             true
@@ -584,33 +585,30 @@ object DashPilotAutoUpdaterHelper {
     ) {
         try {
             val fileName = "DashPilotAuto-v${versionName}.apk"
-            val targetFile = java.io.File(
-                context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
-                fileName
-            )
+            val targetFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
             if (targetFile.exists() && targetFile.length() > 100_000L) {
-                onStatus("Archivo listo (100%). Lanzando instalador de v$versionName...")
+                onStatus("Descarga lista (100%). Abriendo instalador de v$versionName...")
                 if (installApkFile(context, targetFile)) return
             }
             if (targetFile.exists()) {
                 targetFile.delete()
             }
-            val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(apkUrl))
+            val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(apkUrl))
                 .setTitle("DashPilotAuto v$versionName")
                 .setDescription("Descargando actualización automática...")
-                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationUri(android.net.Uri.fromFile(targetFile))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationUri(Uri.fromFile(targetFile))
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
 
             val downloadId = dm.enqueue(request)
             onStatus("Descargando v$versionName (0%)...")
 
-            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            val handler = Handler(Looper.getMainLooper())
             val pollRunnable = object : Runnable {
                 override fun run() {
-                    val q = android.app.DownloadManager.Query().setFilterById(downloadId)
+                    val q = DownloadManager.Query().setFilterById(downloadId)
                     dm.query(q)?.use { cursor ->
                         if (cursor.moveToFirst()) {
                             val statusIdx = cursor.getColumnIndex("status")
@@ -621,18 +619,18 @@ object DashPilotAutoUpdaterHelper {
                             val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else -1L
 
                             when (status) {
-                                android.app.DownloadManager.STATUS_RUNNING, android.app.DownloadManager.STATUS_PENDING -> {
+                                DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING -> {
                                     val pct = if (total > 0L) ((soFar * 100L) / total).toInt().coerceIn(0, 99) else 0
                                     onStatus("Descargando v$versionName ($pct%)...")
                                     handler.postDelayed(this, 450L)
                                 }
-                                android.app.DownloadManager.STATUS_SUCCESSFUL -> {
-                                    onStatus("Descarga completa (100%). Lanzando instalador...")
+                                DownloadManager.STATUS_SUCCESSFUL -> {
+                                    onStatus("Descarga completada (100%). Lanzando instalador...")
                                     handler.postDelayed({
                                         installApkFile(context, targetFile)
                                     }, 250L)
                                 }
-                                android.app.DownloadManager.STATUS_FAILED -> {
+                                DownloadManager.STATUS_FAILED -> {
                                     onStatus("Error al descargar el APK. Verifica la URL o conexión.")
                                 }
                                 else -> handler.postDelayed(this, 500L)
