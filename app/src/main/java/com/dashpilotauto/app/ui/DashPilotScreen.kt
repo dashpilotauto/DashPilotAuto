@@ -59,6 +59,168 @@ private enum class HistoryFilterMode(val label: String) {
 }
 
 @Composable
+private fun Editable3x3MenuGrid(
+    theme: AppThemeStyle,
+    selectedTab: AppMenuTab,
+    onSelectTab: (AppMenuTab) -> Unit
+) {
+    val context = LocalContext.current
+    var tiles by remember { mutableStateOf(DashPilotAdvancedStore.getCustomGridTiles(context)) }
+    var editingGrid by remember { mutableStateOf(false) }
+    var newTileName by remember { mutableStateOf("") }
+    var newTileTab by remember { mutableStateOf("UPDATES") }
+    var newTileIcon by remember { mutableStateOf("update") }
+
+    fun resolveTab(key: String): AppMenuTab {
+        val all = enumValues<AppMenuTab>()
+        val k = key.trim().uppercase()
+        all.firstOrNull { it.name.equals(k, ignoreCase = true) }?.let { return it }
+        val aliases = when (k) {
+            "UPDATES" -> listOf("UPDATES", "UPDATE", "AJUSTES", "SETTINGS")
+            "BURBUJA" -> listOf("BURBUJA", "BUBBLE", "FILTROS", "FILTERS")
+            "FILTROS" -> listOf("FILTROS", "FILTERS", "INICIO", "HOME")
+            "MENSAJES" -> listOf("MENSAJES", "MESSAGES", "CHAT")
+            "HISTORIAL" -> listOf("HISTORIAL", "HISTORY", "CAJA")
+            "AJUSTES" -> listOf("AJUSTES", "SETTINGS", "UPDATES")
+            else -> listOf(k)
+        }
+        for (alias in aliases) {
+            val hit = all.firstOrNull { it.name.equals(alias, ignoreCase = true) }
+            if (hit != null) return hit
+        }
+        return all.first()
+    }
+
+    fun resolveIcon(key: String) = when (key.lowercase()) {
+        "update" -> Icons.Rounded.SystemUpdate
+        "bubble" -> Icons.Rounded.BubbleChart
+        "msg" -> Icons.Rounded.Chat
+        "history" -> Icons.Rounded.History
+        "settings" -> Icons.Rounded.Settings
+        "speed" -> Icons.Rounded.Bolt
+        "pin" -> Icons.Rounded.Key
+        else -> Icons.Rounded.Tune
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Menú 3x3 (Incluye Updates)", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            TextButton(
+                onClick = { editingGrid = !editingGrid },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = theme.primaryAccent)
+                Spacer(Modifier.width(4.dp))
+                Text(if (editingGrid) "Listo" else "Ajustar / Agregar cuadro", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        tiles.chunked(3).forEach { rowTiles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                for (col in 0 until 3) {
+                    val tile = rowTiles.getOrNull(col)
+                    if (tile != null) {
+                        val target = resolveTab(tile.tabKey)
+                        val active = selectedTab == target
+                        Surface(
+                            color = if (active) theme.primaryAccent else theme.cardSurface,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .border(1.dp, if (active) theme.secondaryAccent else theme.borderColor, RoundedCornerShape(14.dp))
+                                .clickable { onSelectTab(target) }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(resolveIcon(tile.iconKey), contentDescription = tile.label, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Text(tile.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        if (editingGrid) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Agregar o ajustar cuadro en 3x3", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = newTileName,
+                        onValueChange = { newTileName = it },
+                        label = { Text("Nombre del cuadro (ej. Updates)", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("UPDATES" to "Updates", "BURBUJA" to "Burbuja", "FILTROS" to "Filtros", "HISTORIAL" to "Caja").forEach { (k, lbl) ->
+                            Button(
+                                onClick = { newTileTab = k },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(2.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileTab == k) theme.primaryAccent else theme.elevatedSurface)
+                            ) { Text(lbl, fontSize = 10.sp, color = Color.White) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("update" to "Ícono Update", "bubble" to "Ícono Burbuja", "speed" to "Ícono Sniper", "pin" to "Ícono PIN").forEach { (ic, lbl) ->
+                            Button(
+                                onClick = { newTileIcon = ic },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(2.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileIcon == ic) Color(0xFF16A34A) else theme.elevatedSurface)
+                            ) { Text(lbl, fontSize = 9.sp, color = Color.White) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val title = newTileName.trim().ifBlank { "Updates" }
+                                val added = DashPilotAdvancedStore.CustomGridTile(
+                                    id = "tile_${System.currentTimeMillis()}",
+                                    label = title,
+                                    tabKey = newTileTab,
+                                    iconKey = newTileIcon
+                                )
+                                val updated = if (tiles.size >= 9) tiles.dropLast(1) + added else tiles + added
+                                tiles = updated
+                                DashPilotAdvancedStore.saveCustomGridTiles(context, updated)
+                                newTileName = ""
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                        ) { Text("Agregar / Reemplazar", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold) }
+
+                        OutlinedButton(
+                            onClick = {
+                                DashPilotAdvancedStore.saveCustomGridTiles(context, emptyList())
+                                tiles = DashPilotAdvancedStore.getCustomGridTiles(context)
+                            }
+                        ) { Text("Restaurar 3x3", fontSize = 11.sp, color = theme.textSecondary) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DashPilotScreen(
     onOpenAccessibilitySettings: () -> Unit,
     onToggleBubbleService: (Boolean) -> Unit
@@ -149,7 +311,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.21.3",
+                                text = "DashPilotAuto • v3.21.7",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -335,7 +497,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.21.3",
+                        text = "DashPilotAuto • v3.21.7",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -941,7 +1103,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.21.3 (32103)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.21.7 (32107)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -974,7 +1136,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32103) {
+                                statusText = if (info.latestVersionCode > 32107) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"

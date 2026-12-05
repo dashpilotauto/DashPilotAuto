@@ -1139,7 +1139,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (!hasAccept || !hasReject) {
             handleAdvancedRealTimeSignals(pkg, texts)
-        if (tryAutoClickDirectionsButton(root, pkg, texts)) return
+        if (!isActionLocked && tryAutoClickDirectionsButton(root, pkg, texts)) {
+            handler.postDelayed({ isActionLocked = false }, 750L)
+            return
+        }
         if (tryHandleDoorDashMessages(root, pkg, texts)) return
             if (tryHandleInAppDoorDashIndications(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)

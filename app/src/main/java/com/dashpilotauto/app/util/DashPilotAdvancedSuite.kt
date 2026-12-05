@@ -484,4 +484,61 @@ object DashPilotAdvancedStore {
         }
         context.startActivity(intent)
     }
+
+    data class CustomGridTile(
+        val id: String,
+        val label: String,
+        val tabKey: String, // FILTROS, MENSAJES, HISTORIAL, BURBUJA, AJUSTES, UPDATES
+        val iconKey: String // update, bubble, filter, msg, history, settings, speed, pin
+    )
+
+    fun getCustomGridTiles(c: Context): List<CustomGridTile> {
+        val raw = p(c).getString("custom_grid_3x3_json", "") ?: ""
+        val defaults = listOf(
+            CustomGridTile("t1", "Filtros", "FILTROS", "filter"),
+            CustomGridTile("t2", "Mensajes", "MENSAJES", "msg"),
+            CustomGridTile("t3", "Historial", "HISTORIAL", "history"),
+            CustomGridTile("t4", "Burbuja", "BURBUJA", "bubble"),
+            CustomGridTile("t5", "Ajustes", "AJUSTES", "settings"),
+            CustomGridTile("t6", "Updates", "UPDATES", "update"),
+            CustomGridTile("t7", "Sniper", "FILTROS", "speed"),
+            CustomGridTile("t8", "Portones", "MENSAJES", "pin"),
+            CustomGridTile("t9", "Caja", "HISTORIAL", "history")
+        )
+        if (raw.isBlank()) return defaults
+        return try {
+            val arr = JSONArray(raw)
+            if (arr.length() == 0) defaults
+            else (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                CustomGridTile(
+                    id = o.optString("id", "t$i"),
+                    label = o.optString("label", "Pestaña"),
+                    tabKey = o.optString("tabKey", "FILTROS"),
+                    iconKey = o.optString("iconKey", "filter")
+                )
+            }
+        } catch (_: Exception) {
+            defaults
+        }
+    }
+
+    fun saveCustomGridTiles(c: Context, tiles: List<CustomGridTile>) {
+        val arr = JSONArray()
+        tiles.forEach { t ->
+            val o = JSONObject()
+            o.put("id", t.id)
+            o.put("label", t.label)
+            o.put("tabKey", t.tabKey)
+            o.put("iconKey", t.iconKey)
+            arr.put(o)
+        }
+        p(c).edit().putString("custom_grid_3x3_json", arr.toString()).apply()
+    }
+
+    fun isBubbleInlineSettingsEnabled(c: Context) = p(c).getBoolean("bubble_inline_settings", true)
+    fun setBubbleInlineSettingsEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_inline_settings", v).apply()
+
+    fun isBubbleAutoDockEnabled(c: Context) = p(c).getBoolean("bubble_autodock_4s", true)
+    fun setBubbleAutoDockEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_autodock_4s", v).apply()
 }
