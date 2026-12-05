@@ -92,10 +92,15 @@ private fun Editable3x3MenuGrid(
     }
 
     fun resolveIcon(key: String) = when (key.lowercase()) {
+        "home" -> Icons.Rounded.Home
         "update" -> Icons.Rounded.SystemUpdate
         "bubble" -> Icons.Rounded.BubbleChart
         "msg" -> Icons.Rounded.Chat
         "history" -> Icons.Rounded.History
+        "users" -> Icons.Rounded.People
+        "packages" -> Icons.Rounded.Apps
+        "themes" -> Icons.Rounded.Palette
+        "sim" -> Icons.Rounded.Speed
         "settings" -> Icons.Rounded.Settings
         "speed" -> Icons.Rounded.Bolt
         "pin" -> Icons.Rounded.Key
@@ -198,7 +203,7 @@ private fun Editable3x3MenuGrid(
                                     tabKey = newTileTab,
                                     iconKey = newTileIcon
                                 )
-                                val updated = if (tiles.size >= 9) tiles.dropLast(1) + added else tiles + added
+                                val updated = if (tiles.size >= 12) tiles.dropLast(1) + added else tiles + added
                                 tiles = updated
                                 DashPilotAdvancedStore.saveCustomGridTiles(context, updated)
                                 newTileName = ""
@@ -311,7 +316,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.21.8",
+                                text = "DashPilotAuto • v3.21.9",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -497,7 +502,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.21.8",
+                        text = "DashPilotAuto • v3.21.9",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -1103,7 +1108,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.21.8 (32108)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.21.9 (32109)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1136,7 +1141,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32108) {
+                                statusText = if (info.latestVersionCode > 32109) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"

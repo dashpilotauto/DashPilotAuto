@@ -495,15 +495,16 @@ object DashPilotAdvancedStore {
     fun getCustomGridTiles(c: Context): List<CustomGridTile> {
         val raw = p(c).getString("custom_grid_3x3_json", "") ?: ""
         val defaults = listOf(
-            CustomGridTile("t1", "Filtros", "FILTROS", "filter"),
-            CustomGridTile("t2", "Mensajes", "MENSAJES", "msg"),
-            CustomGridTile("t3", "Historial", "HISTORIAL", "history"),
-            CustomGridTile("t4", "Burbuja", "BURBUJA", "bubble"),
-            CustomGridTile("t5", "Ajustes", "AJUSTES", "settings"),
-            CustomGridTile("t6", "Updates", "UPDATES", "update"),
-            CustomGridTile("t7", "Sniper", "FILTROS", "speed"),
-            CustomGridTile("t8", "Portones", "MENSAJES", "pin"),
-            CustomGridTile("t9", "Caja", "HISTORIAL", "history")
+            CustomGridTile("t1", "Inicio", "INICIO", "home"),
+            CustomGridTile("t2", "Filtros", "FILTROS", "filter"),
+            CustomGridTile("t3", "Mensajes", "MENSAJES", "msg"),
+            CustomGridTile("t4", "Historial", "HISTORIAL", "history"),
+            CustomGridTile("t5", "Usuarios", "USUARIOS", "users"),
+            CustomGridTile("t6", "Burbuja", "BURBUJA", "bubble"),
+            CustomGridTile("t7", "Paquetes", "PAQUETES", "packages"),
+            CustomGridTile("t8", "Temas", "TEMAS", "themes"),
+            CustomGridTile("t9", "Simulador", "SIMULADOR", "sim"),
+            CustomGridTile("t10", "Updates", "UPDATES", "update")
         )
         if (raw.isBlank()) return defaults
         return try {
