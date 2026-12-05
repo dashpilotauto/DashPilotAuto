@@ -1213,7 +1213,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             res.onSuccess { info ->
                                 releaseInfo = info
                                 statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Nueva versión disponible: v${info.latestVersionName}"
+                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
                                 } else {
                                     "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                                 }
@@ -1245,7 +1245,13 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                                 onClick = {
                                     if (rel.apkUrl.isNotBlank()) {
                                         DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descarga iniciada en notificaciones. Pulsa el archivo al terminar para instalar."
+                                        statusText = "Descargando v${info.latestVersionName} y lanzando instalador automáticamente..."
+                                com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
+                                    context = ctx,
+                                    apkUrl = info.apkUrl,
+                                    versionName = info.latestVersionName,
+                                    onStatus = { msg -> statusText = msg }
+                                )
                                     } else {
                                         statusText = "El manifiesto no contiene apkUrl válida."
                                     }
