@@ -54,6 +54,8 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.dashpilotauto.app.MainActivity
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotVoiceCopilot
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
@@ -348,8 +350,10 @@ private fun CompactActionBubbleOverlay(
     val isAcceptedDecision = state.verdict.contains("ACEPTAD", true)
     val isRejectedDecision = state.verdict.contains("RECHAZAD", true)
 
-    val neonGreen = Color(0xFF22C55E)
-    val neonRed = Color(0xFFEF4444)
+    val bubbleCtx = androidx.compose.ui.platform.LocalContext.current
+    val isNightDim = remember { DashPilotAdvancedStore.isNightGlareGuardEnabled(bubbleCtx) && DashPilotAdvancedStore.isNightHoursNow() }
+    val neonGreen = if (isNightDim) Color(0xFF16A34A) else Color(0xFF22C55E)
+    val neonRed = if (isNightDim) Color(0xFFDC2626) else Color(0xFFEF4444)
 
     val neonBorderColor = when {
         isAcceptedDecision -> neonGreen
@@ -526,6 +530,74 @@ private fun CompactActionBubbleOverlay(
                                 contentDescription = "Cerrar",
                                 tint = Color(0xFFF87171),
                                 modifier = Modifier.size(17.dp).clickable { onDisableBubble() }
+                            )
+                        }
+                    }
+
+
+                    // Acceso rápido a PIN detectado + Pausa 5m + Gasto Rápido sin ocupar espacio extra
+                    val savedPin = remember(state.address, state.expanded) {
+                        DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
+                            .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (savedPin.isNotBlank()) {
+                            Surface(
+                                color = Color(0xFF1E3A8A),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        try {
+                                            val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", savedPin))
+                                        } catch (_: Exception) {}
+                                        DashPilotVoiceCopilot.speak(bubbleCtx, "PIN $savedPin copiado")
+                                    }
+                            ) {
+                                Text(
+                                    text = "PIN: $savedPin (Copiar)",
+                                    color = Color(0xFF93C5FD),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable {
+                                DashPilotAdvancedStore.setBubbleSnoozeUntilMs(bubbleCtx, System.currentTimeMillis() + 300_000L)
+                                DashPilotVoiceCopilot.speak(bubbleCtx, "Autoclick pausado 5 minutos")
+                            }
+                        ) {
+                            Text(
+                                text = "Pausa 5m",
+                                color = Color(0xFFFBBF24),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable {
+                                DashPilotAdvancedStore.addRouteExpense(bubbleCtx, "Gasolina", 15.0, "Carga rápida burbuja")
+                                DashPilotVoiceCopilot.speak(bubbleCtx, "Gasto de gasolina de 15 dólares registrado")
+                            }
+                        ) {
+                            Text(
+                                text = "+$15 Gas",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                             )
                         }
                     }

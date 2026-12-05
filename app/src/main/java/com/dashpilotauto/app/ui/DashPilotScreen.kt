@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.util.ApkReleaseInfo
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotVoiceCopilot
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -146,7 +149,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.20.15",
+                                text = "DashPilotAuto • v3.21.1",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -332,7 +335,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.20.15",
+                        text = "DashPilotAuto • v3.21.1",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -658,6 +661,59 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
         ) {
+            var antiFalse by remember { mutableStateOf(DashPilotAdvancedStore.isAntiFalseTouchEnabled(context)) }
+            var sniperOn by remember { mutableStateOf(DashPilotAdvancedStore.isFastSniperEnabled(context)) }
+            var sniperPay by remember { mutableStateOf("%.2f".format(DashPilotAdvancedStore.getFastSniperMinPayout(context))) }
+            var doubleCheckOn by remember { mutableStateOf(DashPilotAdvancedStore.isDoubleCheckDelayEnabled(context)) }
+            var doubleCheckSec by remember { mutableStateOf("%.1f".format(DashPilotAdvancedStore.getDoubleCheckDelaySec(context))) }
+            var autoDeclineReason by remember { mutableStateOf(DashPilotAdvancedStore.isAutoDeclineReasonEnabled(context)) }
+            var onlyRejectMode by remember { mutableStateOf(DashPilotAdvancedStore.isOnlyAutoRejectMode(context)) }
+            var dynamicArOn by remember { mutableStateOf(DashPilotAdvancedStore.isDynamicArFloorEnabled(context)) }
+            var addOnOn by remember { mutableStateOf(DashPilotAdvancedStore.isMidRouteAddOnEnabled(context)) }
+            var humanJitter by remember { mutableStateOf(DashPilotAdvancedStore.isHumanJitterEnabled(context)) }
+
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("2C. Autoclick Pro (Sniper, Semi-Auto y Escudos)", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                ToggleOnlyRow(theme, "Protección anti-toques en falso y espera de carga", antiFalse, Color(0xFF16A34A)) {
+                    antiFalse = it; DashPilotAdvancedStore.setAntiFalseTouchEnabled(context, it)
+                }
+                ToggleOnlyRow(theme, "Modo Solo Auto-Rechazo (Semi-Automático)", onlyRejectMode, Color(0xFFF59E0B)) {
+                    onlyRejectMode = it; DashPilotAdvancedStore.setOnlyAutoRejectMode(context, it)
+                }
+                TypedFilterRow(theme, "Acelerador Sniper (pago instantáneo $)", sniperPay, sniperOn, KeyboardType.Decimal,
+                    onValueChange = {
+                        sniperPay = it
+                        it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setFastSniperMinPayout(context, v) }
+                    },
+                    onToggle = { sniperOn = it; DashPilotAdvancedStore.setFastSniperEnabled(context, it) }
+                )
+                TypedFilterRow(theme, "Segundo vistazo antes de rechazar (seg)", doubleCheckSec, doubleCheckOn, KeyboardType.Decimal,
+                    onValueChange = {
+                        doubleCheckSec = it
+                        it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setDoubleCheckDelaySec(context, v) }
+                    },
+                    onToggle = { doubleCheckOn = it; DashPilotAdvancedStore.setDoubleCheckDelayEnabled(context, it) }
+                )
+                ToggleOnlyRow(theme, "Confirmación automática de motivo de rechazo", autoDeclineReason, Color(0xFF0284C7)) {
+                    autoDeclineReason = it; DashPilotAdvancedStore.setAutoDeclineReasonEnabled(context, it)
+                }
+                ToggleOnlyRow(theme, "Escudo dinámico de Tasa de Aceptación (AR)", dynamicArOn, Color(0xFF7C3AED)) {
+                    dynamicArOn = it; DashPilotAdvancedStore.setDynamicArFloorEnabled(context, it)
+                }
+                ToggleOnlyRow(theme, "Evaluador inteligente de Add-On en ruta", addOnOn, Color(0xFF0284C7)) {
+                    addOnOn = it; DashPilotAdvancedStore.setMidRouteAddOnEnabled(context, it)
+                }
+                ToggleOnlyRow(theme, "Retardo humanizado + anti-bucle de 8s", humanJitter, Color(0xFF16A34A)) {
+                    humanJitter = it; DashPilotAdvancedStore.setHumanJitterEnabled(context, it)
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3. Filtros y AR (Valores Escritos)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
@@ -873,6 +929,103 @@ private fun CenteredMasterCircleSwitch(
                     fontWeight = FontWeight.Black,
                     fontSize = 11.sp
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun UpdatesTabSection(theme: AppThemeStyle) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
+    var checking by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.21.1 (32101)") }
+    var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Actualizador APK en la App", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Text(statusText, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+            OutlinedTextField(
+                value = manifestUrl,
+                onValueChange = {
+                    manifestUrl = it
+                    DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it)
+                },
+                label = { Text("URL de manifiesto version.json", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(
+                onClick = {
+                    checking = true
+                    statusText = "Buscando nueva release..."
+                    Thread {
+                        val res = DashPilotAdvancedStore.fetchLatestReleaseSync(manifestUrl)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            checking = false
+                            res.onSuccess { info ->
+                                releaseInfo = info
+                                statusText = if (info.latestVersionCode > 32101) {
+                                    "Nueva versión disponible: v${info.latestVersionName}"
+                                } else {
+                                    "Tienes la versión más reciente (v${info.latestVersionName})"
+                                }
+                            }.onFailure { err ->
+                                statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
+                            }
+                        }
+                    }.start()
+                },
+                enabled = !checking,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+            ) {
+                Text(if (checking) "Comprobando..." else "Buscar Actualización", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+
+            val rel = releaseInfo
+            if (rel != null) {
+                Surface(
+                    color = theme.elevatedSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Release v${rel.latestVersionName}", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (rel.apkUrl.isNotBlank()) {
+                                        DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
+                                        statusText = "Descarga iniciada en notificaciones. Pulsa el archivo al terminar para instalar."
+                                    } else {
+                                        statusText = "El manifiesto no contiene apkUrl válida."
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                            ) {
+                                Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { releaseInfo = null },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

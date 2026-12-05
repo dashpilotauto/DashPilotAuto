@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.DailyEarningsEntry
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -353,6 +354,105 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     ) {
                         Text("Total aceptadas (${acceptedOrders.size})", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("$${"%.2f".format(totalAcceptedEarnings)}", color = Color(0xFF22C55E), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+
+        // Auditoría de Ganancia Neta Real + Gastos en Ruta + Mapa de Calor + Ranking de Rechazos
+        var expensesRefresh by remember { mutableIntStateOf(0) }
+        val routeExpenses = remember(expensesRefresh) { DashPilotAdvancedStore.getRouteExpenses(context) }
+        val costPerMile = remember { DashPilotAdvancedStore.getVehicleCostPerMile(context).toDouble() }
+        val totalExpensesSum = remember(routeExpenses) { routeExpenses.sumOf { it.amount } }
+        val estimatedFuelWear = remember(totalAcceptedMiles, costPerMile) { totalAcceptedMiles * costPerMile }
+        val netRealEarnings = remember(totalAcceptedEarnings, totalExpensesSum, estimatedFuelWear) {
+            (totalAcceptedEarnings - totalExpensesSum - estimatedFuelWear)
+        }
+        val hotspotSlots = remember(historyList) { DashPilotAdvancedStore.computeHourlyHotspotSummary(historyList) }
+        val rejectRanking = remember(historyList) { DashPilotAdvancedStore.computeMerchantRejectRanking(historyList) }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Ganancia Neta y Analítica", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            onClick = {
+                                DashPilotAdvancedStore.addRouteExpense(context, "Gasolina", 20.0, "Historial")
+                                expensesRefresh++
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("+$20 Gas", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = {
+                                DashPilotAdvancedStore.addRouteExpense(context, "Peaje/Lavado", 5.0, "Historial")
+                                expensesRefresh++
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Text("+$5 Peaje", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(color = theme.elevatedSurface, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.padding(9.dp)) {
+                            Text("GANANCIA NETA", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("$${"%.2f".format(netRealEarnings)}", color = Color(0xFF4ADE80), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Surface(color = theme.elevatedSurface, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.padding(9.dp)) {
+                            Text("GASTOS + DESGASTE", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("-$${"%.2f".format(totalExpensesSum + estimatedFuelWear)}", color = Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+
+                if (hotspotSlots.isNotEmpty()) {
+                    Text("Mapa de Calor por Horario:", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    hotspotSlots.take(3).forEach { (slot, stats) ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(slot, color = theme.textSecondary, fontSize = 11.sp)
+                            Text(stats, color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (rejectRanking.isNotEmpty()) {
+                    Text("Tiendas más rechazadas (toca para bloquear):", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    rejectRanking.take(4).forEach { (storeName, count) ->
+                        val isBlocked = DashPilotAdvancedStore.isMerchantBlocked(context, storeName)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("$storeName ($count rech.)", color = if (isBlocked) Color(0xFFF87171) else theme.textSecondary, fontSize = 11.sp)
+                            TextButton(
+                                onClick = {
+                                    DashPilotAdvancedStore.toggleBlockedMerchant(context, storeName)
+                                    expensesRefresh++
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text(if (isBlocked) "Bloqueada" else "Bloquear", color = if (isBlocked) Color(0xFFF87171) else theme.secondaryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

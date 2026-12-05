@@ -16,6 +16,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotVoiceCopilot
 import com.dashpilotauto.app.data.DynamicMessageResolver
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -59,6 +61,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var sentStagesForOrder: MutableSet<String> = mutableSetOf()
     @Volatile private var lastSentStageName: String = "NINGUNA"
     @Volatile private var currentDeliveryStageName: String = "ESPERA"
+    @Volatile private var lastStableOfferSignature: String = ""
+    @Volatile private var lastStableOfferFirstSeenMs: Long = 0L
+    @Volatile private var lastExecutedOfferSignature: String = ""
+    @Volatile private var lastExecutedOfferMs: Long = 0L
+    @Volatile private var storeArrivalStartedMs: Long = 0L
+    @Volatile private var sentStoreWaitAlertForSession: Boolean = false
+    @Volatile private var lastDoorDashForegroundMs: Long = 0L
+    @Volatile private var lastSpecialAlertSignature: String = ""
+
 
     private val scanRunnable = object : Runnable {
         override fun run() {
@@ -426,6 +437,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         sentAfterConfirmMsg = false
         sentBeforeDeliveryMsg = false
         AppPrefs.clearSentStagesForOrder(applicationContext)
+        storeArrivalStartedMs = 0L
+        sentStoreWaitAlertForSession = false
+        lastSpecialAlertSignature = ""
     }
 
 
@@ -500,6 +514,76 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
         }
         return ""
+    }
+
+
+    private fun handleAdvancedRealTimeSignals(pkg: String, texts: List<String>) {
+        val now = SystemClock.elapsedRealtime()
+        if (pkg == "com.doordash.driverapp" || pkg == "com.dashersim.pro") {
+            lastDoorDashForegroundMs = now
+        }
+
+        // 1. Escáner de Bebidas, Catering, PIN de portón y Escaneo de ID
+        val addrHint = AppPrefs.bubbleState.value.address
+        val flags = DashPilotAdvancedStore.analyzeScreenSpecialFlags(texts, addrHint)
+        if (flags.detectedPin.isNotBlank()) {
+            DashPilotAdvancedStore.saveGatePinForAddress(applicationContext, addrHint.ifBlank { "Entrega activa" }, flags.detectedPin)
+        }
+        val sig = "${flags.hasDrinksOrFragile}|${flags.isHighValueCatering}|${flags.requiresPinOrHandToMe}|${flags.requiresIdScan}|${flags.detectedPin}"
+        if (sig != lastSpecialAlertSignature && (flags.hasDrinksOrFragile || flags.isHighValueCatering || flags.requiresPinOrHandToMe || flags.requiresIdScan)) {
+            lastSpecialAlertSignature = sig
+            val alerts = mutableListOf<String>()
+            if (flags.requiresIdScan) alerts.add("Atención: requiere escanear identificación del cliente")
+            if (flags.detectedPin.isNotBlank()) alerts.add("Código PIN detectado: ${flags.detectedPin}")
+            else if (flags.requiresPinOrHandToMe) alerts.add("Entrega en mano o PIN requerido")
+            if (flags.hasDrinksOrFragile) alerts.add("Pedido con bebidas o artículos frágiles")
+            if (flags.isHighValueCatering) alerts.add("Pedido grande o catering de alto valor")
+            if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext) && alerts.isNotEmpty()) {
+                DashPilotVoiceCopilot.speak(applicationContext, alerts.joinToString(". "))
+            }
+        }
+
+        // 2. Cronómetro silencioso de espera en tienda (ARRIVE_STORE)
+        if (currentDeliveryStageName == MessageStage.ARRIVE_STORE.name && DashPilotAdvancedStore.isStoreWaitTimerEnabled(applicationContext)) {
+            if (storeArrivalStartedMs == 0L) {
+                storeArrivalStartedMs = now
+            } else if (!sentStoreWaitAlertForSession) {
+                val waitLimitMs = DashPilotAdvancedStore.getStoreWaitMinutes(applicationContext) * 60_000L
+                if (now - storeArrivalStartedMs >= waitLimitMs) {
+                    sentStoreWaitAlertForSession = true
+                    val cust = AppPrefs.activeCustomerName.value.ifBlank { "cliente" }
+                    val store = AppPrefs.activeStoreName.value.ifBlank { "el restaurante" }
+                    val waitMsg = "Hola $cust, sigo esperando en $store porque tienen algo de demora con tu pedido. Te aviso en cuanto salga."
+                    AppPrefs.queueBubbleManualMessage(waitMsg)
+                    if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
+                        DashPilotVoiceCopilot.speak(applicationContext, "Tiempo de espera cumplido en $store. Mensaje de demora preparado.")
+                    }
+                }
+            }
+        } else if (currentDeliveryStageName != MessageStage.ARRIVE_STORE.name) {
+            storeArrivalStartedMs = 0L
+        }
+
+        // 3. Auto-Stop al cumplir Meta Diaria
+        if (DashPilotAdvancedStore.isAutoStopOnGoalEnabled(applicationContext) && AppPrefs.isMasterAppActive(applicationContext)) {
+            val goal = AppPrefs.getDailyEarningsGoal(applicationContext)
+            val cal = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val todayStart = cal.timeInMillis
+            val todaySum = AppPrefs.historyRecords.value
+                .filter { it.accepted && it.timestampMs >= todayStart }
+                .sumOf { it.payout }
+            if (todaySum >= goal) {
+                AppPrefs.setMasterAppActive(applicationContext, false)
+                if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
+                    DashPilotVoiceCopilot.speak(applicationContext, "Meta diaria alcanzada. Sistema apagado automáticamente.", force = true)
+                }
+            }
+        }
     }
 
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
@@ -995,7 +1079,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         if (!hasAccept || !hasReject) {
-            if (tryHandleDoorDashMessages(root, pkg, texts)) return
+            handleAdvancedRealTimeSignals(pkg, texts)
+        if (tryHandleDoorDashMessages(root, pkg, texts)) return
             if (tryHandleInAppDoorDashIndications(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)
             return
