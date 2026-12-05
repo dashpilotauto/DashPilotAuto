@@ -618,18 +618,48 @@ private fun CompactActionBubbleOverlay(
                     if (allowInlineCfg) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (inlineCfgOpen) "Ajuste Burbuja (Abierto)" else "Ajuste Burbuja",
-                                color = theme.secondaryAccent,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { inlineCfgOpen = !inlineCfgOpen }
-                            )
-                            Text(
-                                text = "Copiar Todo",
+                            Surface(
+                                color = theme.elevatedSurface,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
+                                    .clickable { inlineCfgOpen = !inlineCfgOpen }
+                            ) {
+                                Text(
+                                    text = if (inlineCfgOpen) "Ajuste Burbuja (Abierto)" else "Ajuste Burbuja",
+                                    color = theme.secondaryAccent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                            Surface(
+                                color = theme.elevatedSurface,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .border(1.dp, Color(0xFF16A34A), RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val cust = AppPrefs.activeCustomerName.value.ifBlank { "Cliente" }
+                                        val pin = DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
+                                            .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
+                                        val bundleText = buildString {
+                                            append("Cliente: $cust")
+                                            if (pin.isNotBlank()) append(" | PIN: $pin")
+                                            if (state.address.isNotBlank()) append(" | Dir: ${state.address}")
+                                        }
+                                        try {
+                                            val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Entrega", bundleText))
+                                        } catch (_: Exception) {}
+                                        DashPilotVoiceCopilot.speak(bubbleCtx, "Cliente, código y dirección copiados")
+                                    }
+                            ) {
+                                Text(
+                                    text = "Copiar Todo",
                                 color = Color(0xFF4ADE80),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Black,

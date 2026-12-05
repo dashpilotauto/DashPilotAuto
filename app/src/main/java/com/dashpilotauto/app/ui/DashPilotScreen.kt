@@ -319,7 +319,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.22.3",
+                                text = "DashPilotAuto • v3.22.4",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -517,7 +517,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.22.3",
+                        text = "DashPilotAuto • v3.22.4",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
@@ -542,6 +542,29 @@ private fun ThreeByThreeLauncherGrid(
                 .weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+
+        // InertPlusOnlyCard: Cuadro con solo el ícono '+' sin ninguna acción ni comando
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = theme.textSecondary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        }
+
             rows.forEachIndexed { rowIdx, rowItems ->
                 val isLastRow = rowIdx == rows.lastIndex
                 Row(
@@ -1149,7 +1172,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.22.3 (32203)") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.22.4 (32204)") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1188,7 +1211,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             checking = false
                             res.onSuccess { info ->
                                 releaseInfo = info
-                                statusText = if (info.latestVersionCode > 32203) {
+                                statusText = if (info.latestVersionCode > 32204) {
                                     "Nueva versión disponible: v${info.latestVersionName}"
                                 } else {
                                     "Tienes la versión más reciente (v${info.latestVersionName})"
