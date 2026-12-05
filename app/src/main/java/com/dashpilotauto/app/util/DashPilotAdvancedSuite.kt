@@ -426,8 +426,8 @@ object DashPilotAdvancedStore {
 
     // --- Receptor de actualización de APK dentro de la app ---
     fun getSavedUpdateManifestUrl(c: Context): String =
-        p(c).getString("apk_manifest_url", "https://raw.githubusercontent.com/elgoldomarquez/DashPilotAuto/main/version.json")
-            ?: "https://raw.githubusercontent.com/elgoldomarquez/DashPilotAuto/main/version.json"
+        p(c).getString("apk_manifest_url", "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json")
+            ?: "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json"
 
     fun setSavedUpdateManifestUrl(c: Context, url: String) =
         p(c).edit().putString("apk_manifest_url", url.trim()).apply()
@@ -445,8 +445,8 @@ object DashPilotAdvancedStore {
             val json = JSONObject(body)
             Result.success(
                 ApkReleaseInfo(
-                    latestVersionName = json.optString("versionName", "3.21.0"),
-                    latestVersionCode = json.optInt("versionCode", 32100),
+                    latestVersionName = json.optString("versionName", "3.22.15"),
+                    latestVersionCode = json.optInt("versionCode", 32215),
                     apkUrl = json.optString("apkUrl", ""),
                     changelog = json.optString("changelog", "Mejoras de estabilidad y automatización.")
                 )
