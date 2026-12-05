@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.29",
-  "versionCode": 32229,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.29.apk",
-  "changelog": "Detección de nombre de cliente en burbuja, aceptadas y rechazadas, sin toast automático, pop-up de actualización y descarga con instalador automático."
+  "versionName": "3.22.30",
+  "versionCode": 32230,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.30.apk",
+  "changelog": "Detección confiable de nombre de cliente en Orden para <Nombre> en burbuja, aceptadas y rechazadas, pop-up de actualización y descarga con instalador automático."
 }
