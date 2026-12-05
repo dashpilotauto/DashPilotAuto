@@ -660,80 +660,14 @@ private fun CompactActionBubbleOverlay(
                             ) {
                                 Text(
                                     text = "Copiar Todo",
-                                color = Color(0xFF4ADE80),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier.clickable {
-                                    val cust = AppPrefs.activeCustomerName.value.ifBlank { "Cliente" }
-                                    val pin = DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
-                                        .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
-                                    val bundleText = buildString {
-                                        append("Cliente: $cust")
-                                        if (pin.isNotBlank()) append(" | PIN: $pin")
-                                        if (state.address.isNotBlank()) append(" | Dir: ${state.address}")
-                                    }
-                                    try {
-                                        val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Entrega", bundleText))
-                                    } catch (_: Exception) {}
-                                    DashPilotVoiceCopilot.speak(bubbleCtx, "Cliente, código y dirección copiados")
-                                }
-                            )
-                        }
-                        if (inlineCfgOpen) {
-                            var pinSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubblePinButtonEnabled(bubbleCtx)) }
-                            var snoozeSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubbleSnoozeButtonEnabled(bubbleCtx)) }
-                            var gasSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubbleExpenseButtonEnabled(bubbleCtx)) }
-                            var semiSw by remember { mutableStateOf(DashPilotAdvancedStore.isOnlyAutoRejectMode(bubbleCtx)) }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Surface(
-                                    color = if (pinSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        pinSw = !pinSw
-                                        DashPilotAdvancedStore.setBubblePinButtonEnabled(bubbleCtx, pinSw)
-                                    }
-                                ) {
-                                    Text("PIN", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (snoozeSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        snoozeSw = !snoozeSw
-                                        DashPilotAdvancedStore.setBubbleSnoozeButtonEnabled(bubbleCtx, snoozeSw)
-                                    }
-                                ) {
-                                    Text("5m", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (gasSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        gasSw = !gasSw
-                                        DashPilotAdvancedStore.setBubbleExpenseButtonEnabled(bubbleCtx, gasSw)
-                                    }
-                                ) {
-                                    Text("Gas", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (semiSw) Color(0xFFF59E0B) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        semiSw = !semiSw
-                                        DashPilotAdvancedStore.setOnlyAutoRejectMode(bubbleCtx, semiSw)
-                                    }
-                                ) {
-                                    Text("SoloRech", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
+                                    color = Color(0xFF4ADE80),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
                             }
                         }
-                    }
-
-                    // Interruptor compacto de Autoclick (sin palabras extra)
+// Interruptor compacto de Autoclick (sin palabras extra)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -938,4 +872,5 @@ private fun CompactActionBubbleOverlay(
             expandedPanel()
         }
     }
+}
 }
