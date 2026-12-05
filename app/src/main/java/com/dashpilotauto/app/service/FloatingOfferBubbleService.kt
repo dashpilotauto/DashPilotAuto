@@ -62,7 +62,6 @@ import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.data.QuickMessageTemplate
 
 class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-    private var expandedPanel: android.view.View? = null
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val store = ViewModelStore()
@@ -860,6 +859,7 @@ private fun CompactActionBubbleOverlay(
             modifier = containerModifier
         ) {
             bubblePill()
+            val expandedPanel: android.view.View? = null
             expandedPanel()
         }
     } else {
@@ -872,5 +872,4 @@ private fun CompactActionBubbleOverlay(
             expandedPanel()
         }
     }
-}
 }
