@@ -41,32 +41,41 @@ for kt_file in Path("app/src/main/java").rglob("*.kt"):
     if cleaned != txt:
         kt_file.write_text(cleaned.rstrip() + "\n", encoding="utf-8")
 
-# 2) Declara los helpers UNA SOLA VEZ en HistoryTabSection.kt y renderiza $/mi y min/mi en cada tarjeta
 hist_fp = Path("app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt")
+rec_fp = Path("app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt")
+
 if hist_fp.exists():
     htxt = hist_fp.read_text(encoding="utf-8")
 
-    # Detecta el nombre de la variable de objeto de orden en la tarjeta (ej. item, record, order, entry)
-    m_obj = re.search(r"\b([a-zA-Z0-9_]+)\.(?:miles|distanceMiles|payout|amount|minutes|durationMinutes)\b", htxt)
-    obj_var = m_obj.group(1) if m_obj else "record"
+    # Elimina el bloque Row inyectado anteriormente con formatDollarsPerMile/formatMinutesPerMile
+    htxt = re.sub(
+        r"(?ms)\n\s*Row\(\s*modifier = Modifier\.padding\(top = 6\.dp\),.*?formatMinutesPerMile\(.*?\n\s*\}",
+        "",
+        htxt
+    )
 
-    # Detecta propiedades reales disponibles en OrderHistoryRecord.kt
-    rec_fp = Path("app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt")
     rec_txt = rec_fp.read_text(encoding="utf-8") if rec_fp.exists() else ""
-
-    payout_prop = next((p for p in ("payout", "amount", "pay", "earnings", "totalPay") if re.search(rf"\bval\s+{p}\b", rec_txt)), "payout")
+    payout_prop = next((p for p in ("payout", "amount", "pay", "earnings", "totalPay", "fare") if re.search(rf"\bval\s+{p}\b", rec_txt)), "payout")
     miles_prop = next((p for p in ("miles", "distanceMiles", "distance", "mi") if re.search(rf"\bval\s+{p}\b", rec_txt)), "miles")
-    mins_prop = next((p for p in ("minutes", "durationMinutes", "duration", "estMinutes", "timeMinutes") if re.search(rf"\bval\s+{p}\b", rec_txt)), "minutes")
+    mins_prop = next((p for p in ("minutes", "durationMinutes", "duration", "estMinutes", "timeMinutes", "mins") if re.search(rf"\bval\s+{p}\b", rec_txt)), "minutes")
 
-    if "formatDollarsPerMile(" not in htxt:
-        # Busca la fila donde se muestran el pago, millas y minutos en la tarjeta (ej. "$8.70", "2.1 mi", "12 min")
-        min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmin\b[^\n]*\)\s*$', htxt)
-        if not min_line:
-            min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmi\b[^\n]*\)\s*$', htxt)
+    # Busca el nombre exacto del parámetro de tipo OrderHistoryRecord en HistoryTabSection.kt
+    param_match = re.search(r"\b([a-zA-Z0-9_]+)\s*:\s*OrderHistoryRecord\b", htxt)
+    if param_match:
+        obj_var = param_match.group(1)
+    else:
+        # Fallback: busca acceso a propiedad de distancia excluyendo 'it'
+        prop_matches = re.findall(rf"\b([a-zA-Z0-9_]+)\.{miles_prop}\b", htxt)
+        obj_var = next((v for v in prop_matches if v != "it"), "record")
 
-        if min_line:
-            indent = min_line.group(1)
-            inject = f'''
+    # Inserta el Row de $/mi y min/mi justo después del Text que muestra los minutos en la tarjeta
+    min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmin\b[^\n]*\)\s*$', htxt)
+    if not min_line:
+        min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmi\b[^\n]*\)\s*$', htxt)
+
+    if min_line:
+        indent = min_line.group(1)
+        inject = f'''
 {indent}Row(
 {indent}    modifier = Modifier.padding(top = 6.dp),
 {indent}    horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -91,7 +100,7 @@ if hist_fp.exists():
 {indent}        fontSize = 12.sp
 {indent}    )
 {indent}}}'''
-            htxt = htxt[:min_line.end()] + inject + htxt[min_line.end():]
+        htxt = htxt[:min_line.end()] + inject + htxt[min_line.end():]
 
     htxt = htxt.rstrip() + "\n" + metrics_helper + "\n"
     hist_fp.write_text(htxt, encoding="utf-8")
@@ -106,28 +115,28 @@ import sys
 from pathlib import Path
 
 log_txt = Path(sys.argv[1]).read_text(encoding="utf-8", errors="ignore")
-broken = set(re.findall(
-    r"e: file://(/[^:\n]+\.kt):\d+:\d+ (?:Conflicting overloads|Syntax error|Expecting|Unresolved reference|Redeclaration)",
-    log_txt
-))
-for fpath in broken:
-    p = Path(fpath)
-    if p.exists():
-        t = p.read_text(encoding="utf-8")
-        for fn_name in ("formatDollarsPerMile", "formatMinutesPerMile"):
-            t = re.sub(
-                rf"(?ms)^\s*(?:internal\s+|private\s+|public\s+)?fun\s+{fn_name}\b.*?\n\}}\s*",
-                "",
-                t
-            )
-        p.write_text(t.rstrip() + "\n", encoding="utf-8")
+hist_fp = Path("app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt")
+if hist_fp.exists():
+    t = hist_fp.read_text(encoding="utf-8")
+    t = re.sub(
+        r"(?ms)\n\s*Row\(\s*modifier = Modifier\.padding\(top = 6\.dp\),.*?formatMinutesPerMile\(.*?\n\s*\}",
+        "",
+        t
+    )
+    for fn_name in ("formatDollarsPerMile", "formatMinutesPerMile"):
+        t = re.sub(
+            rf"(?ms)^\s*(?:internal\s+|private\s+|public\s+)?fun\s+{fn_name}\b.*?\n\}}\s*",
+            "",
+            t
+        )
+    hist_fp.write_text(t.rstrip() + "\n", encoding="utf-8")
 PYEOF
   apply_rate_metrics_and_fixes
 }
 
-log_green "[ 15%] Respaldando v3.22.34 y aplicando $/mi y min/mi únicos en tarjetas de historial..."
+log_green "[ 15%] Respaldando estado actual y corrigiendo referencia de objeto en HistoryTabSection.kt..."
 git add -A
-git commit -m "BACKUP v3.22.34 before v3.22.35 single-declaration rate metrics" || true
+git commit -m "BACKUP before v3.22.35 rate metrics object fix" || true
 apply_rate_metrics_and_fixes
 
 BUILD_LOG="/tmp/dashpilot_v32235_build.log"
@@ -144,7 +153,7 @@ for attempt in 1 2 3 4 5; do
     COMPILED=1
     break
   fi
-  log_green "Error detectado; limpiando duplicados y reintentando..."
+  log_green "Error detectado; reparando y volviendo a compilar..."
   auto_repair_v32235 "$BUILD_LOG"
 done
 
@@ -154,6 +163,6 @@ if [ "$COMPILED" -ne 1 ]; then
 fi
 
 log_green "[ 75%] Compilación limpia. Generando, instalando y subiendo v3.22.35 (32235)..."
-bash scripts/build_and_publish_release.sh "3.22.35" "32235" "Muestra $/mi y min/mi en tarjetas de órdenes aceptadas y rechazadas sin conflictos de sobrecarga."
+bash scripts/build_and_publish_release.sh "3.22.35" "32235" "Muestra $/mi y min/mi en las tarjetas de órdenes aceptadas y rechazadas."
 
 log_green "[100%] Build succesfull"

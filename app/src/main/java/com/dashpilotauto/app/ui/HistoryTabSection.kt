@@ -633,6 +633,30 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                             Text("$${"%.2f".format(record.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
                             Text("${"%.1f".format(record.miles)} mi", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("${record.minutes} min", color = Color(0xFFFBBF24), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier.padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = formatDollarsPerMile(
+                                        payout = it.payout.toString().replace("$", "").replace("+", "").trim().toDoubleOrNull() ?: 0.0,
+                                        miles = it.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+                                    ),
+                                    color = Color(0xFF38BDF8),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    text = formatMinutesPerMile(
+                                        minutes = it.minutes.toString().replace("min", "").trim().toDoubleOrNull() ?: 0.0,
+                                        miles = it.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+                                    ),
+                                    color = Color(0xFFFBBF24),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
 
                         Row(

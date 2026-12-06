@@ -1415,14 +1415,3 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
         }
     }
 }
-
-internal fun formatDollarsPerMile(payout: Double, miles: Double): String {
-    if (miles <= 0.01 || payout <= 0.0) return "— $/mi"
-    return String.format(java.util.Locale.US, "$%.2f/mi", payout / miles)
-}
-
-internal fun formatMinutesPerMile(minutes: Double, miles: Double): String {
-    if (miles <= 0.01 || minutes <= 0.0) return "— min/mi"
-    return String.format(java.util.Locale.US, "%.1f min/mi", minutes / miles)
-}
-
