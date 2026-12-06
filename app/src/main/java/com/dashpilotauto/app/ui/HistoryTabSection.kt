@@ -640,8 +640,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                             ) {
                                 Text(
                                     text = formatDollarsPerMile(
-                                        payout = initial.payout.toString().replace("$", "").replace("+", "").trim().toDoubleOrNull() ?: 0.0,
-                                        miles = initial.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+                                        payout = record.payout.toString().replace("$", "").replace("+", "").trim().toDoubleOrNull() ?: 0.0,
+                                        miles = record.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
                                     ),
                                     color = Color(0xFF38BDF8),
                                     fontWeight = FontWeight.Bold,
@@ -649,8 +649,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                                 )
                                 Text(
                                     text = formatMinutesPerMile(
-                                        minutes = initial.minutes.toString().replace("min", "").trim().toDoubleOrNull() ?: 0.0,
-                                        miles = initial.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+                                        minutes = record.minutes.toString().replace("min", "").trim().toDoubleOrNull() ?: 0.0,
+                                        miles = record.miles.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
                                     ),
                                     color = Color(0xFFFBBF24),
                                     fontWeight = FontWeight.Bold,
