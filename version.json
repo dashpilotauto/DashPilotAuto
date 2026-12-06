@@ -2,5 +2,5 @@
   "versionName": "3.22.33",
   "versionCode": 32233,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.33.apk",
-  "changelog": "Motor único por fases F1-F7 de DoorDash, lectura de Orden para <Nombre>, ícono de chat, guardia de Salir en Indicaciones, cuenta regresiva alrededor de la burbuja y toque libre con autoclick apagado."
+  "changelog": "Suite completa de 8 correcciones: banner Algo salió mal, modales de ubicación/orden, Dash en pausa/resumen, cámara/firma, contexto de app, Filtros y AR, códigos de portón y paradas en stacks."
 }
