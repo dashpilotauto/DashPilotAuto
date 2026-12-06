@@ -917,14 +917,11 @@ enum class DashPhase {
     F4_PICKUP_CHAT_COUNTDOWN,
     F5_CONFIRM_PICKUP,
     F6_ROUTE_TO_CUSTOMER,
-    F7_DELIVER_CUSTOMER,
-    PAUSED_OR_SUMMARY,
-    CAMERA_OR_SIGNATURE_GUARD
+    F7_DELIVER_CUSTOMER
 }
 
-data class StopContext(
-    val stopIndex: Int = 0,
-    val isPickup: Boolean = true,
+data class StopContextRecord(
+    val stopKey: String = "",
     val customerName: String = "Sin detectar",
     val storeName: String = "",
     val address: String = "",
@@ -936,13 +933,12 @@ data class PhaseCommandState(
     val phase: DashPhase = DashPhase.F1_OFFER,
     val customerName: String = "Sin detectar",
     val storeName: String = "",
-    val activeStop: StopContext = StopContext(),
     val directionsBlockedInCurrentWindow: Boolean = false,
     val lastWindowSignature: String = "",
     val stage1AutoMessageSent: Boolean = false,
     val countdownProgress: Float = 0f,
-    val transientErrorRetryPending: Boolean = false,
-    val doorDashForeground: Boolean = true
+    val transientRetryCount: Int = 0,
+    val activeStop: StopContextRecord = StopContextRecord()
 )
 
 internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
@@ -952,8 +948,7 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
         "bebida", "instrucciones de estacionamiento", "a la llegada",
         "instrucciones de recolección", "protección contra demoras",
         "comenzar retiro", "orden para", "order for", "verdadero", "falso",
-        "buscando ofertas", "alcohol, edad 21+", "this dash so far",
-        "dash en pausa", "algo salió mal"
+        "buscando ofertas", "alcohol, edad 21+", "algo salió mal"
     )
 
     fun isValidCandidate(s: String): Boolean {
@@ -973,8 +968,8 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
 
     val combined = listOfNotNull(rawName, fallbackText).joinToString("\n")
     val patterns = listOf(
-        Regex("""(?im)(?:orden\s+para|order\s+for|retiro\s+para|entregar\s+a)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
-        Regex("""(?im)(?:orden\s+para|order\s+for|retiro\s+para|entregar\s+a)\s*[\r\n]+\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
+        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
+        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[\r\n]+\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
         Regex("""(?im)(?:cliente|customer)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})""")
     )
 
@@ -992,17 +987,9 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
     return "Sin detectar"
 }
 
-internal fun detectDoorDashPhase(screenText: String, foregroundPackage: String = "com.dashrod.dasher"): DashPhase {
-    if (foregroundPackage.isNotBlank() && foregroundPackage != "com.dashrod.dasher") {
-        return DashPhase.PAUSED_OR_SUMMARY
-    }
+internal fun detectDoorDashPhase(screenText: String): DashPhase {
     val low = screenText.lowercase()
     return when {
-        low.contains("dash en pausa") || low.contains("this dash so far") -> DashPhase.PAUSED_OR_SUMMARY
-        low.contains("se requiere la firma del destinatario") ||
-            low.contains("scandit") ||
-            low.contains("cargando tu foto") ||
-            low.contains("volver a tomar") -> DashPhase.CAMERA_OR_SIGNATURE_GUARD
         low.contains("completar entrega") || low.contains("llegué al destinatario") || low.contains("entregar a ") -> DashPhase.F7_DELIVER_CUSTOMER
         low.contains("confirmar para llevar") || low.contains("confirmar retiro") || low.contains("verificar artículos") -> DashPhase.F5_CONFIRM_PICKUP
         low.contains("orden para") || low.contains("order for") || low.contains("comenzar retiro") -> DashPhase.F4_PICKUP_CHAT_COUNTDOWN
@@ -1010,18 +997,6 @@ internal fun detectDoorDashPhase(screenText: String, foregroundPackage: String =
         low.contains("indicaciones") || low.contains("directions") || low.contains("comenzar ruta") -> DashPhase.F2_ROUTE_TO_STORE
         else -> DashPhase.F1_OFFER
     }
-}
-
-internal fun hasTransientErrorBanner(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("algo salió mal") || low.contains("something went wrong")
-}
-
-internal fun isLocationOrOrderConfirmationModal(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("estás en la tienda correcta") ||
-        low.contains("lejos del cliente") ||
-        low.contains("confirma que tiene la orden correcta")
 }
 
 internal fun isChatIconOrLabel(descOrText: String): Boolean {
@@ -1041,34 +1016,100 @@ internal fun shouldBlockDirectionsAfterExit(
     return exitedDirectionsInWindow && currentWindowSig.isNotBlank() && currentWindowSig == lastWindowSig
 }
 
-internal fun sanitizeGatePinCode(rawGateText: String): String {
-    val cleanedLines = rawGateText
-        .replace(Regex("(?i)\b(del|delete|borrar|pin|port[oó]n|gate|apt|suite)\b"), " ")
-    val match = Regex("""#?\d{3,8}#?""").find(cleanedLines)
-    val token = match?.value ?: cleanedLines.trim()
-    return token.trim('#', ' ')
-}
-
-internal fun parseNumericInputSafe(inputText: String, previousValue: Double): Double {
-    val trimmed = inputText.trim().replace(',', '.')
-    if (trimmed.isEmpty() || trimmed == "." || trimmed == "-") return previousValue
-    return trimmed.toDoubleOrNull() ?: previousValue
-}
-
-internal fun buildStopContext(screenText: String, stopIndex: Int = 0): StopContext {
+// 1. Banner transitorio "Algo salió mal."
+internal fun isTransientErrorBanner(screenText: String): Boolean {
     val low = screenText.lowercase()
-    val isPickup = low.contains("retiro para") || low.contains("comenzar retiro") || low.contains("llegué a la tienda")
-    val customer = resolveCustomerName(null, screenText)
-    val aptMatch = Regex("""(?i)(?:apt\.?|suite|bldg\.?|building)\s*#?\s*([A-Za-z0-9\-]+)""").find(screenText)
-    val apt = aptMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
-    val noteMatch = Regex("""(?im)(?:call me[^\n]*|instrucciones[^\n]*|port[oó]n[^\n]*)""").find(screenText)
-    val note = noteMatch?.value?.trim().orEmpty()
-    return StopContext(
-        stopIndex = stopIndex,
-        isPickup = isPickup,
-        customerName = customer,
-        aptSuite = apt,
-        deliveryNote = note
+    return low.contains("algo salió mal") || low.contains("algo salio mal") || low.contains("something went wrong")
+}
+
+internal fun shouldRetryTransientError(retryCount: Int, maxRetries: Int = 4): Boolean {
+    return retryCount < maxRetries
+}
+
+// 2. Modales de verificación de ubicación / orden correcta
+internal fun isVerificationModal(screenText: String): Boolean {
+    val low = screenText.lowercase()
+    return low.contains("estás en la tienda correcta") ||
+        low.contains("estas en la tienda correcta") ||
+        low.contains("lejos del cliente") ||
+        low.contains("confirma que tiene la orden correcta") ||
+        low.contains("confirma que tienes la orden correcta")
+}
+
+internal fun resolveVerificationModalButton(screenText: String): String? {
+    val low = screenText.lowercase()
+    return when {
+        low.contains("confirma que tiene la orden correcta") || low.contains("confirma que tienes la orden correcta") -> "Continuar"
+        low.contains("estás en la tienda correcta") || low.contains("estas en la tienda correcta") || low.contains("lejos del cliente") -> "Entendido"
+        else -> null
+    }
+}
+
+// 3. Pantalla "Dash en pausa" y resumen ("This dash so far")
+internal fun isDashPausedOrSummary(screenText: String): Boolean {
+    val low = screenText.lowercase()
+    return low.contains("dash en pausa") ||
+        low.contains("this dash so far") ||
+        low.contains("reanudar dash") ||
+        low.contains("finalizar dash")
+}
+
+// 4. Pantallas de cámara, escaneo ID (SCANDIT), foto de entrega y firma
+internal fun isCameraOrSignatureScreen(screenText: String): Boolean {
+    val low = screenText.lowercase()
+    return low.contains("scandit") ||
+        low.contains("se requiere la firma del destinatario") ||
+        low.contains("recibí esta orden") ||
+        low.contains("recibi esta orden") ||
+        low.contains("cargando tu foto") ||
+        low.contains("volver a tomar") ||
+        (low.contains("listo") && (low.contains("foto") || low.contains("recibo") || low.contains("firma")))
+}
+
+// 5. Contexto de aplicación en primer plano
+internal fun isDoorDashPackage(packageName: String?): Boolean {
+    return packageName == "com.dashrod.dasher"
+}
+
+internal fun isDashPilotPackage(packageName: String?): Boolean {
+    return packageName == "com.dashpilotauto.app"
+}
+
+// 6. Entrada numérica segura en Filtros y AR (evita resetear al borrar parcialmente)
+internal fun sanitizeNumericInputDraft(rawInput: String, fallbackValue: String): String {
+    val trimmed = rawInput.trim()
+    if (trimmed.isEmpty()) return ""
+    val cleaned = trimmed.replace(Regex("[^0-9.]"), "")
+    return if (cleaned.isEmpty()) fallbackValue else cleaned
+}
+
+// 7. Limpieza de códigos de portones/PIN
+internal fun sanitizeGateCode(rawCode: String): String {
+    val cleaned = rawCode
+        .replace(Regex("(?i)\bdel\b"), "")
+        .replace("#", "")
+        .trim()
+    return if (cleaned.isNotEmpty()) cleaned else rawCode.trim()
+}
+
+// 8. Sincronización por parada en stacks (Retiro / Entregar)
+internal fun buildStopScopedRecord(
+    stopTitle: String,
+    screenText: String,
+    previousCustomer: String = "Sin detectar"
+): StopContextRecord {
+    val resolvedCustomer = resolveCustomerName(null, "$stopTitle\n$screenText").let {
+        if (it == "Sin detectar" && previousCustomer != "Sin detectar") previousCustomer else it
+    }
+    val aptMatch = Regex("""(?im)(?:apt\.?|suite|bldg|building)\s*[#:\-]?\s*([A-Za-z0-9\-]+)""").find(screenText)
+    val aptSuite = aptMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+    val stopKey = "${stopTitle.trim().lowercase()}|${resolvedCustomer.lowercase()}|$aptSuite"
+    return StopContextRecord(
+        stopKey = stopKey,
+        customerName = resolvedCustomer,
+        storeName = stopTitle.trim(),
+        aptSuite = aptSuite,
+        deliveryNote = screenText.take(240).trim()
     )
 }
 
