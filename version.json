@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.40",
-  "versionCode": 32240,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.40.apk",
-  "changelog": "Limpieza profunda de error 'it' y despliegue exitoso de la Arquitectura Modular con reubicación de botones en 4 bloques y 4 temas de diseño para la burbuja."
+  "versionName": "3.22.41",
+  "versionCode": 32241,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.41.apk",
+  "changelog": "Corrección de mensajes de chat por fases, limpieza de variables de tienda/cliente para evitar errores como 'Ntes' o 'Chat con el cliente'."
 }
