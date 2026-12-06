@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.41",
-  "versionCode": 32241,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.41.apk",
-  "changelog": "Corrección de mensajes de chat por fases, limpieza de variables de tienda/cliente para evitar errores como 'Ntes' o 'Chat con el cliente'."
+  "versionName": "3.22.43",
+  "versionCode": 32243,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.43.apk",
+  "changelog": "Diseño Modular en Burbuja con selector de 4 temas, guardia de 20s para Indicaciones y corrección quirúrgica en mensajes para evitar 'ntes' o 'chat con el cliente'."
 }
