@@ -28,7 +28,6 @@ internal fun formatMinutesPerMile(minutes: Double, miles: Double): String {
 }
 '''
 
-# 1) Limpia cualquier declaración previa de ambos helpers en todos los archivos .kt
 for kt_file in Path("app/src/main/java").rglob("*.kt"):
     txt = kt_file.read_text(encoding="utf-8")
     cleaned = txt
@@ -47,7 +46,6 @@ rec_fp = Path("app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.k
 if hist_fp.exists():
     htxt = hist_fp.read_text(encoding="utf-8")
 
-    # Elimina el bloque Row inyectado anteriormente con formatDollarsPerMile/formatMinutesPerMile
     htxt = re.sub(
         r"(?ms)\n\s*Row\(\s*modifier = Modifier\.padding\(top = 6\.dp\),.*?formatMinutesPerMile\(.*?\n\s*\}",
         "",
@@ -59,16 +57,14 @@ if hist_fp.exists():
     miles_prop = next((p for p in ("miles", "distanceMiles", "distance", "mi") if re.search(rf"\bval\s+{p}\b", rec_txt)), "miles")
     mins_prop = next((p for p in ("minutes", "durationMinutes", "duration", "estMinutes", "timeMinutes", "mins") if re.search(rf"\bval\s+{p}\b", rec_txt)), "minutes")
 
-    # Busca el nombre exacto del parámetro de tipo OrderHistoryRecord en HistoryTabSection.kt
-    param_match = re.search(r"\b([a-zA-Z0-9_]+)\s*:\s*OrderHistoryRecord\b", htxt)
-    if param_match:
+    forbidden = {"it", "initial", "true", "false", "null", "this"}
+    param_match = re.search(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*OrderHistoryRecord\b", htxt)
+    if param_match and param_match.group(1) not in forbidden:
         obj_var = param_match.group(1)
     else:
-        # Fallback: busca acceso a propiedad de distancia excluyendo 'it'
-        prop_matches = re.findall(rf"\b([a-zA-Z0-9_]+)\.{miles_prop}\b", htxt)
-        obj_var = next((v for v in prop_matches if v != "it"), "record")
+        prop_matches = re.findall(rf"\b([a-zA-Z_][a-zA-Z0-9_]*)\.{miles_prop}\b", htxt)
+        obj_var = next((v for v in prop_matches if v not in forbidden), "record")
 
-    # Inserta el Row de $/mi y min/mi justo después del Text que muestra los minutos en la tarjeta
     min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmin\b[^\n]*\)\s*$', htxt)
     if not min_line:
         min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmi\b[^\n]*\)\s*$', htxt)
@@ -134,9 +130,9 @@ PYEOF
   apply_rate_metrics_and_fixes
 }
 
-log_green "[ 15%] Respaldando estado actual y corrigiendo referencia de objeto en HistoryTabSection.kt..."
+log_green "[ 15%] Respaldando estado actual y corrigiendo referencia en HistoryTabSection.kt..."
 git add -A
-git commit -m "BACKUP before v3.22.35 rate metrics object fix" || true
+git commit -m "BACKUP before v3.22.35 initial reference fix" || true
 apply_rate_metrics_and_fixes
 
 BUILD_LOG="/tmp/dashpilot_v32235_build.log"
@@ -153,7 +149,7 @@ for attempt in 1 2 3 4 5; do
     COMPILED=1
     break
   fi
-  log_green "Error detectado; reparando y volviendo a compilar..."
+  log_green "Error detectado; reparando y reintentando..."
   auto_repair_v32235 "$BUILD_LOG"
 done
 
