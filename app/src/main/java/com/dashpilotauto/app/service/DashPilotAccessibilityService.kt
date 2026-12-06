@@ -51,6 +51,8 @@ import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
         return currentContext.copy(customerName = extractedCustomer, storeName = extractedStore)
     }
 
+var lastIndicacionesClick = 0L
+
 class DashPilotAccessibilityService : AccessibilityService() {
 
     private data class PendingOfferEval(
@@ -793,7 +795,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (current == null) break
             if (current.isClickable) {
                 try {
-                    if (current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    if (run {
+            val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
+            if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
+                val now = System.currentTimeMillis()
+                if (now - lastIndicacionesClick > 20000L) {
+                    lastIndicacionesClick = now
+                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } else false
+            } else {
+                current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        }) return true
                 } catch (_: Exception) {}
             }
             current = current.parent
