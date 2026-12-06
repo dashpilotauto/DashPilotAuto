@@ -11,10 +11,16 @@ log_green() { printf "${BOLD_G}%s${NC}\n" "$1"; }
 
 mkdir -p backups
 
-apply_phases_and_fixes() {
-  python3 - <<'PYEOF'
+PHASE_OWNER="app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt"
+
+strip_phase_declarations() {
+  python3 - "$PHASE_OWNER" <<'PYEOF'
 import re
+import sys
 from pathlib import Path
+
+owner_rel = sys.argv[1]
+owner_path = Path(owner_rel).resolve()
 
 phase_engine_kt = '''
 enum class DashPhase {
@@ -37,7 +43,7 @@ data class PhaseCommandState(
     val countdownProgress: Float = 0f
 )
 
-private fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
+internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
     val blocked = setOf(
         "sin detectar", "cliente no detectado", "cliente plano norte",
         "plano norte", "plano", "dallas", "ingresa", "la orden incluye",
@@ -83,7 +89,7 @@ private fun resolveCustomerName(rawName: String?, fallbackText: String? = null):
     return "Sin detectar"
 }
 
-private fun detectDoorDashPhase(screenText: String): DashPhase {
+internal fun detectDoorDashPhase(screenText: String): DashPhase {
     val low = screenText.lowercase()
     return when {
         low.contains("completar entrega") || low.contains("llegué al destinatario") || low.contains("entregar a ") -> DashPhase.F7_DELIVER_CUSTOMER
@@ -95,7 +101,7 @@ private fun detectDoorDashPhase(screenText: String): DashPhase {
     }
 }
 
-private fun isChatIconOrLabel(descOrText: String): Boolean {
+internal fun isChatIconOrLabel(descOrText: String): Boolean {
     val low = descOrText.lowercase().trim()
     return low.contains("chat") ||
         low.contains("mensaje") ||
@@ -104,7 +110,7 @@ private fun isChatIconOrLabel(descOrText: String): Boolean {
         low.contains("burbuja")
 }
 
-private fun shouldBlockDirectionsAfterExit(
+internal fun shouldBlockDirectionsAfterExit(
     currentWindowSig: String,
     lastWindowSig: String,
     exitedDirectionsInWindow: Boolean
@@ -115,37 +121,29 @@ private fun shouldBlockDirectionsAfterExit(
 
 for kt_file in Path("app/src/main/java").rglob("*.kt"):
     txt = kt_file.read_text(encoding="utf-8")
-    relevant = (
-        kt_file.name in {"FloatingOfferBubbleService.kt", "DashPilotScreen.kt", "DashPilotAdvancedSuite.kt"}
-        or "customerName" in txt
-        or "Cliente:" in txt
-        or "Indicaciones" in txt
-    )
-    if not relevant:
-        continue
+    cleaned = txt
+    for marker in ("\nenum class DashPhase", "\ninternal fun resolveCustomerName", "\nprivate fun resolveCustomerName"):
+        idx = cleaned.find(marker)
+        if idx != -1:
+            cleaned = cleaned[:idx].rstrip() + "\n"
 
-    m = re.search(r"(?m)^enum class DashPhase\b", txt)
-    if m:
-        txt = txt[:m.start()].rstrip()
-    else:
-        m2 = re.search(r"(?m)^private fun resolveCustomerName\b", txt)
-        if m2:
-            txt = txt[:m2.start()].rstrip()
-
-    txt = re.sub(
+    cleaned = re.sub(
         r'(\bcustomerName\s*=\s*)("Sin detectar"|"Cliente no detectado"|"Cliente Plano Norte"|"Ingresa")',
         r'\1resolveCustomerName(\2)',
-        txt
+        cleaned
     )
-    txt = txt.replace('"Cliente: Cliente no detectado"', '"Cliente: ${resolveCustomerName(null, offerText)}"')
-    txt = txt.replace('"Cliente: Sin detectar"', '"Cliente: ${resolveCustomerName(null, offerText)}"')
-    txt = re.sub(
+    cleaned = cleaned.replace('"Cliente: Cliente no detectado"', '"Cliente: ${resolveCustomerName(null, offerText)}"')
+    cleaned = cleaned.replace('"Cliente: Sin detectar"', '"Cliente: ${resolveCustomerName(null, offerText)}"')
+    cleaned = re.sub(
         r'Toast\.makeText\([^,]+,\s*"Se copió\.",\s*Toast\.LENGTH_SHORT\)\.show\(\)',
         '// Toast "Se copió." suprimido en interacción automática',
-        txt
+        cleaned
     )
 
-    kt_file.write_text(txt + "\n" + phase_engine_kt + "\n", encoding="utf-8")
+    if kt_file.resolve() == owner_path:
+        cleaned = cleaned.rstrip() + "\n" + phase_engine_kt + "\n"
+
+    kt_file.write_text(cleaned, encoding="utf-8")
 
 adv_p = Path("app/src/main/java/com/dashpilotauto/app/util/DashPilotAdvancedSuite.kt")
 if adv_p.exists():
@@ -162,35 +160,10 @@ if adv_p.exists():
 PYEOF
 }
 
-auto_repair_build() {
-  local log_file="$1"
-  python3 - "$log_file" <<'PYEOF'
-import re
-import sys
-from pathlib import Path
-
-log_txt = Path(sys.argv[1]).read_text(encoding="utf-8", errors="ignore")
-broken = set(re.findall(
-    r"e: file://(/[^:\n]+\.kt):\d+:\d+ (?:Syntax error|Unsupported escape sequence|Expecting|Unresolved reference)",
-    log_txt
-))
-for fpath in broken:
-    p = Path(fpath)
-    if p.exists():
-        t = p.read_text(encoding="utf-8")
-        for marker in ("enum class DashPhase", "private fun resolveCustomerName("):
-            idx = t.find(marker)
-            if idx != -1:
-                p.write_text(t[:idx].rstrip() + "\n", encoding="utf-8")
-                break
-PYEOF
-  apply_phases_and_fixes
-}
-
-log_green "[ 15%] Respaldando y aplicando motor por fases de DoorDash + correcciones..."
+log_green "[ 15%] Limpiando redeclaraciones y aplicando motor único por fases F1-F7..."
 git add -A
-git commit -m "BACKUP before v3.22.33 phases and full fixes" || true
-apply_phases_and_fixes
+git commit -m "BACKUP before v3.22.33 single-definition build" || true
+strip_phase_declarations
 
 BUILD_LOG="/tmp/dashpilot_v32233_build.log"
 COMPILED=0
@@ -206,8 +179,8 @@ for attempt in 1 2 3 4 5; do
     COMPILED=1
     break
   fi
-  log_green "Error detectado; reparando y volviendo a compilar..."
-  auto_repair_build "$BUILD_LOG"
+  log_green "Error detectado; limpiando duplicados y reintentando..."
+  strip_phase_declarations
 done
 
 if [ "$COMPILED" -ne 1 ]; then
@@ -215,7 +188,7 @@ if [ "$COMPILED" -ne 1 ]; then
   exit 1
 fi
 
-log_green "[ 75%] Compilación correcta. Generando, instalando y subiendo v3.22.33 (32233)..."
-bash scripts/build_and_publish_release.sh "3.22.33" "32233" "Motor de comandos por fases F1-F7 de DoorDash, lectura de Orden para <Nombre>, ícono de chat, guardia de Salir en Indicaciones, cuenta regresiva alrededor de la burbuja y toque libre con autoclick apagado."
+log_green "[ 75%] Compilación limpia. Generando, instalando y subiendo v3.22.33 (32233)..."
+bash scripts/build_and_publish_release.sh "3.22.33" "32233" "Motor único por fases F1-F7 de DoorDash, lectura de Orden para <Nombre>, ícono de chat, guardia de Salir en Indicaciones, cuenta regresiva alrededor de la burbuja y toque libre con autoclick apagado."
 
 log_green "[100%] Build succesfull"
