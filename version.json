@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.34",
-  "versionCode": 32234,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.34.apk",
-  "changelog": "Reintento de banner Algo salió mal, modales de verificación, pausa/resumen de dash, modo no invasivo en cámara/firma, contexto por app, numéricos seguros, limpieza de portones y sincronización por parada."
+  "versionName": "3.22.40",
+  "versionCode": 32240,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.40.apk",
+  "changelog": "Limpieza profunda de error 'it' y despliegue exitoso de la Arquitectura Modular con reubicación de botones en 4 bloques y 4 temas de diseño para la burbuja."
 }
