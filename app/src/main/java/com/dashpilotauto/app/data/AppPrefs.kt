@@ -28,6 +28,7 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var bubbleThemeIndex by mutableIntStateOf(0) // 0:Glass, 1:Neumorphism, 2:Neon, 3:Material
     private const val PREFS = "dashpilot_prefs_v3190"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())

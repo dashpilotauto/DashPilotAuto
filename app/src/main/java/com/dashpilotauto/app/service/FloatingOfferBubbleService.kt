@@ -61,6 +61,80 @@ import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.data.QuickMessageTemplate
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- ARQUITECTURA MODULAR DE INTERFAZ (V3.22.36+) ---
+enum class BubbleDesign { GLASSMORPHISM, NEUMORPHISM, NEON_CYBERPUNK, MATERIAL_YOU }
+
+@Composable
+fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
+    val bgColor = when(theme) {
+        BubbleDesign.GLASSMORPHISM -> Color(0xB3121212) // Translúcido
+        BubbleDesign.NEUMORPHISM -> Color(0xFFE0E5EC) // Gris claro sólido
+        BubbleDesign.NEON_CYBERPUNK -> Color(0xFF0D0D0D) // Negro profundo
+        BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val borderColor = when(theme) {
+        BubbleDesign.GLASSMORPHISM -> Color(0x4DFFFFFF)
+        BubbleDesign.NEON_CYBERPUNK -> Color(0xFF00FFCC) // Cyan Neón
+        else -> Color.Transparent
+    }
+    val shadowElev = if (theme == BubbleDesign.NEUMORPHISM || theme == BubbleDesign.MATERIAL_YOU) 8.dp else 0.dp
+    val shape = RoundedCornerShape(16.dp)
+
+    Surface(
+        color = bgColor,
+        shape = shape,
+        border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
+        shadowElevation = shadowElev,
+        modifier = Modifier.padding(4.dp)
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (theme == BubbleDesign.NEUMORPHISM) Color.DarkGray else Color.White
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+fun BubbleActionButton(text: String, theme: BubbleDesign, onClick: () -> Unit) {
+    val btnColor = when(theme) {
+        BubbleDesign.NEON_CYBERPUNK -> Color.Transparent
+        BubbleDesign.NEUMORPHISM -> Color(0xFFD1D9E6)
+        else -> Color(0x33FFFFFF)
+    }
+    val border = if (theme == BubbleDesign.NEON_CYBERPUNK) BorderStroke(1.dp, Color(0xFF00FFCC)) else null
+    
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = btnColor, contentColor = LocalContentColor.current),
+        border = border,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.height(36.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+// ----------------------------------------------------
+
 class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -1112,4 +1186,3 @@ internal fun buildStopScopedRecord(
         deliveryNote = screenText.take(240).trim()
     )
 }
-
