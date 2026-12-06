@@ -1009,8 +1009,7 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
         "bebida", "instrucciones de estacionamiento", "a la llegada",
         "instrucciones de recolección", "protección contra demoras",
         "comenzar retiro", "orden para", "order for", "verdadero", "falso",
-        "buscando ofertas", "alcohol, edad 21+", "algo salió mal", "chat con el cliente", "ntes", "escribe un mensaje"
-    )
+        "buscando ofertas", "alcohol, edad 21+", "algo salió mal", "chat con el cliente", "ntes", "antes de", "con mucha demanda", "escribe un mensaje", "type a message", "cliente richardson")
 
     fun isValidCandidate(s: String): Boolean {
         val t = s.trim().replace(Regex("\\s+"), " ")
@@ -1018,6 +1017,7 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
         val low = t.lowercase()
         if (
             low in blocked ||
+            low.contains("ntes") || low.contains("demanda") || low.contains("chat") ||
             low.startsWith("cliente plano") ||
             low.startsWith("cliente no detectado") ||
             low.endsWith(" artículos") ||
