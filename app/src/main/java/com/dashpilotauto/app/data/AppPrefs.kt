@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.data
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +32,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var bubbleThemeIndex by mutableIntStateOf(0)
+
     private const val PREFS = "dashpilot_prefs_v3190"
 
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
