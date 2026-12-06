@@ -28,56 +28,73 @@ internal fun formatMinutesPerMile(minutes: Double, miles: Double): String {
 }
 '''
 
-for rel_path in [
-    "app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt",
-    "app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt"
-]:
-    fp = Path(rel_path)
-    if not fp.exists():
-        continue
-    txt = fp.read_text(encoding="utf-8")
-
-    # Evita duplicar helpers si ya existen
+# 1) Limpia cualquier declaración previa de ambos helpers en todos los archivos .kt
+for kt_file in Path("app/src/main/java").rglob("*.kt"):
+    txt = kt_file.read_text(encoding="utf-8")
+    cleaned = txt
     for fn_name in ("formatDollarsPerMile", "formatMinutesPerMile"):
-        txt = re.sub(rf"(?ms)^\s*(?:internal\s+|private\s+)?fun\s+{fn_name}\b.*?\n\}}\s*", "", txt)
+        cleaned = re.sub(
+            rf"(?ms)^\s*(?:internal\s+|private\s+|public\s+)?fun\s+{fn_name}\b.*?\n\}}\s*",
+            "",
+            cleaned
+        )
+    if cleaned != txt:
+        kt_file.write_text(cleaned.rstrip() + "\n", encoding="utf-8")
 
-    txt = txt.rstrip() + "\n" + metrics_helper + "\n"
+# 2) Declara los helpers UNA SOLA VEZ en HistoryTabSection.kt y renderiza $/mi y min/mi en cada tarjeta
+hist_fp = Path("app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt")
+if hist_fp.exists():
+    htxt = hist_fp.read_text(encoding="utf-8")
 
-    # Si hay fila con millas y minutos en tarjetas de historial, agrega $/mi y min/mi si aún no están
-    if "formatDollarsPerMile(" not in txt and ("min" in txt and "mi" in txt):
-        badge_snippet = '''
-Row(
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    Text(
-        text = formatDollarsPerMile(
-            payout = runCatching { payout.toDouble() }.getOrDefault(0.0),
-            miles = runCatching { miles.toDouble() }.getOrDefault(0.0)
-        ),
-        color = Color(0xFF38BDF8),
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp
-    )
-    Text(
-        text = formatMinutesPerMile(
-            minutes = runCatching { minutes.toDouble() }.getOrDefault(0.0),
-            miles = runCatching { miles.toDouble() }.getOrDefault(0.0)
-        ),
-        color = Color(0xFFFBBF24),
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp
-    )
-}
-'''
-        # Inserta justo después de la primera aparición de "min" dentro de un Text en tarjetas si aplica
-        target = re.search(r'(?m)^(\s*)Text\(\s*text\s*=\s*"[^"]*min[^"]*"[^\n]*\)\s*$', txt)
-        if target:
-            indent = target.group(1)
-            indented_block = "\n".join(indent + l if l.strip() else "" for l in badge_snippet.strip().splitlines())
-            txt = txt[:target.end()] + "\n" + indented_block + txt[target.end():]
+    # Detecta el nombre de la variable de objeto de orden en la tarjeta (ej. item, record, order, entry)
+    m_obj = re.search(r"\b([a-zA-Z0-9_]+)\.(?:miles|distanceMiles|payout|amount|minutes|durationMinutes)\b", htxt)
+    obj_var = m_obj.group(1) if m_obj else "record"
 
-    fp.write_text(txt, encoding="utf-8")
+    # Detecta propiedades reales disponibles en OrderHistoryRecord.kt
+    rec_fp = Path("app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt")
+    rec_txt = rec_fp.read_text(encoding="utf-8") if rec_fp.exists() else ""
+
+    payout_prop = next((p for p in ("payout", "amount", "pay", "earnings", "totalPay") if re.search(rf"\bval\s+{p}\b", rec_txt)), "payout")
+    miles_prop = next((p for p in ("miles", "distanceMiles", "distance", "mi") if re.search(rf"\bval\s+{p}\b", rec_txt)), "miles")
+    mins_prop = next((p for p in ("minutes", "durationMinutes", "duration", "estMinutes", "timeMinutes") if re.search(rf"\bval\s+{p}\b", rec_txt)), "minutes")
+
+    if "formatDollarsPerMile(" not in htxt:
+        # Busca la fila donde se muestran el pago, millas y minutos en la tarjeta (ej. "$8.70", "2.1 mi", "12 min")
+        min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmin\b[^\n]*\)\s*$', htxt)
+        if not min_line:
+            min_line = re.search(r'(?m)^(\s*)Text\([^\n]*\bmi\b[^\n]*\)\s*$', htxt)
+
+        if min_line:
+            indent = min_line.group(1)
+            inject = f'''
+{indent}Row(
+{indent}    modifier = Modifier.padding(top = 6.dp),
+{indent}    horizontalArrangement = Arrangement.spacedBy(12.dp),
+{indent}    verticalAlignment = Alignment.CenterVertically
+{indent}) {{
+{indent}    Text(
+{indent}        text = formatDollarsPerMile(
+{indent}            payout = {obj_var}.{payout_prop}.toString().replace("$", "").replace("+", "").trim().toDoubleOrNull() ?: 0.0,
+{indent}            miles = {obj_var}.{miles_prop}.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+{indent}        ),
+{indent}        color = Color(0xFF38BDF8),
+{indent}        fontWeight = FontWeight.Bold,
+{indent}        fontSize = 12.sp
+{indent}    )
+{indent}    Text(
+{indent}        text = formatMinutesPerMile(
+{indent}            minutes = {obj_var}.{mins_prop}.toString().replace("min", "").trim().toDoubleOrNull() ?: 0.0,
+{indent}            miles = {obj_var}.{miles_prop}.toString().replace("mi", "").trim().toDoubleOrNull() ?: 0.0
+{indent}        ),
+{indent}        color = Color(0xFFFBBF24),
+{indent}        fontWeight = FontWeight.Bold,
+{indent}        fontSize = 12.sp
+{indent}    )
+{indent}}}'''
+            htxt = htxt[:min_line.end()] + inject + htxt[min_line.end():]
+
+    htxt = htxt.rstrip() + "\n" + metrics_helper + "\n"
+    hist_fp.write_text(htxt, encoding="utf-8")
 PYEOF
 }
 
@@ -90,25 +107,27 @@ from pathlib import Path
 
 log_txt = Path(sys.argv[1]).read_text(encoding="utf-8", errors="ignore")
 broken = set(re.findall(
-    r"e: file://(/[^:\n]+\.kt):\d+:\d+ (?:Syntax error|Unsupported escape sequence|Expecting|Unresolved reference|Redeclaration)",
+    r"e: file://(/[^:\n]+\.kt):\d+:\d+ (?:Conflicting overloads|Syntax error|Expecting|Unresolved reference|Redeclaration)",
     log_txt
 ))
 for fpath in broken:
     p = Path(fpath)
     if p.exists():
         t = p.read_text(encoding="utf-8")
-        for marker in ("\ninternal fun formatDollarsPerMile", "\nenum class DashPhase", "\ninternal fun resolveCustomerName"):
-            idx = t.find(marker)
-            if idx != -1:
-                p.write_text(t[:idx].rstrip() + "\n", encoding="utf-8")
-                break
+        for fn_name in ("formatDollarsPerMile", "formatMinutesPerMile"):
+            t = re.sub(
+                rf"(?ms)^\s*(?:internal\s+|private\s+|public\s+)?fun\s+{fn_name}\b.*?\n\}}\s*",
+                "",
+                t
+            )
+        p.write_text(t.rstrip() + "\n", encoding="utf-8")
 PYEOF
   apply_rate_metrics_and_fixes
 }
 
-log_green "[ 15%] Respaldando v3.22.34 y agregando $/mi y min/mi en tarjetas aceptadas y rechazadas..."
+log_green "[ 15%] Respaldando v3.22.34 y aplicando $/mi y min/mi únicos en tarjetas de historial..."
 git add -A
-git commit -m "BACKUP v3.22.34 before v3.22.35 rate metrics on cards" || true
+git commit -m "BACKUP v3.22.34 before v3.22.35 single-declaration rate metrics" || true
 apply_rate_metrics_and_fixes
 
 BUILD_LOG="/tmp/dashpilot_v32235_build.log"
@@ -125,7 +144,7 @@ for attempt in 1 2 3 4 5; do
     COMPILED=1
     break
   fi
-  log_green "Error en compilación; reparando y volviendo a compilar..."
+  log_green "Error detectado; limpiando duplicados y reintentando..."
   auto_repair_v32235 "$BUILD_LOG"
 done
 
@@ -134,7 +153,7 @@ if [ "$COMPILED" -ne 1 ]; then
   exit 1
 fi
 
-log_green "[ 75%] Compilación correcta. Generando, instalando y subiendo v3.22.35 (32235)..."
-bash scripts/build_and_publish_release.sh "3.22.35" "32235" "Muestra $/mi y min/mi en las tarjetas de órdenes aceptadas y rechazadas manteniendo todas las mejoras previas."
+log_green "[ 75%] Compilación limpia. Generando, instalando y subiendo v3.22.35 (32235)..."
+bash scripts/build_and_publish_release.sh "3.22.35" "32235" "Muestra $/mi y min/mi en tarjetas de órdenes aceptadas y rechazadas sin conflictos de sobrecarga."
 
 log_green "[100%] Build succesfull"
