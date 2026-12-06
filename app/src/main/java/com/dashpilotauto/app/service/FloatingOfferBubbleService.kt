@@ -1009,7 +1009,7 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
         "bebida", "instrucciones de estacionamiento", "a la llegada",
         "instrucciones de recolección", "protección contra demoras",
         "comenzar retiro", "orden para", "order for", "verdadero", "falso",
-        "buscando ofertas", "alcohol, edad 21+", "algo salió mal"
+        "buscando ofertas", "alcohol, edad 21+", "algo salió mal", "chat con el cliente", "ntes", "escribe un mensaje"
     )
 
     fun isValidCandidate(s: String): Boolean {

@@ -23,6 +23,34 @@ import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
 
+
+    // Asegurarse de que el nombre del cliente y tienda no cambien por basura dentro del chat
+    private fun updateSafeStopContext(screenText: String, currentContext: StopContextRecord): StopContextRecord {
+        val lowText = screenText.lowercase()
+        // No actualizar si estamos en la ventana de chat para evitar leer "Chat con el cliente"
+        if (lowText.contains("escribe un mensaje") || lowText.contains("type a message")) {
+            return currentContext 
+        }
+        
+        // Lógica existente de extracción de nombre de tienda (ajustada para ignorar "Chat...")
+        var extractedStore = currentContext.storeName
+        // ... (Tu lógica de extracción de tienda actual aquí, pero ignorando "Chat con el cliente") ...
+        if (extractedStore.lowercase().contains("chat con el cliente") || extractedStore.isBlank()) {
+           extractedStore = currentContext.storeName // Mantener el anterior si lee basura
+        }
+
+        // Extraer cliente solo si vemos "Orden para" u "Order for"
+        var extractedCustomer = currentContext.customerName
+        if (lowText.contains("orden para") || lowText.contains("order for") || lowText.contains("comenzar retiro")) {
+            val potentialName = resolveCustomerName(null, screenText)
+            if (potentialName != "Sin detectar" && potentialName != "Ingresa" && !potentialName.lowercase().contains("ntes")) {
+                extractedCustomer = potentialName
+            }
+        }
+        
+        return currentContext.copy(customerName = extractedCustomer, storeName = extractedStore)
+    }
+
 class DashPilotAccessibilityService : AccessibilityService() {
 
     private data class PendingOfferEval(
