@@ -930,7 +930,7 @@ data class PhaseCommandState(
     val countdownProgress: Float = 0f
 )
 
-private fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
+internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
     val blocked = setOf(
         "sin detectar", "cliente no detectado", "cliente plano norte",
         "plano norte", "plano", "dallas", "ingresa", "la orden incluye",
@@ -976,7 +976,7 @@ private fun resolveCustomerName(rawName: String?, fallbackText: String? = null):
     return "Sin detectar"
 }
 
-private fun detectDoorDashPhase(screenText: String): DashPhase {
+internal fun detectDoorDashPhase(screenText: String): DashPhase {
     val low = screenText.lowercase()
     return when {
         low.contains("completar entrega") || low.contains("llegué al destinatario") || low.contains("entregar a ") -> DashPhase.F7_DELIVER_CUSTOMER
@@ -988,7 +988,7 @@ private fun detectDoorDashPhase(screenText: String): DashPhase {
     }
 }
 
-private fun isChatIconOrLabel(descOrText: String): Boolean {
+internal fun isChatIconOrLabel(descOrText: String): Boolean {
     val low = descOrText.lowercase().trim()
     return low.contains("chat") ||
         low.contains("mensaje") ||
@@ -997,7 +997,7 @@ private fun isChatIconOrLabel(descOrText: String): Boolean {
         low.contains("burbuja")
 }
 
-private fun shouldBlockDirectionsAfterExit(
+internal fun shouldBlockDirectionsAfterExit(
     currentWindowSig: String,
     lastWindowSig: String,
     exitedDirectionsInWindow: Boolean
