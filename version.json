@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.31",
-  "versionCode": 32231,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.31.apk",
-  "changelog": "Extracción confiable de Orden para <Nombre> en burbuja, aceptadas y rechazadas, pop-up de actualización y descarga con instalador automático."
+  "versionName": "3.22.33",
+  "versionCode": 32233,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.33.apk",
+  "changelog": "Motor único por fases F1-F7 de DoorDash, lectura de Orden para <Nombre>, ícono de chat, guardia de Salir en Indicaciones, cuenta regresiva alrededor de la burbuja y toque libre con autoclick apagado."
 }
