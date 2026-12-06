@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.34",
-  "versionCode": 32234,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.34.apk",
-  "changelog": "Reintento de banner Algo salió mal, modales de verificación, pausa/resumen de dash, modo no invasivo en cámara/firma, contexto por app, numéricos seguros, limpieza de portones y sincronización por parada."
+  "versionName": "3.22.35",
+  "versionCode": 32235,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.35.apk",
+  "changelog": "Muestra $/mi y min/mi en las tarjetas de órdenes aceptadas y rechazadas."
 }
