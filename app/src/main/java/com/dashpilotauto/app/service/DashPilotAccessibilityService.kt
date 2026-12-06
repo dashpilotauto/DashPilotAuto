@@ -23,6 +23,8 @@ import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
 
+var lastIndicacionesClick = 0L
+
 
     // Asegurarse de que el nombre del cliente y tienda no cambien por basura dentro del chat
     private fun updateSafeStopContext(screenText: String, currentContext: StopContextRecord): StopContextRecord {
@@ -793,7 +795,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (current == null) break
             if (current.isClickable) {
                 try {
-                    if (current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    if (run {
+            val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
+            if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
+                val now = System.currentTimeMillis()
+                if (now - lastIndicacionesClick > 20000L) {
+                    lastIndicacionesClick = now
+                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } else {
+                    false
+                }
+            } else {
+                current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        }) return true
                 } catch (_: Exception) {}
             }
             current = current.parent

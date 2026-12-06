@@ -1010,7 +1010,7 @@ internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null)
         "instrucciones de recolección", "protección contra demoras",
         "comenzar retiro", "orden para", "order for", "verdadero", "falso",
         "buscando ofertas", "alcohol, edad 21+", "algo salió mal", "chat con el cliente", "ntes", "escribe un mensaje"
-    )
+    , "chat con el cliente", "ntes", "antes de", "con mucha demanda", "escribe un mensaje", "type a message")
 
     fun isValidCandidate(s: String): Boolean {
         val t = s.trim().replace(Regex("\\s+"), " ")
