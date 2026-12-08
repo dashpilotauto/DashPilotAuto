@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.59",
-  "versionCode": 32259,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.59.apk",
-  "changelog": "Optimiza la burbuja, añade barra diminuta alrededor con botón X para quitarla y agrega botones configurables desde la pestaña Burbuja."
+  "versionName": "3.22.60",
+  "versionCode": 32260,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.60.apk",
+  "changelog": "Corrige el arrastre de la burbuja minimizada y desplegada usando detectDragGestures nativo en la píldora DP y el panel."
 }
