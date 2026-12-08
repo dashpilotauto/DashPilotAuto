@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.48",
-  "versionCode": 32248,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.48.apk",
-  "changelog": "Pestañas individuales en el menú para configurar Zona Fría, Comandos de Voz y Evidencia de Entrega."
+  "versionName": "3.22.49",
+  "versionCode": 32249,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.49.apk",
+  "changelog": "Conexión activa de Zona Fría, Comandos de Voz y Evidencia de Entrega con íconos en pestañas, accesos rápidos y burbuja."
 }
