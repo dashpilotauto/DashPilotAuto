@@ -274,7 +274,7 @@ fun DashPilotScreen(
 
     val currentSelection = activeTab
     if (currentSelection == null) {
-        ThreeByThreeLauncherGrid(
+        ScrollableOrganizedMenu(
             theme = theme,
             tabs = AppMenuTab.entries,
             onSelectTab = { chosen -> activeTab = chosen }
@@ -2166,6 +2166,153 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ScrollableOrganizedMenu(
+    theme: AppThemeStyle,
+    tabs: List<AppMenuTab>,
+    onSelectTab: (AppMenuTab) -> Unit
+) {
+    val controlNames = setOf("INICIO", "FILTROS", "VOZ", "ZONA_FRIA", "DIAGNOSTICO")
+    val bubbleNames = setOf("BURBUJA", "MENSAJES", "TEMAS", "EVIDENCIA")
+
+    val controlTabs = remember(tabs) { tabs.filter { it.name in controlNames } }
+    val bubbleTabs = remember(tabs) { tabs.filter { it.name in bubbleNames } }
+    val assignedNames = remember(controlTabs, bubbleTabs) {
+        (controlTabs + bubbleTabs).map { it.name }.toSet()
+    }
+    val otherTabs = remember(tabs, assignedNames) { tabs.filter { it.name !in assignedNames } }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(theme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "DashPilotAuto • Menú",
+                        color = theme.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 20.sp
+                    )
+                    Text(
+                        text = "Desplázate por categoría • ${tabs.size} módulos disponibles",
+                        color = theme.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = theme.elevatedSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, theme.borderColor)
+                ) {
+                    Text(
+                        text = theme.title,
+                        color = theme.primaryAccent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
+        if (controlTabs.isNotEmpty()) {
+            item {
+                MenuSectionHeader("Operación, Filtros y Automatización", theme)
+            }
+            items(controlTabs.chunked(2)) { pair ->
+                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
+            }
+        }
+
+        if (bubbleTabs.isNotEmpty()) {
+            item {
+                MenuSectionHeader("Burbuja, Mensajes, Temas y Evidencia", theme)
+            }
+            items(bubbleTabs.chunked(2)) { pair ->
+                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
+            }
+        }
+
+        if (otherTabs.isNotEmpty()) {
+            item {
+                MenuSectionHeader("Historial, Portones y Sistema", theme)
+            }
+            items(otherTabs.chunked(2)) { pair ->
+                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuSectionHeader(title: String, theme: AppThemeStyle) {
+    Text(
+        text = title,
+        color = theme.secondaryAccent,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun MenuPairRow(
+    pair: List<AppMenuTab>,
+    theme: AppThemeStyle,
+    onSelectTab: (AppMenuTab) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        pair.forEach { tab ->
+            androidx.compose.material3.Card(
+                onClick = { onSelectTab(tab) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(theme.cardCornerDp.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = theme.cardSurface),
+                border = androidx.compose.foundation.BorderStroke(theme.borderWidthDp.dp, theme.borderColor),
+                modifier = Modifier.weight(1f)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.title,
+                        tint = theme.primaryAccent,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        text = tab.title,
+                        color = theme.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        if (pair.size == 1) {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
