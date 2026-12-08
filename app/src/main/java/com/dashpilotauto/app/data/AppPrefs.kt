@@ -37,6 +37,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var deliveryEvidenceAutoStamp by mutableStateOf(true)
+
     var voiceCommandsEnabled by mutableStateOf(true)
 
     var deadTimeAlertEnabled by mutableStateOf(true)
