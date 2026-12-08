@@ -1415,3 +1415,89 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
         }
     }
 }
+
+@Composable
+private fun DeadTimeColdZoneCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled = com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled
+    val threshold = com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes
+    val elapsed = com.dashpilotauto.app.service.DeadTimeMonitor.elapsedMinutes()
+    val options = listOf(5, 10, 15, 20)
+
+    androidx.compose.material3.Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = Color(0xFF1E293B)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Monitor de Tiempo Muerto",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        text = "Sin ofertas: $elapsed min • Límite: $threshold min",
+                        color = if (elapsed >= threshold) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = enabled,
+                    onCheckedChange = {
+                        com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled = it
+                        if (it) com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                options.forEach { mins ->
+                    val selected = threshold == mins
+                    androidx.compose.material3.Button(
+                        onClick = { com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes = mins },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = if (selected) Color(0xFF38BDF8) else Color(0xFF334155),
+                            contentColor = if (selected) Color(0xFF0F172A) else Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("${mins}m", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            androidx.compose.material3.Button(
+                onClick = {
+                    com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
+                    android.widget.Toast.makeText(context, "Contador de zona fría reiniciado", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF0F172A),
+                    contentColor = Color(0xFF38BDF8)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Reiniciar contador de espera", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+

@@ -1,5 +1,10 @@
 package com.dashpilotauto.app.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -32,6 +37,9 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var deadTimeAlertEnabled by mutableStateOf(true)
+    var deadTimeThresholdMinutes by mutableIntStateOf(15)
+
     var bubbleThemeIndex by mutableIntStateOf(0)
 
     private const val PREFS = "dashpilot_prefs_v3190"
