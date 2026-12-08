@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.52",
-  "versionCode": 32252,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.52.apk",
-  "changelog": "Añade cuadros nativos Zona Fría, Voz y Evidencia al menú 3x3 con sus paneles configurables."
+  "versionName": "3.22.53",
+  "versionCode": 32253,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.53.apk",
+  "changelog": "Activa los 4 modelos de diseño de burbuja (Glassmorphism, Neumorphism, Cyberpunk Neón y Material You) desde la pestaña Burbuja en vivo."
 }
