@@ -198,7 +198,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
     }
 
+    private var lastPassthroughApplied: Boolean? = null
+
     private fun forceOverlayRefresh(passthrough: Boolean) {
+        if (lastPassthroughApplied == passthrough) return
+        lastPassthroughApplied = passthrough
         val params = bubbleLayoutParams ?: return
         val view = bubbleView ?: return
         params.flags = if (passthrough) {
@@ -264,7 +268,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
 
-                val showTime = AppPrefs.isBubbleShowTimeEnabled(applicationContext)
+                val bubbleCfgVer = AppPrefs.bubbleConfigVersion
+                val showTime = remember(bubbleCfgVer) { AppPrefs.isBubbleShowTimeEnabled(applicationContext) }
                 val showDpm = AppPrefs.isBubbleShowDpmEnabled(applicationContext)
                 val showMpm = AppPrefs.isBubbleShowMpmEnabled(applicationContext)
                 val showCustomer = AppPrefs.isBubbleShowCustomerEnabled(applicationContext)
@@ -272,7 +277,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val cmdSaveSnap = AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext)
                 val cmdScanNow = AppPrefs.isBubbleCmdScanNowEnabled(applicationContext)
 
-                LaunchedEffect(passthrough, currentTheme, currentEffect, bubbleState.expanded, bubbleState.verdict, botPaused) {
+                LaunchedEffect(passthrough) {
                     forceOverlayRefresh(passthrough)
                 }
 
@@ -1360,6 +1365,164 @@ private fun BubbleMessagesTabPanel(
                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                         Text(tpl.title.ifBlank { "Mensaje rápido" }, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                         Text(tpl.body, color = textColor.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun BubbleMiniActionRing(
+    autoClickOn: Boolean,
+    showCloseBtn: Boolean,
+    showScanBtn: Boolean,
+    showVoiceBtn: Boolean,
+    onToggleAutoClick: (Boolean) -> Unit,
+    onForceScan: () -> Unit,
+    onTriggerVoice: () -> Unit,
+    onClose: () -> Unit
+) {
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = Color(0xCC0F172A),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6638BDF8)),
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = if (autoClickOn) "⏸" else "▶",
+                color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }.padding(horizontal = 2.dp)
+            )
+            if (showScanBtn) {
+                Text(
+                    text = "↻",
+                    color = Color(0xFF38BDF8),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.clickable { onForceScan() }.padding(horizontal = 2.dp)
+                )
+            }
+            if (showVoiceBtn) {
+                Text(
+                    text = "🎙",
+                    fontSize = 11.sp,
+                    modifier = Modifier.clickable { onTriggerVoice() }.padding(horizontal = 2.dp)
+                )
+            }
+            if (showCloseBtn) {
+                Text(
+                    text = "✕",
+                    color = Color(0xFFF87171),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.clickable { onClose() }.padding(horizontal = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BubbleExtraCommandsBar(
+    onClose: () -> Unit,
+    onForceScan: () -> Unit,
+    onSaveSnapshot: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val cfgVer = AppPrefs.bubbleConfigVersion
+    val showAccept = remember(cfgVer) { AppPrefs.isBubbleCmdAcceptEnabled(context) }
+    val showReject = remember(cfgVer) { AppPrefs.isBubbleCmdRejectEnabled(context) }
+    val showPause5m = remember(cfgVer) { AppPrefs.isBubbleCmdPause5mEnabled(context) }
+    val showGas15 = remember(cfgVer) { AppPrefs.isBubbleCmdGas15Enabled(context) }
+    val showVoice = remember(cfgVer) { AppPrefs.isBubbleCmdVoiceEnabled(context) }
+    val showColdZone = remember(cfgVer) { AppPrefs.isBubbleCmdColdZoneEnabled(context) }
+    val showSnap = remember(cfgVer) { AppPrefs.isBubbleCmdSaveSnapEnabled(context) }
+    val showClose = remember(cfgVer) { AppPrefs.isBubbleCloseBtnEnabled(context) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        if (showAccept || showReject) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showAccept) {
+                    androidx.compose.material3.Surface(
+                        onClick = {
+                            AppPrefs.setBotPaused(context, false)
+                            onForceScan()
+                            android.widget.Toast.makeText(context, "Comando Aceptar enviado", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        color = Color(0x3322C55E),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                            Text("Aceptar", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+                if (showReject) {
+                    androidx.compose.material3.Surface(
+                        onClick = {
+                            AppPrefs.setBotPaused(context, true)
+                            android.widget.Toast.makeText(context, "Comando Rechazar / Pausa", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        color = Color(0x33EF4444),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                            Text("Rechazar", color = Color(0xFFF87171), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+        }
+
+        val quickChips = buildList<Triple<String, Color, () -> Unit>> {
+            if (showPause5m) add(Triple("Pausa 5m", Color(0xFFFBBF24)) {
+                AppPrefs.setBotPaused(context, true)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    AppPrefs.setBotPaused(context, false)
+                }, 5 * 60 * 1000L)
+                android.widget.Toast.makeText(context, "Autoclick pausado por 5 min", android.widget.Toast.LENGTH_SHORT).show()
+            })
+            if (showGas15) add(Triple("+$15 Gas", Color(0xFF38BDF8)) {
+                android.widget.Toast.makeText(context, "+$15 Gas registrado en jornada", android.widget.Toast.LENGTH_SHORT).show()
+            })
+            if (showVoice) add(Triple("🎙 Voz", Color(0xFF10B981)) {
+                com.dashpilotauto.app.service.VoiceCommandController.startListening(context, AppPrefs.voiceLocaleTag)
+                android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
+            })
+            if (showColdZone) add(Triple("❄ Zona", Color(0xFF7DD3FC)) {
+                com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
+                android.widget.Toast.makeText(context, "Contador de Zona Fría reiniciado", android.widget.Toast.LENGTH_SHORT).show()
+            })
+            if (showSnap) add(Triple("📷 Snap", Color(0xFFA78BFA)) { onSaveSnapshot() })
+            if (showClose) add(Triple("✕ Quitar", Color(0xFFF87171)) { onClose() })
+        }
+
+        quickChips.chunked(3).forEach { rowItems ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                rowItems.forEach { (label, tint, action) ->
+                    androidx.compose.material3.Surface(
+                        onClick = action,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
+                        color = tint.copy(alpha = 0.14f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.55f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp, horizontal = 3.dp)) {
+                            Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }

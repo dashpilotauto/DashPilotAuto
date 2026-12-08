@@ -47,6 +47,7 @@ object AppPrefs {
     var deadTimeThresholdMinutes by mutableIntStateOf(15)
 
     var bubbleThemeIndex by mutableIntStateOf(0)
+    var bubbleConfigVersion by mutableIntStateOf(0)
 
     private const val PREFS = "dashpilot_prefs_v3190"
 
@@ -206,7 +207,33 @@ object AppPrefs {
     fun setBubbleCmdSaveSnapEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_save_snap", v).apply()
 
     fun isBubbleCmdScanNowEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_scan_now", true)
-    fun setBubbleCmdScanNowEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_scan_now", v).apply()
+    fun setBubbleCmdScanNowEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_scan_now", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleMiniBarEnabled(c: Context) = prefs(c).getBoolean("bub_mini_bar", true)
+    fun setBubbleMiniBarEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_mini_bar", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCloseBtnEnabled(c: Context) = prefs(c).getBoolean("bub_close_btn", true)
+    fun setBubbleCloseBtnEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_close_btn", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdPause5mEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_pause5m", true)
+    fun setBubbleCmdPause5mEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_pause5m", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdGas15Enabled(c: Context) = prefs(c).getBoolean("bub_cmd_gas15", true)
+    fun setBubbleCmdGas15Enabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_gas15", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdVoiceEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_voice", true)
+    fun setBubbleCmdVoiceEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_voice", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdColdZoneEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_cold_zone", true)
+    fun setBubbleCmdColdZoneEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_cold_zone", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdCopyAllEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_copy_all", true)
+    fun setBubbleCmdCopyAllEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_copy_all", v).apply(); bubbleConfigVersion++ }
+
+    fun isBubbleCmdOpenAppEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_open_app", true)
+    fun setBubbleCmdOpenAppEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_open_app", v).apply(); bubbleConfigVersion++ }
+
+    fun notifyBubbleConfigChanged() { bubbleConfigVersion++ }
 
 
     fun isExternalPackagesEnabled(c: Context) = prefs(c).getBoolean("pkg_external_enabled", true)

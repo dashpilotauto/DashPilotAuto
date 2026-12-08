@@ -37,6 +37,14 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     var cmdReject by remember { mutableStateOf(AppPrefs.isBubbleCmdRejectEnabled(context)) }
     var cmdSaveSnap by remember { mutableStateOf(AppPrefs.isBubbleCmdSaveSnapEnabled(context)) }
     var cmdScanNow by remember { mutableStateOf(AppPrefs.isBubbleCmdScanNowEnabled(context)) }
+    var miniBarOn by remember { mutableStateOf(AppPrefs.isBubbleMiniBarEnabled(context)) }
+    var closeBtnOn by remember { mutableStateOf(AppPrefs.isBubbleCloseBtnEnabled(context)) }
+    var cmdPause5m by remember { mutableStateOf(AppPrefs.isBubbleCmdPause5mEnabled(context)) }
+    var cmdGas15 by remember { mutableStateOf(AppPrefs.isBubbleCmdGas15Enabled(context)) }
+    var cmdVoice by remember { mutableStateOf(AppPrefs.isBubbleCmdVoiceEnabled(context)) }
+    var cmdColdZone by remember { mutableStateOf(AppPrefs.isBubbleCmdColdZoneEnabled(context)) }
+    var cmdCopyAll by remember { mutableStateOf(AppPrefs.isBubbleCmdCopyAllEnabled(context)) }
+    var cmdOpenApp by remember { mutableStateOf(AppPrefs.isBubbleCmdOpenAppEnabled(context)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BubbleDesignModelSelectorCard()
@@ -55,16 +63,16 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                 }
 
                 BubbleIndividualSwitch("Mostrar tiempo (min)", showTime, uiTheme) {
-                    showTime = it; AppPrefs.setBubbleShowTimeEnabled(context, it)
+                    showTime = it; AppPrefs.setBubbleShowTimeEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar precio por milla ($/mi)", showDpm, uiTheme) {
-                    showDpm = it; AppPrefs.setBubbleShowDpmEnabled(context, it)
+                    showDpm = it; AppPrefs.setBubbleShowDpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar minutos por milla (min/mi)", showMpm, uiTheme) {
-                    showMpm = it; AppPrefs.setBubbleShowMpmEnabled(context, it)
+                    showMpm = it; AppPrefs.setBubbleShowMpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar nombre del cliente", showCustomer, uiTheme) {
-                    showCustomer = it; AppPrefs.setBubbleShowCustomerEnabled(context, it)
+                    showCustomer = it; AppPrefs.setBubbleShowCustomerEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
             }
         }
@@ -83,19 +91,43 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                 }
 
                 BubbleIndividualSwitch("Comando: Mensaje Rápido", cmdQuickMsg, uiTheme) {
-                    cmdQuickMsg = it; AppPrefs.setBubbleCmdQuickMsgEnabled(context, it)
+                    cmdQuickMsg = it; AppPrefs.setBubbleCmdQuickMsgEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Aceptar orden", cmdAccept, uiTheme) {
-                    cmdAccept = it; AppPrefs.setBubbleCmdAcceptEnabled(context, it)
+                    cmdAccept = it; AppPrefs.setBubbleCmdAcceptEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Rechazar orden", cmdReject, uiTheme) {
-                    cmdReject = it; AppPrefs.setBubbleCmdRejectEnabled(context, it)
+                    cmdReject = it; AppPrefs.setBubbleCmdRejectEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Guardar lectura", cmdSaveSnap, uiTheme) {
-                    cmdSaveSnap = it; AppPrefs.setBubbleCmdSaveSnapEnabled(context, it)
+                    cmdSaveSnap = it; AppPrefs.setBubbleCmdSaveSnapEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Escanear pantalla ahora", cmdScanNow, uiTheme) {
                     cmdScanNow = it; AppPrefs.setBubbleCmdScanNowEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Barra diminuta alrededor de la burbuja", miniBarOn, uiTheme) {
+                    miniBarOn = it; AppPrefs.setBubbleMiniBarEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón X para quitar burbuja de pantalla", closeBtnOn, uiTheme) {
+                    closeBtnOn = it; AppPrefs.setBubbleCloseBtnEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Pausa rápida 5 min", cmdPause5m, uiTheme) {
+                    cmdPause5m = it; AppPrefs.setBubbleCmdPause5mEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Registrar +$15 Gas", cmdGas15, uiTheme) {
+                    cmdGas15 = it; AppPrefs.setBubbleCmdGas15Enabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Comandos de Voz (Mic)", cmdVoice, uiTheme) {
+                    cmdVoice = it; AppPrefs.setBubbleCmdVoiceEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Reiniciar Zona Fría", cmdColdZone, uiTheme) {
+                    cmdColdZone = it; AppPrefs.setBubbleCmdColdZoneEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Copiar Todo", cmdCopyAll, uiTheme) {
+                    cmdCopyAll = it; AppPrefs.setBubbleCmdCopyAllEnabled(context, it)
+                }
+                BubbleIndividualSwitch("Botón: Abrir App principal", cmdOpenApp, uiTheme) {
+                    cmdOpenApp = it; AppPrefs.setBubbleCmdOpenAppEnabled(context, it)
                 }
             }
         }
