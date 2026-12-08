@@ -14,6 +14,24 @@ apply_bubble_models() {
 import re
 from pathlib import Path
 
+def find_composable_block_open(txt: str, name: str):
+    """Encuentra el índice justo después de '{' para name(...) { soportando paréntesis anidados."""
+    for m in re.finditer(rf"\b{name}\s*\(", txt):
+        i = m.end() - 1
+        depth = 0
+        while i < len(txt):
+            if txt[i] == '(':
+                depth += 1
+            elif txt[i] == ')':
+                depth -= 1
+                if depth == 0:
+                    brace = re.match(r"\s*\{", txt[i+1:])
+                    if brace:
+                        return i + 1 + brace.end()
+                    break
+            i += 1
+    return -1
+
 # 1. Añadir selector de 4 modelos dentro de BubbleTabSection.kt
 tab_path = Path("app/src/main/java/com/dashpilotauto/app/ui/BubbleTabSection.kt")
 if not tab_path.exists():
@@ -23,13 +41,22 @@ if not tab_path.exists():
 ttxt = tab_path.read_text(encoding="utf-8")
 
 if "BubbleDesignModelSelectorCard" not in ttxt:
-    # Insertar llamada justo después del primer Column(...) { dentro de BubbleTabSection
-    col_match = re.search(r"(Column\s*\([^\)]*\)\s*\{)", ttxt)
-    if col_match:
-        ttxt = ttxt[:col_match.end()] + "\n        BubbleDesignModelSelectorCard()\n" + ttxt[col_match.end():]
+    lazy_idx = find_composable_block_open(ttxt, "LazyColumn")
+    col_idx = find_composable_block_open(ttxt, "Column")
+
+    if lazy_idx != -1 and (col_idx == -1 or lazy_idx < col_idx):
+        ttxt = ttxt[:lazy_idx] + "\n        item { BubbleDesignModelSelectorCard() }\n" + ttxt[lazy_idx:]
+    elif col_idx != -1:
+        ttxt = ttxt[:col_idx] + "\n        BubbleDesignModelSelectorCard()\n" + ttxt[col_idx:]
     else:
-        print("ERROR: No se encontró Column( en BubbleTabSection.kt")
-        raise SystemExit(1)
+        # Fallback: insertar justo antes de la primera tarjeta existente
+        first_card = re.search(r"(?m)^(\s*)(?:Card|ElevatedCard|Surface)\s*\(", ttxt)
+        if first_card:
+            indent = first_card.group(1)
+            ttxt = ttxt[:first_card.start()] + f"{indent}BubbleDesignModelSelectorCard()\n" + ttxt[first_card.start():]
+        else:
+            print("ERROR: No se encontró contenedor (LazyColumn/Column/Card) en BubbleTabSection.kt")
+            raise SystemExit(1)
 
     selector_card = '''
 @Composable
@@ -114,7 +141,6 @@ if "BubbleThemeWrapper(theme = selectedBubbleDesign)" not in stxt:
         raise SystemExit(1)
 
     after_anchor = anchor_idx + len(anchor)
-    # Buscar la llamada al Composable principal de la burbuja justo después de cmdScanNow
     call_match = re.search(r"\n(\s*)([A-Z][A-Za-z0-9_]*)\s*\(", stxt[after_anchor:])
     if not call_match:
         print("ERROR: No se encontró la llamada al Composable de la burbuja.")
@@ -124,7 +150,6 @@ if "BubbleThemeWrapper(theme = selectedBubbleDesign)" not in stxt:
     paren_open = after_anchor + call_match.end() - 1
     indent = call_match.group(1)
 
-    # Encontrar el paréntesis de cierre exacto de esa llamada
     depth = 0
     call_end = -1
     for i in range(paren_open, len(stxt)):
@@ -153,8 +178,6 @@ PYEOF
 }
 
 log_green "[ 20%] Conectando los 4 modelos de diseño de burbuja en BubbleTabSection y FloatingOfferBubbleService..."
-git add -A
-git commit -m "BACKUP before v3.22.53 bubble design models" || true
 apply_bubble_models
 
 BUILD_LOG="/tmp/dashpilot_v32253_build.log"

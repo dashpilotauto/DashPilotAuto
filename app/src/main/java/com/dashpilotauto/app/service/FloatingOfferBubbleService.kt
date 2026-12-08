@@ -275,6 +275,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     forceOverlayRefresh(passthrough)
                 }
 
+                val selectedBubbleDesign = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
+                BubbleThemeWrapper(theme = selectedBubbleDesign) {
                 CompactActionBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
@@ -321,6 +323,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     },
                     onDrag = { dx, dy -> moveBubbleBy(dx, dy) }
                 )
+                }
             }
         }
 

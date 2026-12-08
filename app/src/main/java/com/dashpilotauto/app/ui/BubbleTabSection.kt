@@ -39,6 +39,8 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     var cmdScanNow by remember { mutableStateOf(AppPrefs.isBubbleCmdScanNowEnabled(context)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BubbleDesignModelSelectorCard()
+
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -158,3 +160,66 @@ private fun BubbleIndividualSwitch(
         )
     }
 }
+
+@Composable
+private fun BubbleDesignModelSelectorCard() {
+    val selectedIdx = AppPrefs.bubbleThemeIndex
+    val models = listOf(
+        "Glassmorphism (Cristal)",
+        "Neumorphism (Relieve)",
+        "Cyberpunk (Neón)",
+        "Material You"
+    )
+
+    androidx.compose.material3.Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = androidx.compose.ui.graphics.Color(0xFF111C2E)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            androidx.compose.ui.graphics.Color(0xFF38BDF8).copy(alpha = 0.4f)
+        ),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            androidx.compose.material3.Text(
+                text = "Modelo de Diseño de la Burbuja",
+                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                fontSize = 15.sp
+            )
+            androidx.compose.material3.Text(
+                text = "Cambia el estilo visual de la burbuja flotante en vivo",
+                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            models.forEachIndexed { idx, label ->
+                val isSelected = selectedIdx == idx
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { AppPrefs.bubbleThemeIndex = idx }
+                        .padding(vertical = 4.dp)
+                ) {
+                    androidx.compose.material3.RadioButton(
+                        selected = isSelected,
+                        onClick = { AppPrefs.bubbleThemeIndex = idx }
+                    )
+                    androidx.compose.material3.Text(
+                        text = label,
+                        color = if (isSelected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFCBD5E1),
+                        fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
