@@ -165,10 +165,10 @@ private fun BubbleIndividualSwitch(
 private fun BubbleDesignModelSelectorCard() {
     val selectedIdx = AppPrefs.bubbleThemeIndex
     val models = listOf(
-        "Glassmorphism (Cristal)",
-        "Neumorphism (Relieve)",
-        "Cyberpunk (Neón)",
-        "Material You"
+        "Glassmorphism (Cristal • Clásico)",
+        "Neumorphism (Panel Ejecutivo)",
+        "Cyberpunk (HUD Táctico 2x2)",
+        "Material You (Dock Moderno)"
     )
 
     androidx.compose.material3.Card(
