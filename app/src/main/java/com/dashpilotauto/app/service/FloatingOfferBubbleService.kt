@@ -305,6 +305,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     minutesText = liveMinutesText,
                     dpmText = liveDpmText,
                     mpmText = liveMpmText,
+                    showTime = showTime,
+                    showDpm = showDpm,
+                    showMpm = showMpm,
+                    showCustomer = showCustomer,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onClose = {
@@ -314,49 +321,41 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onForceScan = {
                         AppPrefs.requestImmediateScan()
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(
-                                applicationContext,
-                                "Escaneando pantalla...",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            android.widget.Toast.makeText(applicationContext, "Escaneando pantalla...", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                     onToggleAutoClick = { activeNow ->
                         AppPrefs.setBotPaused(applicationContext, !activeNow)
                     },
                     onOpenApp = {
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            try {
-                                val openIntent = android.content.Intent(
-                                    applicationContext,
-                                    com.dashpilotauto.app.MainActivity::class.java
-                                ).apply {
-                                    addFlags(
-                                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                                            android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                    )
-                                }
-                                startActivity(openIntent)
-                            } catch (e: Throwable) {
-                                android.widget.Toast.makeText(
-                                    applicationContext,
-                                    "No se pudo abrir DashPilotAuto",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
+                        openDashPilotMainApp()
                     },
                     onCopyAll = {
+                        val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
+                        copyText(summary)
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            val clip = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("DashPilot", summary))
-                            android.widget.Toast.makeText(
-                                applicationContext,
-                                "Datos de la oferta copiados",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            android.widget.Toast.makeText(applicationContext, "Datos de la oferta copiados", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onSaveSnapshot = {
+                        AppPrefs.saveCurrentBubbleSnapshot(applicationContext)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            android.widget.Toast.makeText(applicationContext, "Snapshot guardado", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onToggleAutoMsg = { next ->
+                        autoMsgOn = next
+                        AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
+                    },
+                    onToggleDynVars = { next ->
+                        AppPrefs.setDynamicVarsEnabled(applicationContext, next)
+                    },
+                    onSendQuickTemplate = { tpl ->
+                        val resolved = AppPrefs.formatMessageForCurrentContext(applicationContext, tpl.body)
+                        copyText(resolved)
+                        AppPrefs.queueBubbleManualMessage(resolved)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            android.widget.Toast.makeText(applicationContext, "Mensaje enviado/copiado", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -1228,6 +1227,147 @@ internal fun buildStopScopedRecord(
 
 // === FOUR_BUBBLE_LAYOUTS_START ===
 @Composable
+private fun BubbleInlineSettingsPanel(
+    isLightSurface: Boolean,
+    onSaveSnapshot: () -> Unit,
+    onOpenApp: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showTimeLocal by remember { mutableStateOf(AppPrefs.isBubbleShowTimeEnabled(context)) }
+    var showDpmLocal by remember { mutableStateOf(AppPrefs.isBubbleShowDpmEnabled(context)) }
+    var showMpmLocal by remember { mutableStateOf(AppPrefs.isBubbleShowMpmEnabled(context)) }
+    var showCustLocal by remember { mutableStateOf(AppPrefs.isBubbleShowCustomerEnabled(context)) }
+
+    val panelBg = if (isLightSurface) Color(0xFFD5DFEA) else Color(0x550F172A)
+    val textColor = if (isLightSurface) Color(0xFF0F172A) else Color.White
+
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = panelBg,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5538BDF8)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Ajuste Rápido de Burbuja", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 12.sp)
+
+            // Selector rápido de los 4 modelos en vivo
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Cristal", "Relieve", "Cyber", "M3").forEachIndexed { idx, lbl ->
+                    val sel = AppPrefs.bubbleThemeIndex == idx
+                    androidx.compose.material3.Surface(
+                        onClick = { AppPrefs.bubbleThemeIndex = idx },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        color = if (sel) Color(0xFF0EA5E9) else Color(0x3364748B),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp)) {
+                            Text(lbl, color = if (sel) Color.White else textColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Toggles de métricas visibles
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(
+                    Triple("Min", showTimeLocal) { v: Boolean -> showTimeLocal = v; AppPrefs.setBubbleShowTimeEnabled(context, v) },
+                    Triple("$/mi", showDpmLocal) { v: Boolean -> showDpmLocal = v; AppPrefs.setBubbleShowDpmEnabled(context, v) },
+                    Triple("m/mi", showMpmLocal) { v: Boolean -> showMpmLocal = v; AppPrefs.setBubbleShowMpmEnabled(context, v) },
+                    Triple("Cliente", showCustLocal) { v: Boolean -> showCustLocal = v; AppPrefs.setBubbleShowCustomerEnabled(context, v) }
+                ).forEach { (lbl, checked, onToggle) ->
+                    androidx.compose.material3.Surface(
+                        onClick = { onToggle(!checked) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        color = if (checked) Color(0x3322C55E) else Color(0x2264748B),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (checked) Color(0xFF22C55E) else Color(0x4494A3B8)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp)) {
+                            Text(lbl, color = if (checked) Color(0xFF22C55E) else textColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.Button(
+                    onClick = onSaveSnapshot,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0EA5E9), contentColor = Color.White),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Snapshot", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                androidx.compose.material3.Button(
+                    onClick = onOpenApp,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF334155), contentColor = Color.White),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Abrir App", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BubbleMessagesTabPanel(
+    isLightSurface: Boolean,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
+) {
+    val textColor = if (isLightSurface) Color(0xFF0F172A) else Color.White
+    val cardBg = if (isLightSurface) Color(0xFFDCE4EE) else Color(0x440F172A)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.Surface(
+                onClick = { onToggleAutoMsg(!autoMsgOn) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                color = if (autoMsgOn) Color(0x3322C55E) else Color(0x22EF4444),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444)),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
+                    Text(if (autoMsgOn) "AutoMsg: ON" else "AutoMsg: OFF", color = if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            androidx.compose.material3.Surface(
+                onClick = { onToggleDynVars(!dynVarsOn) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                color = if (dynVarsOn) Color(0x3338BDF8) else Color(0x2264748B),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (dynVarsOn) Color(0xFF38BDF8) else Color(0xFF64748B)),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
+                    Text(if (dynVarsOn) "Vars: ON" else "Vars: OFF", color = if (dynVarsOn) Color(0xFF38BDF8) else textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (templates.isEmpty()) {
+            Text("Sin plantillas guardadas", color = textColor.copy(alpha = 0.7f), fontSize = 12.sp)
+        } else {
+            templates.take(4).forEach { tpl ->
+                androidx.compose.material3.Surface(
+                    onClick = { onSendQuickTemplate(tpl) },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = cardBg,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4438BDF8)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text(tpl.title.ifBlank { "Mensaje rápido" }, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                        Text(tpl.body, color = textColor.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FourDesignOfferBubbleRoot(
     expanded: Boolean,
     autoClickOn: Boolean,
@@ -1237,23 +1377,34 @@ private fun FourDesignOfferBubbleRoot(
     minutesText: String,
     dpmText: String,
     mpmText: String,
+    showTime: Boolean,
+    showDpm: Boolean,
+    showMpm: Boolean,
+    showCustomer: Boolean,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
     onToggleExpand: () -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
     onToggleAutoClick: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit
+    onCopyAll: () -> Unit,
+    onSaveSnapshot: () -> Unit,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
     val design = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Oferta, 1 = Mensajes
+    var inlineCfgOpen by remember { mutableStateOf(false) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.padding(4.dp)
     ) {
-        // Píldora flotante adaptada a cada diseño
         val pillBg = when (design) {
             BubbleDesign.GLASSMORPHISM -> Color(0x991E293B)
             BubbleDesign.NEUMORPHISM -> Color(0xFFE6ECF2)
@@ -1303,6 +1454,8 @@ private fun FourDesignOfferBubbleRoot(
                 BubbleDesign.GLASSMORPHISM -> GlassmorphismBubbleLayout(
                     activeTab = activeTab,
                     onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
                     autoClickOn = autoClickOn,
                     offerHeadline = offerHeadline,
                     storeText = storeText,
@@ -1310,14 +1463,29 @@ private fun FourDesignOfferBubbleRoot(
                     minutesText = minutesText,
                     dpmText = dpmText,
                     mpmText = mpmText,
+                    showTime = showTime,
+                    showDpm = showDpm,
+                    showMpm = showMpm,
+                    showCustomer = showCustomer,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
                     onMinimize = onMinimize,
                     onClose = onClose,
                     onForceScan = onForceScan,
                     onToggleAutoClick = onToggleAutoClick,
                     onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
                 )
                 BubbleDesign.NEUMORPHISM -> NeumorphismExecutiveLayout(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
                     autoClickOn = autoClickOn,
                     offerHeadline = offerHeadline,
                     storeText = storeText,
@@ -1325,14 +1493,25 @@ private fun FourDesignOfferBubbleRoot(
                     minutesText = minutesText,
                     dpmText = dpmText,
                     mpmText = mpmText,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
                     onMinimize = onMinimize,
                     onClose = onClose,
                     onForceScan = onForceScan,
                     onToggleAutoClick = onToggleAutoClick,
                     onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
                 )
                 BubbleDesign.NEON_CYBERPUNK -> CyberpunkHudLayout(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
                     autoClickOn = autoClickOn,
                     offerHeadline = offerHeadline,
                     storeText = storeText,
@@ -1340,14 +1519,25 @@ private fun FourDesignOfferBubbleRoot(
                     minutesText = minutesText,
                     dpmText = dpmText,
                     mpmText = mpmText,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
                     onMinimize = onMinimize,
                     onClose = onClose,
                     onForceScan = onForceScan,
                     onToggleAutoClick = onToggleAutoClick,
                     onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
                 )
                 BubbleDesign.MATERIAL_YOU -> MaterialYouDockLayout(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
                     autoClickOn = autoClickOn,
                     offerHeadline = offerHeadline,
                     storeText = storeText,
@@ -1355,12 +1545,19 @@ private fun FourDesignOfferBubbleRoot(
                     minutesText = minutesText,
                     dpmText = dpmText,
                     mpmText = mpmText,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
                     onMinimize = onMinimize,
                     onClose = onClose,
                     onForceScan = onForceScan,
                     onToggleAutoClick = onToggleAutoClick,
                     onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
                 )
             }
         }
@@ -1371,6 +1568,8 @@ private fun FourDesignOfferBubbleRoot(
 private fun GlassmorphismBubbleLayout(
     activeTab: Int,
     onSelectTab: (Int) -> Unit,
+    inlineCfgOpen: Boolean,
+    onToggleInlineCfg: () -> Unit,
     autoClickOn: Boolean,
     offerHeadline: String,
     storeText: String,
@@ -1378,12 +1577,23 @@ private fun GlassmorphismBubbleLayout(
     minutesText: String,
     dpmText: String,
     mpmText: String,
+    showTime: Boolean,
+    showDpm: Boolean,
+    showMpm: Boolean,
+    showCustomer: Boolean,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
     onToggleAutoClick: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit
+    onCopyAll: () -> Unit,
+    onSaveSnapshot: () -> Unit,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
     androidx.compose.material3.Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
@@ -1391,11 +1601,7 @@ private fun GlassmorphismBubbleLayout(
         border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0x88E2E8F0)),
         modifier = Modifier.width(304.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Fila 1: Oferta, Mensajes, App + Controles ventana
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1405,7 +1611,7 @@ private fun GlassmorphismBubbleLayout(
                     androidx.compose.material3.Surface(
                         onClick = { onSelectTab(0) },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        color = if (activeTab == 0) Color(0xFF0EA5E9) else Color(0x44FFFFFF),
+                        color = if (activeTab == 0) Color(0xFF0EA5E9) else Color(0x33FFFFFF),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (activeTab == 0) Color(0xFF38BDF8) else Color(0x55FFFFFF))
                     ) {
                         Text("Oferta", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
@@ -1418,13 +1624,7 @@ private fun GlassmorphismBubbleLayout(
                     ) {
                         Text("Mensajes", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                     }
-                    Text(
-                        text = "App",
-                        color = Color(0xFF4ADE80),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.clickable { onOpenApp() }.padding(horizontal = 4.dp, vertical = 4.dp)
-                    )
+                    Text("App", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable { onOpenApp() }.padding(horizontal = 4.dp, vertical = 4.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("↻", color = Color(0xFFE2E8F0), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onForceScan() }.padding(2.dp))
@@ -1433,18 +1633,14 @@ private fun GlassmorphismBubbleLayout(
                 }
             }
 
-            // Fila 2: Ajuste Burbuja y Copiar Todo
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 androidx.compose.material3.Surface(
-                    onClick = onOpenApp,
+                    onClick = onToggleInlineCfg,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                    color = Color(0x2838BDF8),
+                    color = if (inlineCfgOpen) Color(0x4438BDF8) else Color(0x2838BDF8),
                     border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38BDF8))
                 ) {
-                    Text("Ajuste Burbuja", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                    Text(if (inlineCfgOpen) "Cerrar Ajuste" else "Ajuste Burbuja", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                 }
                 androidx.compose.material3.Surface(
                     onClick = onCopyAll,
@@ -1456,49 +1652,50 @@ private fun GlassmorphismBubbleLayout(
                 }
             }
 
-            // Fila 3: Autoclick + Switch grande
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (autoClickOn) "Autoclick • ON" else "Autoclick • OFF",
-                    color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFF87171),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-                androidx.compose.material3.Switch(
-                    checked = autoClickOn,
-                    onCheckedChange = onToggleAutoClick
-                )
+            if (inlineCfgOpen) {
+                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
             }
 
-            // Bloque central espaciado
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Oferta: $offerHeadline", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                Text("Tienda: $storeText", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                Text("Cliente: $customerText", color = Color(0xFF7DD3FC), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
-            }
+            if (activeTab == 1) {
+                BubbleMessagesTabPanel(
+                    isLightSurface = false,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
+                )
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (autoClickOn) "Autoclick • ON" else "Autoclick • OFF", color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    androidx.compose.material3.Switch(checked = autoClickOn, onCheckedChange = onToggleAutoClick)
+                }
 
-            // Fila inferior: 3 píldoras de métricas
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    minutesText to Color(0xFFFBBF24),
-                    dpmText to Color(0xFF4ADE80),
-                    mpmText to Color(0xFF38BDF8)
-                ).forEach { (label, txtColor) ->
-                    androidx.compose.material3.Surface(
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                        color = Color(0x33FFFFFF),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x44FFFFFF)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
-                            Text(label, color = txtColor, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Oferta: $offerHeadline", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                    Text("Tienda: $storeText", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                    if (showCustomer) {
+                        Text("Cliente: $customerText", color = Color(0xFF7DD3FC), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val metrics = buildList {
+                        if (showTime) add(minutesText to Color(0xFFFBBF24))
+                        if (showDpm) add(dpmText to Color(0xFF4ADE80))
+                        if (showMpm) add(mpmText to Color(0xFF38BDF8))
+                    }
+                    metrics.forEach { (label, txtColor) ->
+                        androidx.compose.material3.Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = Color(0x33FFFFFF),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x44FFFFFF)),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
+                                Text(label, color = txtColor, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -1509,6 +1706,10 @@ private fun GlassmorphismBubbleLayout(
 
 @Composable
 private fun NeumorphismExecutiveLayout(
+    activeTab: Int,
+    onSelectTab: (Int) -> Unit,
+    inlineCfgOpen: Boolean,
+    onToggleInlineCfg: () -> Unit,
     autoClickOn: Boolean,
     offerHeadline: String,
     storeText: String,
@@ -1516,12 +1717,19 @@ private fun NeumorphismExecutiveLayout(
     minutesText: String,
     dpmText: String,
     mpmText: String,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
     onToggleAutoClick: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit
+    onCopyAll: () -> Unit,
+    onSaveSnapshot: () -> Unit,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
     androidx.compose.material3.Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
@@ -1531,17 +1739,19 @@ private fun NeumorphismExecutiveLayout(
         modifier = Modifier.width(306.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (autoClickOn) "● AUTO ACTIVO" else "● PAUSADO",
-                    color = if (autoClickOn) Color(0xFF15803D) else Color(0xFFB91C1C),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.material3.Surface(
+                        onClick = { onSelectTab(0) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        color = if (activeTab == 0) Color(0xFF0F172A) else Color(0xFFCBD5E1)
+                    ) { Text("Oferta", color = if (activeTab == 0) Color.White else Color(0xFF0F172A), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
+                    androidx.compose.material3.Surface(
+                        onClick = { onSelectTab(1) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        color = if (activeTab == 1) Color(0xFF0F172A) else Color(0xFFCBD5E1)
+                    ) { Text("Mensajes", color = if (activeTab == 1) Color.White else Color(0xFF0F172A), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.Switch(checked = autoClickOn, onCheckedChange = onToggleAutoClick)
                     Text("—", color = Color(0xFF334155), fontWeight = FontWeight.Black, modifier = Modifier.clickable { onMinimize() }.padding(4.dp))
@@ -1549,52 +1759,39 @@ private fun NeumorphismExecutiveLayout(
                 }
             }
 
-            // Estructura dividida: Info a la izquierda, métricas apiladas a la derecha
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                    color = Color(0xFFDCE4EE),
-                    modifier = Modifier.weight(1.45f)
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(offerHeadline, color = Color(0xFF0F172A), fontWeight = FontWeight.Black, fontSize = 16.sp)
-                        Text(storeText, color = Color(0xFF1D4ED8), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                        Text(customerText, color = Color(0xFF475569), fontSize = 11.sp, maxLines = 1)
+            if (inlineCfgOpen) {
+                BubbleInlineSettingsPanel(isLightSurface = true, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
+            }
+
+            if (activeTab == 1) {
+                BubbleMessagesTabPanel(true, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                        color = Color(0xFFDCE4EE),
+                        modifier = Modifier.weight(1.45f)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(offerHeadline, color = Color(0xFF0F172A), fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            Text(storeText, color = Color(0xFF1D4ED8), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                            Text(customerText, color = Color(0xFF475569), fontSize = 11.sp, maxLines = 1)
+                        }
                     }
-                }
-                Column(modifier = Modifier.weight(0.9f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(minutesText to Color(0xFFB45309), dpmText to Color(0xFF15803D), mpmText to Color(0xFF0369A1)).forEach { (m, c) ->
-                        androidx.compose.material3.Surface(
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                            color = Color(0xFFF1F5F9),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(m, color = c, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                    Column(modifier = Modifier.weight(0.9f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(minutesText to Color(0xFFB45309), dpmText to Color(0xFF15803D), mpmText to Color(0xFF0369A1)).forEach { (m, c) ->
+                            androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), color = Color(0xFFF1F5F9), modifier = Modifier.fillMaxWidth()) {
+                                Text(m, color = c, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                            }
                         }
                     }
                 }
             }
 
-            // Barra inferior de acciones táctiles
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Button(
-                    onClick = onCopyAll,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A), contentColor = Color.White),
-                    contentPadding = PaddingValues(vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Copiar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                androidx.compose.material3.Button(
-                    onClick = onForceScan,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFCBD5E1), contentColor = Color(0xFF0F172A)),
-                    contentPadding = PaddingValues(vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Escanear", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                androidx.compose.material3.Button(
-                    onClick = onOpenApp,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White),
-                    contentPadding = PaddingValues(vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Ajustes", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                androidx.compose.material3.Button(onClick = onCopyAll, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A), contentColor = Color.White), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Copiar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                androidx.compose.material3.Button(onClick = onForceScan, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFCBD5E1), contentColor = Color(0xFF0F172A)), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Scan", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                androidx.compose.material3.Button(onClick = onToggleInlineCfg, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Ajustes", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -1602,6 +1799,10 @@ private fun NeumorphismExecutiveLayout(
 
 @Composable
 private fun CyberpunkHudLayout(
+    activeTab: Int,
+    onSelectTab: (Int) -> Unit,
+    inlineCfgOpen: Boolean,
+    onToggleInlineCfg: () -> Unit,
     autoClickOn: Boolean,
     offerHeadline: String,
     storeText: String,
@@ -1609,12 +1810,19 @@ private fun CyberpunkHudLayout(
     minutesText: String,
     dpmText: String,
     mpmText: String,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
     onToggleAutoClick: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit
+    onCopyAll: () -> Unit,
+    onSaveSnapshot: () -> Unit,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
     androidx.compose.material3.Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
@@ -1623,66 +1831,50 @@ private fun CyberpunkHudLayout(
         modifier = Modifier.width(304.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Tira superior de telemetría HUD
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0F172A), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF0F172A), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("$minutesText  |  $dpmText  |  $mpmText", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (activeTab == 0) "MSG" else "OFR", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.clickable { onSelectTab(if (activeTab == 0) 1 else 0) })
                     Text("—", color = Color(0xFF94A3B8), modifier = Modifier.clickable { onMinimize() })
                     Text("✕", color = Color(0xFFF43F5E), modifier = Modifier.clickable { onClose() })
                 }
             }
 
-            // Lectura central tipo radar
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0B1324), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(offerHeadline, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                Text("TIENDA // $storeText", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("CLIENTE // $customerText", color = Color(0xFFA78BFA), fontSize = 12.sp, maxLines = 1)
+            if (inlineCfgOpen) {
+                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
             }
 
-            // Cuadrícula táctica 2x2 de botones grandes
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { onToggleAutoClick(!autoClickOn) },
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, if (autoClickOn) Color(0xFF22C55E) else Color(0xFFF43F5E)),
-                    modifier = Modifier.weight(1f)
+            if (activeTab == 1) {
+                BubbleMessagesTabPanel(false, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF0B1324), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Text(offerHeadline, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Text("TIENDA // $storeText", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("CLIENTE // $customerText", color = Color(0xFFA78BFA), fontSize = 12.sp, maxLines = 1)
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { onToggleAutoClick(!autoClickOn) }, border = androidx.compose.foundation.BorderStroke(1.2.dp, if (autoClickOn) Color(0xFF22C55E) else Color(0xFFF43F5E)), modifier = Modifier.weight(1f)) {
                     Text(if (autoClickOn) "AUTO: ON" else "AUTO: OFF", color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFF87171), fontSize = 11.sp, fontWeight = FontWeight.Black)
                 }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onCopyAll,
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00FFCC)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("COPIAR TODO", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                androidx.compose.material3.OutlinedButton(onClick = onCopyAll, border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00FFCC)), modifier = Modifier.weight(1f)) {
+                    Text("COPIAR", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Black)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onForceScan,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("ESCANEAR", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.OutlinedButton(onClick = onForceScan, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)), modifier = Modifier.weight(1f)) {
+                    Text("SCAN", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = onOpenApp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("AJUSTES APP", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.OutlinedButton(onClick = onToggleInlineCfg, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24)), modifier = Modifier.weight(1f)) {
+                    Text("AJUSTES", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1691,6 +1883,10 @@ private fun CyberpunkHudLayout(
 
 @Composable
 private fun MaterialYouDockLayout(
+    activeTab: Int,
+    onSelectTab: (Int) -> Unit,
+    inlineCfgOpen: Boolean,
+    onToggleInlineCfg: () -> Unit,
     autoClickOn: Boolean,
     offerHeadline: String,
     storeText: String,
@@ -1698,12 +1894,19 @@ private fun MaterialYouDockLayout(
     minutesText: String,
     dpmText: String,
     mpmText: String,
+    templates: List<QuickMessageTemplate>,
+    autoMsgOn: Boolean,
+    dynVarsOn: Boolean,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
     onToggleAutoClick: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit
+    onCopyAll: () -> Unit,
+    onSaveSnapshot: () -> Unit,
+    onToggleAutoMsg: (Boolean) -> Unit,
+    onToggleDynVars: (Boolean) -> Unit,
+    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
     androidx.compose.material3.Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
@@ -1713,23 +1916,22 @@ private fun MaterialYouDockLayout(
         modifier = Modifier.width(304.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                androidx.compose.material3.Surface(
-                    onClick = { onToggleAutoClick(!autoClickOn) },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                    color = if (autoClickOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Text(
-                        text = if (autoClickOn) "Autoclick ON" else "Autoclick OFF",
-                        color = if (autoClickOn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.material3.Surface(
+                        onClick = { onToggleAutoClick(!autoClickOn) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        color = if (autoClickOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(if (autoClickOn) "Auto ON" else "Auto OFF", color = if (autoClickOn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
+                    androidx.compose.material3.Surface(
+                        onClick = { onSelectTab(if (activeTab == 0) 1 else 0) },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(if (activeTab == 0) "Mensajes" else "Oferta", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMinimize() }.padding(4.dp))
@@ -1737,33 +1939,33 @@ private fun MaterialYouDockLayout(
                 }
             }
 
-            androidx.compose.material3.Surface(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(offerHeadline, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                    Text("$storeText • $customerText", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(minutesText, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(dpmText, color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(mpmText, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            if (inlineCfgOpen) {
+                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
+            }
+
+            if (activeTab == 1) {
+                BubbleMessagesTabPanel(false, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
+            } else {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(offerHeadline, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("$storeText • $customerText", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(minutesText, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(dpmText, color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(mpmText, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
                     }
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    "Ajustes" to onOpenApp,
-                    "Copiar" to onCopyAll,
-                    "Scan" to onForceScan
-                ).forEach { (lbl, action) ->
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = action,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
+                listOf("Ajustes" to onToggleInlineCfg, "Copiar" to onCopyAll, "Scan" to onForceScan).forEach { (lbl, action) ->
+                    androidx.compose.material3.FilledTonalButton(onClick = action, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
                         Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
