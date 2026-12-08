@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.45",
-  "versionCode": 32245,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.45.apk",
-  "changelog": "Paso 1: Monitor de Tiempo Muerto y Alerta de Zona Fría con umbral configurable (5/10/15/20 min) y reinicio rápido."
+  "versionName": "3.22.46",
+  "versionCode": 32246,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.46.apk",
+  "changelog": "Paso 2: Control por Comandos de Voz Manos Libres (Aceptar, Rechazar, Llegada, Pausar)."
 }
