@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.50",
-  "versionCode": 32250,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.50.apk",
-  "changelog": "Asegura visualización de pestañas Zona Fría, Comandos de Voz y Evidencia Entrega con íconos en DashPilotScreen."
+  "versionName": "3.22.51",
+  "versionCode": 32251,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.51.apk",
+  "changelog": "Añade cuadros con ícono para Zona Fría, Voz y Evidencia con paneles ajustables y configurables en DashPilotScreen."
 }
