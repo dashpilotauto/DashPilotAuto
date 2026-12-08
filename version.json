@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.60",
-  "versionCode": 32260,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.60.apk",
-  "changelog": "Corrige el arrastre de la burbuja minimizada y desplegada usando detectDragGestures nativo en la píldora DP y el panel."
+  "versionName": "3.23.0",
+  "versionCode": 32300,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.0.apk",
+  "changelog": "Fase 1: Centro de permisos obligatorios en Inicio y conexión real de comandos Aceptar/Rechazar/Voz con validación de estado."
 }
