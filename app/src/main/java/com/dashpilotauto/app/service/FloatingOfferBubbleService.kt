@@ -1414,9 +1414,12 @@ private fun BubbleExtraCommandsBar(
                 if (showAccept) {
                     androidx.compose.material3.Surface(
                         onClick = {
-                            AppPrefs.setBotPaused(context, false)
-                            onForceScan()
-                            android.widget.Toast.makeText(context, "Comando Aceptar enviado", android.widget.Toast.LENGTH_SHORT).show()
+                            if (AppPrefs.triggerBubbleCommand(context, "ACCEPT")) {
+                                AppPrefs.setBotPaused(context, false)
+                                android.widget.Toast.makeText(context, "Aceptar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                android.widget.Toast.makeText(context, "Activa el comando Aceptar en Burbuja", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
                         color = Color(0x3322C55E),
@@ -1431,8 +1434,11 @@ private fun BubbleExtraCommandsBar(
                 if (showReject) {
                     androidx.compose.material3.Surface(
                         onClick = {
-                            AppPrefs.setBotPaused(context, true)
-                            android.widget.Toast.makeText(context, "Comando Rechazar / Pausa", android.widget.Toast.LENGTH_SHORT).show()
+                            if (AppPrefs.triggerBubbleCommand(context, "REJECT")) {
+                                android.widget.Toast.makeText(context, "Rechazar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                android.widget.Toast.makeText(context, "Activa el comando Rechazar en Burbuja", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
                         color = Color(0x33EF4444),
@@ -1459,8 +1465,12 @@ private fun BubbleExtraCommandsBar(
                 android.widget.Toast.makeText(context, "+$15 Gas registrado en jornada", android.widget.Toast.LENGTH_SHORT).show()
             })
             if (showVoice) add(Triple("🎙 Voz", Color(0xFF10B981)) {
-                com.dashpilotauto.app.service.VoiceCommandController.startListening(context, AppPrefs.voiceLocaleTag)
-                android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
+                if (AppPrefs.voiceCommandsEnabled) {
+                    com.dashpilotauto.app.service.VoiceCommandController.startListening(context, AppPrefs.voiceLocaleTag)
+                    android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(context, "Activa Comandos de Voz primero", android.widget.Toast.LENGTH_SHORT).show()
+                }
             })
             if (showColdZone) add(Triple("❄ Zona", Color(0xFF7DD3FC)) {
                 com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()

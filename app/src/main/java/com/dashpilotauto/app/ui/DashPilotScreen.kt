@@ -357,6 +357,7 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
+                item { RequiredPermissionsSetupCard(theme) }
                 item {
                     CenteredMasterCircleSwitch(
                         theme = theme,
@@ -1996,6 +1997,155 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Capturar Foto de Evidencia (Hora + GPS)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var refreshTick by remember { mutableIntStateOf(0) }
+
+    val runtimePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        refreshTick++
+    }
+
+    val accessibilityOk = remember(refreshTick) {
+        val enabled = android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        enabled.contains(context.packageName, ignoreCase = true)
+    }
+    val overlayOk = remember(refreshTick) { android.provider.Settings.canDrawOverlays(context) }
+    val micOk = remember(refreshTick) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val locOk = remember(refreshTick) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val camOk = remember(refreshTick) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.CAMERA
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val notifOk = remember(refreshTick) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else true
+    }
+
+    val totalGranted = listOf(accessibilityOk, overlayOk, micOk, locOk, camOk, notifOk).count { it }
+    val allReady = totalGranted == 6
+
+    androidx.compose.material3.Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        border = androidx.compose.foundation.BorderStroke(
+            1.4.dp,
+            if (allReady) Color(0xFF22C55E) else Color(0xFFF59E0B)
+        ),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (allReady) "Permisos del Sistema: Completos" else "Habilitar Permisos Obligatorios",
+                        color = if (allReady) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = "$totalGranted / 6 activos • Requeridos para ejecutar comandos",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = { refreshTick++ }) {
+                    Text("Verificar", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+
+            if (!allReady) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!accessibilityOk) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF2563EB),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("1. Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    if (!overlayOk) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        android.net.Uri.parse("package:${context.packageName}")
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF0EA5E9),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("2. Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+
+                if (!micOk || !locOk || !camOk || !notifOk) {
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            val req = buildList {
+                                if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
+                                if (!locOk) add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                if (!camOk) add(android.Manifest.permission.CAMERA)
+                                if (!notifOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                    add(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }.toTypedArray()
+                            if (req.isNotEmpty()) runtimePermLauncher.launch(req)
+                        },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF10B981),
+                            contentColor = Color(0xFF0F172A)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Conceder Micrófono, GPS, Cámara y Notificaciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

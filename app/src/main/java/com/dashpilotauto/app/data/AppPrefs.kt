@@ -176,6 +176,21 @@ object AppPrefs {
         _manualBubbleAction.value = action
     }
 
+    private var _pendingManualBubbleCmd: String? = null
+
+    fun triggerBubbleCommand(context: Context, action: String): Boolean {
+        val allowed = when (action) {
+            "ACCEPT" -> isBubbleCmdAcceptEnabled(context)
+            "REJECT" -> isBubbleCmdRejectEnabled(context)
+            "SCAN" -> isBubbleCmdScanNowEnabled(context)
+            else -> true
+        }
+        if (!allowed) return false
+        _pendingManualBubbleCmd = action
+        requestImmediateScan()
+        return true
+    }
+
     fun consumeManualBubbleAction(): String? {
         val act = _manualBubbleAction.value
         _manualBubbleAction.value = null
