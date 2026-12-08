@@ -14,7 +14,7 @@ apply_step5_connect_and_icons() {
 import re
 from pathlib import Path
 
-# 1. Conectar evaluación periódica de Zona Fría y pausa por voz en FloatingOfferBubbleService.kt
+# 1. Conectar evaluación periódica de Zona Fría, pausa por voz y accesos en FloatingOfferBubbleService.kt
 bubble_path = Path("app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt")
 if bubble_path.exists():
     btxt = bubble_path.read_text(encoding="utf-8")
@@ -30,23 +30,64 @@ if bubble_path.exists():
                 ' }',
                 1
             )
-        bubble_path.write_text(btxt, encoding="utf-8")
+    if "QuickModuleControlsRow" not in btxt:
+        target_col = 'Text(text = "Cliente: $customerName"'
+        if target_col in btxt:
+            quick_row = '''Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                DeadTimeMonitor.resetStreak()
+                                                android.widget.Toast.makeText(applicationContext, "Zona Fría reiniciada", android.widget.Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.weight(1f).height(32.dp)
+                                        ) { Text("❄ ZF", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                        Button(
+                                            onClick = {
+                                                VoiceCommandController.startListening(applicationContext, com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag)
+                                                android.widget.Toast.makeText(applicationContext, "Escuchando voz...", android.widget.Toast.LENGTH_SHORT).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.weight(1f).height(32.dp)
+                                        ) { Text("🎤 Voz", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                        Button(
+                                            onClick = {
+                                                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                                                if (launchIntent != null) {
+                                                    launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    startActivity(launchIntent)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.weight(1f).height(32.dp)
+                                        ) { Text("📷 Evid", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                    }
+                                    // QuickModuleControlsRow
+                                    '''
+            btxt = btxt.replace(target_col, quick_row + target_col, 1)
+    bubble_path.write_text(btxt, encoding="utf-8")
 
 # 2. Actualizar DashPilotScreen.kt con íconos en pestañas, accesos directos y conexión completa
 screen_path = Path("app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt")
 if screen_path.exists():
     stxt = screen_path.read_text(encoding="utf-8")
 
-    # Asegurar import de Icons si no existe
     if "import androidx.compose.material.icons.Icons" not in stxt:
         if "import androidx.compose.material3.Text" in stxt:
             stxt = stxt.replace(
                 "import androidx.compose.material3.Text",
-                "import androidx.compose.material3.Text\nimport androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.rounded.AcUnit\nimport androidx.compose.material.icons.rounded.Mic\nimport androidx.compose.material.icons.rounded.PhotoCamera\nimport androidx.compose.material.icons.rounded.Tune",
+                "import androidx.compose.material3.Text\n"
+                "import androidx.compose.material.icons.Icons\n"
+                "import androidx.compose.material.icons.rounded.AcUnit\n"
+                "import androidx.compose.material.icons.rounded.Mic\n"
+                "import androidx.compose.material.icons.rounded.PhotoCamera\n"
+                "import androidx.compose.material.icons.rounded.Tune",
                 1
             )
 
-    # Remover bloque anterior de pestañas de módulos si existe para reemplazarlo limpio
     stxt = re.sub(
         r"(?ms)@Composable\s+private\s+fun\s+ColdZoneTabPanel\(\).*?@Composable\s+private\s+fun\s+DashPilotModuleTabsBar\(\).*?\n\}\s*\n",
         "",
@@ -77,12 +118,14 @@ private fun ModuleIconBadge(
             tint = tint,
             modifier = Modifier.size(16.dp)
         )
-        Text(
-            text = fallbackSymbol,
-            color = tint,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
-        )
+        if (fallbackSymbol.isNotEmpty()) {
+            Text(
+                text = fallbackSymbol,
+                color = tint,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -462,7 +505,6 @@ private fun DashPilotModuleTabsBar() {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Fila de íconos de acceso rápido para entrar directo a cada módulo
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -502,20 +544,19 @@ private fun DashPilotModuleTabsBar() {
     }
 }
 '''
-        stxt = stxt.rstrip() + "\n" + connected_ui + "\n"
 
-        main_fn = re.search(r"(@Composable\s+(?:fun|private fun)\s+DashPilotScreen\s*\([^)]*\)\s*\{)", stxt)
-        if main_fn:
-            idx = main_fn.end()
-            stxt = stxt[:idx] + "\n    DashPilotModuleTabsBar()" + stxt[idx:]
+    stxt = stxt.rstrip() + "\n" + connected_ui + "\n"
 
-        screen_path.write_text(stxt, encoding="utf-8")
+    main_fn = re.search(r"(@Composable\s+(?:fun|private fun)\s+DashPilotScreen\s*\([^)]*\)\s*\{)", stxt)
+    if main_fn:
+        idx = main_fn.end()
+        stxt = stxt[:idx] + "\n    DashPilotModuleTabsBar()" + stxt[idx:]
+
+    screen_path.write_text(stxt, encoding="utf-8")
 PYEOF
 }
 
-log_green "[ 20%] Conectando módulos y añadiendo íconos a pestañas y accesos rápidos..."
-git add -A
-git commit -m "BACKUP before v3.22.49 connect modules and icons" || true
+log_green "[ 20%] Conectando módulos y añadiendo íconos a pestañas, accesos y burbuja..."
 apply_step5_connect_and_icons
 
 BUILD_LOG="/tmp/dashpilot_v32249_build.log"
@@ -541,6 +582,6 @@ if [ "$COMPILED" -ne 1 ]; then
 fi
 
 log_green "[ 85%] Compilación exitosa. Generando y publicando v3.22.49 (32249)..."
-bash scripts/build_and_publish_release.sh "3.22.49" "32249" "Conexión activa de Zona Fría, Comandos de Voz y Evidencia de Entrega con íconos en pestañas y accesos rápidos."
+bash scripts/build_and_publish_release.sh "3.22.49" "32249" "Conexión activa de Zona Fría, Comandos de Voz y Evidencia de Entrega con íconos en pestañas, accesos rápidos y burbuja."
 
 log_green "[100%] Build succesfull"

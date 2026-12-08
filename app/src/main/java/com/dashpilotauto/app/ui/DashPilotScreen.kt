@@ -1699,6 +1699,39 @@ private fun DeliveryEvidenceCard() {
 }
 
 @Composable
+private fun ModuleIconBadge(
+    moduleIndex: Int,
+    tint: Color,
+    fallbackSymbol: String
+) {
+    val iconVector = when (moduleIndex) {
+        1 -> Icons.Rounded.AcUnit
+        2 -> Icons.Rounded.Mic
+        3 -> Icons.Rounded.PhotoCamera
+        else -> Icons.Rounded.Tune
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = iconVector,
+            contentDescription = fallbackSymbol,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+        if (fallbackSymbol.isNotEmpty()) {
+            Text(
+                text = fallbackSymbol,
+                color = tint,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
 private fun ColdZoneTabPanel() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val enabled = com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled
@@ -1720,18 +1753,25 @@ private fun ColdZoneTabPanel() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Configuración • Zona Fría",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Tiempo muerto: $elapsed min • Alerta a los $threshold min",
-                        color = if (elapsed >= threshold) Color(0xFFFBBF24) else Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModuleIconBadge(moduleIndex = 1, tint = Color(0xFF38BDF8), fallbackSymbol = "ZF")
+                    Column {
+                        Text(
+                            text = "Monitor de Tiempo Muerto • Zona Fría",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Sin ofertas: $elapsed min • Umbral: $threshold min",
+                            color = if (elapsed >= threshold) Color(0xFFFBBF24) else Color(0xFF94A3B8),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 androidx.compose.material3.Switch(
                     checked = enabled,
@@ -1743,15 +1783,6 @@ private fun ColdZoneTabPanel() {
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Umbral de minutos sin ofertas",
-                color = Color(0xFFCBD5E1),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1814,18 +1845,25 @@ private fun VoiceTabPanel() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Configuración • Comandos de Voz",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Comandos: Aceptar • Rechazar • Llegada • Pausar",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModuleIconBadge(moduleIndex = 2, tint = Color(0xFF10B981), fallbackSymbol = "VOZ")
+                    Column {
+                        Text(
+                            text = "Comandos de Voz Manos Libres",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Aceptar • Rechazar • Llegada • Pausar",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 androidx.compose.material3.Switch(
                     checked = enabled,
@@ -1955,18 +1993,25 @@ private fun EvidenceTabPanel() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Configuración • Evidencia de Entrega",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Carpeta: Pictures/DashPilotEvidence • Capturas: $count",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModuleIconBadge(moduleIndex = 3, tint = Color(0xFFFBBF24), fallbackSymbol = "EVID")
+                    Column {
+                        Text(
+                            text = "Evidencia de Entrega (Foto + Hora + GPS)",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Álbum: Pictures/DashPilotEvidence • Capturas: $count",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 androidx.compose.material3.Switch(
                     checked = enabled,
@@ -2031,18 +2076,64 @@ private fun DashPilotModuleTabsBar() {
             contentColor = Color(0xFF38BDF8)
         ) {
             tabLabels.forEachIndexed { index, title ->
+                val isSelected = selectedTab == index
+                val activeTint = if (isSelected) Color(0xFF38BDF8) else Color(0xFF94A3B8)
                 androidx.compose.material3.Tab(
-                    selected = selectedTab == index,
+                    selected = isSelected,
                     onClick = { selectedTab = index },
+                    icon = {
+                        ModuleIconBadge(
+                            moduleIndex = index,
+                            tint = activeTint,
+                            fallbackSymbol = when (index) {
+                                1 -> "ZF"
+                                2 -> "VOZ"
+                                3 -> "EVID"
+                                else -> "CFG"
+                            }
+                        )
+                    },
                     text = {
                         Text(
                             text = title,
                             fontSize = 12.sp,
-                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selectedTab == index) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = activeTint
                         )
                     }
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(1 to "Zona Fría", 2 to "Voz", 3 to "Evidencia").forEach { (idx, shortTitle) ->
+                val active = selectedTab == idx
+                androidx.compose.material3.Button(
+                    onClick = { selectedTab = idx },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (active) Color(0xFF1E293B) else Color(0xFF0F172A),
+                        contentColor = if (active) Color(0xFF38BDF8) else Color(0xFFCBD5E1)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ModuleIconBadge(
+                            moduleIndex = idx,
+                            tint = if (active) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                            fallbackSymbol = ""
+                        )
+                        Text(shortTitle, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
