@@ -37,6 +37,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var voiceCommandsEnabled by mutableStateOf(true)
+
     var deadTimeAlertEnabled by mutableStateOf(true)
     var deadTimeThresholdMinutes by mutableIntStateOf(15)
 

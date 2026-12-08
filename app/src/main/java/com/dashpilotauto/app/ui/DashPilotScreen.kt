@@ -1501,3 +1501,96 @@ private fun DeadTimeColdZoneCard() {
     }
 }
 
+@Composable
+private fun VoiceCommandsCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled = com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled
+    val lastText = com.dashpilotauto.app.service.VoiceCommandController.lastRecognizedText
+    val lastCmd = com.dashpilotauto.app.service.VoiceCommandController.lastTriggeredCommand
+
+    androidx.compose.material3.Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = Color(0xFF1E293B)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Comandos de Voz Manos Libres",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        text = "Di: Aceptar • Rechazar • Llegada • Pausar",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = enabled,
+                    onCheckedChange = {
+                        com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled = it
+                        if (!it) com.dashpilotauto.app.service.VoiceCommandController.stopListening()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Último audio: ${lastText.ifBlank { "Ninguno" }} • Acción: ${lastCmd?.name ?: "—"}",
+                color = Color(0xFF38BDF8),
+                fontSize = 12.sp
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        if (com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) {
+                            com.dashpilotauto.app.service.VoiceCommandController.startListening(context)
+                            android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            android.widget.Toast.makeText(context, "Activa primero los comandos de voz", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF10B981),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                androidx.compose.material3.Button(
+                    onClick = {
+                        com.dashpilotauto.app.service.VoiceCommandController.stopListening()
+                        android.widget.Toast.makeText(context, "Micrófono detenido", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF334155),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Detener", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
