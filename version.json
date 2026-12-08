@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.51",
-  "versionCode": 32251,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.51.apk",
-  "changelog": "Añade cuadros con ícono para Zona Fría, Voz y Evidencia con paneles ajustables y configurables en DashPilotScreen."
+  "versionName": "3.22.52",
+  "versionCode": 32252,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.52.apk",
+  "changelog": "Añade cuadros nativos Zona Fría, Voz y Evidencia al menú 3x3 con sus paneles configurables."
 }
