@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.55",
-  "versionCode": 32255,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.55.apk",
-  "changelog": "Implementa 4 diseños de burbuja con estructuras distintas (Glassmorphism Cristal, Neumorphism Ejecutivo, Cyberpunk HUD 2x2 y Material You Dock)."
+  "versionName": "3.22.56",
+  "versionCode": 32256,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.56.apk",
+  "changelog": "Elimina el fondo blanco rectangular detrás de la burbuja flotante y conecta los datos en vivo de BubbleLiveOfferState a los 4 diseños."
 }
