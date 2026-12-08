@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.56",
-  "versionCode": 32256,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.56.apk",
-  "changelog": "Elimina el fondo blanco rectangular detrás de la burbuja flotante y conecta los datos en vivo de BubbleLiveOfferState a los 4 diseños."
+  "versionName": "3.22.57",
+  "versionCode": 32257,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.57.apk",
+  "changelog": "Repara la respuesta táctil de los botones Ajustes, Scan y Copiar en los 4 diseños de la burbuja flotante."
 }
