@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.1",
-  "versionCode": 32301,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.1.apk",
-  "changelog": "Fase 2 y 3: Comandos de voz configurables uno por uno, historial blindado de aceptadas/rechazadas y temas con estructuras e interruptores distintos (Neon Cyber Tactical e iOS Platinum Light)."
+  "versionName": "3.23.2",
+  "versionCode": 32302,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.2.apk",
+  "changelog": "Reemplaza los cuadros fijos del menú por un menú organizado por categorías con desplazamiento (scroll) fluido en DashPilotScreen.kt."
 }
