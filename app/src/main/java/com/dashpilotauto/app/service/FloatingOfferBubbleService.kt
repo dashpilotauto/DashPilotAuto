@@ -247,6 +247,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         bubbleLayoutParams = params
 
         val view = ComposeView(this).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setViewTreeLifecycleOwner(this@FloatingOfferBubbleService)
             setViewTreeViewModelStoreOwner(this@FloatingOfferBubbleService)
             setViewTreeSavedStateRegistryOwner(this@FloatingOfferBubbleService)
@@ -275,17 +276,35 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     forceOverlayRefresh(passthrough)
                 }
 
-                val selectedBubbleDesign = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
-                BubbleThemeWrapper(theme = selectedBubbleDesign) {
+                val liveOfferHeadline = String.format(
+                    java.util.Locale.US,
+                    "$%.2f • %.1f mi",
+                    bubbleState.payout,
+                    bubbleState.miles
+                )
+                val liveStoreText = bubbleState.merchant.ifBlank { activeStore.ifBlank { "Buscando ofertas" } }
+                val liveCustomerText = activeCust.ifBlank { "Sin detectar" }
+                val liveMinutesText = "${bubbleState.minutes} min"
+                val liveDpmText = if (bubbleState.miles > 0.0) {
+                    String.format(java.util.Locale.US, "$%.2f/mi", bubbleState.payout / bubbleState.miles)
+                } else {
+                    "$0.00/mi"
+                }
+                val liveMpmText = if (bubbleState.miles > 0.0 && bubbleState.minutes > 0) {
+                    String.format(java.util.Locale.US, "%.1fm/mi", bubbleState.minutes.toDouble() / bubbleState.miles)
+                } else {
+                    "0.0m/mi"
+                }
+
                 FourDesignOfferBubbleRoot(
                     expanded = bubbleState.expanded,
                     autoClickOn = !botPaused,
-                    offerHeadline = "$0.00 • 0.0 mi",
-                    storeText = activeStore.ifBlank { "Buscando ofertas" },
-                    customerText = activeCust.ifBlank { "Sin detectar" },
-                    minutesText = "0 min",
-                    dpmText = "$0.00/mi",
-                    mpmText = "0.0m/mi",
+                    offerHeadline = liveOfferHeadline,
+                    storeText = liveStoreText,
+                    customerText = liveCustomerText,
+                    minutesText = liveMinutesText,
+                    dpmText = liveDpmText,
+                    mpmText = liveMpmText,
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onClose = {
@@ -303,12 +322,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     },
                     onCopyAll = {
                         val clip = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                        val summary = "Tienda: ${activeStore.ifBlank { "Sin tienda" }} | Cliente: ${activeCust.ifBlank { "Sin cliente" }}"
+                        val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
                         clip?.setPrimaryClip(android.content.ClipData.newPlainText("DashPilot", summary))
-                        android.widget.Toast.makeText(applicationContext, "Datos copiados", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(applicationContext, "Datos de la oferta copiados", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 )
-                }
             }
         }
 
