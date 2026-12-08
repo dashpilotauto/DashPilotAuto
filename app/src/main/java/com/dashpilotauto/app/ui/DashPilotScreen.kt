@@ -1,5 +1,11 @@
 package com.dashpilotauto.app.ui
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.AcUnit
@@ -248,6 +254,7 @@ fun DashPilotScreen(
 
     // null = menú principal en cuadrícula 3x3; no null = vista completa de la pestaña elegida
     var activeTab by remember { mutableStateOf<AppMenuTab?>(null) }
+    BackHandler(enabled = activeTab != null) { activeTab = null }
     var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
@@ -293,6 +300,45 @@ fun DashPilotScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Surface(
+                    onClick = { activeTab = null },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    color = theme.elevatedSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, theme.borderColor)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = Icons.Rounded.ArrowBack,
+                            contentDescription = "Volver al Menú",
+                            tint = theme.primaryAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Menú",
+                            color = theme.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Text(
+                    text = currentSelection.title,
+                    color = theme.textSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
+                )
+            }
+        }
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -2176,15 +2222,26 @@ private fun ScrollableOrganizedMenu(
     tabs: List<AppMenuTab>,
     onSelectTab: (AppMenuTab) -> Unit
 ) {
-    val controlNames = setOf("INICIO", "FILTROS", "VOZ", "ZONA_FRIA", "DIAGNOSTICO")
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredTabs = remember(tabs, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) tabs
+        else tabs.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.shortLabel.contains(q, ignoreCase = true)
+        }
+    }
+
+    val controlNames = setOf("INICIO", "FILTROS_AR", "FILTROS", "VOZ", "ZONA_FRIA", "DIAGNOSTICO")
     val bubbleNames = setOf("BURBUJA", "MENSAJES", "TEMAS", "EVIDENCIA")
 
-    val controlTabs = remember(tabs) { tabs.filter { it.name in controlNames } }
-    val bubbleTabs = remember(tabs) { tabs.filter { it.name in bubbleNames } }
+    val controlTabs = remember(filteredTabs) { filteredTabs.filter { it.name in controlNames } }
+    val bubbleTabs = remember(filteredTabs) { filteredTabs.filter { it.name in bubbleNames } }
     val assignedNames = remember(controlTabs, bubbleTabs) {
         (controlTabs + bubbleTabs).map { it.name }.toSet()
     }
-    val otherTabs = remember(tabs, assignedNames) { tabs.filter { it.name !in assignedNames } }
+    val otherTabs = remember(filteredTabs, assignedNames) { filteredTabs.filter { it.name !in assignedNames } }
 
     LazyColumn(
         modifier = Modifier
@@ -2192,6 +2249,7 @@ private fun ScrollableOrganizedMenu(
             .background(theme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2210,7 +2268,7 @@ private fun ScrollableOrganizedMenu(
                         fontSize = 20.sp
                     )
                     Text(
-                        text = "Desplázate por categoría • ${tabs.size} módulos disponibles",
+                        text = "${filteredTabs.size} de ${tabs.size} módulos disponibles",
                         color = theme.textSecondary,
                         fontSize = 12.sp
                     )
@@ -2228,6 +2286,60 @@ private fun ScrollableOrganizedMenu(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
+            }
+        }
+
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = "Buscar módulo (ej. Burbuja, Voz, Filtros, Temas...)",
+                        color = theme.textSecondary,
+                        fontSize = 12.sp
+                    )
+                },
+                leadingIcon = {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Buscar",
+                        tint = theme.primaryAccent
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        androidx.compose.material3.IconButton(onClick = { searchQuery = "" }) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Limpiar búsqueda",
+                                tint = theme.textSecondary
+                            )
+                        }
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = theme.textPrimary,
+                    unfocusedTextColor = theme.textPrimary,
+                    focusedContainerColor = theme.cardSurface,
+                    unfocusedContainerColor = theme.cardSurface,
+                    focusedBorderColor = theme.primaryAccent,
+                    unfocusedBorderColor = theme.borderColor
+                ),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (filteredTabs.isEmpty()) {
+            item {
+                Text(
+                    text = "No se encontraron módulos para \"$searchQuery\".",
+                    color = theme.textSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
             }
         }
 
