@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.57",
-  "versionCode": 32257,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.57.apk",
-  "changelog": "Repara la respuesta táctil de los botones Ajustes, Scan y Copiar en los 4 diseños de la burbuja flotante."
+  "versionName": "3.22.58",
+  "versionCode": 32258,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.58.apk",
+  "changelog": "Conecta pestaña Mensajes, panel Ajuste Burbuja inline, Snapshot, Scan, Copiar y App en los 4 diseños de burbuja."
 }
