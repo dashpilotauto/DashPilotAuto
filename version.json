@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.58",
-  "versionCode": 32258,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.58.apk",
-  "changelog": "Conecta pestaña Mensajes, panel Ajuste Burbuja inline, Snapshot, Scan, Copiar y App en los 4 diseños de burbuja."
+  "versionName": "3.22.59",
+  "versionCode": 32259,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.59.apk",
+  "changelog": "Optimiza la burbuja, añade barra diminuta alrededor con botón X para quitarla y agrega botones configurables desde la pestaña Burbuja."
 }
