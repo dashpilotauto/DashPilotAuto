@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.0",
-  "versionCode": 32300,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.0.apk",
-  "changelog": "Fase 1: Centro de permisos obligatorios en Inicio y conexión real de comandos Aceptar/Rechazar/Voz con validación de estado."
+  "versionName": "3.23.1",
+  "versionCode": 32301,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.1.apk",
+  "changelog": "Fase 2 y 3: Comandos de voz configurables uno por uno, historial blindado de aceptadas/rechazadas y temas con estructuras e interruptores distintos (Neon Cyber Tactical e iOS Platinum Light)."
 }
