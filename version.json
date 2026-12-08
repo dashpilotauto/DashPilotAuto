@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.3",
-  "versionCode": 32303,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.3.apk",
-  "changelog": "Agrega BackHandler para regresar al menú con el botón Atrás, buscador rápido en el menú con scroll y botón rápido ← Menú en cada pestaña."
+  "versionName": "3.23.4",
+  "versionCode": 32304,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.4.apk",
+  "changelog": "Exclusividad entre Autoclick por Filtros y Autoclick por Comandos de Voz, con validación de ventana y anticolisión en clics por voz."
 }
