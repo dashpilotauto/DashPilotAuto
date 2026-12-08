@@ -311,20 +311,53 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         AppPrefs.setBubbleEnabled(applicationContext, false)
                         stopSelf()
                     },
-                    onForceScan = { AppPrefs.requestImmediateScan() },
-                    onToggleAutoClick = { activeNow -> AppPrefs.setBotPaused(applicationContext, !activeNow) },
+                    onForceScan = {
+                        AppPrefs.requestImmediateScan()
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            android.widget.Toast.makeText(
+                                applicationContext,
+                                "Escaneando pantalla...",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    onToggleAutoClick = { activeNow ->
+                        AppPrefs.setBotPaused(applicationContext, !activeNow)
+                    },
                     onOpenApp = {
-                        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                        if (launchIntent != null) {
-                            launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(launchIntent)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            try {
+                                val openIntent = android.content.Intent(
+                                    applicationContext,
+                                    com.dashpilotauto.app.MainActivity::class.java
+                                ).apply {
+                                    addFlags(
+                                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                            android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                    )
+                                }
+                                startActivity(openIntent)
+                            } catch (e: Throwable) {
+                                android.widget.Toast.makeText(
+                                    applicationContext,
+                                    "No se pudo abrir DashPilotAuto",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     },
                     onCopyAll = {
-                        val clip = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                        val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
-                        clip?.setPrimaryClip(android.content.ClipData.newPlainText("DashPilot", summary))
-                        android.widget.Toast.makeText(applicationContext, "Datos de la oferta copiados", android.widget.Toast.LENGTH_SHORT).show()
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            val clip = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("DashPilot", summary))
+                            android.widget.Toast.makeText(
+                                applicationContext,
+                                "Datos de la oferta copiados",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 )
             }
@@ -333,35 +366,48 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         var startX = 0f
         var startY = 0f
         var dragging = false
-        view.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = event.rawX
-                    startY = event.rawY
-                    dragging = false
-                    false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - startX
-                    val dy = event.rawY - startY
-                    if (dragging || kotlin.math.hypot(dx, dy) > 10f) {
-                        dragging = true
-                        startX = event.rawX
-                        startY = event.rawY
-                        moveBubbleBy(dx, dy)
-                        true
-                    } else {
-                        false
+        view.setOnTouchListener(object : android.view.View.OnTouchListener {
+            private var dragStartX: Int = 0
+            private var dragStartY: Int = 0
+            private var dragTouchX: Float = 0f
+            private var dragTouchY: Float = 0f
+            private var isDragging = false
+
+            override fun onTouch(v: android.view.View?, event: android.view.MotionEvent?): Boolean {
+                val ev = event ?: return false
+                val lp = (view.layoutParams as? android.view.WindowManager.LayoutParams) ?: return false
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        dragStartX = lp.x
+                        dragStartY = lp.y
+                        dragTouchX = ev.rawX
+                        dragTouchY = ev.rawY
+                        isDragging = false
+                        return false
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = (ev.rawX - dragTouchX).toInt()
+                        val dy = (ev.rawY - dragTouchY).toInt()
+                        if (!isDragging && (kotlin.math.abs(dx) > 14 || kotlin.math.abs(dy) > 14)) {
+                            isDragging = true
+                        }
+                        if (isDragging) {
+                            lp.x = dragStartX + dx
+                            lp.y = dragStartY + dy
+                            runCatching { windowManager?.updateViewLayout(view, lp) }
+                            return true
+                        }
+                        return false
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        val consumed = isDragging
+                        isDragging = false
+                        return consumed
                     }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val wasDragging = dragging
-                    dragging = false
-                    wasDragging
-                }
-                else -> false
+                return false
             }
-        }
+        })
 
         bubbleView = view
         try {
