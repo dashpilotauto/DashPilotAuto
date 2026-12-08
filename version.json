@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.53",
-  "versionCode": 32253,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.53.apk",
-  "changelog": "Activa los 4 modelos de diseño de burbuja (Glassmorphism, Neumorphism, Cyberpunk Neón y Material You) desde la pestaña Burbuja en vivo."
+  "versionName": "3.22.55",
+  "versionCode": 32255,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.55.apk",
+  "changelog": "Implementa 4 diseños de burbuja con estructuras distintas (Glassmorphism Cristal, Neumorphism Ejecutivo, Cyberpunk HUD 2x2 y Material You Dock)."
 }
