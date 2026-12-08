@@ -318,6 +318,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     autoMsgOn = autoMsgOn,
                     dynVarsOn = dynVarsOn,
                     onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
+                    onDrag = { dx, dy -> moveBubbleBy(dx, dy) },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onClose = {
                         AppPrefs.setBubbleEnabled(applicationContext, false)
@@ -370,48 +371,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         var startX = 0f
         var startY = 0f
         var dragging = false
-        view.setOnTouchListener(object : android.view.View.OnTouchListener {
-            private var dragStartX: Int = 0
-            private var dragStartY: Int = 0
-            private var dragTouchX: Float = 0f
-            private var dragTouchY: Float = 0f
-            private var isDragging = false
-
-            override fun onTouch(v: android.view.View?, event: android.view.MotionEvent?): Boolean {
-                val ev = event ?: return false
-                val lp = (view.layoutParams as? android.view.WindowManager.LayoutParams) ?: return false
-                when (ev.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
-                        dragStartX = lp.x
-                        dragStartY = lp.y
-                        dragTouchX = ev.rawX
-                        dragTouchY = ev.rawY
-                        isDragging = false
-                        return false
-                    }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val dx = (ev.rawX - dragTouchX).toInt()
-                        val dy = (ev.rawY - dragTouchY).toInt()
-                        if (!isDragging && (kotlin.math.abs(dx) > 14 || kotlin.math.abs(dy) > 14)) {
-                            isDragging = true
-                        }
-                        if (isDragging) {
-                            lp.x = dragStartX + dx
-                            lp.y = dragStartY + dy
-                            runCatching { windowManager?.updateViewLayout(view, lp) }
-                            return true
-                        }
-                        return false
-                    }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                        val consumed = isDragging
-                        isDragging = false
-                        return consumed
-                    }
-                }
-                return false
-            }
-        })
+        // Arrastre manejado nativamente en Compose con detectDragGestures
 
         bubbleView = view
         try {
@@ -1548,6 +1508,7 @@ private fun FourDesignOfferBubbleRoot(
     autoMsgOn: Boolean,
     dynVarsOn: Boolean,
     onToggleExpand: () -> Unit,
+    onDrag: (Float, Float) -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
     onForceScan: () -> Unit,
@@ -1566,7 +1527,14 @@ private fun FourDesignOfferBubbleRoot(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(4.dp)
+        modifier = Modifier
+            .padding(4.dp)
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount.x, dragAmount.y)
+                }
+            }
     ) {
         val pillBg = when (design) {
             BubbleDesign.GLASSMORPHISM -> Color(0x991E293B)
@@ -1592,7 +1560,13 @@ private fun FourDesignOfferBubbleRoot(
             shape = pillShape,
             color = pillBg,
             border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
-            shadowElevation = if (design == BubbleDesign.NEUMORPHISM) 6.dp else 2.dp
+            shadowElevation = if (design == BubbleDesign.NEUMORPHISM) 6.dp else 2.dp,
+            modifier = Modifier.pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount.x, dragAmount.y)
+                }
+            }
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
