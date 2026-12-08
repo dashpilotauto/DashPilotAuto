@@ -1,6 +1,6 @@
 {
-  "versionName": "3.22.46",
-  "versionCode": 32246,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.46.apk",
-  "changelog": "Paso 2: Control por Comandos de Voz Manos Libres (Aceptar, Rechazar, Llegada, Pausar)."
+  "versionName": "3.22.47",
+  "versionCode": 32247,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.47.apk",
+  "changelog": "Paso 3: Grabador de Evidencia de Entrega con sello de agua (fecha/hora exacta, coordenadas GPS y álbum DashPilotEvidence)."
 }
