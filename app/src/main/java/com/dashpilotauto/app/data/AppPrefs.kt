@@ -53,6 +53,7 @@ object AppPrefs {
     var voiceCmdArrivalEnabled by mutableStateOf(true)
     var voiceCmdPauseEnabled by mutableStateOf(true)
     var voiceCmdScanEnabled by mutableStateOf(true)
+    var voiceTtsConfirmationEnabled by mutableStateOf(true)
 
     private const val PREFS = "dashpilot_prefs_v3190"
 

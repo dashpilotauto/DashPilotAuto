@@ -1900,7 +1900,8 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 Triple("Voz: Rechazar oferta", com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled = v },
                 Triple("Voz: Enviar llegada", com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled = v },
                 Triple("Voz: Pausar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled = v },
-                Triple("Voz: Escanear pantalla", com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled = v }
+                Triple("Voz: Escanear pantalla", com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled = v },
+                Triple("Confirmación auditiva (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = v }
             ).forEach { (label, stateVal, onChange) ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),

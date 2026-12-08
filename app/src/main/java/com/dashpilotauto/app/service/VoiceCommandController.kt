@@ -45,6 +45,7 @@ object VoiceCommandController {
     var onScanScreen: (() -> Unit)? = null
 
     private var recognizer: SpeechRecognizer? = null
+    private var appContext: Context? = null
 
     fun parseCommand(spokenText: String): HandsFreeVoiceCommand? {
         val clean = spokenText.trim().lowercase(Locale.ROOT)
@@ -76,18 +77,32 @@ object VoiceCommandController {
         if (!allowed) return null
         lastTriggeredCommand = cmd
         when (cmd) {
-            HandsFreeVoiceCommand.ACCEPT_OFFER -> onAcceptOffer?.invoke()
-            HandsFreeVoiceCommand.REJECT_OFFER -> onRejectOffer?.invoke()
-            HandsFreeVoiceCommand.SEND_ARRIVAL -> onSendArrivalMessage?.invoke()
-            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> onPauseAutoclick?.invoke()
+            HandsFreeVoiceCommand.ACCEPT_OFFER -> {
+                onAcceptOffer?.invoke()
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Oferta aceptada", "Offer accepted") }
+            }
+            HandsFreeVoiceCommand.REJECT_OFFER -> {
+                onRejectOffer?.invoke()
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Oferta rechazada", "Offer declined") }
+            }
+            HandsFreeVoiceCommand.SEND_ARRIVAL -> {
+                onSendArrivalMessage?.invoke()
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Mensaje de llegada enviado", "Arrival message sent") }
+            }
+            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> {
+                onPauseAutoclick?.invoke()
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Autoclick pausado", "Autoclick paused") }
+            }
             HandsFreeVoiceCommand.SCAN_SCREEN -> {
                 onScanScreen?.invoke() ?: com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Escaneando pantalla", "Scanning screen") }
             }
         }
         return cmd
     }
 
     fun startListening(context: Context, localeTag: String = "es-US") {
+        appContext = context.applicationContext
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return
         stopListening()
 

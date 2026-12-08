@@ -87,6 +87,29 @@ object VoiceCommandEngine {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var keepListening = false
+
+    fun speakConfirmation(context: Context, messageEs: String, messageEn: String = messageEs) {
+        if (!com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) return
+        val isEn = com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag.startsWith("en", ignoreCase = true)
+        val phrase = if (isEn) messageEn else messageEs
+        val locale = if (isEn) Locale.US else Locale("es", "US")
+
+        mainHandler.post {
+            if (tts == null) {
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        ttsReady = true
+                        tts?.language = locale
+                        tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "dp_voice_confirm")
+                    }
+                }
+            } else if (ttsReady) {
+                tts?.language = locale
+                tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "dp_voice_confirm")
+            }
+        }
+    }
+
     private var lastHandledAction: VoiceIntentAction? = null
     private var lastHandledTimeMs: Long = 0L
 
