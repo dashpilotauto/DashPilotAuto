@@ -37,6 +37,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var voiceLocaleTag by mutableStateOf("es-US")
+
     var deliveryEvidenceAutoStamp by mutableStateOf(true)
 
     var voiceCommandsEnabled by mutableStateOf(true)
