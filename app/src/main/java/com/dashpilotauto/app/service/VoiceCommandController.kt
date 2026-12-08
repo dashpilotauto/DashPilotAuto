@@ -12,7 +12,8 @@ enum class HandsFreeVoiceCommand {
     ACCEPT_OFFER,
     REJECT_OFFER,
     SEND_ARRIVAL,
-    PAUSE_AUTOCLICK
+    PAUSE_AUTOCLICK,
+    SCAN_SCREEN
 }
 
 object VoiceCommandController {
@@ -40,6 +41,9 @@ object VoiceCommandController {
     @Volatile
     var onPauseAutoclick: (() -> Unit)? = null
 
+    @Volatile
+    var onScanScreen: (() -> Unit)? = null
+
     private var recognizer: SpeechRecognizer? = null
 
     fun parseCommand(spokenText: String): HandsFreeVoiceCommand? {
@@ -53,19 +57,32 @@ object VoiceCommandController {
                 clean.contains("camino") || clean.contains("arrived") -> HandsFreeVoiceCommand.SEND_ARRIVAL
             clean.contains("pausar") || clean.contains("pausa") || clean.contains("silencio") ||
                 clean.contains("detener") || clean.contains("pause") -> HandsFreeVoiceCommand.PAUSE_AUTOCLICK
+            clean.contains("escanear") || clean.contains("scan") || clean.contains("actualizar") -> HandsFreeVoiceCommand.SCAN_SCREEN
             else -> null
         }
     }
 
     fun executeTranscript(transcript: String): HandsFreeVoiceCommand? {
         lastRecognizedText = transcript
+        if (!com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) return null
         val cmd = parseCommand(transcript) ?: return null
+        val allowed = when (cmd) {
+            HandsFreeVoiceCommand.ACCEPT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled
+            HandsFreeVoiceCommand.REJECT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled
+            HandsFreeVoiceCommand.SEND_ARRIVAL -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled
+            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled
+            HandsFreeVoiceCommand.SCAN_SCREEN -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled
+        }
+        if (!allowed) return null
         lastTriggeredCommand = cmd
         when (cmd) {
             HandsFreeVoiceCommand.ACCEPT_OFFER -> onAcceptOffer?.invoke()
             HandsFreeVoiceCommand.REJECT_OFFER -> onRejectOffer?.invoke()
             HandsFreeVoiceCommand.SEND_ARRIVAL -> onSendArrivalMessage?.invoke()
             HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> onPauseAutoclick?.invoke()
+            HandsFreeVoiceCommand.SCAN_SCREEN -> {
+                onScanScreen?.invoke() ?: com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
+            }
         }
         return cmd
     }

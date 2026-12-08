@@ -51,10 +51,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,26 +63,26 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                 }
 
                 BubbleIndividualSwitch("Mostrar tiempo (min)", showTime, uiTheme) {
-                    showTime = it; AppPrefs.setBubbleShowTimeEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    showTime = it; AppPrefs.setBubbleShowTimeEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar precio por milla ($/mi)", showDpm, uiTheme) {
-                    showDpm = it; AppPrefs.setBubbleShowDpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    showDpm = it; AppPrefs.setBubbleShowDpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar minutos por milla (min/mi)", showMpm, uiTheme) {
-                    showMpm = it; AppPrefs.setBubbleShowMpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    showMpm = it; AppPrefs.setBubbleShowMpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Mostrar nombre del cliente", showCustomer, uiTheme) {
-                    showCustomer = it; AppPrefs.setBubbleShowCustomerEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    showCustomer = it; AppPrefs.setBubbleShowCustomerEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
             }
         }
 
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,16 +91,16 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                 }
 
                 BubbleIndividualSwitch("Comando: Mensaje Rápido", cmdQuickMsg, uiTheme) {
-                    cmdQuickMsg = it; AppPrefs.setBubbleCmdQuickMsgEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    cmdQuickMsg = it; AppPrefs.setBubbleCmdQuickMsgEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Aceptar orden", cmdAccept, uiTheme) {
-                    cmdAccept = it; AppPrefs.setBubbleCmdAcceptEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    cmdAccept = it; AppPrefs.setBubbleCmdAcceptEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Rechazar orden", cmdReject, uiTheme) {
-                    cmdReject = it; AppPrefs.setBubbleCmdRejectEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    cmdReject = it; AppPrefs.setBubbleCmdRejectEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Guardar lectura", cmdSaveSnap, uiTheme) {
-                    cmdSaveSnap = it; AppPrefs.setBubbleCmdSaveSnapEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
+                    cmdSaveSnap = it; AppPrefs.setBubbleCmdSaveSnapEnabled(context, it); AppPrefs.notifyBubbleConfigChanged(); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Escanear pantalla ahora", cmdScanNow, uiTheme) {
                     cmdScanNow = it; AppPrefs.setBubbleCmdScanNowEnabled(context, it)
@@ -134,10 +134,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(18.dp))
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Efecto de Desplegamiento", color = uiTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -166,6 +166,72 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     }
 }
 
+
+@Composable
+private fun BubbleDesignModelSelectorCard() {
+    val context = LocalContext.current
+    val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val selectedIdx = AppPrefs.bubbleThemeIndex
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = flowTheme.cardSurface),
+        shape = RoundedCornerShape(flowTheme.cardCornerDp.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(flowTheme.borderWidthDp.dp, flowTheme.borderColor, RoundedCornerShape(flowTheme.cardCornerDp.dp))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Diseño Estructural de la Burbuja",
+                color = flowTheme.textPrimary,
+                fontWeight = FontWeight.Black,
+                fontSize = 15.sp
+            )
+            val options = listOf(
+                "Glassmorphism (Clásico)" to 0,
+                "Neumorphism (Ejecutivo)" to 1,
+                "Cyberpunk (HUD Táctico)" to 2,
+                "Material You (Dock)" to 3
+            )
+            options.chunked(2).forEach { rowOpts ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowOpts.forEach { (label, idx) ->
+                        val active = selectedIdx == idx
+                        Surface(
+                            onClick = {
+                                AppPrefs.bubbleThemeIndex = idx
+                                AppPrefs.notifyBubbleConfigChanged()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (active) flowTheme.primaryAccent else flowTheme.elevatedSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .border(
+                                    1.dp,
+                                    if (active) flowTheme.secondaryAccent else flowTheme.borderColor.copy(alpha = 0.5f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) Color.White else flowTheme.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun BubbleIndividualSwitch(
     label: String,
@@ -174,7 +240,10 @@ private fun BubbleIndividualSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -182,76 +251,12 @@ private fun BubbleIndividualSwitch(
             text = label,
             color = theme.textPrimary,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
         )
-        Switch(
+        ThemedSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+            theme = theme
         )
     }
 }
-
-@Composable
-private fun BubbleDesignModelSelectorCard() {
-    val selectedIdx = AppPrefs.bubbleThemeIndex
-    val models = listOf(
-        "Glassmorphism (Cristal • Clásico)",
-        "Neumorphism (Panel Ejecutivo)",
-        "Cyberpunk (HUD Táctico 2x2)",
-        "Material You (Dock Moderno)"
-    )
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = androidx.compose.ui.graphics.Color(0xFF111C2E)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            androidx.compose.ui.graphics.Color(0xFF38BDF8).copy(alpha = 0.4f)
-        ),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            androidx.compose.material3.Text(
-                text = "Modelo de Diseño de la Burbuja",
-                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                fontSize = 15.sp
-            )
-            androidx.compose.material3.Text(
-                text = "Cambia el estilo visual de la burbuja flotante en vivo",
-                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
-                fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            models.forEachIndexed { idx, label ->
-                val isSelected = selectedIdx == idx
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { AppPrefs.bubbleThemeIndex = idx }
-                        .padding(vertical = 4.dp)
-                ) {
-                    androidx.compose.material3.RadioButton(
-                        selected = isSelected,
-                        onClick = { AppPrefs.bubbleThemeIndex = idx }
-                    )
-                    androidx.compose.material3.Text(
-                        text = label,
-                        color = if (isSelected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFCBD5E1),
-                        fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-

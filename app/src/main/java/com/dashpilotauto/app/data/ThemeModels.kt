@@ -12,7 +12,10 @@ enum class AppThemeStyle(
     val primaryAccent: Color,
     val secondaryAccent: Color,
     val textPrimary: Color,
-    val textSecondary: Color
+    val textSecondary: Color,
+    val cardCornerDp: Int = 18,
+    val borderWidthDp: Float = 1.4f,
+    val switchStyle: String = "ONE_UI"
 ) {
     OBSIDIAN_TELEMETRY(
         title = "Obsidian Telemetry",
@@ -48,7 +51,40 @@ enum class AppThemeStyle(
         primaryAccent = Color(0xFFD97706),
         secondaryAccent = Color(0xFF10B981),
         textPrimary = Color(0xFFFFFBEB),
-        textSecondary = Color(0xFFFDE68A)
+        textSecondary = Color(0xFFFDE68A),
+        cardCornerDp = 16,
+        borderWidthDp = 1.6f,
+        switchStyle = "ONE_UI"
+    ),
+    NEON_CYBER_TACTICAL(
+        title = "Neon Cyber Tactical",
+        subtitle = "Esquinas tácticas rectas, borde neón cian e interruptores cuadrados",
+        background = Color(0xFF05070D),
+        cardSurface = Color(0xFF0B1020),
+        elevatedSurface = Color(0xFF131C33),
+        borderColor = Color(0xFF00FFCC),
+        primaryAccent = Color(0xFF00E5FF),
+        secondaryAccent = Color(0xFF00FFCC),
+        textPrimary = Color(0xFFE0F2FE),
+        textSecondary = Color(0xFF67E8F9),
+        cardCornerDp = 10,
+        borderWidthDp = 2.0f,
+        switchStyle = "CYBER_TACTICAL"
+    ),
+    IOS_PLATINUM_LIGHT(
+        title = "iOS Platinum Light",
+        subtitle = "Modo claro minimalista, curvas amplias e interruptores estilo iOS",
+        background = Color(0xFFF1F5F9),
+        cardSurface = Color(0xFFFFFFFF),
+        elevatedSurface = Color(0xFFE2E8F0),
+        borderColor = Color(0xFFCBD5E1),
+        primaryAccent = Color(0xFF007AFF),
+        secondaryAccent = Color(0xFF34C759),
+        textPrimary = Color(0xFF0F172A),
+        textSecondary = Color(0xFF475569),
+        cardCornerDp = 24,
+        borderWidthDp = 1.0f,
+        switchStyle = "IOS_PLATINUM"
     );
 
     companion object {

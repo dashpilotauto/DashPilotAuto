@@ -1415,6 +1415,7 @@ private fun BubbleExtraCommandsBar(
                     androidx.compose.material3.Surface(
                         onClick = {
                             if (AppPrefs.triggerBubbleCommand(context, "ACCEPT")) {
+                                AppPrefs.recordManualBubbleDecision(context, true, "Aceptada desde Burbuja")
                                 AppPrefs.setBotPaused(context, false)
                                 android.widget.Toast.makeText(context, "Aceptar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
                             } else {
@@ -1435,6 +1436,7 @@ private fun BubbleExtraCommandsBar(
                     androidx.compose.material3.Surface(
                         onClick = {
                             if (AppPrefs.triggerBubbleCommand(context, "REJECT")) {
+                                AppPrefs.recordManualBubbleDecision(context, false, "Rechazada desde Burbuja")
                                 android.widget.Toast.makeText(context, "Rechazar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
                             } else {
                                 android.widget.Toast.makeText(context, "Activa el comando Rechazar en Burbuja", android.widget.Toast.LENGTH_SHORT).show()

@@ -15,6 +15,12 @@ data class OrderHistoryRecord(
     val customerName: String = "",
     val customerAddress: String = ""
 ) {
+    val dollarsPerMile: Double
+        get() = if (miles > 0.0) payout / miles else 0.0
+
+    val minutesPerMile: Double
+        get() = if (miles > 0.0 && minutes > 0) minutes.toDouble() / miles else 0.0
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("timestampMs", timestampMs)

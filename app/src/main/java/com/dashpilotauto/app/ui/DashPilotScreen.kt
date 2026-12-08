@@ -1847,6 +1847,25 @@ private fun VozTabSection(theme: AppThemeStyle) {
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+            Text("Activar / desactivar comandos individuales", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            listOf(
+                Triple("Voz: Aceptar oferta", com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled = v },
+                Triple("Voz: Rechazar oferta", com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled = v },
+                Triple("Voz: Enviar llegada", com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled = v },
+                Triple("Voz: Pausar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled = v },
+                Triple("Voz: Escanear pantalla", com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled = v }
+            ).forEach { (label, stateVal, onChange) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             Text("Idioma de reconocimiento", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
 

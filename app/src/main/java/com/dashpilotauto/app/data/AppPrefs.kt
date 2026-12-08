@@ -48,6 +48,11 @@ object AppPrefs {
 
     var bubbleThemeIndex by mutableIntStateOf(0)
     var bubbleConfigVersion by mutableIntStateOf(0)
+    var voiceCmdAcceptEnabled by mutableStateOf(true)
+    var voiceCmdRejectEnabled by mutableStateOf(true)
+    var voiceCmdArrivalEnabled by mutableStateOf(true)
+    var voiceCmdPauseEnabled by mutableStateOf(true)
+    var voiceCmdScanEnabled by mutableStateOf(true)
 
     private const val PREFS = "dashpilot_prefs_v3190"
 
@@ -177,6 +182,28 @@ object AppPrefs {
     }
 
     private var _pendingManualBubbleCmd: String? = null
+
+    fun recordManualBubbleDecision(context: Context, accepted: Boolean, reason: String) {
+        val st = _bubbleState.value
+        val cust = activeCustomerName.value.trim()
+        val store = st.merchant.ifBlank { activeStoreName.value.ifBlank { "Orden manual" } }
+        addHistoryRecord(
+            context,
+            OrderHistoryRecord(
+                id = System.currentTimeMillis(),
+                timestampMs = System.currentTimeMillis(),
+                merchant = store,
+                address = st.address.ifBlank { "Sin dirección" },
+                payout = st.payout,
+                miles = st.miles,
+                minutes = st.minutes,
+                accepted = accepted,
+                reason = reason,
+                customerName = cust,
+                customerAddress = st.address.ifBlank { "" }
+            )
+        )
+    }
 
     fun triggerBubbleCommand(context: Context, action: String): Boolean {
         val allowed = when (action) {
