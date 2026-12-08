@@ -139,6 +139,39 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
+    
+    private fun executeSafeManualDecision(
+        root: android.view.accessibility.AccessibilityNodeInfo?,
+        action: String
+    ): Boolean {
+        val activeRoot = root ?: rootInActiveWindow ?: return false
+        val activePkg = activeRoot.packageName?.toString().orEmpty()
+        if (activePkg.isBlank()) return false
+        if (!AppPrefs.isPackageAllowedForOffers(applicationContext, activePkg, packageName)) {
+            return false
+        }
+        return when (action) {
+            "ACCEPT" -> {
+                isActionLocked = true
+                runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.clickAcceptButton(activeRoot, this@DashPilotAccessibilityService)
+                }
+                awaitingStoreRouteAfterAccept = true
+                handler.postDelayed({ isActionLocked = false }, 550L)
+                true
+            }
+            "REJECT" -> {
+                isActionLocked = true
+                runGestureWithoutBubbleCollision {
+                    AutoAcceptRejectOptimizer.clickRejectStepOne(activeRoot, this@DashPilotAccessibilityService)
+                }
+                handler.postDelayed({ isActionLocked = false }, 550L)
+                true
+            }
+            else -> false
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
@@ -993,21 +1026,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val manualCmd = AppPrefs.consumeManualBubbleAction()
         if (manualCmd != null) {
             when (manualCmd) {
-                "ACCEPT" -> {
-                    isActionLocked = true
-                    runGestureWithoutBubbleCollision {
-                        AutoAcceptRejectOptimizer.clickAcceptButton(root, this@DashPilotAccessibilityService)
-                    }
-                    awaitingStoreRouteAfterAccept = true
-                    handler.postDelayed({ isActionLocked = false }, 500L)
-                    return
-                }
-                "REJECT" -> {
-                    isActionLocked = true
-                    runGestureWithoutBubbleCollision {
-                        AutoAcceptRejectOptimizer.clickRejectStepOne(root, this@DashPilotAccessibilityService)
-                    }
-                    handler.postDelayed({ isActionLocked = false }, 500L)
+                "ACCEPT", "REJECT" -> {
+                    executeSafeManualDecision(root, manualCmd)
                     return
                 }
             }
