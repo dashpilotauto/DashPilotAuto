@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.25",
-  "versionCode": 32325,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.25.apk",
-  "changelog": "Píldora adaptable sin quiebres de texto y Panel Modular por Grupos con * rojo en FourDesignOfferBubbleRoot."
+  "versionName": "3.23.26",
+  "versionCode": 32326,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.26.apk",
+  "changelog": "Nuevos modelos TACTICAL_HUD y ROUTE_CARD, selector de modelo en vivo (*) y toggle rápido AUTO/PAUSA en píldora (*)."
 }
