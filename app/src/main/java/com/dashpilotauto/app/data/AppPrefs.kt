@@ -2,6 +2,7 @@ package com.dashpilotauto.app.data
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -54,6 +55,15 @@ object AppPrefs {
     var voiceCmdPauseEnabled by mutableStateOf(true)
     var voiceCmdScanEnabled by mutableStateOf(true)
     var voiceTtsConfirmationEnabled by mutableStateOf(true)
+
+    val tabsWithNewFeatures = mutableStateListOf("VOZ", "BURBUJA", "FILTROS_AR")
+
+    fun hasNewFeaturesForTab(tabName: String): Boolean = tabsWithNewFeatures.contains(tabName)
+
+    fun markTabNewFeaturesSeen(tabName: String) {
+        tabsWithNewFeatures.remove(tabName)
+    }
+
 
     private const val PREFS = "dashpilot_prefs_v3190"
 

@@ -2417,11 +2417,18 @@ private fun MenuPairRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         pair.forEach { tab ->
+            val hasNewBadge = com.dashpilotauto.app.data.AppPrefs.hasNewFeaturesForTab(tab.name)
             androidx.compose.material3.Card(
-                onClick = { onSelectTab(tab) },
+                onClick = {
+                    com.dashpilotauto.app.data.AppPrefs.markTabNewFeaturesSeen(tab.name)
+                    onSelectTab(tab)
+                },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(theme.cardCornerDp.dp),
                 colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = theme.cardSurface),
-                border = androidx.compose.foundation.BorderStroke(theme.borderWidthDp.dp, theme.borderColor),
+                border = androidx.compose.foundation.BorderStroke(
+                    if (hasNewBadge) 1.5.dp else theme.borderWidthDp.dp,
+                    if (hasNewBadge) Color(0xFFEF4444) else theme.borderColor
+                ),
                 modifier = Modifier.weight(1f)
             ) {
                 Column(
@@ -2430,12 +2437,26 @@ private fun MenuPairRow(
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.title,
-                        tint = theme.primaryAccent,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.title,
+                            tint = theme.primaryAccent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (hasNewBadge) {
+                            Text(
+                                text = "*",
+                                color = Color(0xFFEF4444),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp
+                            )
+                        }
+                    }
                     Text(
                         text = tab.title,
                         color = theme.textPrimary,
