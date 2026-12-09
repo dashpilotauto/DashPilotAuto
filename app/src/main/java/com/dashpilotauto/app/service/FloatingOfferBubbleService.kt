@@ -72,7 +72,7 @@ import com.dashpilotauto.app.data.QuickMessageTemplate
 
 
 // --- ARQUITECTURA MODULAR ---
-enum class BubbleDesign { GLASSMORPHISM, NEUMORPHISM, NEON_CYBERPUNK, MATERIAL_YOU }
+enum class BubbleDesign { GLASSMORPHISM, NEUMORPHISM, NEON_CYBERPUNK, MATERIAL_YOU, TACTICAL_HUD, ROUTE_CARD }
 
 @Composable
 fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
@@ -81,6 +81,8 @@ fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
         BubbleDesign.NEUMORPHISM -> Color(0xFFE0E5EC)
         BubbleDesign.NEON_CYBERPUNK -> Color(0xFF0D0D0D)
         BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceVariant
+        BubbleDesign.TACTICAL_HUD -> Color(0xFF090D16)
+        BubbleDesign.ROUTE_CARD -> Color(0xFF111827)
     }
     val borderColor = when(theme) {
         BubbleDesign.GLASSMORPHISM -> Color(0x4DFFFFFF)
@@ -1750,12 +1752,16 @@ private fun FourDesignOfferBubbleRoot(
             BubbleDesign.NEUMORPHISM -> Color(0xFFE6ECF2)
             BubbleDesign.NEON_CYBERPUNK -> Color(0xEB070B14)
             BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceVariant
+            BubbleDesign.TACTICAL_HUD -> Color(0xF2090D16)
+            BubbleDesign.ROUTE_CARD -> Color(0xF2111827)
         }
         val pillBorder = when (design) {
             BubbleDesign.GLASSMORPHISM -> Color(0x88E2E8F0)
             BubbleDesign.NEUMORPHISM -> Color(0xFFB8C4D4)
             BubbleDesign.NEON_CYBERPUNK -> Color(0xFF00FFCC)
             BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.primary
+            BubbleDesign.TACTICAL_HUD -> Color(0xFF38BDF8)
+            BubbleDesign.ROUTE_CARD -> Color(0xFFFBBF24)
         }
         val pillText = if (design == BubbleDesign.NEUMORPHISM) Color(0xFF0F172A) else Color.White
         val hudBadgeLabel = remember(offerHeadline, dpmText, autoClickOn) {
@@ -1796,27 +1802,33 @@ private fun FourDesignOfferBubbleRoot(
                         )
                 )
                 Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                Surface(
+                    color = if (autoClickOn) Color(0xFF0F291E) else Color(0xFF2A1215),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }
                 ) {
-                    Text(
-                        text = hudBadgeLabel.removeSuffix(" *"),
-                        color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        text = "*",
-                        color = Color(0xFFEF4444),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = hudBadgeLabel.removeSuffix(" *"),
+                            color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = "*",
+                            color = Color(0xFFEF4444),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
@@ -1859,6 +1871,38 @@ private fun FourDesignOfferBubbleRoot(
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable {
+                                val entries = BubbleDesign.entries
+                                val nextIdx = (design.ordinal + 1).mod(entries.size)
+                                AppPrefs.bubbleThemeIndex = nextIdx
+                            }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Modelo",
+                                    color = Color(0xFF38BDF8),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -2034,6 +2078,58 @@ private fun FourDesignOfferBubbleRoot(
                     onSendQuickTemplate = onSendQuickTemplate
                 )
                 BubbleDesign.MATERIAL_YOU -> MaterialYouDockLayout(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
+                    autoClickOn = autoClickOn,
+                    offerHeadline = offerHeadline,
+                    storeText = storeText,
+                    customerText = customerText,
+                    minutesText = minutesText,
+                    dpmText = dpmText,
+                    mpmText = mpmText,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
+                    onMinimize = onMinimize,
+                    onClose = onClose,
+                    onForceScan = onForceScan,
+                    onToggleAutoClick = onToggleAutoClick,
+                    onOpenApp = onOpenApp,
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
+                )
+                BubbleDesign.TACTICAL_HUD -> CyberpunkHudLayout(
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    inlineCfgOpen = inlineCfgOpen,
+                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
+                    autoClickOn = autoClickOn,
+                    offerHeadline = offerHeadline,
+                    storeText = storeText,
+                    customerText = customerText,
+                    minutesText = minutesText,
+                    dpmText = dpmText,
+                    mpmText = mpmText,
+                    templates = templates,
+                    autoMsgOn = autoMsgOn,
+                    dynVarsOn = dynVarsOn,
+                    onMinimize = onMinimize,
+                    onClose = onClose,
+                    onForceScan = onForceScan,
+                    onToggleAutoClick = onToggleAutoClick,
+                    onOpenApp = onOpenApp,
+                    onCopyAll = onCopyAll,
+                    onSaveSnapshot = onSaveSnapshot,
+                    onToggleAutoMsg = onToggleAutoMsg,
+                    onToggleDynVars = onToggleDynVars,
+                    onSendQuickTemplate = onSendQuickTemplate
+                )
+                BubbleDesign.ROUTE_CARD -> MaterialYouDockLayout(
                     activeTab = activeTab,
                     onSelectTab = { activeTab = it },
                     inlineCfgOpen = inlineCfgOpen,
