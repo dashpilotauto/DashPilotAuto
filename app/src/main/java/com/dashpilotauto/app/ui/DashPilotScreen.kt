@@ -1908,7 +1908,12 @@ private fun VozTabSection(theme: AppThemeStyle) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                        if (label.contains("TTS")) {
+                            Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        }
+                    }
                     ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
                 }
             }
@@ -1932,7 +1937,10 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text("Idioma de reconocimiento", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)

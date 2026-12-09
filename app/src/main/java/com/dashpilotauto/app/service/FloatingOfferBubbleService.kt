@@ -837,13 +837,19 @@ private fun CompactActionBubbleOverlay(
                                     }
                                 }
                         ) {
-                            Text(
-                                text = if (isSoloVoice) "Modo: Solo Voz" else "Activar Solo Voz",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = if (isSoloVoice) "Modo: Solo Voz" else "Activar Solo Voz",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
                         }
                         Surface(
                             color = theme.elevatedSurface,
@@ -855,13 +861,19 @@ private fun CompactActionBubbleOverlay(
                                 )
                             }
                         ) {
-                            Text(
-                                text = if (VoiceCommandController.hasActiveOfferDetected || state.hasOffer) "Oír Oferta" else "Oír Comando",
-                                color = Color(0xFF38BDF8),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = if (VoiceCommandController.hasActiveOfferDetected || state.hasOffer) "Oír Oferta" else "Oír Comando",
+                                    color = Color(0xFF38BDF8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
                         }
                     }
 
