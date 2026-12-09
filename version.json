@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.9",
-  "versionCode": 32309,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.9.apk",
-  "changelog": "Fase 3: Botón rápido Solo Voz, acción contextual por etapa y diagnóstico en vivo del último comando en la burbuja desplegada."
+  "versionName": "3.23.10",
+  "versionCode": 32310,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.10.apk",
+  "changelog": "Agrega insignia con asterisco rojo (*) dentro de los cuadros de pestañas con funciones nuevas en el menú principal."
 }
