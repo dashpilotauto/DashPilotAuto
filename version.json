@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.28",
-  "versionCode": 32328,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.28.apk",
-  "changelog": "Burbuja circular escalable (precio grande + millas/tiempo en escala) y panel desplegable combinable (*) en v3.23.28."
+  "versionName": "3.23.29",
+  "versionCode": 32329,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.29.apk",
+  "changelog": "Cuadro de permisos obligatorios ubicado debajo del botón circular de encendido, con estado real (ACTIVO / FALTA *) y actualización automática al volver de Ajustes."
 }
