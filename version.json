@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.17",
-  "versionCode": 32317,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.17.apk",
-  "changelog": "Fase 1 del escaneo: Meta diaria, perfil de turno y alerta de AR con controles marcados con * rojo en Diagnóstico."
+  "versionName": "3.23.18",
+  "versionCode": 32318,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.18.apk",
+  "changelog": "Fase 2 del escaneo: Aviso por voz TTS en Zona Fría y botón de prueba inmediata marcados con * rojo."
 }
