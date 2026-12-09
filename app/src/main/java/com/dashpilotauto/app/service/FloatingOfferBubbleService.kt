@@ -924,7 +924,7 @@ private fun CompactActionBubbleOverlay(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
                             }
                         }
                         Surface(
@@ -948,7 +948,7 @@ private fun CompactActionBubbleOverlay(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
                             }
                         }
                     }
@@ -1871,6 +1871,17 @@ private fun FourDesignOfferBubbleRoot(
                 tenMinTimerActive = false
                 tenMinRemainingSec = 600
             }
+        }
+    }
+
+    val externalVerdict by AppPrefs.lastVerdictAction.collectAsState()
+    val externalVerdictTs by AppPrefs.lastVerdictTimestampMs.collectAsState()
+
+    LaunchedEffect(externalVerdictTs) {
+        if (externalVerdictTs > 0L && externalVerdict != null) {
+            verdictIsAccept = (externalVerdict == "ACCEPT")
+            verdictSymbol = if (verdictIsAccept) "✓" else "✕"
+            AppPrefs.lastVerdictAction.value = null
         }
     }
 

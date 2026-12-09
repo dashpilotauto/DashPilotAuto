@@ -38,6 +38,15 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    val lastVerdictAction = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val lastVerdictTimestampMs = kotlinx.coroutines.flow.MutableStateFlow<Long>(0L)
+    var bubbleAutoMinimizeSeconds: Int = 2
+
+    fun triggerBubbleVerdict(accepted: Boolean) {
+        lastVerdictAction.value = if (accepted) "ACCEPT" else "REJECT"
+        lastVerdictTimestampMs.value = System.currentTimeMillis()
+    }
+
     var voiceLocaleTag by mutableStateOf("es-US")
 
     var deliveryEvidenceAutoStamp by mutableStateOf(true)
