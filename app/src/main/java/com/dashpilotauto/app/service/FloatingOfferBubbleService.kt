@@ -1715,7 +1715,8 @@ private fun DrivingBubbleControlPanel(
     onOpenApp: () -> Unit,
     onCopyAll: () -> Unit,
     onForceScan: () -> Unit
-) {
+,
+    onMinimize: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.FilledTonalButton(
@@ -1780,6 +1781,19 @@ private fun DrivingBubbleControlPanel(
                     text = "Cierre: ${autoMinimizeSeconds}s",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onMinimize,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Minimizar",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false
                 )
