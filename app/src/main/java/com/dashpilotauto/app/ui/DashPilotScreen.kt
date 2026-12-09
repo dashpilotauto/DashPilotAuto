@@ -772,8 +772,55 @@ private fun SavedBubbleReadsCard(
 
 @Composable
 private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
+    val ctxFilters = LocalContext.current
+    val modeFilters = com.dashpilotauto.app.voice.VoiceCommandEngine.decisionMode.collectAsState().value
+    val hapticOn = com.dashpilotauto.app.voice.VoiceCommandEngine.hapticFeedbackEnabled.collectAsState().value
+
     val context = LocalContext.current
 
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Control Voz vs. Autoclick Automático", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Solo comandos de voz (sin clic automático)", color = theme.textPrimary, fontSize = 12.sp)
+                ThemedSwitch(
+                    checked = modeFilters == com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS,
+                    onCheckedChange = { onlyVoice ->
+                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
+                            ctxFilters,
+                            if (onlyVoice) com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
+                            else com.dashpilotauto.app.voice.AutomationDecisionMode.FILTERS
+                        )
+                    },
+                    theme = theme
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Vibración al ejecutar comando de voz *", color = theme.textPrimary, fontSize = 12.sp)
+                ThemedSwitch(
+                    checked = hapticOn,
+                    onCheckedChange = { v -> com.dashpilotauto.app.voice.VoiceCommandEngine.setHapticFeedbackEnabled(ctxFilters, v) },
+                    theme = theme
+                )
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
     var autoReject2 by remember { mutableStateOf(AppPrefs.isAutoRejectStep2Enabled(context)) }

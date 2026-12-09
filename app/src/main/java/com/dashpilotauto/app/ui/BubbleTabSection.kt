@@ -26,6 +26,9 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
     val uiTheme = theme ?: flowTheme
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
+    val bFeatures = com.dashpilotauto.app.voice.VoiceCommandEngine.bubbleFeatures.collectAsState().value
+    val silentMic = com.dashpilotauto.app.voice.VoiceCommandEngine.silentMicEnabled.collectAsState().value
+
 
     var showTime by remember { mutableStateOf(AppPrefs.isBubbleShowTimeEnabled(context)) }
     var showDpm by remember { mutableStateOf(AppPrefs.isBubbleShowDpmEnabled(context)) }
@@ -47,6 +50,36 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     var cmdOpenApp by remember { mutableStateOf(AppPrefs.isBubbleCmdOpenAppEnabled(context)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, uiTheme.borderColor, RoundedCornerShape(16.dp))
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Controles Rápidos de Voz en Burbuja", color = uiTheme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Comandos de voz en burbuja *", color = uiTheme.textPrimary, fontSize = 12.sp)
+                    Switch(
+                        checked = bFeatures.voiceCommandsEnabled,
+                        onCheckedChange = { v ->
+                            com.dashpilotauto.app.voice.VoiceCommandEngine.updateBubbleFeatures(context, bFeatures.copy(voiceCommandsEnabled = v))
+                        }
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Micrófono silencioso (sin pitido) *", color = uiTheme.textPrimary, fontSize = 12.sp)
+                    Switch(
+                        checked = silentMic,
+                        onCheckedChange = { v ->
+                            com.dashpilotauto.app.voice.VoiceCommandEngine.setSilentMicEnabled(context, v)
+                        }
+                    )
+                }
+            }
+        }
         BubbleDesignModelSelectorCard()
 
         Card(
