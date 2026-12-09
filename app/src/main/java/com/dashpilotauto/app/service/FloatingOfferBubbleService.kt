@@ -1796,6 +1796,21 @@ private fun FourDesignOfferBubbleRoot(
                         )
                 )
                 Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = hudBadgeLabel.removeSuffix(" *"),
+                        color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "*",
+                        color = Color(0xFFEF4444),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
                 Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
