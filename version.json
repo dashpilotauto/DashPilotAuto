@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.13",
-  "versionCode": 32313,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.13.apk",
-  "changelog": "Selector Solo Voz (sin autoclick automático) y nuevos controles marcados con * rojo en Inicio, Filtros y Burbuja."
+  "versionName": "3.23.14",
+  "versionCode": 32314,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.14.apk",
+  "changelog": "Edición y eliminación individual de tarjetas de código en Portones y guardia anti-choque/antirebote en comandos de voz."
 }
