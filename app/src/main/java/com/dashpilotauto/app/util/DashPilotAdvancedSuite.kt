@@ -229,6 +229,28 @@ object DashPilotAdvancedStore {
         p(c).edit().putString("gate_vault_json", arr.toString()).putString("last_detected_pin", cleanPin).apply()
     }
 
+    fun deleteGatePinByKey(c: Context, addressKey: String) {
+        val list = getAllSavedGatePins(c).filterNot { it.addressKey == addressKey }
+        val arr = JSONArray()
+        list.forEach {
+            val o = JSONObject()
+            o.put("k", it.addressKey)
+            o.put("a", it.displayAddress)
+            o.put("p", it.pinCode)
+            o.put("t", it.updatedAtMs)
+            arr.put(o)
+        }
+        val latest = list.firstOrNull()?.pinCode.orEmpty()
+        p(c).edit().putString("gate_vault_json", arr.toString()).putString("last_detected_pin", latest).apply()
+    }
+
+    fun updateGatePin(c: Context, oldKey: String, newAddr: String, newPin: String) {
+        if (oldKey.isNotBlank()) {
+            deleteGatePinByKey(c, oldKey)
+        }
+        saveGatePinForAddress(c, newAddr, newPin)
+    }
+
     fun getLastDetectedPin(c: Context): String = p(c).getString("last_detected_pin", "") ?: ""
 
     fun findGatePinForAddress(c: Context, address: String): String {

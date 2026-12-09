@@ -1391,6 +1391,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
     var refreshTick by remember { mutableIntStateOf(0) }
     var addrInput by remember { mutableStateOf("") }
     var pinInput by remember { mutableStateOf("") }
+    var editingKey by remember { mutableStateOf<String?>(null) }
     val savedPins = remember(refreshTick) { DashPilotAdvancedStore.getAllSavedGatePins(context) }
     val blockedStores = remember(refreshTick) { DashPilotAdvancedStore.getBlockedMerchants(context).toList().sorted() }
 
@@ -1400,7 +1401,10 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
         modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 16.sp)
+            }
             OutlinedTextField(
                 value = addrInput,
                 onValueChange = { addrInput = it },
@@ -1415,25 +1419,47 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Button(
-                onClick = {
-                    if (addrInput.isNotBlank() && pinInput.isNotBlank()) {
-                        DashPilotAdvancedStore.saveGatePinForAddress(context, addrInput, pinInput)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (addrInput.isNotBlank() && pinInput.isNotBlank()) {
+                            val currentEdit = editingKey
+                            if (currentEdit != null) {
+                                DashPilotAdvancedStore.updateGatePin(context, currentEdit, addrInput, pinInput)
+                                editingKey = null
+                            } else {
+                                DashPilotAdvancedStore.saveGatePinForAddress(context, addrInput, pinInput)
+                            }
+                            addrInput = ""
+                            pinInput = ""
+                            refreshTick++
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                ) {
+                    Text(
+                        if (editingKey != null) "Actualizar Código *" else "Guardar PIN / Código",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+                if (editingKey != null) {
+                    TextButton(onClick = {
+                        editingKey = null
                         addrInput = ""
                         pinInput = ""
-                        refreshTick++
+                    }) {
+                        Text("Cancelar", color = Color(0xFFF87171), fontSize = 11.sp)
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-            ) {
-                Text("Guardar PIN / Código", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
 
             if (savedPins.isEmpty()) {
                 Text("Aún no hay códigos guardados.", color = theme.textSecondary, fontSize = 12.sp)
             } else {
-                savedPins.take(10).forEach { item ->
+                savedPins.forEach { item ->
                     Surface(
                         color = theme.elevatedSurface,
                         shape = RoundedCornerShape(12.dp),
@@ -1445,16 +1471,42 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                             DashPilotVoiceCopilot.speak(context, "Código ${item.pinCode} copiado")
                         }
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.displayAddress, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("Toca para copiar PIN", color = theme.textSecondary, fontSize = 10.sp)
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.displayAddress, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Toca tarjeta para copiar PIN", color = theme.textSecondary, fontSize = 10.sp)
+                                }
+                                Text(item.pinCode, color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Black)
                             }
-                            Text(item.pinCode, color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = {
+                                    editingKey = item.addressKey
+                                    addrInput = item.displayAddress
+                                    pinInput = item.pinCode
+                                }) {
+                                    Text("Editar *", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(onClick = {
+                                    if (editingKey == item.addressKey) {
+                                        editingKey = null
+                                        addrInput = ""
+                                        pinInput = ""
+                                    }
+                                    DashPilotAdvancedStore.deleteGatePinByKey(context, item.addressKey)
+                                    refreshTick++
+                                }) {
+                                    Text("Eliminar *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }

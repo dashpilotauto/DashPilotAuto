@@ -40,6 +40,12 @@ object VoiceCommandController {
     var hasActiveOfferDetected: Boolean = false
 
     @Volatile
+    private var lastCommandExecutionMs: Long = 0L
+
+    @Volatile
+    private var isExecutingVoiceAction: Boolean = false
+
+    @Volatile
     var onAcceptOffer: (() -> Unit)? = null
 
     @Volatile
@@ -125,6 +131,14 @@ object VoiceCommandController {
             lastStatusMessage = "Sin oferta activa en pantalla"
             return null
         }
+        val nowMs = System.currentTimeMillis()
+        if (isExecutingVoiceAction || (cmd == lastTriggeredCommand && (nowMs - lastCommandExecutionMs) < 1800L)) {
+            lastStatusMessage = "Anti-choque activo: comando reciente en curso"
+            return null
+        }
+        isExecutingVoiceAction = true
+        lastCommandExecutionMs = nowMs
+        try {
         lastTriggeredCommand = cmd
         lastStatusMessage = "Ejecutado: ${cmd.name}"
         when (cmd) {
@@ -164,6 +178,9 @@ object VoiceCommandController {
             }
         }
         return cmd
+        } finally {
+            isExecutingVoiceAction = false
+        }
     }
 
     fun startListening(context: Context, localeTag: String = "es-US") {
