@@ -1723,7 +1723,6 @@ private fun DrivingBubbleControlPanel(
                 onClick = {
                     val nextVoice = !voiceModeEnabled
                     onToggleVoiceMode(nextVoice)
-                    // Si se desactiva voz, activa automáticamente el autoclick; si se activa voz, pausa autoclick directo para comandos de voz
                     onToggleAutoClick(!nextVoice)
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -2044,6 +2043,18 @@ private fun FourDesignOfferBubbleRoot(
                     .padding(end = 2.dp, top = 1.dp)
                     .clickable { onToggleAutoClick(!autoClickOn) }
             )
+            if (tenMinTimerActive) {
+                val progressFraction = (tenMinRemainingSec.coerceAtLeast(0).toFloat() / 600f).coerceIn(0f, 1f)
+                androidx.compose.foundation.Canvas(modifier = Modifier.size(circleSizeDp + 5.dp)) {
+                    drawArc(
+                        color = Color(0xFFFBBF24),
+                        startAngle = -90f,
+                        sweepAngle = 360f * progressFraction,
+                        useCenter = false,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx())
+                    )
+                }
+            }
             androidx.compose.material3.Surface(
                 color = if (tenMinTimerActive) Color(0xFFF59E0B) else Color(0xFFFBBF24),
                 shape = RoundedCornerShape(8.dp),
