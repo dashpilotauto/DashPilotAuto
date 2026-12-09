@@ -14,7 +14,9 @@ enum class HandsFreeVoiceCommand {
     REJECT_OFFER,
     SEND_ARRIVAL,
     PAUSE_AUTOCLICK,
-    SCAN_SCREEN
+    SCAN_SCREEN,
+    READ_OFFER,
+    RESUME_AUTOCLICK
 }
 
 object VoiceCommandController {
@@ -52,6 +54,9 @@ object VoiceCommandController {
     @Volatile
     var onScanScreen: (() -> Unit)? = null
 
+    @Volatile
+    var onResumeAutoclick: (() -> Unit)? = null
+
     private var recognizer: SpeechRecognizer? = null
     private var appContext: Context? = null
 
@@ -83,6 +88,11 @@ object VoiceCommandController {
                 HandsFreeVoiceCommand.PAUSE_AUTOCLICK
             tokens.any { it in setOf("escanear", "escanea", "actualizar", "scan", "refresh") } ->
                 HandsFreeVoiceCommand.SCAN_SCREEN
+            tokens.any { it in setOf("leer", "lee", "cuanto", "detalles", "read", "details") } ||
+                clean.contains("leer oferta") || clean.contains("read offer") ->
+                HandsFreeVoiceCommand.READ_OFFER
+            tokens.any { it in setOf("reanudar", "reanuda", "activar", "activa", "resume", "start") } ->
+                HandsFreeVoiceCommand.RESUME_AUTOCLICK
             else -> null
         }
     }
@@ -104,6 +114,8 @@ object VoiceCommandController {
             HandsFreeVoiceCommand.SEND_ARRIVAL -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled
             HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled
             HandsFreeVoiceCommand.SCAN_SCREEN -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled
+            HandsFreeVoiceCommand.READ_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled
+            HandsFreeVoiceCommand.RESUME_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled
         }
         if (!allowed) {
             lastStatusMessage = "Comando bloqueado por interruptor"
@@ -135,6 +147,20 @@ object VoiceCommandController {
             HandsFreeVoiceCommand.SCAN_SCREEN -> {
                 onScanScreen?.invoke() ?: com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
                 appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Escaneando pantalla", "Scanning screen") }
+            }
+            HandsFreeVoiceCommand.READ_OFFER -> {
+                val st = com.dashpilotauto.app.data.AppPrefs.bubbleState.value
+                if (st.hasOffer && st.payout > 0.0) {
+                    val esMsg = String.format(java.util.Locale.US, "Oferta de %.2f dólares por %.1f millas y %d minutos", st.payout, st.miles, st.minutes)
+                    val enMsg = String.format(java.util.Locale.US, "Offer %.2f dollars for %.1f miles and %d minutes", st.payout, st.miles, st.minutes)
+                    appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
+                } else {
+                    appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "No hay oferta activa en pantalla", "No active offer on screen") }
+                }
+            }
+            HandsFreeVoiceCommand.RESUME_AUTOCLICK -> {
+                onResumeAutoclick?.invoke() ?: appContext?.let { ctx -> com.dashpilotauto.app.data.AppPrefs.setBotPaused(ctx, false) }
+                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Autoclick reanudado", "Autoclick resumed") }
             }
         }
         return cmd

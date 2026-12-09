@@ -1901,7 +1901,9 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 Triple("Voz: Enviar llegada", com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled = v },
                 Triple("Voz: Pausar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled = v },
                 Triple("Voz: Escanear pantalla", com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled = v },
-                Triple("Confirmación auditiva (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = v }
+                Triple("Confirmación auditiva (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = v },
+                Triple("Voz: Leer oferta (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled = v },
+                Triple("Voz: Reanudar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled = v }
             ).forEach { (label, stateVal, onChange) ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -1910,7 +1912,7 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                        if (label.contains("TTS")) {
+                        if (label.contains("TTS") || label.contains("Reanudar")) {
                             Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
                     }

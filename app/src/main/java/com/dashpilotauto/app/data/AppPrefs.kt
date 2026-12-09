@@ -55,8 +55,10 @@ object AppPrefs {
     var voiceCmdPauseEnabled by mutableStateOf(true)
     var voiceCmdScanEnabled by mutableStateOf(true)
     var voiceTtsConfirmationEnabled by mutableStateOf(true)
+    var voiceCmdReadOfferEnabled by mutableStateOf(true)
+    var voiceCmdResumeEnabled by mutableStateOf(true)
 
-    val tabsWithNewFeatures = mutableStateListOf("VOZ", "BURBUJA", "FILTROS_AR")
+    val tabsWithNewFeatures = mutableStateListOf("VOZ")
 
     fun hasNewFeaturesForTab(tabName: String): Boolean = tabsWithNewFeatures.contains(tabName)
 
