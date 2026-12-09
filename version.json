@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.24",
-  "versionCode": 32324,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.24.apk",
-  "changelog": "Renderizado de hudBadgeLabel con * rojo en la píldora de FourDesignOfferBubbleRoot."
+  "versionName": "3.23.25",
+  "versionCode": 32325,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.25.apk",
+  "changelog": "Píldora adaptable sin quiebres de texto y Panel Modular por Grupos con * rojo en FourDesignOfferBubbleRoot."
 }
