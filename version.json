@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.38",
-  "versionCode": 32338,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.38.apk",
-  "changelog": "Burbuja desplegada con botón Minimizar, interruptores Voz/Auto, botón 10 min, Cierre 2s y accesos Mensajes/Ajustes/Ir a App sin * en v3.23.38."
+  "versionName": "3.23.39",
+  "versionCode": 32339,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.39.apk",
+  "changelog": "Diseño de burbuja con barra 10 min, botón Minimizar, Voz/Auto, Mensajes/Ajustes/Ir a App, ✓/✕ y auto-minimizado sin * en v3.23.39."
 }
