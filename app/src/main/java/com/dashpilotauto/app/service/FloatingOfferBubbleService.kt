@@ -1734,6 +1734,10 @@ private fun FourDesignOfferBubbleRoot(
     val design = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Oferta, 1 = Mensajes
     var inlineCfgOpen by remember { mutableStateOf(false) }
+    var pillCfgOpen by remember { mutableStateOf(false) }
+    var showPillHud by remember { mutableStateOf(true) }
+    var showPillCopy by remember { mutableStateOf(true) }
+    var showPillScan by remember { mutableStateOf(false) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1808,60 +1812,94 @@ private fun FourDesignOfferBubbleRoot(
                     Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
                     Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
-                Surface(
-                    color = if (autoClickOn) Color(0xFF0F291E) else Color(0xFF2A1215),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                if (showPillHud) {
+                    Surface(
+                        color = if (autoClickOn) Color(0xFF0F291E) else Color(0xFF2A1215),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }
                     ) {
-                        Text(
-                            text = hudBadgeLabel.removeSuffix(" *"),
-                            color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            text = "*",
-                            color = Color(0xFFEF4444),
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = hudBadgeLabel.removeSuffix(" *"),
+                                color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                text = "*",
+                                color = Color(0xFFEF4444),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
-                Surface(
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.clickable { onCopyAll() }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                if (showPillCopy) {
+                    Surface(
+                        color = Color(0xFF1E293B),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.clickable { onCopyAll() }
                     ) {
-                        Text(
-                            text = "Copiar",
-                            color = Color(0xFF38BDF8),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            text = "*",
-                            color = Color(0xFFEF4444),
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Copiar",
+                                color = Color(0xFF38BDF8),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                text = "*",
+                                color = Color(0xFFEF4444),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                if (showPillScan) {
+                    Surface(
+                        color = Color(0xFF1E293B),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.clickable { onForceScan() }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Scan",
+                                color = Color(0xFFFBBF24),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                text = "*",
+                                color = Color(0xFFEF4444),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
@@ -1939,8 +1977,85 @@ private fun FourDesignOfferBubbleRoot(
                                 )
                             }
                         }
+                        Surface(
+                            color = if (pillCfgOpen) Color(0xFF0F291E) else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { pillCfgOpen = !pillCfgOpen }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Píldora",
+                                    color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
 
+                    if (pillCfgOpen) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                color = if (showPillHud) Color(0xFF0F291E) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).clickable { showPillHud = !showPillHud }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("HUD", color = if (showPillHud) Color(0xFF4ADE80) else Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Text(" *", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                                }
+                            }
+                            Surface(
+                                color = if (showPillCopy) Color(0xFF0F291E) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).clickable { showPillCopy = !showPillCopy }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Copiar", color = if (showPillCopy) Color(0xFF38BDF8) else Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Text(" *", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                                }
+                            }
+                            Surface(
+                                color = if (showPillScan) Color(0xFF0F291E) else Color(0xFF1E293B),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).clickable { showPillScan = !showPillScan }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Scan", color = if (showPillScan) Color(0xFFFBBF24) else Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Text(" *", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
