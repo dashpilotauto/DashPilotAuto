@@ -255,6 +255,37 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return list
     }
 
+    private var offerTts: android.speech.tts.TextToSpeech? = null
+    private var lastSpokenOfferKey: String = ""
+
+    private fun speakOfferBeforeAction(payout: Double, miles: Double, minutes: Int) {
+        if (payout <= 0.0 && miles <= 0.0) return
+        val key = String.format(java.util.Locale.US, "%.2f_%.1f_%d", payout, miles, minutes)
+        if (key == lastSpokenOfferKey) return
+        lastSpokenOfferKey = key
+        val phrase = String.format(
+            java.util.Locale("es", "US"),
+            "Orden de %.2f dólares, %.1f millas, %d minutos",
+            payout,
+            miles,
+            minutes
+        )
+        try {
+            if (offerTts == null) {
+                offerTts = android.speech.tts.TextToSpeech(applicationContext) { status ->
+                    if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                        offerTts?.language = java.util.Locale("es", "US")
+                        offerTts?.speak(phrase, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "offer_tts_pre")
+                    }
+                }
+            } else {
+                offerTts?.language = java.util.Locale("es", "US")
+                offerTts?.speak(phrase, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "offer_tts_pre")
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun extractOfferPayout(texts: List<String>): Double? {
         // Prioriza montos de oferta y evita líneas como "este dash" o "ganancias garantizadas"
         val candidateLines = texts.filterNot { line ->

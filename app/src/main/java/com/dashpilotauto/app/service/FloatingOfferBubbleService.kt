@@ -1702,6 +1702,117 @@ private fun BubbleExtraCommandsBar(
 }
 
 @Composable
+private fun DrivingBubbleControlPanel(
+    voiceModeEnabled: Boolean,
+    onToggleVoiceMode: (Boolean) -> Unit,
+    autoClickOn: Boolean,
+    onToggleAutoClick: (Boolean) -> Unit,
+    tenMinTimerActive: Boolean,
+    tenMinRemainingSec: Int,
+    onToggleTenMinTimer: () -> Unit,
+    autoMinimizeSeconds: Int,
+    onCycleAutoMinimize: () -> Unit,
+    onOpenApp: () -> Unit,
+    onCopyAll: () -> Unit,
+    onForceScan: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = {
+                    val nextVoice = !voiceModeEnabled
+                    onToggleVoiceMode(nextVoice)
+                    // Si se desactiva voz, activa automáticamente el autoclick; si se activa voz, pausa autoclick directo para comandos de voz
+                    onToggleAutoClick(!nextVoice)
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = if (voiceModeEnabled) "Voz: ON" else "Voz: OFF",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { onToggleAutoClick(!autoClickOn) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = if (autoClickOn) "Auto: ACTIVO" else "Auto: PAUSA",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.Button(
+                onClick = onToggleTenMinTimer,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFBBF24),
+                    contentColor = Color(0xFF0F172A)
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                val mins = tenMinRemainingSec / 60
+                val secs = tenMinRemainingSec % 60
+                Text(
+                    text = if (tenMinTimerActive) String.format(java.util.Locale.US, "10 min (%d:%02d)", mins, secs) else "10 min",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onCycleAutoMinimize,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Cierre: ${autoMinimizeSeconds}s",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onForceScan,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Mensajes / Scan", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onCopyAll,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Ajustes / Copiar", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            androidx.compose.material3.Button(
+                onClick = onOpenApp,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Ir a App", fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+@Composable
 private fun FourDesignOfferBubbleRoot(
     expanded: Boolean,
     autoClickOn: Boolean,
@@ -1742,6 +1853,35 @@ private fun FourDesignOfferBubbleRoot(
     var pillVariantIndex by remember { mutableIntStateOf(0) } // 0 = Círculo $/mi/min, 1 = Cápsula AUTO+Copiar, 2 = Doble Chip $/mi+Scan, 3 = Orbe Precio
     var sizePresetIndex by remember { mutableIntStateOf(1) } // 0 = 58dp, 1 = 66dp, 2 = 76dp
     var layoutModeIndex by remember { mutableIntStateOf(0) } // 0 = Grupos, 1 = Compacto
+    var voiceModeEnabled by remember { mutableStateOf(false) }
+    var tenMinTimerActive by remember { mutableStateOf(false) }
+    var tenMinRemainingSec by remember { mutableIntStateOf(600) }
+    var verdictSymbol by remember { mutableStateOf<String?>(null) } // "✓" o "✕"
+    var verdictIsAccept by remember { mutableStateOf(true) }
+    var autoMinimizeSeconds by remember { mutableIntStateOf(2) } // 1 o 2 segundos
+
+    LaunchedEffect(tenMinTimerActive) {
+        if (tenMinTimerActive) {
+            if (tenMinRemainingSec <= 0) tenMinRemainingSec = 600
+            while (tenMinTimerActive && tenMinRemainingSec > 0) {
+                kotlinx.coroutines.delay(1000L)
+                tenMinRemainingSec -= 1
+            }
+            if (tenMinRemainingSec <= 0) {
+                tenMinTimerActive = false
+                tenMinRemainingSec = 600
+            }
+        }
+    }
+
+    LaunchedEffect(verdictSymbol) {
+        if (verdictSymbol != null) {
+            onToggleExpand()
+            kotlinx.coroutines.delay(autoMinimizeSeconds.coerceIn(1, 5) * 1000L)
+            verdictSymbol = null
+            if (expanded) onMinimize()
+        }
+    }
     val circleSizeDp = when (sizePresetIndex) {
         0 -> 58.dp
         2 -> 76.dp
@@ -1855,7 +1995,7 @@ private fun FourDesignOfferBubbleRoot(
                 }
             }
             Text(
-                text = "*",
+                text = "",
                 color = Color(0xFFEF4444),
                 fontWeight = FontWeight.Black,
                 fontSize = 12.sp,
@@ -1866,6 +2006,48 @@ private fun FourDesignOfferBubbleRoot(
                     .padding(end = 2.dp, top = 1.dp)
                     .clickable { onToggleAutoClick(!autoClickOn) }
             )
+            androidx.compose.material3.Surface(
+                color = if (tenMinTimerActive) Color(0xFFF59E0B) else Color(0xFFFBBF24),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .clickable {
+                        if (!tenMinTimerActive) {
+                            tenMinRemainingSec = 600
+                            tenMinTimerActive = true
+                        } else {
+                            tenMinTimerActive = false
+                        }
+                    }
+            ) {
+                val pct = ((tenMinRemainingSec.coerceAtLeast(0).toFloat() / 600f) * 100f).toInt()
+                Text(
+                    text = if (tenMinTimerActive) "10 min $pct%" else "10 min",
+                    color = Color(0xFF0F172A),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 8.5.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                )
+            }
+            if (verdictSymbol != null) {
+                androidx.compose.material3.Surface(
+                    color = if (verdictIsAccept) Color(0xFF16A34A) else Color(0xFFDC2626),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    modifier = Modifier.align(Alignment.TopStart)
+                ) {
+                    Text(
+                        text = verdictSymbol ?: "",
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
             if (pillVariantIndex == 1 || pillVariantIndex == 2) {
                 Surface(
                     color = if (pillVariantIndex == 1) Color(0xFF2563EB) else Color(0xFF0284C7),
@@ -1932,7 +2114,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                             }
-                            Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                            
                         }
                         if (showDpm && dpmText.isNotBlank()) {
                             Surface(color = Color(0xFF0F291E), shape = RoundedCornerShape(8.dp)) {
@@ -2164,7 +2346,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = 11.sp,
@@ -2192,7 +2374,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = (11f * uiScale).sp,
@@ -2220,7 +2402,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = (11f * uiScale).sp,
@@ -2248,7 +2430,63 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
+                                    text = "",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (11f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                    DrivingBubbleControlPanel(
+                        voiceModeEnabled = voiceModeEnabled,
+                        onToggleVoiceMode = { voiceModeEnabled = it },
+                        autoClickOn = autoClickOn,
+                        onToggleAutoClick = { nextAuto ->
+                            onToggleAutoClick(nextAuto)
+                            verdictIsAccept = nextAuto
+                            verdictSymbol = if (nextAuto) "✓" else "✕"
+                        },
+                        tenMinTimerActive = tenMinTimerActive,
+                        tenMinRemainingSec = tenMinRemainingSec,
+                        onToggleTenMinTimer = {
+                            if (!tenMinTimerActive) {
+                                tenMinRemainingSec = 600
+                                tenMinTimerActive = true
+                            } else {
+                                tenMinTimerActive = false
+                            }
+                        },
+                        autoMinimizeSeconds = autoMinimizeSeconds,
+                        onCycleAutoMinimize = {
+                            autoMinimizeSeconds = if (autoMinimizeSeconds == 1) 2 else 1
+                        },
+                        onOpenApp = onOpenApp,
+                        onCopyAll = onCopyAll,
+                        onForceScan = onForceScan
+                    )
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { pillVariantIndex = (pillVariantIndex + 1).mod(4) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Píldora #${pillVariantIndex + 1}",
+                                    color = Color(0xFFF472B6),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (9f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = (11f * uiScale).sp,
@@ -2276,35 +2514,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
-                                    color = Color(0xFFEF4444),
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = (11f * uiScale).sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                        Surface(
-                            color = Color(0xFF1E293B),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.clickable { pillVariantIndex = (pillVariantIndex + 1).mod(4) }
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "Píldora #${pillVariantIndex + 1}",
-                                    color = Color(0xFFF472B6),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = (9f * uiScale).sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    text = "*",
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = (11f * uiScale).sp,
@@ -2332,7 +2542,7 @@ private fun FourDesignOfferBubbleRoot(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = "*",
+                                    text = "",
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = 11.sp,
