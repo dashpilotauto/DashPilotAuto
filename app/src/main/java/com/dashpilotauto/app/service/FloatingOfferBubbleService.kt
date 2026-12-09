@@ -1758,6 +1758,11 @@ private fun FourDesignOfferBubbleRoot(
             BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.primary
         }
         val pillText = if (design == BubbleDesign.NEUMORPHISM) Color(0xFF0F172A) else Color.White
+        val hudBadgeLabel = remember(offerHeadline, dpmText, autoClickOn) {
+            val modeTag = if (autoClickOn) "AUTO" else "PAUSA"
+            val dpmPart = if (showDpm && dpmText.isNotBlank()) " • $dpmText" else ""
+            "$modeTag$dpmPart *"
+        }
         val pillShape = if (design == BubbleDesign.NEON_CYBERPUNK) {
             androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
         } else {
