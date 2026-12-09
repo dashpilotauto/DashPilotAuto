@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.5",
-  "versionCode": 32305,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.5.apk",
-  "changelog": "Agrega confirmación auditiva por voz (TTS) configurable en español e inglés al ejecutar comandos de voz."
+  "versionName": "3.23.6",
+  "versionCode": 32306,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.6.apk",
+  "changelog": "Agrega botón Probar audio TTS dentro de la pestaña Voz en DashPilotScreen.kt."
 }
