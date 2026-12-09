@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.37",
-  "versionCode": 32337,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.37.apk",
-  "changelog": "Primer diseño unificado en píldora y panel desplegable con ajuste libre de ancho, alto y escala, auto-despliegue en oferta y auto-minimizado en v3.23.37."
+  "versionName": "3.23.38",
+  "versionCode": 32338,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.38.apk",
+  "changelog": "Burbuja desplegada con botón Minimizar, interruptores Voz/Auto, botón 10 min, Cierre 2s y accesos Mensajes/Ajustes/Ir a App sin * en v3.23.38."
 }
