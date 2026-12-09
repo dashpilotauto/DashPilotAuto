@@ -1912,6 +1912,28 @@ private fun VozTabSection(theme: AppThemeStyle) {
                     ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    val prevTts = com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled
+                    com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = true
+                    com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(
+                        context = context,
+                        messageEs = "Prueba de voz activa en DashPilotAuto",
+                        messageEn = "Voice confirmation test active in DashPilotAuto"
+                    )
+                    if (!prevTts) {
+                        com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = false
+                    }
+                },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = theme.primaryAccent,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Text("Idioma de reconocimiento", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
