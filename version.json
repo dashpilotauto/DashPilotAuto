@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.29",
-  "versionCode": 32329,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.29.apk",
-  "changelog": "Cuadro de permisos obligatorios ubicado debajo del botón circular de encendido, con estado real (ACTIVO / FALTA *) y actualización automática al volver de Ajustes."
+  "versionName": "3.23.30",
+  "versionCode": 32330,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.30.apk",
+  "changelog": "5 temas con distinta estructura, botones y reubicación sincronizados con la burbuja, estilos de píldora variados (*) y configuración centralizada en Burbuja (*)."
 }
