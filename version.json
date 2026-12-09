@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.32",
-  "versionCode": 32332,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.32.apk",
-  "changelog": "Precio en grande arriba y millas + minutos juntos en la cabecera de la burbuja desplegada (*) en v3.23.32."
+  "versionName": "3.23.33",
+  "versionCode": 32333,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.33.apk",
+  "changelog": "TTS previo en español al detectar orden, modo Voz/Autoclick, barra 10 min amarilla, insignias ✓/✕ y auto-minimizado configurable sin * rojos en v3.23.33."
 }
