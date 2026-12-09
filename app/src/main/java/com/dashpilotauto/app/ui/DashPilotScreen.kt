@@ -403,7 +403,6 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
-                item { RequiredPermissionsSetupCard(theme) }
                 item {
                     CenteredMasterCircleSwitch(
                         theme = theme,
@@ -418,6 +417,7 @@ fun DashPilotScreen(
                         }
                     )
                 }
+                item { RequiredPermissionsSetupCard(theme) }
                 item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
 
                 item {
@@ -2330,7 +2330,18 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
 @Composable
 private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var refreshTick by remember { mutableIntStateOf(0) }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                refreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val runtimePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
@@ -2339,11 +2350,17 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
     }
 
     val accessibilityOk = remember(refreshTick) {
-        val enabled = android.provider.Settings.Secure.getString(
+        val enabledSecure = android.provider.Settings.Secure.getString(
             context.contentResolver,
             android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
-        enabled.contains(context.packageName, ignoreCase = true)
+        val secureMatch = enabledSecure.split(':').any {
+            it.contains(context.packageName, ignoreCase = true)
+        }
+        val am = context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+        val managerMatch = am?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            ?.any { it.resolveInfo?.serviceInfo?.packageName == context.packageName } == true
+        secureMatch || managerMatch
     }
     val overlayOk = remember(refreshTick) { android.provider.Settings.canDrawOverlays(context) }
     val micOk = remember(refreshTick) {
@@ -2356,7 +2373,11 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
         androidx.core.content.ContextCompat.checkSelfPermission(
             context,
             android.Manifest.permission.ACCESS_FINE_LOCATION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val camOk = remember(refreshTick) {
         androidx.core.content.ContextCompat.checkSelfPermission(
@@ -2365,21 +2386,44 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val notifOk = remember(refreshTick) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        val runtimeGranted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context,
                 android.Manifest.permission.POST_NOTIFICATIONS
             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         } else true
+        runtimeGranted && androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    val totalGranted = listOf(accessibilityOk, overlayOk, micOk, locOk, camOk, notifOk).count { it }
-    val allReady = totalGranted == 6
+    val permStatusList = remember(accessibilityOk, overlayOk, micOk, locOk, camOk, notifOk) {
+        listOf(
+            "1. Accesibilidad (Auto-lectura y clics)" to accessibilityOk,
+            "2. Superposición (Burbuja flotante)" to overlayOk,
+            "3. Micrófono (Comandos de voz)" to micOk,
+            "4. Ubicación GPS (Zonas y millas)" to locOk,
+            "5. Cámara (Fotos de evidencia)" to camOk,
+            "6. Notificaciones (Alertas en vivo)" to notifOk
+        )
+    }
+
+    val totalGranted = permStatusList.count { it.second }
+    val allReady = totalGranted == permStatusList.size
+
+    fun openAppDetailsSettings() {
+        try {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${context.packageName}")
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
 
     androidx.compose.material3.Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(top = 8.dp, bottom = 12.dp),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
         border = androidx.compose.foundation.BorderStroke(
             1.4.dp,
@@ -2394,14 +2438,26 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (allReady) "Permisos del Sistema: Completos" else "Permisos Obligatorios",
+                            color = if (allReady) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = " *",
+                            color = Color(0xFFEF4444),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     Text(
-                        text = if (allReady) "Permisos del Sistema: Completos" else "Habilitar Permisos Obligatorios",
-                        color = if (allReady) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = "$totalGranted / 6 activos • Requeridos para ejecutar comandos",
+                        text = "$totalGranted / ${permStatusList.size} activos • Desliza hacia abajo para revisar",
                         color = Color(0xFF94A3B8),
                         fontSize = 11.sp
                     )
@@ -2411,15 +2467,62 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                 }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                permStatusList.forEach { (label, granted) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF111C2E), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (granted) "ACTIVO" else "FALTA",
+                                color = if (granted) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            if (!granted) {
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (!allReady) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!accessibilityOk) {
                         androidx.compose.material3.Button(
                             onClick = {
-                                context.startActivity(
-                                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
+                                try {
+                                    context.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Exception) {
+                                    openAppDetailsSettings()
+                                }
                             },
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF2563EB),
@@ -2427,17 +2530,21 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text("1. Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("Activar Accesibilidad *", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                     }
                     if (!overlayOk) {
                         androidx.compose.material3.Button(
                             onClick = {
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        android.net.Uri.parse("package:${context.packageName}")
-                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
+                                try {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            android.net.Uri.parse("package:${context.packageName}")
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Exception) {
+                                    openAppDetailsSettings()
+                                }
                             },
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF0EA5E9),
@@ -2445,30 +2552,47 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text("2. Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("Activar Burbuja *", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                     }
                 }
 
                 if (!micOk || !locOk || !camOk || !notifOk) {
-                    androidx.compose.material3.Button(
-                        onClick = {
-                            val req = buildList {
-                                if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
-                                if (!locOk) add(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                                if (!camOk) add(android.Manifest.permission.CAMERA)
-                                if (!notifOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                                    add(android.Manifest.permission.POST_NOTIFICATIONS)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                val req = buildList {
+                                    if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
+                                    if (!locOk) {
+                                        add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                        add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    }
+                                    if (!camOk) add(android.Manifest.permission.CAMERA)
+                                    if (!notifOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                        add(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }.toTypedArray()
+                                if (req.isNotEmpty()) {
+                                    runtimePermLauncher.launch(req)
+                                } else {
+                                    openAppDetailsSettings()
                                 }
-                            }.toTypedArray()
-                            if (req.isNotEmpty()) runtimePermLauncher.launch(req)
-                        },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF10B981),
-                            contentColor = Color(0xFF0F172A)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Conceder Micrófono, GPS, Cámara y Notificaciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF10B981),
+                                contentColor = Color(0xFF0F172A)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1.3f)
+                        ) {
+                            Text("Conceder Permisos *", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { openAppDetailsSettings() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Ajustes App *", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }

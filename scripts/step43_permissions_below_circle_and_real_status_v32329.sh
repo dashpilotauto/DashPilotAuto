@@ -9,9 +9,8 @@ BOLD_G="\033[1;92m"
 NC="\033[0m"
 log_green() { printf "${BOLD_G}%s${NC}\n" "$1"; }
 
-log_green "[ 15%] Creando respaldo y reordenando RequiredPermissionsSetupCard debajo del círculo de encendido (*)..."
-git add -A
-git commit -m "BACKUP before v3.23.29 move RequiredPermissionsSetupCard below power circle and validate real permissions" || true
+log_green "[ 15%] Aplicando reordenamiento debajo del círculo y validación real de permisos (*)..."
+git checkout -- app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt
 
 python3 - <<'PYEOF'
 from pathlib import Path
@@ -19,7 +18,6 @@ from pathlib import Path
 screen_path = Path("app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt")
 txt = screen_path.read_text(encoding="utf-8")
 
-# 1. Mover RequiredPermissionsSetupCard debajo de CenteredMasterCircleSwitch en AppMenuTab.INICIO
 old_inicio_order = """            AppMenuTab.INICIO -> {
                 item { RequiredPermissionsSetupCard(theme) }
                 item {
@@ -30,6 +28,8 @@ old_inicio_order = """            AppMenuTab.INICIO -> {
                             AppPrefs.setMasterAppActive(context, nextActive)
                             if (!nextActive) {
                                 onToggleBubbleService(false)
+                            } else if (bubbleEnabled) {
+                                onToggleBubbleService(true)
                             }
                         }
                     )
@@ -44,6 +44,8 @@ new_inicio_order = """            AppMenuTab.INICIO -> {
                             AppPrefs.setMasterAppActive(context, nextActive)
                             if (!nextActive) {
                                 onToggleBubbleService(false)
+                            } else if (bubbleEnabled) {
+                                onToggleBubbleService(true)
                             }
                         }
                     )
@@ -53,7 +55,6 @@ new_inicio_order = """            AppMenuTab.INICIO -> {
 assert old_inicio_order in txt, "No se encontró old_inicio_order en DashPilotScreen.kt"
 txt = txt.replace(old_inicio_order, new_inicio_order, 1)
 
-# 2. Reemplazar RequiredPermissionsSetupCard con validación real en ON_RESUME, estado detallado y ejecución confiable
 start_marker = "@Composable\nprivate fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {"
 end_marker = "@Composable\nprivate fun ScrollableOrganizedMenu("
 
