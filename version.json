@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.16",
-  "versionCode": 32316,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.16.apk",
-  "changelog": "Nuevos controles con * rojo en pestaña Mensajes (variables dinámicas y restaurar plantillas por defecto)."
+  "versionName": "3.23.17",
+  "versionCode": 32317,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.17.apk",
+  "changelog": "Fase 1 del escaneo: Meta diaria, perfil de turno y alerta de AR con controles marcados con * rojo en Diagnóstico."
 }
