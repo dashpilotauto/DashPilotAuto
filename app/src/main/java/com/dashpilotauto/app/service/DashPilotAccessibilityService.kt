@@ -135,6 +135,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         AppPrefs.setBubbleTouchPassthrough(false)
         isActionLocked = false
         pendingEval = null
+        VoiceCommandController.hasActiveOfferDetected = false
         awaitingStoreRouteAfterAccept = false
         return super.onUnbind(intent)
     }
@@ -872,7 +873,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!isRouteCapablePkg) return false
 
         val now = SystemClock.elapsedRealtime()
-        val active = pendingEval
+        VoiceCommandController.hasActiveOfferDetected = pendingEval != null
+            val active = pendingEval
 
         val isOfferCard = texts.any {
             it.equals("aceptar", true) || it.equals("accept", true) ||

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import java.text.Normalizer
 import java.util.Locale
 
 enum class HandsFreeVoiceCommand {
@@ -30,6 +31,13 @@ object VoiceCommandController {
         private set
 
     @Volatile
+    var lastStatusMessage: String = "Listo"
+        private set
+
+    @Volatile
+    var hasActiveOfferDetected: Boolean = false
+
+    @Volatile
     var onAcceptOffer: (() -> Unit)? = null
 
     @Volatile
@@ -47,26 +55,49 @@ object VoiceCommandController {
     private var recognizer: SpeechRecognizer? = null
     private var appContext: Context? = null
 
+    private fun normalizeSpokenPhrase(raw: String): String {
+        val decomposed = Normalizer.normalize(raw.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("\\p{Mn}+"), "")
+            .trim()
+    }
+
     fun parseCommand(spokenText: String): HandsFreeVoiceCommand? {
-        val clean = spokenText.trim().lowercase(Locale.ROOT)
+        val clean = normalizeSpokenPhrase(spokenText)
         if (clean.isBlank()) return null
 
+        val tokens = clean.split(" ").toSet()
         return when {
-            clean.contains("aceptar") || clean.contains("accept") -> HandsFreeVoiceCommand.ACCEPT_OFFER
-            clean.contains("rechazar") || clean.contains("decline") || clean.contains("reject") -> HandsFreeVoiceCommand.REJECT_OFFER
-            clean.contains("llegada") || clean.contains("llegue") || clean.contains("llegué") ||
-                clean.contains("camino") || clean.contains("arrived") -> HandsFreeVoiceCommand.SEND_ARRIVAL
-            clean.contains("pausar") || clean.contains("pausa") || clean.contains("silencio") ||
-                clean.contains("detener") || clean.contains("pause") -> HandsFreeVoiceCommand.PAUSE_AUTOCLICK
-            clean.contains("escanear") || clean.contains("scan") || clean.contains("actualizar") -> HandsFreeVoiceCommand.SCAN_SCREEN
+            tokens.any { it in setOf("aceptar", "acepta", "aceptala", "tomar", "toma", "agarra", "accept", "take") } ||
+                clean.contains("aceptar orden") || clean.contains("tomar orden") || clean.contains("accept offer") ->
+                HandsFreeVoiceCommand.ACCEPT_OFFER
+            tokens.any { it in setOf("rechazar", "rechaza", "rechazala", "pasa", "pasar", "saltar", "decline", "reject", "skip") } ||
+                clean.contains("rechazar orden") || clean.contains("decline offer") ->
+                HandsFreeVoiceCommand.REJECT_OFFER
+            tokens.any { it in setOf("llegada", "llegue", "camino", "arrived", "arrive") } ||
+                clean.contains("en camino") || clean.contains("ya llegue") ->
+                HandsFreeVoiceCommand.SEND_ARRIVAL
+            tokens.any { it in setOf("pausar", "pausa", "detener", "deten", "silencio", "pause", "stop") } ->
+                HandsFreeVoiceCommand.PAUSE_AUTOCLICK
+            tokens.any { it in setOf("escanear", "escanea", "actualizar", "scan", "refresh") } ->
+                HandsFreeVoiceCommand.SCAN_SCREEN
             else -> null
         }
     }
 
     fun executeTranscript(transcript: String): HandsFreeVoiceCommand? {
         lastRecognizedText = transcript
-        if (!com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) return null
-        val cmd = parseCommand(transcript) ?: return null
+        if (!com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) {
+            lastStatusMessage = "Voz desactivada"
+            return null
+        }
+        val cmd = parseCommand(transcript)
+        if (cmd == null) {
+            lastStatusMessage = "Comando no reconocido"
+            return null
+        }
         val allowed = when (cmd) {
             HandsFreeVoiceCommand.ACCEPT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled
             HandsFreeVoiceCommand.REJECT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled
@@ -74,8 +105,16 @@ object VoiceCommandController {
             HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled
             HandsFreeVoiceCommand.SCAN_SCREEN -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled
         }
-        if (!allowed) return null
+        if (!allowed) {
+            lastStatusMessage = "Comando bloqueado por interruptor"
+            return null
+        }
+        if ((cmd == HandsFreeVoiceCommand.ACCEPT_OFFER || cmd == HandsFreeVoiceCommand.REJECT_OFFER) && !hasActiveOfferDetected) {
+            lastStatusMessage = "Sin oferta activa en pantalla"
+            return null
+        }
         lastTriggeredCommand = cmd
+        lastStatusMessage = "Ejecutado: ${cmd.name}"
         when (cmd) {
             HandsFreeVoiceCommand.ACCEPT_OFFER -> {
                 onAcceptOffer?.invoke()
