@@ -33,6 +33,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -449,6 +450,7 @@ private fun CompactActionBubbleOverlay(
         }
     }
 
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     val bubblePill: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -459,12 +461,26 @@ private fun CompactActionBubbleOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Punto verde de estado + insignia rápida para abrir DashPilotAuto
+            // Punto de estado de autoclick + indicador de voz activa en burbuja minimizada
             Box(
                 modifier = Modifier
                     .size(10.dp)
                     .clip(CircleShape)
                     .background(if (autoclickActive) neonGreen else neonRed)
+            )
+            val voiceListeningNow = VoiceCommandController.isListening
+            val offerActiveNow = VoiceCommandController.hasActiveOfferDetected || state.hasOffer
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            voiceListeningNow -> Color(0xFF38BDF8)
+                            offerActiveNow -> Color(0xFFFBBF24)
+                            else -> theme.textSecondary.copy(alpha = 0.45f)
+                        }
+                    )
             )
             Surface(
                 color = theme.elevatedSurface,
@@ -485,7 +501,13 @@ private fun CompactActionBubbleOverlay(
             }
 
             Row(
-                modifier = Modifier.clickable { onToggleExpand() },
+                modifier = Modifier.combinedClickable(
+                    onClick = { onToggleExpand() },
+                    onDoubleClick = {
+                        com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
+                        VoiceCommandController.startListening(bubbleCtx, com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag)
+                    }
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
