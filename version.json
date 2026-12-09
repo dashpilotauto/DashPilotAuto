@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.27",
-  "versionCode": 32327,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.27.apk",
-  "changelog": "Interruptores en vivo (*) para activar o desactivar HUD, Copiar y Scan en la píldora minimizada."
+  "versionName": "3.23.28",
+  "versionCode": 32328,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.28.apk",
+  "changelog": "Burbuja circular escalable (precio grande + millas/tiempo en escala) y panel desplegable combinable (*) en v3.23.28."
 }
