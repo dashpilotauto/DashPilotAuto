@@ -2213,6 +2213,8 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
     val enabled = com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp
     val lastEv = com.dashpilotauto.app.service.DeliveryEvidenceManager.lastEvidence
     val count = com.dashpilotauto.app.service.DeliveryEvidenceManager.capturedCount
+    val tagOptions = listOf("En puerta", "Con código", "Recepción")
+    var selectedTag by remember { mutableStateOf("En puerta") }
 
     val cameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
@@ -2220,7 +2222,7 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
         if (bitmap != null) {
             val saved = com.dashpilotauto.app.service.DeliveryEvidenceManager.stampAndSaveEvidence(context, bitmap)
             if (saved != null) {
-                android.widget.Toast.makeText(context, "Evidencia guardada (${saved.timestampText})", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "Evidencia [$selectedTag] guardada (${saved.timestampText})", android.widget.Toast.LENGTH_LONG).show()
             } else {
                 android.widget.Toast.makeText(context, "No se pudo guardar la evidencia", android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -2272,6 +2274,26 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
             )
             Spacer(modifier = Modifier.height(12.dp))
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tagOptions.forEach { tagLabel ->
+                    val activeTag = selectedTag == tagLabel
+                    OutlinedButton(
+                        onClick = { selectedTag = tagLabel },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            "$tagLabel *",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (activeTag) Color(0xFFFBBF24) else Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             androidx.compose.material3.Button(
                 onClick = {
                     if (com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp) {
@@ -2286,7 +2308,7 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Capturar Foto de Evidencia (Hora + GPS)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Capturar Foto de Evidencia ($selectedTag • Hora + GPS)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

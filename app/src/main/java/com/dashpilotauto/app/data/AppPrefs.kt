@@ -59,7 +59,7 @@ object AppPrefs {
     var voiceCmdResumeEnabled by mutableStateOf(true)
     var deadTimeVoiceAlertEnabled by mutableStateOf(true)
 
-    val tabsWithNewFeatures = mutableStateListOf("ZONA_FRIA", "DIAGNOSTICO", "MENSAJES", "BURBUJA", "PORTONES", "VOZ")
+    val tabsWithNewFeatures = mutableStateListOf("EVIDENCIA", "ZONA_FRIA", "DIAGNOSTICO", "MENSAJES", "BURBUJA", "PORTONES", "VOZ")
 
     fun hasNewFeaturesForTab(tabName: String): Boolean = tabsWithNewFeatures.contains(tabName)
 
