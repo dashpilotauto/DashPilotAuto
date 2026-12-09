@@ -642,6 +642,80 @@ private fun CompactActionBubbleOverlay(
                         DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
                             .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
                     }
+
+                    // Barra táctica del driver: Copiar Info (*), Reiniciar Zona Fría (*), Cambiar Perfil (*)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f).clickable {
+                                val storeLabel = activeStore.ifBlank { state.merchant }
+                                val custLabel = com.dashpilotauto.app.data.AppPrefs.activeCustomerName.value.ifBlank { "Cliente" }
+                                val addrLabel = state.address.ifBlank { "Sin dirección" }
+                                val pinPart = if (savedPin.isNotBlank()) " • PIN: $savedPin" else ""
+                                val fullPack = "$storeLabel | $custLabel | $addrLabel$pinPart"
+                                try {
+                                    val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("DashPilot Info", fullPack))
+                                } catch (_: Exception) {}
+                                android.widget.Toast.makeText(bubbleCtx, "Info copiada: $storeLabel", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Copiar Info", color = Color(0xFF38BDF8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f).clickable {
+                                com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
+                                android.widget.Toast.makeText(bubbleCtx, "Zona Fría reiniciada a 0m", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("0m Zona", color = Color(0xFF7DD3FC), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f).clickable {
+                                val st = com.dashpilotauto.app.data.DashPilotStateHolder.state.value
+                                if (st.profiles.isNotEmpty()) {
+                                    val nextIdx = (st.activeProfileIndex + 1).mod(st.profiles.size)
+                                    com.dashpilotauto.app.data.DashPilotStateHolder.selectProfile(nextIdx)
+                                    val nextName = st.profiles[nextIdx].name
+                                    android.widget.Toast.makeText(bubbleCtx, "Perfil: $nextName", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Perfil", color = Color(0xFF4ADE80), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                    }
                     if ((showPinBtn && savedPin.isNotBlank()) || showSnoozeBtn || showExpenseBtn) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
