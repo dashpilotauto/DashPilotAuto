@@ -1548,6 +1548,99 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Diagnóstico en Vivo y Pruebas", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
+
+            var dailyGoal by remember { mutableStateOf(160.0) }
+            var targetMinAr by remember { mutableStateOf(70) }
+            var selectedShift by remember { mutableStateOf(com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.NORMAL) }
+            val historyList: List<OrderHistoryRecord> = AppPrefs.historyRecords.collectAsState().value
+            val earnedToday: Double = remember(historyList, selectedShift) {
+                val baseSum: Double = historyList.filter { rec -> rec.accepted }.sumOf { rec -> rec.payout }
+                val mult: Double = when (selectedShift) {
+                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.NORMAL -> 1.0
+                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.RAIN -> 1.15
+                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.RUSH -> 1.10
+                }
+                baseSum * mult
+            }
+            val totalOps: Int = historyList.size.coerceAtLeast(1)
+            val acceptedOps: Int = historyList.count { rec -> rec.accepted }
+            val currentArPct: Int = ((acceptedOps * 100) / totalOps).coerceIn(0, 100)
+            val metrics = remember(earnedToday, dailyGoal, selectedShift) {
+                com.dashpilotauto.app.widget.WidgetEnhancementManager.computeDailyMetrics(
+                    earned = earnedToday,
+                    goal = dailyGoal,
+                    activeMinutes = 120,
+                    totalMiles = (earnedToday / 1.8).coerceAtLeast(1.0)
+                )
+            }
+            val arAlertText = remember(currentArPct, targetMinAr) {
+                com.dashpilotauto.app.widget.WidgetEnhancementManager.acceptanceRateAlertText(currentArPct, targetMinAr)
+            }
+
+            Surface(
+                color = theme.elevatedSurface,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Meta Diaria y Perfil de Turno", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    }
+                    Text(
+                        "Ganancia estimada: $${"%.2f".format(metrics.earned)} / $${"%.0f".format(metrics.goal)} (${metrics.progressPercent}%)",
+                        color = theme.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Ritmo: $${"%.2f".format(metrics.dollarsPerHour)}/h • $${"%.2f".format(metrics.dollarsPerMile)}/mi",
+                        color = Color(0xFF4ADE80),
+                        fontSize = 11.sp
+                    )
+                    Text(arAlertText, color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.entries.forEach { prof ->
+                            val activeProf = selectedShift == prof
+                            Button(
+                                onClick = { selectedShift = prof },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (activeProf) theme.primaryAccent else theme.cardSurface,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("${prof.label} *", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(120.0, 160.0, 220.0).forEach { gVal ->
+                            val selGoal = dailyGoal == gVal
+                            OutlinedButton(
+                                onClick = { dailyGoal = gVal },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Meta $${gVal.toInt()} *", fontSize = 10.sp, color = if (selGoal) Color(0xFF4ADE80) else theme.textPrimary)
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(60, 70, 80).forEach { arVal ->
+                            val selAr = targetMinAr == arVal
+                            OutlinedButton(
+                                onClick = { targetMinAr = arVal },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("AR $arVal% *", fontSize = 10.sp, color = if (selAr) Color(0xFF38BDF8) else theme.textPrimary)
+                            }
+                        }
+                    }
+                }
+            }
             Text("Horario nocturno (8 PM - 6 AM): ${if (isNight) "Sí" else "No"}", color = theme.textSecondary, fontSize = 12.sp)
             Text("Última lectura: ${bubble.merchant.ifBlank { "Ninguna" }} • $${"%.2f".format(bubble.payout)} • ${"%.1f".format(bubble.miles)} mi", color = theme.textPrimary, fontSize = 12.sp)
             Text("Estado en burbuja: ${bubble.verdict.ifBlank { "En espera" }}", color = theme.secondaryAccent, fontSize = 12.sp)
