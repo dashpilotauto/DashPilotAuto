@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.23",
-  "versionCode": 32323,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.23.apk",
-  "changelog": "Indicador HUD con * rojo en FourDesignOfferBubbleRoot para mostrar modo y rentabilidad al instante."
+  "versionName": "3.23.24",
+  "versionCode": 32324,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.24.apk",
+  "changelog": "Renderizado de hudBadgeLabel con * rojo en la píldora de FourDesignOfferBubbleRoot."
 }
