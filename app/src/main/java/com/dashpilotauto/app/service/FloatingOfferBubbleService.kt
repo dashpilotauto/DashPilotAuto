@@ -802,6 +802,95 @@ private fun CompactActionBubbleOverlay(
                         }
                     }
 
+                                        // Fase 3: Boton rapido Solo Voz + Diagnostico en vivo del ultimo comando
+                    val currentDecisionMode = com.dashpilotauto.app.voice.VoiceCommandEngine.decisionMode.collectAsState().value
+                    val isSoloVoice = currentDecisionMode == com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
+                    val lastHeard = VoiceCommandController.lastRecognizedText
+                    val lastVoiceStatus = VoiceCommandController.lastStatusMessage
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = if (isSoloVoice) Color(0xFF0284C7) else theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    if (isSoloVoice) {
+                                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
+                                            bubbleCtx,
+                                            com.dashpilotauto.app.voice.AutomationDecisionMode.FILTERS
+                                        )
+                                    } else {
+                                        com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled = true
+                                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
+                                            bubbleCtx,
+                                            com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
+                                        )
+                                        VoiceCommandController.startListening(
+                                            bubbleCtx,
+                                            com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag
+                                        )
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = if (isSoloVoice) "Modo: Solo Voz" else "Activar Solo Voz",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable {
+                                VoiceCommandController.startListening(
+                                    bubbleCtx,
+                                    com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag
+                                )
+                            }
+                        ) {
+                            Text(
+                                text = if (VoiceCommandController.hasActiveOfferDetected || state.hasOffer) "Oír Oferta" else "Oír Comando",
+                                color = Color(0xFF38BDF8),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    if (lastHeard.isNotBlank() || lastVoiceStatus != "Listo") {
+                        Surface(
+                            color = theme.elevatedSurface.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                if (lastHeard.isNotBlank()) {
+                                    Text(
+                                        text = "Voz: \"$lastHeard\"",
+                                        color = theme.textPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                Text(
+                                    text = "Estado: $lastVoiceStatus",
+                                    color = theme.textSecondary,
+                                    fontSize = 9.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
                     // Interruptor compacto de Autoclick (sin palabras extra)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
