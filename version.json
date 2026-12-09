@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.35",
-  "versionCode": 32335,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.35.apk",
-  "changelog": "Suite completa de burbuja sin * rojos, TTS previo en español, alternancia Voz/Autoclick, barra 10 min, insignias ✓/✕ y auto-minimizado en v3.23.35."
+  "versionName": "3.23.36",
+  "versionCode": 32336,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.36.apk",
+  "changelog": "TTS previo en español al detectar orden en DoorDash, badges limpias, barra 10 min, ✓/✕ y auto-minimizado en v3.23.36."
 }
