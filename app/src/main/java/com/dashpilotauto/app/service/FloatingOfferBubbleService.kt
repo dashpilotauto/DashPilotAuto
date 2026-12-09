@@ -1738,6 +1738,7 @@ private fun FourDesignOfferBubbleRoot(
     var showPillHud by remember { mutableStateOf(true) }
     var showPillCopy by remember { mutableStateOf(true) }
     var showPillScan by remember { mutableStateOf(false) }
+    var pillVariantIndex by remember { mutableIntStateOf(0) } // 0 = Círculo $/mi/min, 1 = Cápsula AUTO+Copiar, 2 = Doble Chip $/mi+Scan, 3 = Orbe Precio
     var sizePresetIndex by remember { mutableIntStateOf(1) } // 0 = 58dp, 1 = 66dp, 2 = 76dp
     var layoutModeIndex by remember { mutableIntStateOf(0) } // 0 = Grupos, 1 = Compacto
     val circleSizeDp = when (sizePresetIndex) {
@@ -1979,6 +1980,34 @@ private fun FourDesignOfferBubbleRoot(
                                 Text(
                                     text = "Tamaño",
                                     color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (9f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (11f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { pillVariantIndex = (pillVariantIndex + 1).mod(4) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Píldora #${pillVariantIndex + 1}",
+                                    color = Color(0xFFF472B6),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = (9f * uiScale).sp,
                                     maxLines = 1,

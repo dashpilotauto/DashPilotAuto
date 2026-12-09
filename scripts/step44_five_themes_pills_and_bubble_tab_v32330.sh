@@ -9,9 +9,8 @@ BOLD_G="\033[1;92m"
 NC="\033[0m"
 log_green() { printf "${BOLD_G}%s${NC}\n" "$1"; }
 
-log_green "[ 15%] Creando respaldo en Git antes de v3.23.30..."
-git add -A
-git commit -m "BACKUP before v3.23.30 five distinct theme layouts, pill styles and unified Bubble tab" || true
+log_green "[ 15%] Restaurando archivo limpio y aplicando v3.23.30..."
+git checkout -- app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt
 
 python3 - <<'PYEOF'
 from pathlib import Path
@@ -22,7 +21,6 @@ bubble_path = Path("app/src/main/java/com/dashpilotauto/app/service/FloatingOffe
 stxt = screen_path.read_text(encoding="utf-8")
 btxt = bubble_path.read_text(encoding="utf-8")
 
-# 1. Helper para sincronizar tema de app + tema de burbuja y forma de botón por tema
 helper_block = """private fun applyAppAndBubbleTheme(context: android.content.Context, style: AppThemeStyle) {
     AppPrefs.setThemeStyle(context, style)
     val bubbleCount = BubbleDesign.entries.size.coerceAtLeast(1)
@@ -47,7 +45,6 @@ if "private fun applyAppAndBubbleTheme(" not in stxt:
     assert anchor in stxt, "No se encontró AppMenuTab en DashPilotScreen.kt"
     stxt = stxt.replace(anchor, helper_block + anchor, 1)
 
-# 2. Reestructurar AppMenuTab.INICIO según el tema activo (5 estructuras distintas)
 old_inicio_branch = """            AppMenuTab.INICIO -> {
                 item {
                     CenteredMasterCircleSwitch(
@@ -283,15 +280,11 @@ new_inicio_branch = """            AppMenuTab.INICIO -> {
 assert old_inicio_branch in stxt, "No se encontró old_inicio_branch en DashPilotScreen.kt"
 stxt = stxt.replace(old_inicio_branch, new_inicio_branch, 1)
 
-# 3. Mejorar BubbleTabSection (centraliza estilo, píldora, tamaño, estructura y comandos) y ThemesTabSection (5 temas distintos)
-bubble_sec_start = "AppMenuTab.BURBUJA -> {"
-bubble_sec_end = "AppMenuTab.PAQUETES -> {"
-assert bubble_sec_start in stxt and bubble_sec_end in stxt, "No se encontraron secciones BURBUJA / PAQUETES"
+old_bubble_tab = """            AppMenuTab.BURBUJA -> {
+                item { BubbleTabSection(theme) }
+            }"""
 
-bs_idx = stxt.index(bubble_sec_start)
-be_idx = stxt.index(bubble_sec_end)
-
-new_bubble_and_themes = """AppMenuTab.BURBUJA -> {
+new_bubble_tab = """            AppMenuTab.BURBUJA -> {
                 item {
                     val btnShape = themeButtonShape(theme)
                     var pillStyleIdx by remember { mutableIntStateOf(0) }
@@ -408,8 +401,13 @@ new_bubble_and_themes = """AppMenuTab.BURBUJA -> {
                     }
                 }
                 item { BubbleTabSection(theme) }
-            }
-            AppMenuTab.TEMAS -> {
+            }"""
+
+old_themes_tab = """            AppMenuTab.TEMAS -> {
+                item { ThemesTabSection(theme) }
+            }"""
+
+new_themes_tab = """            AppMenuTab.TEMAS -> {
                 item {
                     val btnShape = themeButtonShape(theme)
                     Card(
@@ -469,22 +467,14 @@ new_bubble_and_themes = """AppMenuTab.BURBUJA -> {
                     }
                 }
                 item { ThemesTabSection(theme) }
-            }
-"""
+            }"""
 
-# Reemplazar bloques BURBUJA y TEMAS de forma segura
-temas_start = "AppMenuTab.TEMAS -> {"
-temas_end = "else -> Unit"
-assert temas_start in stxt and temas_end in stxt, "No se encontraron bloques TEMAS / else -> Unit"
+assert old_bubble_tab in stxt, "No se encontró old_bubble_tab en DashPilotScreen.kt"
+assert old_themes_tab in stxt, "No se encontró old_themes_tab en DashPilotScreen.kt"
 
-ts_idx = stxt.index(temas_start)
-te_idx = stxt.index(temas_end)
-
-# Insertar bloque centralizado en BURBUJA y mejorar TEMAS
-stxt = stxt[:bs_idx] + new_bubble_and_themes.split("AppMenuTab.TEMAS -> {")[0] + stxt[bs_idx:ts_idx] + "AppMenuTab.TEMAS -> {\n" + new_bubble_and_themes.split("AppMenuTab.TEMAS -> {")[1] + stxt[te_idx:]
+stxt = stxt.replace(old_bubble_tab, new_bubble_tab, 1).replace(old_themes_tab, new_themes_tab, 1)
 screen_path.write_text(stxt, encoding="utf-8")
 
-# 4. Añadir selector de modelo de píldora (0..3) en FourDesignOfferBubbleRoot con * rojo
 old_bubble_vars = """    var sizePresetIndex by remember { mutableIntStateOf(1) } // 0 = 58dp, 1 = 66dp, 2 = 76dp
     var layoutModeIndex by remember { mutableIntStateOf(0) } // 0 = Grupos, 1 = Compacto"""
 
@@ -558,7 +548,7 @@ assert old_size_chip in btxt, "No se encontró old_size_chip en FloatingOfferBub
 btxt = btxt.replace(old_size_chip, new_size_chip, 1)
 
 bubble_path.write_text(btxt, encoding="utf-8")
-print("OK: 5 temas diferenciados, sincronización con burbuja, estilos de píldora y panel centralizado en Burbuja aplicados.")
+print("OK: v3.23.30 aplicada con 5 temas diferenciados, píldoras variadas y configuración centralizada en Burbuja.")
 PYEOF
 
 BUILD_LOG="/tmp/dashpilot_v32330_build.log"
@@ -566,7 +556,7 @@ log_green "[ 50%] Compilando proyecto..."
 ./gradlew :app:assembleDebug --no-build-cache --console=plain >"$BUILD_LOG" 2>&1 || { cat "$BUILD_LOG"; exit 1; }
 
 log_green "[ 80%] Generando y publicando v3.23.30 (32330)..."
-bash scripts/build_and_publish_release.sh "3.23.30" "32330" "5 temas con distinta estructura y forma de botones sincronizados con la burbuja, estilos de píldora variados (*) y configuración centralizada en Burbuja (*)."
+bash scripts/build_and_publish_release.sh "3.23.30" "32330" "5 temas con distinta estructura, botones y reubicación sincronizados con la burbuja, estilos de píldora variados (*) y configuración centralizada en Burbuja (*)."
 
 ADB_BIN="$HOME/Library/Android/sdk/platform-tools/adb"
 if [ -x "$ADB_BIN" ]; then

@@ -47,7 +47,24 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class AppMenuTab(
+private fun applyAppAndBubbleTheme(context: android.content.Context, style: AppThemeStyle) {
+    AppPrefs.setThemeStyle(context, style)
+    val bubbleCount = 6
+    AppPrefs.bubbleThemeIndex = style.ordinal.mod(bubbleCount)
+    AppPrefs.notifyBubbleConfigChanged()
+}
+
+private fun themeButtonShape(theme: AppThemeStyle): androidx.compose.foundation.shape.CornerBasedShape {
+    return when (theme) {
+        AppThemeStyle.OBSIDIAN_TELEMETRY -> RoundedCornerShape(14.dp)
+        AppThemeStyle.COBALT_GLASS_HUD -> RoundedCornerShape(18.dp)
+        AppThemeStyle.CARBON_AMBER_PRO -> androidx.compose.foundation.shape.CutCornerShape(10.dp)
+        AppThemeStyle.NEON_CYBER_TACTICAL -> androidx.compose.foundation.shape.CutCornerShape(6.dp)
+        AppThemeStyle.IOS_PLATINUM_LIGHT -> androidx.compose.foundation.shape.CircleShape
+    }
+}
+
+enum class AppMenuTab(
     val title: String,
     val shortLabel: String,
     val icon: ImageVector
@@ -403,33 +420,27 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
-                item {
-                    CenteredMasterCircleSwitch(
-                        theme = theme,
-                        isActive = masterActive,
-                        onToggleMaster = { nextActive ->
-                            AppPrefs.setMasterAppActive(context, nextActive)
-                            if (!nextActive) {
-                                onToggleBubbleService(false)
-                            } else if (bubbleEnabled) {
-                                onToggleBubbleService(true)
-                            }
-                        }
-                    )
-                }
-                item { RequiredPermissionsSetupCard(theme) }
-                item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
-
-                item {
+                val btnShape = themeButtonShape(theme)
+                val controlCardItem: @Composable () -> Unit = {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(theme.cardCornerDp.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+                            .border(theme.borderWidthDp.dp, theme.borderColor, RoundedCornerShape(theme.cardCornerDp.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Control Principal", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Control Principal • ${theme.title}",
+                                    color = theme.primaryAccent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(" *", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -437,9 +448,9 @@ fun DashPilotScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Burbuja flotante movible (banner lateral)", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Burbuja flotante movible", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        if (bubbleEnabled) "Activa • Orden y Mensajes rápidos sin bloquear toques" else "Desactivada",
+                                        if (bubbleEnabled) "Activa • Sincronizada con ${theme.title}" else "Desactivada",
                                         color = if (bubbleEnabled) Color(0xFF4ADE80) else theme.textSecondary,
                                         fontSize = 11.sp
                                     )
@@ -474,7 +485,7 @@ fun DashPilotScreen(
                             Button(
                                 onClick = onOpenAccessibilitySettings,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = btnShape,
                                 colors = ButtonDefaults.buttonColors(containerColor = theme.elevatedSurface)
                             ) {
                                 Text("Abrir Ajustes de Accesibilidad", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary)
@@ -483,7 +494,23 @@ fun DashPilotScreen(
                     }
                 }
 
-                item {
+                val powerItem: @Composable () -> Unit = {
+                    CenteredMasterCircleSwitch(
+                        theme = theme,
+                        isActive = masterActive,
+                        onToggleMaster = { nextActive ->
+                            AppPrefs.setMasterAppActive(context, nextActive)
+                            if (!nextActive) {
+                                onToggleBubbleService(false)
+                            } else if (bubbleEnabled) {
+                                onToggleBubbleService(true)
+                            }
+                        }
+                    )
+                }
+                val permsItem: @Composable () -> Unit = { RequiredPermissionsSetupCard(theme) }
+                val totalsItem: @Composable () -> Unit = { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+                val snapshotsItem: @Composable () -> Unit = {
                     SavedBubbleReadsCard(
                         theme = theme,
                         currentState = bubbleState,
@@ -491,6 +518,44 @@ fun DashPilotScreen(
                         onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
                         onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
                     )
+                }
+
+                when (theme) {
+                    AppThemeStyle.OBSIDIAN_TELEMETRY -> {
+                        item { powerItem() }
+                        item { permsItem() }
+                        item { totalsItem() }
+                        item { controlCardItem() }
+                        item { snapshotsItem() }
+                    }
+                    AppThemeStyle.COBALT_GLASS_HUD -> {
+                        item { totalsItem() }
+                        item { powerItem() }
+                        item { controlCardItem() }
+                        item { permsItem() }
+                        item { snapshotsItem() }
+                    }
+                    AppThemeStyle.CARBON_AMBER_PRO -> {
+                        item { powerItem() }
+                        item { controlCardItem() }
+                        item { totalsItem() }
+                        item { snapshotsItem() }
+                        item { permsItem() }
+                    }
+                    AppThemeStyle.NEON_CYBER_TACTICAL -> {
+                        item { totalsItem() }
+                        item { snapshotsItem() }
+                        item { powerItem() }
+                        item { controlCardItem() }
+                        item { permsItem() }
+                    }
+                    AppThemeStyle.IOS_PLATINUM_LIGHT -> {
+                        item { powerItem() }
+                        item { controlCardItem() }
+                        item { permsItem() }
+                        item { totalsItem() }
+                        item { snapshotsItem() }
+                    }
                 }
             }
 
@@ -507,12 +572,185 @@ fun DashPilotScreen(
             }
 
             AppMenuTab.BURBUJA -> {
+                item {
+                    val btnShape = themeButtonShape(theme)
+                    var pillStyleIdx by remember { mutableIntStateOf(0) }
+                    var panelStructIdx by remember { mutableIntStateOf(0) }
+                    var sizePresetIdx by remember { mutableIntStateOf(1) }
+                    val pillNames = listOf(
+                        "0. Círculo $/mi/min",
+                        "1. Cápsula AUTO+Copiar",
+                        "2. Doble Chip $/mi+Scan",
+                        "3. Orbe Precio"
+                    )
+                    val sizeNames = listOf("Pequeño (58dp)", "Medio (66dp)", "Grande (76dp)")
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                        shape = RoundedCornerShape(theme.cardCornerDp.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(theme.borderWidthDp.dp, theme.borderColor, RoundedCornerShape(theme.cardCornerDp.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Centro de Control de la Burbuja",
+                                    color = theme.primaryAccent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(" *", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Activar Burbuja Flotante", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Tema actual: ${theme.title} • Estilo #${AppPrefs.bubbleThemeIndex + 1}",
+                                        color = theme.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = bubbleEnabled,
+                                    onCheckedChange = { onToggleBubbleService(it) }
+                                )
+                            }
+
+                            Text("Estilo de Píldora *", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            pillNames.chunked(2).forEach { pair ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    pair.forEach { label ->
+                                        val idx = pillNames.indexOf(label)
+                                        val selected = pillStyleIdx == idx
+                                        Button(
+                                            onClick = {
+                                                pillStyleIdx = idx
+                                                AppPrefs.setBubbleMiniBarEnabled(context, idx != 3)
+                                                AppPrefs.setBubbleCmdCopyAllEnabled(context, idx == 1)
+                                                AppPrefs.setBubbleCmdScanNowEnabled(context, idx == 2)
+                                                AppPrefs.bubbleThemeIndex = idx.mod(6)
+                                                AppPrefs.notifyBubbleConfigChanged()
+                                            },
+                                            shape = btnShape,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (selected) theme.primaryAccent else theme.elevatedSurface,
+                                                contentColor = theme.textPrimary
+                                            ),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                            Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        sizePresetIdx = (sizePresetIdx + 1).mod(sizeNames.size)
+                                        AppPrefs.notifyBubbleConfigChanged()
+                                    },
+                                    shape = btnShape,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(sizeNames[sizePresetIdx], fontSize = 10.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary, maxLines = 1, softWrap = false)
+                                    Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        panelStructIdx = (panelStructIdx + 1).mod(2)
+                                        AppPrefs.notifyBubbleConfigChanged()
+                                    },
+                                    shape = btnShape,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (panelStructIdx == 0) "Panel: Grupos" else "Panel: Compacto",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = theme.textPrimary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+                }
                 item { BubbleTabSection(theme) }
             }
             AppMenuTab.PAQUETES -> {
                 item { PackagesTabSection(theme, onOpenAccessibilitySettings) }
             }
             AppMenuTab.TEMAS -> {
+                item {
+                    val btnShape = themeButtonShape(theme)
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                        shape = RoundedCornerShape(theme.cardCornerDp.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(theme.borderWidthDp.dp, theme.borderColor, RoundedCornerShape(theme.cardCornerDp.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "5 Temas con Estructura y Burbuja Vinculada",
+                                    color = theme.primaryAccent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(" *", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
+                            AppThemeStyle.entries.forEach { style ->
+                                val isCurrent = style == theme
+                                val layoutDesc = when (style) {
+                                    AppThemeStyle.OBSIDIAN_TELEMETRY -> "Orden Clásico • Botones 14dp"
+                                    AppThemeStyle.COBALT_GLASS_HUD -> "Totales Arriba • Botones 18dp"
+                                    AppThemeStyle.CARBON_AMBER_PRO -> "Control Arriba • Corte Ámbar"
+                                    AppThemeStyle.NEON_CYBER_TACTICAL -> "Lecturas Arriba • Esquinas Tácticas"
+                                    AppThemeStyle.IOS_PLATINUM_LIGHT -> "Modo Claro • Botones Cápsula"
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(theme.elevatedSurface, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(style.title, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(layoutDesc, color = theme.textSecondary, fontSize = 10.sp)
+                                    }
+                                    Button(
+                                        onClick = { applyAppAndBubbleTheme(context, style) },
+                                        shape = btnShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (isCurrent) Color(0xFF16A34A) else theme.primaryAccent,
+                                            contentColor = Color.White
+                                        )
+                                    ) {
+                                        Text(if (isCurrent) "Activo" else "Aplicar", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(" *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 item { ThemesTabSection(theme) }
             }
 
