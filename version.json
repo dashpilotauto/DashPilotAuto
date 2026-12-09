@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.36",
-  "versionCode": 32336,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.36.apk",
-  "changelog": "TTS previo en español al detectar orden en DoorDash, badges limpias, barra 10 min, ✓/✕ y auto-minimizado en v3.23.36."
+  "versionName": "3.23.37",
+  "versionCode": 32337,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.37.apk",
+  "changelog": "Primer diseño unificado en píldora y panel desplegable con ajuste libre de ancho, alto y escala, auto-despliegue en oferta y auto-minimizado en v3.23.37."
 }
