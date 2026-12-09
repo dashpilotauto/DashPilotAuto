@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.15",
-  "versionCode": 32315,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.15.apk",
-  "changelog": "Estructura mejorada en burbuja desplegada con acceso rápido de lectura TTS (*) y marca * rojo en Burbuja."
+  "versionName": "3.23.16",
+  "versionCode": 32316,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.16.apk",
+  "changelog": "Nuevos controles con * rojo en pestaña Mensajes (variables dinámicas y restaurar plantillas por defecto)."
 }
