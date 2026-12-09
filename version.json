@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.12",
-  "versionCode": 32312,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.12.apk",
-  "changelog": "Fase 1: Comandos de voz 'leer oferta' (TTS) y 'reanudar autoclick' con controles marcados con * rojo."
+  "versionName": "3.23.13",
+  "versionCode": 32313,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.13.apk",
+  "changelog": "Selector Solo Voz (sin autoclick automático) y nuevos controles marcados con * rojo en Inicio, Filtros y Burbuja."
 }
