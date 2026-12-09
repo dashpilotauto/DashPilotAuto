@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.11",
-  "versionCode": 32311,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.11.apk",
-  "changelog": "Marca con asterisco rojo (*) los controles nuevos dentro de la pestaña Voz y dentro de la burbuja desplegada."
+  "versionName": "3.23.12",
+  "versionCode": 32312,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.12.apk",
+  "changelog": "Fase 1: Comandos de voz 'leer oferta' (TTS) y 'reanudar autoclick' con controles marcados con * rojo."
 }
