@@ -1776,7 +1776,6 @@ private fun FourDesignOfferBubbleRoot(
         }
 
         androidx.compose.material3.Surface(
-            onClick = onToggleExpand,
             shape = pillShape,
             color = pillBg,
             border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
@@ -1790,18 +1789,25 @@ private fun FourDesignOfferBubbleRoot(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(
-                            if (autoClickOn) Color(0xFF22C55E) else Color(0xFFEF4444),
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                )
-                Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.clickable { onToggleExpand() }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .background(
+                                if (autoClickOn) Color(0xFF22C55E) else Color(0xFFEF4444),
+                                androidx.compose.foundation.shape.CircleShape
+                            )
+                    )
+                    Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
                 Surface(
                     color = if (autoClickOn) Color(0xFF0F291E) else Color(0xFF2A1215),
                     shape = RoundedCornerShape(8.dp),
@@ -1830,7 +1836,34 @@ private fun FourDesignOfferBubbleRoot(
                         )
                     }
                 }
-                Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                Surface(
+                    color = Color(0xFF1E293B),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.clickable { onCopyAll() }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Copiar",
+                            color = Color(0xFF38BDF8),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = "*",
+                            color = Color(0xFFEF4444),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
 
