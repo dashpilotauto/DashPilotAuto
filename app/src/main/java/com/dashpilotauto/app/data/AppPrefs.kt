@@ -38,6 +38,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    var bubbleTenMinActive: Boolean = false
+
     val lastVerdictAction = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val lastVerdictTimestampMs = kotlinx.coroutines.flow.MutableStateFlow<Long>(0L)
     var bubbleAutoMinimizeSeconds: Int = 2
