@@ -2129,6 +2129,158 @@ private fun FourDesignOfferBubbleRoot(
         }
 
         if (expanded) {
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xF20B1324),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = if (tenMinTimerActive) 2.dp else 1.2.dp,
+                    color = if (tenMinTimerActive) Color(0xFFFBBF24) else Color(0xFF38BDF8)
+                ),
+                modifier = Modifier.width(customWidthDp.coerceIn(220, 330).dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(customHeightPaddingDp.coerceIn(8, 20).dp),
+                    verticalArrangement = Arrangement.spacedBy((6f * freeScaleFactor).coerceIn(4f, 12f).dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = {
+                                val nextVoice = !voiceModeEnabled
+                                voiceModeEnabled = nextVoice
+                                onToggleAutoClick(!nextVoice)
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (voiceModeEnabled) "Voz: ON" else "Voz: OFF",
+                                fontSize = (11f * freeScaleFactor).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { onToggleAutoClick(!autoClickOn) },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (autoClickOn) "Auto: ON" else "Auto: PAUSA",
+                                fontSize = (11f * freeScaleFactor).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                if (!tenMinTimerActive) {
+                                    tenMinRemainingSec = 600
+                                    tenMinTimerActive = true
+                                } else {
+                                    tenMinTimerActive = false
+                                }
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFBBF24),
+                                contentColor = Color(0xFF0F172A)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            val m = tenMinRemainingSec / 60
+                            val s = tenMinRemainingSec % 60
+                            Text(
+                                text = if (tenMinTimerActive) String.format(java.util.Locale.US, "10 min (%d:%02d)", m, s) else "10 min",
+                                fontSize = (11f * freeScaleFactor).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { autoMinimizeSeconds = if (autoMinimizeSeconds == 1) 2 else 1 },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Cierre ${autoMinimizeSeconds}s",
+                                fontSize = (11f * freeScaleFactor).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = onMinimize,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Minimizar",
+                                fontSize = (11f * freeScaleFactor).coerceIn(9f, 14f).sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { activeTab = 1 },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Mensajes", fontSize = (10.5f * freeScaleFactor).coerceIn(9f, 13f).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { inlineCfgOpen = !inlineCfgOpen },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Ajustes", fontSize = (10.5f * freeScaleFactor).coerceIn(9f, 13f).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = onOpenApp,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Ir a App", fontSize = (10.5f * freeScaleFactor).coerceIn(9f, 13f).sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { customWidthDp = if (customWidthDp >= 320) 224 else customWidthDp + 24 },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Ancho ${customWidthDp}", fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { customHeightPaddingDp = if (customHeightPaddingDp >= 18) 8 else customHeightPaddingDp + 4 },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Alto ${customHeightPaddingDp}", fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { freeScaleFactor = if (freeScaleFactor >= 1.25f) 0.90f else (freeScaleFactor + 0.10f) },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(String.format(java.util.Locale.US, "Escala %.1fx", freeScaleFactor), fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+        if (false && expanded) {
             val effScale = (uiScale * freeScaleFactor).coerceIn(0.8f, 1.45f)
             androidx.compose.material3.Surface(
                 shape = RoundedCornerShape(18.dp),
