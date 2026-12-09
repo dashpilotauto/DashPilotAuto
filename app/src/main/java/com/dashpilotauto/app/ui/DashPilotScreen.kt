@@ -1549,6 +1549,19 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Diagnóstico en Vivo y Pruebas", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
 
+            OutlinedButton(
+                onClick = {
+                    com.dashpilotauto.app.widget.DashPilotTelemetryWidgetProvider.triggerGlobalUpdate(context)
+                    android.widget.Toast.makeText(context, "Widgets de jornada sincronizados", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Sincronizar Widgets de Pantalla", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                }
+            }
+
             var dailyGoal by remember { mutableStateOf(160.0) }
             var targetMinAr by remember { mutableStateOf(70) }
             var selectedShift by remember { mutableStateOf(com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.NORMAL) }

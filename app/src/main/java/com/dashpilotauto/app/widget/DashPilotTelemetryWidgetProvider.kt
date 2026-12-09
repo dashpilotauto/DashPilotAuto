@@ -48,6 +48,8 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
             }
             ACTION_TEL_WIDGET_TOGGLE -> {
                 DashPilotStateHolder.toggleKillSwitchPause()
+                val pausedNow = DashPilotStateHolder.state.value.isPausedByKillSwitch
+                com.dashpilotauto.app.data.AppPrefs.setBotPaused(context, pausedNow)
             }
         }
         val mgr = AppWidgetManager.getInstance(context)
