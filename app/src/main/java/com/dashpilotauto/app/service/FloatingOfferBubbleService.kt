@@ -1738,6 +1738,29 @@ private fun FourDesignOfferBubbleRoot(
     var showPillHud by remember { mutableStateOf(true) }
     var showPillCopy by remember { mutableStateOf(true) }
     var showPillScan by remember { mutableStateOf(false) }
+    var sizePresetIndex by remember { mutableIntStateOf(1) } // 0 = 58dp, 1 = 66dp, 2 = 76dp
+    var layoutModeIndex by remember { mutableIntStateOf(0) } // 0 = Grupos, 1 = Compacto
+    val circleSizeDp = when (sizePresetIndex) {
+        0 -> 58.dp
+        2 -> 76.dp
+        else -> 66.dp
+    }
+    val uiScale = when (sizePresetIndex) {
+        0 -> 0.90f
+        2 -> 1.15f
+        else -> 1.0f
+    }
+    val headlineParts = offerHeadline.split("•").map { it.trim() }.filter { it.isNotEmpty() }
+    val circlePriceText = headlineParts.firstOrNull()?.ifBlank { "$0.00" } ?: "$0.00"
+    val circleMilesText = headlineParts.getOrNull(1) ?: ""
+    val circleSubText = remember(circleMilesText, minutesText, showTime) {
+        val cleanMin = minutesText.replace(" min", "m").trim()
+        val items = buildList {
+            if (circleMilesText.isNotBlank()) add(circleMilesText)
+            if (showTime && cleanMin.isNotBlank()) add(cleanMin)
+        }
+        items.joinToString(" • ")
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1779,138 +1802,76 @@ private fun FourDesignOfferBubbleRoot(
             androidx.compose.foundation.shape.RoundedCornerShape(50)
         }
 
-        androidx.compose.material3.Surface(
-            shape = pillShape,
-            color = pillBg,
-            border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
-            shadowElevation = if (design == BubbleDesign.NEUMORPHISM) 6.dp else 2.dp,
-            modifier = Modifier.pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    onDrag(dragAmount.x, dragAmount.y)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(circleSizeDp + 6.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        onDrag(dragAmount.x, dragAmount.y)
+                    }
                 }
-            }
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = pillBg,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.6.dp,
+                    color = if (autoClickOn) Color(0xFF22C55E) else pillBorder
+                ),
+                shadowElevation = if (design == BubbleDesign.NEUMORPHISM) 6.dp else 4.dp,
+                modifier = Modifier
+                    .size(circleSizeDp)
+                    .clickable { onToggleExpand() }
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.clickable { onToggleExpand() }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .background(
-                                if (autoClickOn) Color(0xFF22C55E) else Color(0xFFEF4444),
-                                androidx.compose.foundation.shape.CircleShape
-                            )
+                    Text(
+                        text = circlePriceText,
+                        color = pillText,
+                        fontWeight = FontWeight.Black,
+                        fontSize = (14.5f * uiScale).sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
-                if (showPillHud) {
-                    Surface(
-                        color = if (autoClickOn) Color(0xFF0F291E) else Color(0xFF2A1215),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = hudBadgeLabel.removeSuffix(" *"),
-                                color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Text(
-                                text = "*",
-                                color = Color(0xFFEF4444),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-                if (showPillCopy) {
-                    Surface(
-                        color = Color(0xFF1E293B),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.clickable { onCopyAll() }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Copiar",
-                                color = Color(0xFF38BDF8),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Text(
-                                text = "*",
-                                color = Color(0xFFEF4444),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-                if (showPillScan) {
-                    Surface(
-                        color = Color(0xFF1E293B),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.clickable { onForceScan() }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Scan",
-                                color = Color(0xFFFBBF24),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Text(
-                                text = "*",
-                                color = Color(0xFFEF4444),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                    if (circleSubText.isNotBlank()) {
+                        Text(
+                            text = circleSubText,
+                            color = if (design == BubbleDesign.NEUMORPHISM) Color(0xFF334155) else Color(0xFF94A3B8),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = (9f * uiScale).sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
+            Text(
+                text = "*",
+                color = Color(0xFFEF4444),
+                fontWeight = FontWeight.Black,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 2.dp, top = 1.dp)
+                    .clickable { onToggleAutoClick(!autoClickOn) }
+            )
         }
 
         if (expanded) {
             androidx.compose.material3.Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xF2090D16),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
-                modifier = Modifier.widthIn(min = 210.dp, max = 280.dp)
+                color = pillBg,
+                border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
+                modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(10.dp),
@@ -1972,6 +1933,62 @@ private fun FourDesignOfferBubbleRoot(
                                     color = Color(0xFFEF4444),
                                     fontWeight = FontWeight.Black,
                                     fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { layoutModeIndex = (layoutModeIndex + 1).mod(2) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (layoutModeIndex == 0) "Grupos" else "Compacto",
+                                    color = Color(0xFFFBBF24),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (9f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (11f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { sizePresetIndex = (sizePresetIndex + 1).mod(3) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Tamaño",
+                                    color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (9f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (11f * uiScale).sp,
                                     maxLines = 1,
                                     softWrap = false
                                 )
