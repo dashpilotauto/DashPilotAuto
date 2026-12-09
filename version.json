@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.14",
-  "versionCode": 32314,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.14.apk",
-  "changelog": "Edición y eliminación individual de tarjetas de código en Portones y guardia anti-choque/antirebote en comandos de voz."
+  "versionName": "3.23.15",
+  "versionCode": 32315,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.15.apk",
+  "changelog": "Estructura mejorada en burbuja desplegada con acceso rápido de lectura TTS (*) y marca * rojo en Burbuja."
 }
