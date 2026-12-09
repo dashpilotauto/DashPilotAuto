@@ -1947,7 +1947,7 @@ private fun FourDesignOfferBubbleRoot(
         val hudBadgeLabel = remember(offerHeadline, dpmText, autoClickOn) {
             val modeTag = if (autoClickOn) "AUTO" else "PAUSA"
             val dpmPart = if (showDpm && dpmText.isNotBlank()) " • $dpmText" else ""
-            "$modeTag$dpmPart *"
+            "$modeTag$dpmPart"
         }
         val pillShape = if (design == BubbleDesign.NEON_CYBERPUNK) {
             androidx.compose.foundation.shape.RoundedCornerShape(10.dp)

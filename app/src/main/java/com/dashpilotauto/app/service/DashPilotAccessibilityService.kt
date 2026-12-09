@@ -1253,6 +1253,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
         val minutes = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         if (payout <= 0.0 || miles <= 0.0) return
+        speakOfferBeforeAction(payout, miles, minutes)
 
         val stops = extractStopsCount(joined)
         val aptFlag = isAptOrBuilding(joined)
