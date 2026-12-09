@@ -43,6 +43,13 @@ object DeadTimeMonitor {
         if (elapsed >= safeThreshold && !alertTriggeredForCurrentStreak) {
             alertTriggeredForCurrentStreak = true
             vibrateColdZoneAlert(context)
+            if (com.dashpilotauto.app.data.AppPrefs.deadTimeVoiceAlertEnabled) {
+                com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(
+                    context,
+                    "Llevas $elapsed minutos sin ofertas. Considera moverte de zona.",
+                    "No offers for $elapsed minutes. Consider moving to another zone."
+                )
+            }
             return true
         }
         return false
