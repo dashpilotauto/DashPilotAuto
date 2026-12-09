@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.21",
-  "versionCode": 32321,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.21.apk",
-  "changelog": "Fase 5: Sincronización de códigos de acceso de Usuarios hacia Portones y copia rápida de Lista Negra (*)."
+  "versionName": "3.23.22",
+  "versionCode": 32322,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.22.apk",
+  "changelog": "Barra táctica en burbuja con Copiar Info (*), 0m Zona Fría (*) y Cambio Rápido de Perfil (*)."
 }
