@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.33",
-  "versionCode": 32333,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.33.apk",
-  "changelog": "TTS previo en español al detectar orden, modo Voz/Autoclick, barra 10 min amarilla, insignias ✓/✕ y auto-minimizado configurable sin * rojos en v3.23.33."
+  "versionName": "3.23.34",
+  "versionCode": 32334,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.34.apk",
+  "changelog": "Conexión completa de veredicto ✓/✕, TTS previo en español, modo Voz/Autoclick, barra 10 min y auto-minimizado sin * en v3.23.34."
 }

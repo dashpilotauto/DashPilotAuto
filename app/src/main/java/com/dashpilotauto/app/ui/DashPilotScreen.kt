@@ -390,7 +390,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.23.33",
+                                text = "DashPilotAuto • v3.23.34",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -819,7 +819,7 @@ private fun ThreeByThreeLauncherGrid(
             ) {
                 Column {
                     Text(
-                        text = "DashPilotAuto • v3.23.33",
+                        text = "DashPilotAuto • v3.23.34",
                         color = theme.textPrimary,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp
