@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.8",
-  "versionCode": 32308,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.8.apk",
-  "changelog": "Fase 2: Indicador visual de voz/oferta y doble toque rápido en burbuja minimizada."
+  "versionName": "3.23.9",
+  "versionCode": 32309,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.9.apk",
+  "changelog": "Fase 3: Botón rápido Solo Voz, acción contextual por etapa y diagnóstico en vivo del último comando en la burbuja desplegada."
 }
