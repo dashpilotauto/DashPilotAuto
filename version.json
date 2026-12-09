@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.7",
-  "versionCode": 32307,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.7.apk",
-  "changelog": "Fase 1: Normalización sin acentos, alias de voz en español e inglés, estado de ejecución y guardia de oferta activa."
+  "versionName": "3.23.8",
+  "versionCode": 32308,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.8.apk",
+  "changelog": "Fase 2: Indicador visual de voz/oferta y doble toque rápido en burbuja minimizada."
 }
