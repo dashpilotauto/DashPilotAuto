@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.31",
-  "versionCode": 32331,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.31.apk",
-  "changelog": "Funciones ampliadas de píldora minimizada, comandos de autoclick/manejo, lectura de orden, acciones post-aceptación y organización desplegable (*) en v3.23.31."
+  "versionName": "3.23.32",
+  "versionCode": 32332,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.32.apk",
+  "changelog": "Precio en grande arriba y millas + minutos juntos en la cabecera de la burbuja desplegada (*) en v3.23.32."
 }
