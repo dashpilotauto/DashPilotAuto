@@ -1859,6 +1859,9 @@ private fun FourDesignOfferBubbleRoot(
     var verdictSymbol by remember { mutableStateOf<String?>(null) } // "✓" o "✕"
     var verdictIsAccept by remember { mutableStateOf(true) }
     var autoMinimizeSeconds by remember { mutableIntStateOf(2) } // 1 o 2 segundos
+    var customWidthDp by remember { mutableIntStateOf(256) } // 220..320 dp
+    var customHeightPaddingDp by remember { mutableIntStateOf(10) } // 8..22 dp
+    var freeScaleFactor by remember { mutableFloatStateOf(1.0f) } // 0.85f..1.35f
 
     LaunchedEffect(tenMinTimerActive) {
         if (tenMinTimerActive) {
@@ -1882,6 +1885,16 @@ private fun FourDesignOfferBubbleRoot(
             verdictIsAccept = (externalVerdict == "ACCEPT")
             verdictSymbol = if (verdictIsAccept) "✓" else "✕"
             AppPrefs.lastVerdictAction.value = null
+        }
+    }
+
+    LaunchedEffect(offerHeadline) {
+        if (offerHeadline.isNotBlank() && offerHeadline != "Oferta activa" && !expanded) {
+            onToggleExpand()
+            kotlinx.coroutines.delay(autoMinimizeSeconds.coerceIn(1, 5) * 1000L)
+            if (expanded && verdictSymbol == null) {
+                onMinimize()
+            }
         }
     }
 
@@ -2091,16 +2104,53 @@ private fun FourDesignOfferBubbleRoot(
         }
 
         if (expanded) {
+            val effScale = (uiScale * freeScaleFactor).coerceIn(0.8f, 1.45f)
             androidx.compose.material3.Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = pillBg,
-                border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
-                modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xF20B1324),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = if (tenMinTimerActive) 2.2.dp else 1.4.dp,
+                    color = if (tenMinTimerActive) Color(0xFFFBBF24) else pillBorder
+                ),
+                modifier = Modifier.width(customWidthDp.coerceIn(210, 340).dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(customHeightPaddingDp.coerceIn(8, 22).dp),
+                    verticalArrangement = Arrangement.spacedBy((7f * effScale).coerceIn(5f, 14f).dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { customWidthDp = if (customWidthDp >= 310) 224 else customWidthDp + 28 },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Ancho ${customWidthDp}dp", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { customHeightPaddingDp = if (customHeightPaddingDp >= 20) 8 else customHeightPaddingDp + 4 },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Alto ${customHeightPaddingDp}dp", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { freeScaleFactor = if (freeScaleFactor >= 1.30f) 0.90f else (freeScaleFactor + 0.10f) },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "Escala %.1fx", freeScaleFactor),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
