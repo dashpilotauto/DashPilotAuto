@@ -1731,6 +1731,7 @@ private fun FourDesignOfferBubbleRoot(
     onToggleDynVars: (Boolean) -> Unit,
     onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val design = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Oferta, 1 = Mensajes
     var inlineCfgOpen by remember { mutableStateOf(false) }
@@ -1738,7 +1739,6 @@ private fun FourDesignOfferBubbleRoot(
     var showPillHud by remember { mutableStateOf(true) }
     var showPillCopy by remember { mutableStateOf(true) }
     var showPillScan by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     var pillVariantIndex by remember { mutableIntStateOf(0) } // 0 = Círculo $/mi/min, 1 = Cápsula AUTO+Copiar, 2 = Doble Chip $/mi+Scan, 3 = Orbe Precio
     var sizePresetIndex by remember { mutableIntStateOf(1) } // 0 = 58dp, 1 = 66dp, 2 = 76dp
     var layoutModeIndex by remember { mutableIntStateOf(0) } // 0 = Grupos, 1 = Compacto
@@ -1914,14 +1914,24 @@ private fun FourDesignOfferBubbleRoot(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = offerHeadline.ifBlank { "Oferta activa" },
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = circlePriceText,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (16.5f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "${circleMilesText.ifBlank { "0.0 mi" }} • $minutesText",
+                                    color = Color(0xFFCBD5E1),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (11f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                             Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                         if (showDpm && dpmText.isNotBlank()) {
@@ -2204,6 +2214,34 @@ private fun FourDesignOfferBubbleRoot(
                                 Text(
                                     text = "Tamaño",
                                     color = Color(0xFF4ADE80),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (9f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "*",
+                                    color = Color(0xFFEF4444),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = (11f * uiScale).sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { pillVariantIndex = (pillVariantIndex + 1).mod(4) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Píldora #${pillVariantIndex + 1}",
+                                    color = Color(0xFFF472B6),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = (9f * uiScale).sp,
                                     maxLines = 1,
