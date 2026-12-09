@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.30",
-  "versionCode": 32330,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.30.apk",
-  "changelog": "5 temas con distinta estructura, botones y reubicación sincronizados con la burbuja, estilos de píldora variados (*) y configuración centralizada en Burbuja (*)."
+  "versionName": "3.23.31",
+  "versionCode": 32331,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.31.apk",
+  "changelog": "Funciones ampliadas de píldora minimizada, comandos de autoclick/manejo, lectura de orden, acciones post-aceptación y organización desplegable (*) en v3.23.31."
 }
