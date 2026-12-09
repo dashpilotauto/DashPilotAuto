@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.26",
-  "versionCode": 32326,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.26.apk",
-  "changelog": "Píldora rediseñada en FourDesignOfferBubbleRoot con expand independiente, toggle AUTO/PAUSA (*) y botón Copiar (*)."
+  "versionName": "3.23.27",
+  "versionCode": 32327,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.27.apk",
+  "changelog": "Interruptores en vivo (*) para activar o desactivar HUD, Copiar y Scan en la píldora minimizada."
 }
