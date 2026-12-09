@@ -14,8 +14,8 @@ android {
         applicationId = "com.dashpilotauto.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32320
-        versionName = "3.23.20"
+        versionCode = 32321
+        versionName = "3.23.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
