@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.58",
-  "versionCode": 32358,
+  "versionName": "3.23.59",
+  "versionCode": 32359,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.58.apk",
   "changelog": "v3.23.58: Reparación exacta de baseSum * mult y acceptedOps * 100, burbuja circular con anillo de 10 min, veredicto ✓/✕ y autoclick intacto."
 }

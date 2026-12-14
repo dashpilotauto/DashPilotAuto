@@ -463,11 +463,28 @@ private fun CompactActionBubbleOverlay(
                 tenMinSec = 600
             }
         }
-        val verdictSym = when {
-            isAcceptedDecision -> "✓"
-            isRejectedDecision -> "✕"
-            else -> null
+
+        val currentDecisionTag = when {
+            isAcceptedDecision -> "ACCEPT"
+            isRejectedDecision -> "REJECT"
+            else -> ""
         }
+        var timedVerdictSymbol by remember { mutableStateOf<String?>(null) }
+        var timedVerdictAccept by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(currentDecisionTag) {
+            if (currentDecisionTag == "ACCEPT") {
+                timedVerdictSymbol = "✓"
+                timedVerdictAccept = true
+                kotlinx.coroutines.delay(3000L)
+                timedVerdictSymbol = null
+            } else if (currentDecisionTag == "REJECT") {
+                timedVerdictSymbol = "✕"
+                timedVerdictAccept = false
+                kotlinx.coroutines.delay(3000L)
+                timedVerdictSymbol = null
+            }
+        }
+
         val payoutStr = if (state.hasOffer && state.payout > 0.0) "$" + String.format(java.util.Locale.US, "%.2f", state.payout) else "DP"
         val metricsStr = buildString {
             if (state.miles > 0.0) append(String.format(java.util.Locale.US, "%.1fmi", state.miles))
@@ -481,12 +498,12 @@ private fun CompactActionBubbleOverlay(
             UnTimeCircleTenMinBubble(
                 payoutText = payoutStr,
                 metricsText = metricsStr,
-                verdictSymbol = verdictSym,
-                verdictIsAccept = isAcceptedDecision,
+                verdictSymbol = timedVerdictSymbol,
+                verdictIsAccept = timedVerdictAccept,
                 tenMinActive = tenMinActive,
                 tenMinRemainingSec = tenMinSec,
                 ringColorHex = ringHex,
-                bubbleSizeDp = 50,
+                bubbleSizeDp = 52,
                 onToggleExpand = { onToggleExpand() },
                 onToggleTenMin = {
                     if (tenMinActive) {
