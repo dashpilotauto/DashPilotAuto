@@ -1,6 +1,6 @@
 {
   "versionName": "3.23.43",
   "versionCode": 32343,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.42.apk",
-  "changelog": "v3.23.42: Secuencia incrementada, lectura TTS de orden y veredicto antes de autoclick, y selector de color para barra de 10 minutos."
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.43.apk",
+  "changelog": "v3.23.43: Interfaz y burbuja reorganizadas por sección manteniendo intacto el autoclick y sus 2 capas de rechazo."
 }
