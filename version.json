@@ -2,5 +2,5 @@
   "versionName": "3.23.41",
   "versionCode": 32341,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.41.apk",
-  "changelog": "Burbuja circular v3.23.41 con barra de 10 min configurable en color, lectura de orden por voz y anuncio de aceptada/rechazada antes de autoclick."
+  "changelog": "v3.23.41: Lectura TTS de orden y veredicto, burbuja circular con barra de 10 min y color configurable desde ajustes."
 }
