@@ -484,24 +484,57 @@ private fun CompactActionBubbleOverlay(
                 }
             }
 
-            Row(
-                modifier = Modifier.clickable { onToggleExpand() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (state.hasOffer && state.payout > 0.0) "$${"%.2f".format(state.payout)}" else "DP",
-                    color = theme.textPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Icon(
-                    imageVector = if (state.expanded) Icons.Rounded.KeyboardArrowLeft else Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = neonBorderColor,
-                    modifier = Modifier.size(16.dp)
-                )
+            val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+            val bubbleCtx = androidx.compose.ui.platform.LocalContext.current
+            var tenMinActive by remember { mutableStateOf(false) }
+            var tenMinSec by remember { mutableIntStateOf(600) }
+            androidx.compose.runtime.LaunchedEffect(tenMinActive) {
+                while (tenMinActive && tenMinSec > 0) {
+                    kotlinx.coroutines.delay(1000L)
+                    tenMinSec -= 1
+                }
+                if (tenMinSec <= 0) {
+                    tenMinActive = false
+                    tenMinSec = 600
+                }
             }
+            val verdictSym = when {
+                isAcceptedDecision -> "✓"
+                isRejectedDecision -> "✕"
+                else -> null
+            }
+            val payoutStr = if (state.hasOffer && state.payout > 0.0) "$" + String.format(java.util.Locale.US, "%.2f", state.payout) else "DP"
+            val metricsStr = buildString {
+                if (state.miles > 0.0) append(String.format(java.util.Locale.US, "%.1fmi", state.miles))
+                if (state.minutes > 0) {
+                    if (isNotEmpty()) append("·")
+                    append("${state.minutes}m")
+                }
+                if (isEmpty()) append("10m")
+            }
+            UnTimeCircleTenMinBubble(
+                payoutText = payoutStr,
+                metricsText = metricsStr,
+                verdictSymbol = verdictSym,
+                verdictIsAccept = isAcceptedDecision,
+                tenMinActive = tenMinActive,
+                tenMinRemainingSec = tenMinSec,
+                ringColorHex = ringHex,
+                bubbleSizeDp = 46,
+                onToggleExpand = { onToggleExpand() },
+                onToggleTenMin = {
+                    if (tenMinActive) {
+                        tenMinActive = false
+                        tenMinSec = 600
+                    } else {
+                        tenMinSec = 600
+                        tenMinActive = true
+                    }
+                },
+                onChangeRingColor = { newHex ->
+                    com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, newHex)
+                }
+            )
         }
     }
 
