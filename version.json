@@ -1,6 +1,6 @@
 {
   "versionName": "3.23.70",
   "versionCode": 32370,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.67.apk",
-  "changelog": "v3.23.67: Arrastre funcional en burbuja, panel desplegado rediseñado, ✓/✕ por 3s y 3 primeras etapas activas."
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.70.apk",
+  "changelog": "v3.23.70: Multiplicaciones reparadas en DashPilotScreen.kt, burbuja circular visible 62.dp, ✓/✕ por 3s y autoclick intacto."
 }
