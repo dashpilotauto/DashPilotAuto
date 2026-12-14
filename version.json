@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.41",
-  "versionCode": 32341,
+  "versionName": "3.23.42",
+  "versionCode": 32342,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.41.apk",
   "changelog": "v3.23.41: Lectura TTS de precio, millas y tiempo, anuncio de aceptada/rechazada antes de autoclick y barra de 10 min configurable."
 }
