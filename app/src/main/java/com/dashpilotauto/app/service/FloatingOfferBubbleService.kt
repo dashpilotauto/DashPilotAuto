@@ -519,7 +519,8 @@ private fun CompactActionBubbleOverlay(
                 },
                 onChangeRingColor = { newHex ->
                     com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, newHex)
-                }
+                },
+                onDrag = { dx, dy -> onDrag(dx, dy) }
             )
         }
     }
@@ -1423,7 +1424,8 @@ private fun FourDesignOfferBubbleRoot(
             },
             onChangeRingColor = { newHex ->
                 com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(fCtx, newHex)
-            }
+            },
+            onDrag = { dx, dy -> onDrag(dx, dy) }
         )
         return
     }
@@ -2035,7 +2037,8 @@ fun UnTimeCircleTenMinBubble(
     onToggleExpand: () -> Unit,
     onToggleTenMin: () -> Unit,
     onChangeRingColor: (Long) -> Unit
-) {
+,
+    onDrag: ((Float, Float) -> Unit)? = null) {
     val ringColor = Color(ringColorHex)
     val progress = if (tenMinActive) (tenMinRemainingSec.toFloat() / 600f).coerceIn(0f, 1f) else 0f
     var showColorPicker by remember { mutableStateOf(false) }

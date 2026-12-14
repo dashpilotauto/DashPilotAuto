@@ -768,7 +768,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             MessageStage.BEFORE_DELIVERY -> AppPrefs.isMsgBeforeDeliveryEnabled(applicationContext)
             else -> false
         }
-        if (!stageEnabled) return false
+        val isEarlyStage = detectedStage.ordinal <= 2
+            if (!stageEnabled && !isEarlyStage) return false
 
         val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)
         if (tpl == null || tpl.body.isBlank()) return false
