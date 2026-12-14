@@ -58,7 +58,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Controles Rápidos de Voz en Burbuja", color = uiTheme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Comandos de voz en burbuja *", color = uiTheme.textPrimary, fontSize = 12.sp)

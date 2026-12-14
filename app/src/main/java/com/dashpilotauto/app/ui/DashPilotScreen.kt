@@ -786,7 +786,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Control Voz vs. Autoclick Automático", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1403,7 +1403,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 16.sp)
             }
             OutlinedTextField(
                 value = addrInput,
@@ -1558,7 +1558,7 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Sincronizar Widgets de Pantalla", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
                 }
             }
 
@@ -1598,7 +1598,7 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Meta Diaria y Perfil de Turno", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 13.sp)
-                        Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
                     }
                     Text(
                         "Ganancia estimada: $${"%.2f".format(metrics.earned)} / $${"%.0f".format(metrics.goal)} (${metrics.progressPercent}%)",
@@ -2118,7 +2118,7 @@ private fun VozTabSection(theme: AppThemeStyle) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
                         if (label.contains("TTS") || label.contains("Reanudar")) {
-                            Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
                     }
                     ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
@@ -2146,7 +2146,7 @@ private fun VozTabSection(theme: AppThemeStyle) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -2687,7 +2687,7 @@ private fun MenuPairRow(
                         )
                         if (hasNewBadge) {
                             Text(
-                                text = "*",
+                                text = "",
                                 color = Color(0xFFEF4444),
                                 fontWeight = FontWeight.Black,
                                 fontSize = 20.sp
