@@ -1,6 +1,6 @@
 {
   "versionName": "3.23.54",
   "versionCode": 32354,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.52.apk",
-  "changelog": "v3.23.52: Burbuja flotante circular con anillo regresivo de 10 min, botón 10 min, veredicto ✓/✕ y autoclick intacto."
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.54.apk",
+  "changelog": "v3.23.54: Burbuja flotante circular pura con conteo exacto de llaves, anillo de 10 min, botón 10 min, veredicto ✓/✕ y autoclick intacto."
 }
