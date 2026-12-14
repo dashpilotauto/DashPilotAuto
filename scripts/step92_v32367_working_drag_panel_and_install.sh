@@ -99,7 +99,7 @@ if state_model_path.exists():
             min_field = candidate
             break
 
-# A) bubblePill en CompactActionBubbleOverlay usando containerModifier (que ya incluye detectDragGestures)
+# A) bubblePill usando containerModifier (arrastre nativo) + círculo 10m + veredicto 3s
 pill_marker = "val bubblePill: @Composable () -> Unit ="
 pill_start = btxt.find(pill_marker)
 assert pill_start != -1, "No se encontró bubblePill"
@@ -457,7 +457,7 @@ redesigned_card = f"""Card(
 
 btxt = replace_brace_block(btxt, card_idx, redesigned_card)
 
-# C) Asegurar que UnTimeCircleTenMinBubble acepte el gesto de arrastre sin ser bloqueado por clickable
+# C) Conectar onDrag en UnTimeCircleTenMinBubble para que el gesto de arrastre no sea capturado por clickable
 ut_idx = btxt.find("fun UnTimeCircleTenMinBubble(")
 if ut_idx != -1:
     sig_end = btxt.find(") {", ut_idx)
@@ -471,6 +471,25 @@ if ut_idx != -1:
         "onChangeRingColor = { newHex ->\n                com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(fCtx, newHex)\n            }",
         "onChangeRingColor = { newHex ->\n                com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(fCtx, newHex)\n            },\n            onDrag = { dx, dy -> onDrag(dx, dy) }"
     )
+    # Aplicar pointerInput con detectDragGestures (sin prefijo de paquete) en el Box raíz de UnTimeCircleTenMinBubble
+    ut_idx2 = btxt.find("fun UnTimeCircleTenMinBubble(")
+    body_open = btxt.find(") {", ut_idx2)
+    box_target = "Box(\n        modifier = Modifier"
+    box_pos = btxt.find(box_target, body_open)
+    if box_pos != -1 and "detectDragGestures" not in btxt[ut_idx2:ut_idx2+2500]:
+        drag_block = """Box(
+        modifier = Modifier
+            .pointerInput(onDrag) {
+                if (onDrag != null) {
+                    detectDragGestures(
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag.invoke(dragAmount.x, dragAmount.y)
+                        }
+                    )
+                }
+            }"""
+        btxt = btxt[:box_pos] + drag_block + btxt[box_pos + len(box_target):]
 
 final_bal = brace_balance(btxt)
 assert final_bal == 0, f"FloatingOfferBubbleService.kt quedó con balance {final_bal}"

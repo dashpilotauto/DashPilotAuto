@@ -497,7 +497,7 @@ private fun CompactActionBubbleOverlay(
             }
             if (isEmpty()) append("10m")
         }
-        Box(modifier = containerModifier) {
+        Box(modifier = containerModifier.sizeIn(minWidth = 64.dp, minHeight = 64.dp)) {
             UnTimeCircleTenMinBubble(
                 payoutText = payoutStr,
                 metricsText = metricsStr,
@@ -506,7 +506,7 @@ private fun CompactActionBubbleOverlay(
                 tenMinActive = tenMinActive,
                 tenMinRemainingSec = tenMinSec,
                 ringColorHex = ringHex,
-                bubbleSizeDp = 52,
+                bubbleSizeDp = 62,
                 onToggleExpand = { onToggleExpand() },
                 onToggleTenMin = {
                     if (tenMinActive) {
@@ -519,8 +519,7 @@ private fun CompactActionBubbleOverlay(
                 },
                 onChangeRingColor = { newHex ->
                     com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, newHex)
-                },
-                onDrag = { dx, dy -> onDrag(dx, dy) }
+                }
             )
         }
     }
