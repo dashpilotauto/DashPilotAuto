@@ -2709,4 +2709,45 @@ private fun MenuPairRow(
         }
     }
 }
-
+@Composable
+fun ScrollableBoxMenuStrip(
+    items: List<String>,
+    selectedIndex: Int,
+    accentColor: androidx.compose.ui.graphics.Color,
+    onSelectIndex: (Int) -> Unit
+) {
+    androidx.compose.foundation.lazy.LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(items.size) { idx ->
+            val label = items[idx]
+            val active = idx == selectedIndex
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                color = if (active) accentColor.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color(0xFF111B2E),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = if (active) 1.6.dp else 1.dp,
+                    color = if (active) accentColor else androidx.compose.ui.graphics.Color(0xFF24344D)
+                ),
+                modifier = Modifier
+                    .height(48.dp)
+                    .clickable { onSelectIndex(idx) }
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = if (active) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                        fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+}
