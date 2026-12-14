@@ -33,7 +33,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -450,7 +449,6 @@ private fun CompactActionBubbleOverlay(
         }
     }
 
-    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     val bubblePill: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -461,26 +459,12 @@ private fun CompactActionBubbleOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Punto de estado de autoclick + indicador de voz activa en burbuja minimizada
+            // Punto verde de estado + insignia rápida para abrir DashPilotAuto
             Box(
                 modifier = Modifier
                     .size(10.dp)
                     .clip(CircleShape)
                     .background(if (autoclickActive) neonGreen else neonRed)
-            )
-            val voiceListeningNow = VoiceCommandController.isListening
-            val offerActiveNow = VoiceCommandController.hasActiveOfferDetected || state.hasOffer
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            voiceListeningNow -> Color(0xFF38BDF8)
-                            offerActiveNow -> Color(0xFFFBBF24)
-                            else -> theme.textSecondary.copy(alpha = 0.45f)
-                        }
-                    )
             )
             Surface(
                 color = theme.elevatedSurface,
@@ -501,13 +485,7 @@ private fun CompactActionBubbleOverlay(
             }
 
             Row(
-                modifier = Modifier.combinedClickable(
-                    onClick = { onToggleExpand() },
-                    onDoubleClick = {
-                        com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
-                        VoiceCommandController.startListening(bubbleCtx, com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag)
-                    }
-                ),
+                modifier = Modifier.clickable { onToggleExpand() },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -798,107 +776,6 @@ private fun CompactActionBubbleOverlay(
                                 ) {
                                     Text("SoloRech", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
                                 }
-                            }
-                        }
-                    }
-
-                                        // Fase 3: Boton rapido Solo Voz + Diagnostico en vivo del ultimo comando
-                    val currentDecisionMode = com.dashpilotauto.app.voice.VoiceCommandEngine.decisionMode.collectAsState().value
-                    val isSoloVoice = currentDecisionMode == com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
-                    val lastHeard = VoiceCommandController.lastRecognizedText
-                    val lastVoiceStatus = VoiceCommandController.lastStatusMessage
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = if (isSoloVoice) Color(0xFF0284C7) else theme.elevatedSurface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    if (isSoloVoice) {
-                                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
-                                            bubbleCtx,
-                                            com.dashpilotauto.app.voice.AutomationDecisionMode.FILTERS
-                                        )
-                                    } else {
-                                        com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled = true
-                                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
-                                            bubbleCtx,
-                                            com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
-                                        )
-                                        VoiceCommandController.startListening(
-                                            bubbleCtx,
-                                            com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag
-                                        )
-                                    }
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = if (isSoloVoice) "Modo: Solo Voz" else "Activar Solo Voz",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            }
-                        }
-                        Surface(
-                            color = theme.elevatedSurface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.clickable {
-                                VoiceCommandController.startListening(
-                                    bubbleCtx,
-                                    com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag
-                                )
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = if (VoiceCommandController.hasActiveOfferDetected || state.hasOffer) "Oír Oferta" else "Oír Comando",
-                                    color = Color(0xFF38BDF8),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text("*", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            }
-                        }
-                    }
-
-                    if (lastHeard.isNotBlank() || lastVoiceStatus != "Listo") {
-                        Surface(
-                            color = theme.elevatedSurface.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                                if (lastHeard.isNotBlank()) {
-                                    Text(
-                                        text = "Voz: \"$lastHeard\"",
-                                        color = theme.textPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-                                }
-                                Text(
-                                    text = "Estado: $lastVoiceStatus",
-                                    color = theme.textSecondary,
-                                    fontSize = 9.sp,
-                                    maxLines = 1
-                                )
                             }
                         }
                     }
@@ -2247,3 +2124,162 @@ private fun MaterialYouDockLayout(
 }
 // === FOUR_BUBBLE_LAYOUTS_END ===
 
+
+
+@Composable
+fun UnTimeCircleTenMinBubble(
+    payoutText: String,
+    metricsText: String,
+    verdictSymbol: String?,
+    verdictIsAccept: Boolean,
+    tenMinActive: Boolean,
+    tenMinRemainingSec: Int,
+    ringColorHex: Long,
+    bubbleSizeDp: Int,
+    onToggleExpand: () -> Unit,
+    onToggleTenMin: () -> Unit,
+    onChangeRingColor: (Long) -> Unit
+) {
+    val ringColor = Color(ringColorHex)
+    val progress = if (tenMinActive) (tenMinRemainingSec.toFloat() / 600f).coerceIn(0f, 1f) else 0f
+    var showColorPicker by remember { mutableStateOf(false) }
+    val palette = listOf(
+        0xFFFBBF24L,
+        0xFF00E5FFL,
+        0xFF22C55EL,
+        0xFFF43F5EL,
+        0xFFA855F7L
+    )
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size((bubbleSizeDp + 12).dp)
+                .clickable { onToggleExpand() }
+        ) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color(0x28FFFFFF),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                )
+                if (tenMinActive) {
+                    drawArc(
+                        color = ringColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 2.5.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    )
+                }
+            }
+
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = Color(0xF20B1220),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.5.dp,
+                    color = when {
+                        verdictSymbol != null && verdictIsAccept -> Color(0xFF22C55E)
+                        verdictSymbol != null && !verdictIsAccept -> Color(0xFFEF4444)
+                        tenMinActive -> ringColor
+                        else -> Color(0xFF38BDF8)
+                    }
+                ),
+                modifier = Modifier.size(bubbleSizeDp.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(4.dp)
+                ) {
+                    if (verdictSymbol != null) {
+                        Text(
+                            text = verdictSymbol,
+                            color = if (verdictIsAccept) Color(0xFF22C55E) else Color(0xFFEF4444),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    } else {
+                        Text(
+                            text = payoutText,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = metricsText,
+                            color = Color(0xFF94A3B8),
+                            fontSize = 8.5.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                color = if (tenMinActive) ringColor else Color(0xFF1E293B),
+                modifier = Modifier.clickable { onToggleTenMin() }
+            ) {
+                val mins = tenMinRemainingSec / 60
+                val secs = tenMinRemainingSec % 60
+                Text(
+                    text = if (tenMinActive) String.format(java.util.Locale.US, "10m %d:%02d", mins, secs) else "10 min",
+                    color = if (tenMinActive) Color(0xFF071019) else Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                color = Color(0xFF1E293B),
+                modifier = Modifier.clickable { showColorPicker = !showColorPicker }
+            ) {
+                Text(
+                    text = "Color",
+                    color = ringColor,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        if (showColorPicker) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(top = 4.dp)
+            ) {
+                palette.forEach { hex ->
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .background(Color(hex), androidx.compose.foundation.shape.CircleShape)
+                            .clickable {
+                                onChangeRingColor(hex)
+                                showColorPicker = false
+                            }
+                    )
+                }
+            }
+        }
+    }
+}

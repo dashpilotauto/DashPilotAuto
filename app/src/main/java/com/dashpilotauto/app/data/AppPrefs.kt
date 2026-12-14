@@ -38,6 +38,8 @@ data class WeeklyEarningsEntry(
 )
 
 object AppPrefs {
+    private val _tenMinRingColorHex = MutableStateFlow(0xFFFBBF24L)
+    val tenMinRingColorHex: StateFlow<Long> = _tenMinRingColorHex.asStateFlow()
     var voiceLocaleTag by mutableStateOf("es-US")
 
     var deliveryEvidenceAutoStamp by mutableStateOf(true)
@@ -1180,5 +1182,14 @@ object AppPrefs {
         selectCustomer(context, null)
         prefs(context).edit().putString("customers_json", "[]").apply()
         _customerProfiles.value = emptyList()
+    }
+
+    fun getTenMinRingColorHex(c: Context): Long =
+        prefs(c).getLong("bubble_10m_ring_color_v32341", 0xFFFBBF24L)
+
+    fun setTenMinRingColorHex(c: Context, colorHex: Long) {
+        _tenMinRingColorHex.value = colorHex
+        prefs(c).edit().putLong("bubble_10m_ring_color_v32341", colorHex).apply()
+        runCatching { notifyBubbleConfigChanged() }
     }
 }
