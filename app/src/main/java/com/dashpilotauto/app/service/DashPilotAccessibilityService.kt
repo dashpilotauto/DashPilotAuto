@@ -1417,4 +1417,31 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }
     }
+
+    private var lastSpokenOfferKeyV32341: String = ""
+    private var lastSpokenOfferTimeV32341: Long = 0L
+
+    private fun speakOfferAndVerdictV32341(
+        payout: Double,
+        miles: Double,
+        minutes: Int,
+        accepted: Boolean
+    ) {
+        val key = String.format(java.util.Locale.US, "%.2f_%.1f_%d_%s", payout, miles, minutes, accepted)
+        val now = System.currentTimeMillis()
+        if (key == lastSpokenOfferKeyV32341 && (now - lastSpokenOfferTimeV32341) < 4000L) return
+        lastSpokenOfferKeyV32341 = key
+        lastSpokenOfferTimeV32341 = now
+
+        val offerMsg = String.format(
+            java.util.Locale("es", "US"),
+            "Orden de %.2f dólares, %.1f millas, %d minutos.",
+            payout,
+            miles,
+            minutes
+        )
+        val verdictMsg = if (accepted) "Orden aceptada." else "Orden rechazada."
+        DashPilotVoiceCopilot.speak(applicationContext, "$offerMsg $verdictMsg", force = true)
+    }
+
 }

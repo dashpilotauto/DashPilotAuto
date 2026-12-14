@@ -292,4 +292,48 @@ private fun BubbleIndividualSwitch(
             theme = theme
         )
     }
+
+@Composable
+fun TenMinRingColorSelectorCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val selectedHex by AppPrefs.tenMinRingColorHex.collectAsState()
+    val colors = listOf(
+        0xFFFBBF24L to "Ámbar",
+        0xFF00E5FFL to "Cian",
+        0xFF22C55EL to "Esmeralda",
+        0xFFF43F5EL to "Coral",
+        0xFFA855F7L to "Violeta"
+    )
+    androidx.compose.material3.Card(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Color de barra diminutiva de 10 minutos",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                colors.forEach { (hex, label) ->
+                    val isSelected = selectedHex == hex
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color(hex),
+                        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.5.dp, androidx.compose.ui.graphics.Color.White) else null,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clickable { AppPrefs.setTenMinRingColorHex(ctx, hex) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isSelected) {
+                                Text("✓", color = androidx.compose.ui.graphics.Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 }
