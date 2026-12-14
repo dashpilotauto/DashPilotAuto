@@ -2,5 +2,5 @@
   "versionName": "3.23.43",
   "versionCode": 32343,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.43.apk",
-  "changelog": "v3.23.43: Menú en recuadros con scroll limpio, rediseño de burbuja y autoclick intacto."
+  "changelog": "v3.23.43: Menú en recuadros con scroll visible en pantalla principal y ajustes de burbuja activos."
 }
