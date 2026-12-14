@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.19",
-  "versionCode": 32319,
-  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.19.apk",
-  "changelog": "Fase 3 del escaneo: Etiquetas rápidas de entrega en Evidencia con controles marcados con * rojo."
+  "versionName": "3.23.41",
+  "versionCode": 32341,
+  "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.41.apk",
+  "changelog": "Burbuja circular v3.23.41 con barra de 10 min configurable en color, lectura de orden por voz y anuncio de aceptada/rechazada antes de autoclick."
 }
