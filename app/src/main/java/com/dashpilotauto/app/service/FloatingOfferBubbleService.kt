@@ -450,68 +450,34 @@ private fun CompactActionBubbleOverlay(
     }
 
     val bubblePill: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(theme.cardSurface.copy(alpha = 0.96f))
-                .border(2.dp, neonBorderColor, RoundedCornerShape(24.dp))
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Punto verde de estado + insignia rápida para abrir DashPilotAuto
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(if (autoclickActive) neonGreen else neonRed)
-            )
-            Surface(
-                color = theme.elevatedSurface,
-                shape = CircleShape,
-                modifier = Modifier
-                    .size(22.dp)
-                    .border(1.dp, neonGreen.copy(alpha = 0.8f), CircleShape)
-                    .clickable { onOpenMainApp() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.RocketLaunch,
-                        contentDescription = "Abrir DashPilotAuto",
-                        tint = Color(0xFF4ADE80),
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
+        val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+        var tenMinActive by remember { mutableStateOf(false) }
+        var tenMinSec by remember { mutableIntStateOf(600) }
+        androidx.compose.runtime.LaunchedEffect(tenMinActive) {
+            while (tenMinActive && tenMinSec > 0) {
+                kotlinx.coroutines.delay(1000L)
+                tenMinSec -= 1
             }
-
-            val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
-            val bubbleCtx = androidx.compose.ui.platform.LocalContext.current
-            var tenMinActive by remember { mutableStateOf(false) }
-            var tenMinSec by remember { mutableIntStateOf(600) }
-            androidx.compose.runtime.LaunchedEffect(tenMinActive) {
-                while (tenMinActive && tenMinSec > 0) {
-                    kotlinx.coroutines.delay(1000L)
-                    tenMinSec -= 1
-                }
-                if (tenMinSec <= 0) {
-                    tenMinActive = false
-                    tenMinSec = 600
-                }
+            if (tenMinSec <= 0) {
+                tenMinActive = false
+                tenMinSec = 600
             }
-            val verdictSym = when {
-                isAcceptedDecision -> "✓"
-                isRejectedDecision -> "✕"
-                else -> null
+        }
+        val verdictSym = when {
+            isAcceptedDecision -> "✓"
+            isRejectedDecision -> "✕"
+            else -> null
+        }
+        val payoutStr = if (state.hasOffer && state.payout > 0.0) "$" + String.format(java.util.Locale.US, "%.2f", state.payout) else "DP"
+        val metricsStr = buildString {
+            if (state.miles > 0.0) append(String.format(java.util.Locale.US, "%.1fmi", state.miles))
+            if (state.minutes > 0) {
+                if (isNotEmpty()) append("·")
+                append("${state.minutes}m")
             }
-            val payoutStr = if (state.hasOffer && state.payout > 0.0) "$" + String.format(java.util.Locale.US, "%.2f", state.payout) else "DP"
-            val metricsStr = buildString {
-                if (state.miles > 0.0) append(String.format(java.util.Locale.US, "%.1fmi", state.miles))
-                if (state.minutes > 0) {
-                    if (isNotEmpty()) append("·")
-                    append("${state.minutes}m")
-                }
-                if (isEmpty()) append("10m")
-            }
+            if (isEmpty()) append("10m")
+        }
+        Box(modifier = containerModifier) {
             UnTimeCircleTenMinBubble(
                 payoutText = payoutStr,
                 metricsText = metricsStr,
@@ -520,7 +486,7 @@ private fun CompactActionBubbleOverlay(
                 tenMinActive = tenMinActive,
                 tenMinRemainingSec = tenMinSec,
                 ringColorHex = ringHex,
-                bubbleSizeDp = 46,
+                bubbleSizeDp = 50,
                 onToggleExpand = { onToggleExpand() },
                 onToggleTenMin = {
                     if (tenMinActive) {
