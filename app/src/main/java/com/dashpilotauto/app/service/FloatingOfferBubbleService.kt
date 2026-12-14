@@ -1,4 +1,7 @@
 package com.dashpilotauto.app.service
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Divider
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Switch
@@ -539,440 +542,269 @@ private fun CompactActionBubbleOverlay(
             exit = exitAnim
         ) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = theme.cardSurface.copy(alpha = 0.98f)),
-                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFA090E1A)),
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
-                    .width(292.dp)
-                    .border(2.dp, neonBorderColor, RoundedCornerShape(20.dp))
+                    .width(304.dp)
+                    .heightIn(max = 430.dp)
+                    .border(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.85f), RoundedCornerShape(22.dp))
             ) {
-                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val panelRingHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+                val panelRingColor = Color(panelRingHex)
+                val ringPalette = listOf(
+                    0xFFFBBF24L,
+                    0xFF00E5FFL,
+                    0xFF22C55EL,
+                    0xFFF43F5EL,
+                    0xFFA855F7L
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = if (bubbleTab == 0) theme.primaryAccent else theme.elevatedSurface,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.clickable { bubbleTab = 0 }
-                            ) {
-                                Text(
-                                    "Oferta",
-                                    color = theme.textPrimary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                            if (cmdQuickMsg) {
-                                Surface(
-                                    color = if (bubbleTab == 1) theme.secondaryAccent else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.clickable { bubbleTab = 1 }
-                                ) {
-                                    Text(
-                                        "Mensajes",
-                                        color = theme.textPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            Surface(
-                                color = theme.elevatedSurface,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.clickable { onOpenMainApp() }
-                            ) {
-                                Text(
-                                    "App",
-                                    color = Color(0xFF4ADE80),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (cmdSaveSnap) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BookmarkAdd,
-                                    contentDescription = "Guardar",
-                                    tint = theme.secondaryAccent,
-                                    modifier = Modifier.size(17.dp).clickable { onSaveSnapshot() }
-                                )
-                            }
-                            if (cmdScanNow) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Leer",
-                                    tint = theme.primaryAccent,
-                                    modifier = Modifier.size(17.dp).clickable { onForceScan() }
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Rounded.Remove,
-                                contentDescription = "Minimizar",
-                                tint = Color(0xFFFBBF24),
-                                modifier = Modifier.size(17.dp).clickable { onMinimize() }
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Cerrar",
-                                tint = Color(0xFFF87171),
-                                modifier = Modifier.size(17.dp).clickable { onDisableBubble() }
-                            )
-                        }
-                    }
-
-
-                    // Acceso rápido condicionado a los interruptores individuales de la pestaña Burbuja
-                    val showPinBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubblePinButtonEnabled(bubbleCtx) }
-                    val showSnoozeBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubbleSnoozeButtonEnabled(bubbleCtx) }
-                    val showExpenseBtn = remember(state.expanded) { DashPilotAdvancedStore.isBubbleExpenseButtonEnabled(bubbleCtx) }
-                    val savedPin = remember(state.address, state.expanded) {
-                        DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
-                            .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
-                    }
-                    if ((showPinBtn && savedPin.isNotBlank()) || showSnoozeBtn || showExpenseBtn) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (showPinBtn && savedPin.isNotBlank()) {
-                                Surface(
-                                    color = Color(0xFF1E3A8A),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable {
-                                            try {
-                                                val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                                cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", savedPin))
-                                            } catch (_: Exception) {}
-                                            DashPilotVoiceCopilot.speak(bubbleCtx, "PIN $savedPin copiado")
-                                        }
-                                ) {
-                                    Text(
-                                        text = "PIN: $savedPin",
-                                        color = Color(0xFF93C5FD),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            if (showSnoozeBtn) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.clickable {
-                                        DashPilotAdvancedStore.setBubbleSnoozeUntilMs(bubbleCtx, System.currentTimeMillis() + 300_000L)
-                                        DashPilotVoiceCopilot.speak(bubbleCtx, "Autoclick pausado 5 minutos")
-                                    }
-                                ) {
-                                    Text(
-                                        text = "Pausa 5m",
-                                        color = Color(0xFFFBBF24),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            if (showExpenseBtn) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.clickable {
-                                        DashPilotAdvancedStore.addRouteExpense(bubbleCtx, "Gasolina", 15.0, "Carga rápida burbuja")
-                                        DashPilotVoiceCopilot.speak(bubbleCtx, "Gasto de gasolina de 15 dólares registrado")
-                                    }
-                                ) {
-                                    Text(
-                                        text = "+$15 Gas",
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-
-                    // Ajuste rápido de la burbuja DENTRO de la propia burbuja
-                    var inlineCfgOpen by remember { mutableStateOf(false) }
-                    val allowInlineCfg = remember(state.expanded) { DashPilotAdvancedStore.isBubbleInlineSettingsEnabled(bubbleCtx) }
-                    if (allowInlineCfg) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = if (inlineCfgOpen) "Ajuste Burbuja (Abierto)" else "Ajuste Burbuja",
-                                color = theme.secondaryAccent,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.background(theme.elevatedSurface, RoundedCornerShape(8.dp)).border(1.dp, theme.borderColor, RoundedCornerShape(8.dp)).clickable { inlineCfgOpen = !inlineCfgOpen }.padding(horizontal = 8.dp, vertical = 5.dp)
+                                text = if (state.hasOffer && state.payout > 0.0) {
+                                    "$" + String.format(java.util.Locale.US, "%.2f", state.payout)
+                                } else {
+                                    "DashPilotAuto"
+                                },
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black
                             )
                             Text(
-                                text = "Copiar Todo",
-                                color = Color(0xFF4ADE80),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier.background(theme.elevatedSurface, RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF16A34A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp).clickable {
-                                    val cust = AppPrefs.activeCustomerName.value.ifBlank { "Cliente" }
-                                    val pin = DashPilotAdvancedStore.findGatePinForAddress(bubbleCtx, state.address)
-                                        .ifBlank { DashPilotAdvancedStore.getLastDetectedPin(bubbleCtx) }
-                                    val bundleText = buildString {
-                                        append("Cliente: $cust")
-                                        if (pin.isNotBlank()) append(" | PIN: $pin")
-                                        if (state.address.isNotBlank()) append(" | Dir: ${state.address}")
-                                    }
-                                    try {
-                                        val cm = bubbleCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Entrega", bundleText))
-                                    } catch (_: Exception) {}
-                                    DashPilotVoiceCopilot.speak(bubbleCtx, "Cliente, código y dirección copiados")
-                                }
-                            )
-                        }
-                        if (inlineCfgOpen) {
-                            var pinSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubblePinButtonEnabled(bubbleCtx)) }
-                            var snoozeSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubbleSnoozeButtonEnabled(bubbleCtx)) }
-                            var gasSw by remember { mutableStateOf(DashPilotAdvancedStore.isBubbleExpenseButtonEnabled(bubbleCtx)) }
-                            var semiSw by remember { mutableStateOf(DashPilotAdvancedStore.isOnlyAutoRejectMode(bubbleCtx)) }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Surface(
-                                    color = if (pinSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        pinSw = !pinSw
-                                        DashPilotAdvancedStore.setBubblePinButtonEnabled(bubbleCtx, pinSw)
-                                    }
-                                ) {
-                                    Text("PIN", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (snoozeSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        snoozeSw = !snoozeSw
-                                        DashPilotAdvancedStore.setBubbleSnoozeButtonEnabled(bubbleCtx, snoozeSw)
-                                    }
-                                ) {
-                                    Text("5m", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (gasSw) Color(0xFF16A34A) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        gasSw = !gasSw
-                                        DashPilotAdvancedStore.setBubbleExpenseButtonEnabled(bubbleCtx, gasSw)
-                                    }
-                                ) {
-                                    Text("Gas", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                                Surface(
-                                    color = if (semiSw) Color(0xFFF59E0B) else theme.elevatedSurface,
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier.clickable {
-                                        semiSw = !semiSw
-                                        DashPilotAdvancedStore.setOnlyAutoRejectMode(bubbleCtx, semiSw)
-                                    }
-                                ) {
-                                    Text("SoloRech", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                }
-                            }
-                        }
-                    }
-
-                    // Interruptor compacto de Autoclick (sin palabras extra)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (autoclickActive) "Autoclick • ON" else "Autoclick • OFF",
-                            color = if (autoclickActive) Color(0xFF4ADE80) else Color(0xFFF87171),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                        Switch(
-                            checked = autoclickActive,
-                            onCheckedChange = onToggleAutoclick,
-                            modifier = Modifier.height(22.dp),
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = neonGreen,
-                                uncheckedTrackColor = neonRed
-                            )
-                        )
-                    }
-
-                    if (bubbleTab == 0) {
-                        if (isAcceptedDecision) {
-                            Surface(
-                                color = Color(0xFF052E16),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(2.dp, neonGreen, RoundedCornerShape(10.dp))
-                            ) {
-                                Text(
-                                    text = "ACEPTADO",
-                                    color = Color(0xFF4ADE80),
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        } else if (isRejectedDecision) {
-                            Surface(
-                                color = Color(0xFF450A0A),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(2.dp, neonRed, RoundedCornerShape(10.dp))
-                            ) {
-                                Text(
-                                    text = "RECHAZADO",
-                                    color = Color(0xFFF87171),
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Oferta: $${"%.2f".format(state.payout)} • ${"%.1f".format(state.miles)} mi",
-                            color = theme.textPrimary,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 13.sp
-                        )
-                        Text(
-                            text = "Tienda: ${activeStore.ifBlank { state.merchant }}",
-                            color = theme.textSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1
-                        )
-                        if (showCustomer) {
-                            Text(
-                                text = "Cliente: $customerDisplay",
-                                color = theme.secondaryAccent,
-                                fontWeight = FontWeight.Bold,
+                                text = if (state.miles > 0.0) {
+                                    String.format(java.util.Locale.US, "%.1f mi", state.miles) +
+                                        if (state.merchant.isNotBlank()) " · ${state.merchant}" else ""
+                                } else {
+                                    state.merchant.ifBlank { "Radar de órdenes activo" }
+                                },
+                                color = Color(0xFF94A3B8),
                                 fontSize = 11.sp,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                color = Color(0xFF162033),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable { onToggleExpand() }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("−", color = Color(0xFFE2E8F0), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                            Surface(
+                                color = Color(0xFF2B1218),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable {
+                                        com.dashpilotauto.app.data.AppPrefs.setBubbleEnabled(bubbleCtx, false)
+                                        onToggleExpand()
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("✕", color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF111827))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Surface(
+                            color = if (bubbleTab == 0) Color(0xFF1D4ED8) else Color.Transparent,
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { bubbleTab = 0 }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
+                                Text("Oferta", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Surface(
+                            color = if (bubbleTab == 1) Color(0xFF1D4ED8) else Color.Transparent,
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { bubbleTab = 1 }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
+                                Text("Mensajes", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    if (bubbleTab == 1) {
+                        var localAutoMsg by remember { mutableStateOf(false) }
+                        var localDynVars by remember { mutableStateOf(true) }
+                        BubbleMessagesTabPanel(
+                            templates = templates,
+                            isLightSurface = false,
+                            autoMsgOn = localAutoMsg,
+                            dynVarsOn = localDynVars,
+                            onToggleAutoMsg = { localAutoMsg = !localAutoMsg },
+                            onToggleDynVars = { localDynVars = !localDynVars },
+                            onSendQuickTemplate = { tpl ->
+                                com.dashpilotauto.app.data.AppPrefs.queueBubbleManualMessage(tpl.body)
+                            }
+                        )
+                    } else {
+                        Surface(
+                            color = Color(0xFF111827),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (dpm > 0.0) "$" + String.format(java.util.Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (mpm > 0.0) String.format(java.util.Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
+                                        color = Color(0xFFA78BFA),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (autoclickActive) "AUTO ON" else "AUTO OFF",
+                                        color = if (autoclickActive) Color(0xFF4ADE80) else Color(0xFFF87171),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                                if (state.address.isNotBlank()) {
+                                    Text(
+                                        text = state.address,
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 11.sp,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (showTime) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = "${state.minutes} min",
-                                        color = Color(0xFFFBBF24),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            if (showDpm) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = "$${"%.2f".format(dpm)}/mi",
-                                        color = Color(0xFF4ADE80),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            if (showMpm) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = "${"%.1f".format(mpm)}m/mi",
-                                        color = theme.secondaryAccent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Envío auto por etapa", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Switch(
-                                checked = autoMessagesEnabled,
-                                onCheckedChange = onToggleAutoMessages,
-                                modifier = Modifier.height(22.dp),
-                                colors = SwitchDefaults.colors(checkedTrackColor = theme.secondaryAccent)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (dynamicVarsEnabled) "Vars: ${activeCustomer.ifBlank { "Auto" }}" else "Vars: Off",
-                                color = theme.textSecondary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Switch(
-                                checked = dynamicVarsEnabled,
-                                onCheckedChange = onToggleDynamicVars,
-                                modifier = Modifier.height(20.dp),
-                                colors = SwitchDefaults.colors(checkedTrackColor = theme.primaryAccent)
-                            )
-                        }
-                        templates.take(4).forEach { msg ->
                             Surface(
-                                color = theme.elevatedSurface,
-                                shape = RoundedCornerShape(10.dp),
+                                color = if (autoclickActive) Color(0xFF14532D) else Color(0xFF450A0A),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onToggleAutoclick(!autoclickActive) }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
+                                    Text(
+                                        text = if (autoclickActive) "Pausar Auto" else "Activar Auto",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = Color(0xFF172554),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onForceScan() }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
+                                    Text(
+                                        text = "Escanear",
+                                        color = Color(0xFF93C5FD),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = Color(0xFF1E293B),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onOpenMainApp() }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
+                                    Text(
+                                        text = "Abrir App",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            color = Color(0xFF111827),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                        ) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, theme.borderColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                                    .clickable { onSendQuickMessage(msg) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.padding(7.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(msg.title, color = theme.secondaryAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        Text("Enviar / Copiar", color = Color(0xFF4ADE80), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "Anillo 10m",
+                                    color = panelRingColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ringPalette.forEach { hexItem ->
+                                        val activeSw = panelRingHex == hexItem
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (activeSw) 22.dp else 18.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(hexItem))
+                                                .border(
+                                                    width = if (activeSw) 2.dp else 1.dp,
+                                                    color = if (activeSw) Color.White else Color(0x66FFFFFF),
+                                                    shape = CircleShape
+                                                )
+                                                .clickable {
+                                                    com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, hexItem)
+                                                }
+                                        )
                                     }
-                                    Text(msg.body, color = theme.textPrimary, fontSize = 10.sp, maxLines = 2)
                                 }
                             }
                         }

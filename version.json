@@ -1,6 +1,6 @@
 {
-  "versionName": "3.23.59",
-  "versionCode": 32359,
+  "versionName": "3.23.64",
+  "versionCode": 32364,
   "apkUrl": "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.23.59.apk",
   "changelog": "v3.23.59: Ícono ✓ / ✕ dentro del círculo por 3 segundos, cuadro desplegado estilizado y autoclick intacto."
 }
