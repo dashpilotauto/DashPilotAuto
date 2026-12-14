@@ -155,7 +155,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "ACCEPT" -> {
                 isActionLocked = true
                 runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.clickAcceptButton(activeRoot, this@DashPilotAccessibilityService)
+        AutoAcceptRejectOptimizer.clickAcceptButton(activeRoot, this@DashPilotAccessibilityService)
                 }
                 awaitingStoreRouteAfterAccept = true
                 handler.postDelayed({ isActionLocked = false }, 550L)
@@ -1327,7 +1327,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
             isActionLocked = true
             handler.postDelayed({
                 val clicked = runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.clickAcceptButton(
+                    run {
+                    val activeText = rootInActiveWindow?.let { n ->
+                        val sb = StringBuilder()
+                        fun walk(x: android.view.accessibility.AccessibilityNodeInfo?) {
+                            if (x == null) return
+                            x.text?.let { sb.append(it).append(" ") }
+                            x.contentDescription?.let { sb.append(it).append(" ") }
+                            for (i in 0 until x.childCount) walk(x.getChild(i))
+                        }
+                        walk(n)
+                        sb.toString()
+                    }.orEmpty()
+                    val payVal = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    val miVal = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    val minVal = Regex("""(\d+)\s*(min|mins|minutos|minutes)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    if (payVal > 0.0) speakOfferAndVerdictV32341(payVal, miVal, minVal, true)
+                }
+                AutoAcceptRejectOptimizer.clickAcceptButton(
                         rootInActiveWindow ?: root,
                         this@DashPilotAccessibilityService
                     )
@@ -1381,7 +1398,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
             isActionLocked = true
             handler.postDelayed({
                 runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.clickRejectStepOne(
+                    run {
+                    val activeText = rootInActiveWindow?.let { n ->
+                        val sb = StringBuilder()
+                        fun walk(x: android.view.accessibility.AccessibilityNodeInfo?) {
+                            if (x == null) return
+                            x.text?.let { sb.append(it).append(" ") }
+                            x.contentDescription?.let { sb.append(it).append(" ") }
+                            for (i in 0 until x.childCount) walk(x.getChild(i))
+                        }
+                        walk(n)
+                        sb.toString()
+                    }.orEmpty()
+                    val payVal = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    val miVal = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    val minVal = Regex("""(\d+)\s*(min|mins|minutos|minutes)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    if (payVal > 0.0) speakOfferAndVerdictV32341(payVal, miVal, minVal, false)
+                }
+                AutoAcceptRejectOptimizer.clickRejectStepOne(
                         rootInActiveWindow ?: root,
                         this@DashPilotAccessibilityService
                     )
