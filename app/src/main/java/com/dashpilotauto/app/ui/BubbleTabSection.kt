@@ -61,7 +61,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Comandos de voz en burbuja *", color = uiTheme.textPrimary, fontSize = 12.sp)
+                    Text("Comandos de voz en burbuja", color = uiTheme.textPrimary, fontSize = 12.sp)
                     Switch(
                         checked = bFeatures.voiceCommandsEnabled,
                         onCheckedChange = { v ->
@@ -70,7 +70,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Micrófono silencioso (sin pitido) *", color = uiTheme.textPrimary, fontSize = 12.sp)
+                    Text("Micrófono silencioso (sin pitido)", color = uiTheme.textPrimary, fontSize = 12.sp)
                     Switch(
                         checked = silentMic,
                         onCheckedChange = { v ->

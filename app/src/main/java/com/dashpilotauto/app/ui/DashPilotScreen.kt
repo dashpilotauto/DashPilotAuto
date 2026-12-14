@@ -811,7 +811,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Vibración al ejecutar comando de voz *", color = theme.textPrimary, fontSize = 12.sp)
+                Text("Vibración al ejecutar comando de voz", color = theme.textPrimary, fontSize = 12.sp)
                 ThemedSwitch(
                     checked = hapticOn,
                     onCheckedChange = { v -> com.dashpilotauto.app.voice.VoiceCommandEngine.setHapticFeedbackEnabled(ctxFilters, v) },
@@ -1439,7 +1439,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
                 ) {
                     Text(
-                        if (editingKey != null) "Actualizar Código *" else "Guardar PIN / Código",
+                        if (editingKey != null) "Actualizar Código" else "Guardar PIN / Código",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -1493,7 +1493,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                                     addrInput = item.displayAddress
                                     pinInput = item.pinCode
                                 }) {
-                                    Text("Editar *", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("Editar", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 TextButton(onClick = {
                                     if (editingKey == item.addressKey) {
@@ -1504,7 +1504,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                                     DashPilotAdvancedStore.deleteGatePinByKey(context, item.addressKey)
                                     refreshTick++
                                 }) {
-                                    Text("Eliminar *", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("Eliminar", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1624,7 +1624,7 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
                                     contentColor = Color.White
                                 )
                             ) {
-                                Text("${prof.label} *", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("${prof.label}", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
@@ -1636,7 +1636,7 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
                                 onClick = { dailyGoal = gVal },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Meta $${gVal.toInt()} *", fontSize = 10.sp, color = if (selGoal) Color(0xFF4ADE80) else theme.textPrimary)
+                                Text("Meta $${gVal.toInt()}", fontSize = 10.sp, color = if (selGoal) Color(0xFF4ADE80) else theme.textPrimary)
                             }
                         }
                     }
@@ -1648,7 +1648,7 @@ private fun DiagnosticoTabSection(theme: AppThemeStyle) {
                                 onClick = { targetMinAr = arVal },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("AR $arVal% *", fontSize = 10.sp, color = if (selAr) Color(0xFF38BDF8) else theme.textPrimary)
+                                Text("AR $arVal%", fontSize = 10.sp, color = if (selAr) Color(0xFF38BDF8) else theme.textPrimary)
                             }
                         }
                     }
@@ -2295,7 +2295,7 @@ private fun EvidenciaTabSection(theme: AppThemeStyle) {
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            "$tagLabel *",
+                            "$tagLabel",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (activeTag) Color(0xFFFBBF24) else Color.White,

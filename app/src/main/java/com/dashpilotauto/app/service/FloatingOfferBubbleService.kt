@@ -1531,6 +1531,54 @@ private fun FourDesignOfferBubbleRoot(
     onToggleDynVars: (Boolean) -> Unit,
     onSendQuickTemplate: (QuickMessageTemplate) -> Unit
 ) {
+    val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+    val fCtx = androidx.compose.ui.platform.LocalContext.current
+    var tenMinActive by remember { mutableStateOf(false) }
+    var tenMinSec by remember { mutableIntStateOf(600) }
+    androidx.compose.runtime.LaunchedEffect(tenMinActive) {
+        while (tenMinActive && tenMinSec > 0) {
+            kotlinx.coroutines.delay(1000L)
+            tenMinSec -= 1
+        }
+        if (tenMinSec <= 0) {
+            tenMinActive = false
+            tenMinSec = 600
+        }
+    }
+    if (!expanded) {
+        val isAcc = offerHeadline.contains("ACEPTAD", true)
+        val isRej = offerHeadline.contains("RECHAZAD", true)
+        val vSym = when {
+            isAcc -> "✓"
+            isRej -> "✕"
+            else -> null
+        }
+        UnTimeCircleTenMinBubble(
+            payoutText = offerHeadline.substringBefore("•").trim().ifBlank { "DP" },
+            metricsText = minutesText.ifBlank { "10m" },
+            verdictSymbol = vSym,
+            verdictIsAccept = isAcc,
+            tenMinActive = tenMinActive,
+            tenMinRemainingSec = tenMinSec,
+            ringColorHex = ringHex,
+            bubbleSizeDp = 50,
+            onToggleExpand = { onToggleExpand() },
+            onToggleTenMin = {
+                if (tenMinActive) {
+                    tenMinActive = false
+                    tenMinSec = 600
+                } else {
+                    tenMinSec = 600
+                    tenMinActive = true
+                }
+            },
+            onChangeRingColor = { newHex ->
+                com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(fCtx, newHex)
+            }
+        )
+        return
+    }
+
     val design = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Oferta, 1 = Mensajes
     var inlineCfgOpen by remember { mutableStateOf(false) }
