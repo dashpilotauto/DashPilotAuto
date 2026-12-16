@@ -1,16 +1,5 @@
 package com.dashpilotauto.app.service
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Divider
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.BorderStroke
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,11 +10,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -33,24 +24,30 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -65,26 +62,26 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.dashpilotauto.app.MainActivity
-import com.dashpilotauto.app.util.DashPilotAdvancedStore
-import com.dashpilotauto.app.util.DashPilotVoiceCopilot
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
+import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.data.QuickMessageTemplate
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import kotlinx.coroutines.delay
+import java.util.Locale
 
-
-// --- ARQUITECTURA MODULAR ---
 enum class BubbleDesign { GLASSMORPHISM, NEUMORPHISM, NEON_CYBERPUNK, MATERIAL_YOU }
 
 @Composable
 fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
-    val bgColor = when(theme) {
+    val bgColor = when (theme) {
         BubbleDesign.GLASSMORPHISM -> Color(0xB3121212)
         BubbleDesign.NEUMORPHISM -> Color(0xFFE0E5EC)
         BubbleDesign.NEON_CYBERPUNK -> Color(0xFF0D0D0D)
         BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val borderColor = when(theme) {
+    val borderColor = when (theme) {
         BubbleDesign.GLASSMORPHISM -> Color(0x4DFFFFFF)
         BubbleDesign.NEON_CYBERPUNK -> Color(0xFF00FFCC)
         else -> Color.Transparent
@@ -108,13 +105,13 @@ fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
 
 @Composable
 fun BubbleActionButton(text: String, theme: BubbleDesign, onClick: () -> Unit) {
-    val btnColor = when(theme) {
+    val btnColor = when (theme) {
         BubbleDesign.NEON_CYBERPUNK -> Color.Transparent
         BubbleDesign.NEUMORPHISM -> Color(0xFFD1D9E6)
         else -> Color(0x33FFFFFF)
     }
     val border = if (theme == BubbleDesign.NEON_CYBERPUNK) BorderStroke(1.dp, Color(0xFF00FFCC)) else null
-    
+
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = btnColor, contentColor = LocalContentColor.current),
@@ -130,6 +127,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val store = ViewModelStore()
     private val savedStateController = SavedStateRegistryController.create(this)
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val viewModelStore: ViewModelStore get() = store
@@ -138,6 +136,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     private var windowManager: WindowManager? = null
     private var bubbleView: ComposeView? = null
     private var bubbleLayoutParams: WindowManager.LayoutParams? = null
+    private var lastPassthroughApplied: Boolean? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -174,8 +173,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa")
-            .setContentText("Acceso rápido • Control de autoclick")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.23.72")
+            .setContentText("Acceso rápido • Control de autoclick y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -201,8 +200,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
     }
 
-    private var lastPassthroughApplied: Boolean? = null
-
     private fun forceOverlayRefresh(passthrough: Boolean) {
         if (lastPassthroughApplied == passthrough) return
         lastPassthroughApplied = passthrough
@@ -210,11 +207,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         val view = bubbleView ?: return
         params.flags = if (passthrough) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         } else {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
         try {
             view.invalidate()
@@ -225,8 +222,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     private fun moveBubbleBy(dx: Float, dy: Float) {
         val params = bubbleLayoutParams ?: return
         val view = bubbleView ?: return
-        params.x = (params.x + dx.toInt()).coerceIn(0, 900)
-        params.y = (params.y + dy.toInt()).coerceIn(40, 2100)
+        params.x = (params.x + dx.toInt()).coerceIn(0, 1400)
+        params.y = (params.y + dy.toInt()).coerceIn(32, 2400)
         try {
             windowManager?.updateViewLayout(view, params)
         } catch (_: Exception) {}
@@ -273,9 +270,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 val bubbleCfgVer = AppPrefs.bubbleConfigVersion
                 val showTime = remember(bubbleCfgVer) { AppPrefs.isBubbleShowTimeEnabled(applicationContext) }
-                val showDpm = AppPrefs.isBubbleShowDpmEnabled(applicationContext)
-                val showMpm = AppPrefs.isBubbleShowMpmEnabled(applicationContext)
-                val showCustomer = AppPrefs.isBubbleShowCustomerEnabled(applicationContext)
+                val showDpm = remember(bubbleCfgVer) { AppPrefs.isBubbleShowDpmEnabled(applicationContext) }
+                val showMpm = remember(bubbleCfgVer) { AppPrefs.isBubbleShowMpmEnabled(applicationContext) }
+                val showCustomer = remember(bubbleCfgVer) { AppPrefs.isBubbleShowCustomerEnabled(applicationContext) }
                 val cmdQuickMsg = AppPrefs.isBubbleCmdQuickMsgEnabled(applicationContext)
                 val cmdSaveSnap = AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext)
                 val cmdScanNow = AppPrefs.isBubbleCmdScanNowEnabled(applicationContext)
@@ -284,97 +281,66 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     forceOverlayRefresh(passthrough)
                 }
 
-                val liveOfferHeadline = String.format(
-                    java.util.Locale.US,
-                    "$%.2f • %.1f mi",
-                    bubbleState.payout,
-                    bubbleState.miles
-                )
-                val liveStoreText = bubbleState.merchant.ifBlank { activeStore.ifBlank { "Buscando ofertas" } }
-                val liveCustomerText = activeCust.ifBlank { "Sin detectar" }
-                val liveMinutesText = "${bubbleState.minutes} min"
-                val liveDpmText = if (bubbleState.miles > 0.0) {
-                    String.format(java.util.Locale.US, "$%.2f/mi", bubbleState.payout / bubbleState.miles)
-                } else {
-                    "$0.00/mi"
-                }
-                val liveMpmText = if (bubbleState.miles > 0.0 && bubbleState.minutes > 0) {
-                    String.format(java.util.Locale.US, "%.1fm/mi", bubbleState.minutes.toDouble() / bubbleState.miles)
-                } else {
-                    "0.0m/mi"
-                }
-
-                FourDesignOfferBubbleRoot(
-                    expanded = bubbleState.expanded,
-                    autoClickOn = !botPaused,
-                    offerHeadline = liveOfferHeadline,
-                    storeText = liveStoreText,
-                    customerText = liveCustomerText,
-                    minutesText = liveMinutesText,
-                    dpmText = liveDpmText,
-                    mpmText = liveMpmText,
+                CompactActionBubbleOverlay(
+                    state = bubbleState,
+                    theme = currentTheme,
+                    expandEffect = currentEffect,
+                    autoclickActive = !botPaused,
+                    templates = templates,
+                    autoMessagesEnabled = autoMsgOn,
+                    dynamicVarsEnabled = dynVarsOn,
+                    activeCustomer = activeCust,
+                    activeStore = activeStore,
                     showTime = showTime,
                     showDpm = showDpm,
                     showMpm = showMpm,
                     showCustomer = showCustomer,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
-                    onDrag = { dx, dy -> moveBubbleBy(dx, dy) },
-                    onMinimize = { AppPrefs.setBubbleExpanded(false) },
-                    onClose = {
-                        AppPrefs.setBubbleEnabled(applicationContext, false)
-                        stopSelf()
-                    },
-                    onForceScan = {
-                        AppPrefs.requestImmediateScan()
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(applicationContext, "Escaneando pantalla...", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onToggleAutoClick = { activeNow ->
+                    cmdQuickMsg = cmdQuickMsg,
+                    cmdSaveSnap = cmdSaveSnap,
+                    cmdScanNow = cmdScanNow,
+                    onToggleAutoclick = { activeNow ->
                         AppPrefs.setBotPaused(applicationContext, !activeNow)
                     },
-                    onOpenApp = {
+                    onOpenMainApp = {
                         openDashPilotMainApp()
                     },
-                    onCopyAll = {
-                        val summary = "Oferta: $liveOfferHeadline | Tienda: $liveStoreText | Cliente: $liveCustomerText | Dir: ${bubbleState.address}"
-                        copyText(summary)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(applicationContext, "Datos de la oferta copiados", android.widget.Toast.LENGTH_SHORT).show()
+                    onToggleAutoMessages = { next ->
+                        autoMsgOn = next
+                        AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
+                    },
+                    onToggleDynamicVars = { next ->
+                        AppPrefs.setDynamicVarsEnabled(applicationContext, next)
+                    },
+                    onSendQuickMessage = { tpl ->
+                        val resolved = AppPrefs.formatMessageForCurrentContext(applicationContext, tpl.body)
+                        copyText(resolved)
+                        AppPrefs.queueBubbleManualMessage(resolved)
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Mensaje enviado/copiado", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onToggleExpand = { AppPrefs.setBubbleExpanded(!bubbleState.expanded) },
+                    onMinimize = { AppPrefs.setBubbleExpanded(false) },
+                    onForceScan = {
+                        AppPrefs.requestImmediateScan()
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Escaneando pantalla...", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onSaveSnapshot = {
                         AppPrefs.saveCurrentBubbleSnapshot(applicationContext)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(applicationContext, "Snapshot guardado", android.widget.Toast.LENGTH_SHORT).show()
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Snapshot guardado", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onToggleAutoMsg = { next ->
-                        autoMsgOn = next
-                        AppPrefs.setAutoMessagesMasterEnabled(applicationContext, next)
+                    onDisableBubble = {
+                        AppPrefs.setBubbleEnabled(applicationContext, false)
+                        stopSelf()
                     },
-                    onToggleDynVars = { next ->
-                        AppPrefs.setDynamicVarsEnabled(applicationContext, next)
-                    },
-                    onSendQuickTemplate = { tpl ->
-                        val resolved = AppPrefs.formatMessageForCurrentContext(applicationContext, tpl.body)
-                        copyText(resolved)
-                        AppPrefs.queueBubbleManualMessage(resolved)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(applicationContext, "Mensaje enviado/copiado", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    onDrag = { dx, dy -> moveBubbleBy(dx, dy) }
                 )
             }
         }
-
-        var startX = 0f
-        var startY = 0f
-        var dragging = false
-        // Arrastre manejado nativamente en Compose con detectDragGestures
 
         bubbleView = view
         try {
@@ -386,6 +352,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         try {
@@ -397,7 +364,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
 @Composable
 private fun CompactActionBubbleOverlay(
-    state: com.dashpilotauto.app.data.BubbleLiveOfferState,
+    state: BubbleLiveOfferState,
     theme: AppThemeStyle,
     expandEffect: BubbleExpandEffect,
     autoclickActive: Boolean,
@@ -425,21 +392,15 @@ private fun CompactActionBubbleOverlay(
     onDisableBubble: () -> Unit,
     onDrag: (Float, Float) -> Unit
 ) {
-    var bubbleTab by remember { mutableStateOf(0) } // 0 = Oferta, 1 = Mensajes
+    var bubbleTab by remember { mutableIntStateOf(0) }
 
     val isAcceptedDecision = state.verdict.contains("ACEPTAD", true)
     val isRejectedDecision = state.verdict.contains("RECHAZAD", true)
 
-    val bubbleCtx = androidx.compose.ui.platform.LocalContext.current
+    val bubbleCtx = LocalContext.current
     val isNightDim = remember { DashPilotAdvancedStore.isNightGlareGuardEnabled(bubbleCtx) && DashPilotAdvancedStore.isNightHoursNow() }
     val neonGreen = if (isNightDim) Color(0xFF16A34A) else Color(0xFF22C55E)
     val neonRed = if (isNightDim) Color(0xFFDC2626) else Color(0xFFEF4444)
-
-    val neonBorderColor = when {
-        isAcceptedDecision -> neonGreen
-        isRejectedDecision -> neonRed
-        else -> theme.primaryAccent.copy(alpha = 0.9f)
-    }
 
     val dpm = if (state.miles > 0.05) state.payout / state.miles else 0.0
     val mpm = if (state.miles > 0.05 && state.minutes > 0) state.minutes.toDouble() / state.miles else 0.0
@@ -453,12 +414,12 @@ private fun CompactActionBubbleOverlay(
     }
 
     val bubblePill: @Composable () -> Unit = {
-        val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+        val ringHex by AppPrefs.tenMinRingColorHex.collectAsState()
         var tenMinActive by remember { mutableStateOf(false) }
         var tenMinSec by remember { mutableIntStateOf(600) }
-        androidx.compose.runtime.LaunchedEffect(tenMinActive) {
+        LaunchedEffect(tenMinActive) {
             while (tenMinActive && tenMinSec > 0) {
-                kotlinx.coroutines.delay(1000L)
+                delay(1000L)
                 tenMinSec -= 1
             }
             if (tenMinSec <= 0) {
@@ -474,29 +435,34 @@ private fun CompactActionBubbleOverlay(
         }
         var timedVerdictSymbol by remember { mutableStateOf<String?>(null) }
         var timedVerdictAccept by remember { mutableStateOf(false) }
-        androidx.compose.runtime.LaunchedEffect(currentDecisionTag) {
+        LaunchedEffect(currentDecisionTag) {
             if (currentDecisionTag == "ACCEPT") {
                 timedVerdictSymbol = "✓"
                 timedVerdictAccept = true
-                kotlinx.coroutines.delay(3000L)
+                delay(3000L)
                 timedVerdictSymbol = null
             } else if (currentDecisionTag == "REJECT") {
                 timedVerdictSymbol = "✕"
                 timedVerdictAccept = false
-                kotlinx.coroutines.delay(3000L)
+                delay(3000L)
                 timedVerdictSymbol = null
             }
         }
 
-        val payoutStr = if (state.hasOffer && state.payout > 0.0) "$" + String.format(java.util.Locale.US, "%.2f", state.payout) else "DP"
+        val payoutStr = if (state.hasOffer && state.payout > 0.0) {
+            "$" + String.format(Locale.US, "%.2f", state.payout)
+        } else {
+            "DP"
+        }
         val metricsStr = buildString {
-            if (state.miles > 0.0) append(String.format(java.util.Locale.US, "%.1fmi", state.miles))
-            if (state.minutes > 0) {
+            if (state.miles > 0.0) append(String.format(Locale.US, "%.1fmi", state.miles))
+            if (showTime && state.minutes > 0) {
                 if (isNotEmpty()) append("·")
                 append("${state.minutes}m")
             }
             if (isEmpty()) append("10m")
         }
+
         Box(modifier = containerModifier.sizeIn(minWidth = 64.dp, minHeight = 64.dp)) {
             UnTimeCircleTenMinBubble(
                 payoutText = payoutStr,
@@ -518,8 +484,9 @@ private fun CompactActionBubbleOverlay(
                     }
                 },
                 onChangeRingColor = { newHex ->
-                    com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, newHex)
-                }
+                    AppPrefs.setTenMinRingColorHex(bubbleCtx, newHex)
+                },
+                onDrag = { dx, dy -> onDrag(dx, dy) }
             )
         }
     }
@@ -549,7 +516,7 @@ private fun CompactActionBubbleOverlay(
                     .heightIn(max = 430.dp)
                     .border(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.85f), RoundedCornerShape(22.dp))
             ) {
-                val panelRingHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
+                val panelRingHex by AppPrefs.tenMinRingColorHex.collectAsState()
                 val panelRingColor = Color(panelRingHex)
                 val ringPalette = listOf(
                     0xFFFBBF24L,
@@ -570,10 +537,10 @@ private fun CompactActionBubbleOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (state.hasOffer && state.payout > 0.0) {
-                                    "$" + String.format(java.util.Locale.US, "%.2f", state.payout)
+                                    "$" + String.format(Locale.US, "%.2f", state.payout)
                                 } else {
                                     "DashPilotAuto"
                                 },
@@ -583,15 +550,15 @@ private fun CompactActionBubbleOverlay(
                             )
                             Text(
                                 text = if (state.miles > 0.0) {
-                                    String.format(java.util.Locale.US, "%.1f mi", state.miles) +
-                                        if (state.merchant.isNotBlank()) " · ${state.merchant}" else ""
+                                    String.format(Locale.US, "%.1f mi", state.miles) +
+                                            if (state.merchant.isNotBlank()) " · ${state.merchant}" else ""
                                 } else {
-                                    state.merchant.ifBlank { "Radar de órdenes activo" }
+                                    state.merchant.ifBlank { activeStore.ifBlank { "Radar de órdenes activo" } }
                                 },
                                 color = Color(0xFF94A3B8),
                                 fontSize = 11.sp,
                                 maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -600,7 +567,7 @@ private fun CompactActionBubbleOverlay(
                                 shape = CircleShape,
                                 modifier = Modifier
                                     .size(28.dp)
-                                    .clickable { onToggleExpand() }
+                                    .clickable { onMinimize() }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text("−", color = Color(0xFFE2E8F0), fontSize = 15.sp, fontWeight = FontWeight.Black)
@@ -611,10 +578,7 @@ private fun CompactActionBubbleOverlay(
                                 shape = CircleShape,
                                 modifier = Modifier
                                     .size(28.dp)
-                                    .clickable {
-                                        com.dashpilotauto.app.data.AppPrefs.setBubbleEnabled(bubbleCtx, false)
-                                        onToggleExpand()
-                                    }
+                                    .clickable { onDisableBubble() }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text("✕", color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Black)
@@ -642,32 +606,30 @@ private fun CompactActionBubbleOverlay(
                                 Text("Oferta", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Surface(
-                            color = if (bubbleTab == 1) Color(0xFF1D4ED8) else Color.Transparent,
-                            shape = RoundedCornerShape(11.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { bubbleTab = 1 }
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
-                                Text("Mensajes", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (cmdQuickMsg) {
+                            Surface(
+                                color = if (bubbleTab == 1) Color(0xFF1D4ED8) else Color.Transparent,
+                                shape = RoundedCornerShape(11.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { bubbleTab = 1 }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
+                                    Text("Mensajes", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
 
-                    if (bubbleTab == 1) {
-                        var localAutoMsg by remember { mutableStateOf(false) }
-                        var localDynVars by remember { mutableStateOf(true) }
+                    if (bubbleTab == 1 && cmdQuickMsg) {
                         BubbleMessagesTabPanel(
-                            templates = templates,
                             isLightSurface = false,
-                            autoMsgOn = localAutoMsg,
-                            dynVarsOn = localDynVars,
-                            onToggleAutoMsg = { localAutoMsg = !localAutoMsg },
-                            onToggleDynVars = { localDynVars = !localDynVars },
-                            onSendQuickTemplate = { tpl ->
-                                com.dashpilotauto.app.data.AppPrefs.queueBubbleManualMessage(tpl.body)
-                            }
+                            templates = templates,
+                            autoMsgOn = autoMessagesEnabled,
+                            dynVarsOn = dynamicVarsEnabled,
+                            onToggleAutoMsg = onToggleAutoMessages,
+                            onToggleDynVars = onToggleDynamicVars,
+                            onSendQuickTemplate = onSendQuickMessage
                         )
                     } else {
                         Surface(
@@ -682,23 +644,36 @@ private fun CompactActionBubbleOverlay(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        text = if (dpm > 0.0) "$" + String.format(java.util.Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (mpm > 0.0) String.format(java.util.Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
-                                        color = Color(0xFFA78BFA),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    if (showDpm) {
+                                        Text(
+                                            text = if (dpm > 0.0) "$" + String.format(Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
+                                            color = Color(0xFF38BDF8),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    if (showMpm) {
+                                        Text(
+                                            text = if (mpm > 0.0) String.format(Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
+                                            color = Color(0xFFA78BFA),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                     Text(
                                         text = if (autoclickActive) "AUTO ON" else "AUTO OFF",
-                                        color = if (autoclickActive) Color(0xFF4ADE80) else Color(0xFFF87171),
+                                        color = if (autoclickActive) neonGreen else neonRed,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Black
+                                    )
+                                }
+                                if (showCustomer) {
+                                    Text(
+                                        text = "Cliente: $customerDisplay",
+                                        color = Color(0xFF7DD3FC),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 if (state.address.isNotBlank()) {
@@ -707,7 +682,7 @@ private fun CompactActionBubbleOverlay(
                                         color = Color(0xFFCBD5E1),
                                         fontSize = 11.sp,
                                         maxLines = 2,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -733,20 +708,40 @@ private fun CompactActionBubbleOverlay(
                                     )
                                 }
                             }
-                            Surface(
-                                color = Color(0xFF172554),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onForceScan() }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
-                                    Text(
-                                        text = "Escanear",
-                                        color = Color(0xFF93C5FD),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                            if (cmdScanNow) {
+                                Surface(
+                                    color = Color(0xFF172554),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { onForceScan() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
+                                        Text(
+                                            text = "Escanear",
+                                            color = Color(0xFF93C5FD),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            if (cmdSaveSnap) {
+                                Surface(
+                                    color = Color(0xFF064E3B),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { onSaveSnapshot() }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
+                                        Text(
+                                            text = "Guardar",
+                                            color = Color(0xFF6EE7B7),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                             Surface(
@@ -801,7 +796,7 @@ private fun CompactActionBubbleOverlay(
                                                     shape = CircleShape
                                                 )
                                                 .clickable {
-                                                    com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(bubbleCtx, hexItem)
+                                                    AppPrefs.setTenMinRingColorHex(bubbleCtx, hexItem)
                                                 }
                                         )
                                     }
@@ -835,291 +830,6 @@ private fun CompactActionBubbleOverlay(
     }
 }
 
-enum class DashPhase {
-    F1_OFFER,
-    F2_ROUTE_TO_STORE,
-    F3_ARRIVE_STORE,
-    F4_PICKUP_CHAT_COUNTDOWN,
-    F5_CONFIRM_PICKUP,
-    F6_ROUTE_TO_CUSTOMER,
-    F7_DELIVER_CUSTOMER
-}
-
-data class StopContextRecord(
-    val stopKey: String = "",
-    val customerName: String = "Sin detectar",
-    val storeName: String = "",
-    val address: String = "",
-    val aptSuite: String = "",
-    val deliveryNote: String = ""
-)
-
-data class PhaseCommandState(
-    val phase: DashPhase = DashPhase.F1_OFFER,
-    val customerName: String = "Sin detectar",
-    val storeName: String = "",
-    val directionsBlockedInCurrentWindow: Boolean = false,
-    val lastWindowSignature: String = "",
-    val stage1AutoMessageSent: Boolean = false,
-    val countdownProgress: Float = 0f,
-    val transientRetryCount: Int = 0,
-    val activeStop: StopContextRecord = StopContextRecord()
-)
-
-internal fun resolveCustomerName(rawName: String?, fallbackText: String? = null): String {
-    val blocked = setOf(
-        "sin detectar", "cliente no detectado", "cliente plano norte",
-        "plano norte", "plano", "dallas", "ingresa", "la orden incluye",
-        "bebida", "instrucciones de estacionamiento", "a la llegada",
-        "instrucciones de recolección", "protección contra demoras",
-        "comenzar retiro", "orden para", "order for", "verdadero", "falso",
-        "buscando ofertas", "alcohol, edad 21+", "algo salió mal", "chat con el cliente", "ntes", "escribe un mensaje"
-    , "chat con el cliente", "ntes", "antes de", "con mucha demanda", "escribe un mensaje", "type a message")
-
-    fun isValidCandidate(s: String): Boolean {
-        val t = s.trim().replace(Regex("\\s+"), " ")
-        if (t.length < 2 || t.length > 40) return false
-        val low = t.lowercase()
-        if (
-            low in blocked ||
-            low.startsWith("cliente plano") ||
-            low.startsWith("cliente no detectado") ||
-            low.endsWith(" artículos") ||
-            low.endsWith(" artículo")
-        ) return false
-        if (t.contains("$") || t.any { it.isDigit() }) return false
-        return t.any { it.isLetter() }
-    }
-
-    val combined = listOfNotNull(rawName, fallbackText).joinToString("\n")
-    val patterns = listOf(
-        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
-        Regex("""(?im)(?:orden\s+para|order\s+for)\s*[\r\n]+\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})"""),
-        Regex("""(?im)(?:cliente|customer)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+(?:\s+[A-ZÁÉÍÓÚÑa-zA-ZÁÉÍÓÚáéíóúñÑ'\-]+){0,2})""")
-    )
-
-    for (rx in patterns) {
-        val m = rx.find(combined)
-        if (m != null) {
-            val found = m.groupValues[1].trim()
-            if (isValidCandidate(found)) return found
-        }
-    }
-
-    val direct = rawName?.trim().orEmpty()
-    if (isValidCandidate(direct)) return direct
-
-    return "Sin detectar"
-}
-
-internal fun detectDoorDashPhase(screenText: String): DashPhase {
-    val low = screenText.lowercase()
-    return when {
-        low.contains("completar entrega") || low.contains("llegué al destinatario") || low.contains("entregar a ") -> DashPhase.F7_DELIVER_CUSTOMER
-        low.contains("confirmar para llevar") || low.contains("confirmar retiro") || low.contains("verificar artículos") -> DashPhase.F5_CONFIRM_PICKUP
-        low.contains("orden para") || low.contains("order for") || low.contains("comenzar retiro") -> DashPhase.F4_PICKUP_CHAT_COUNTDOWN
-        low.contains("llegué a la tienda") || low.contains("arrived at store") -> DashPhase.F3_ARRIVE_STORE
-        low.contains("indicaciones") || low.contains("directions") || low.contains("comenzar ruta") -> DashPhase.F2_ROUTE_TO_STORE
-        else -> DashPhase.F1_OFFER
-    }
-}
-
-internal fun isChatIconOrLabel(descOrText: String): Boolean {
-    val low = descOrText.lowercase().trim()
-    return low.contains("chat") ||
-        low.contains("mensaje") ||
-        low.contains("message") ||
-        low.contains("text") ||
-        low.contains("burbuja")
-}
-
-internal fun shouldBlockDirectionsAfterExit(
-    currentWindowSig: String,
-    lastWindowSig: String,
-    exitedDirectionsInWindow: Boolean
-): Boolean {
-    return exitedDirectionsInWindow && currentWindowSig.isNotBlank() && currentWindowSig == lastWindowSig
-}
-
-// 1. Banner transitorio "Algo salió mal."
-internal fun isTransientErrorBanner(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("algo salió mal") || low.contains("algo salio mal") || low.contains("something went wrong")
-}
-
-internal fun shouldRetryTransientError(retryCount: Int, maxRetries: Int = 4): Boolean {
-    return retryCount < maxRetries
-}
-
-// 2. Modales de verificación de ubicación / orden correcta
-internal fun isVerificationModal(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("estás en la tienda correcta") ||
-        low.contains("estas en la tienda correcta") ||
-        low.contains("lejos del cliente") ||
-        low.contains("confirma que tiene la orden correcta") ||
-        low.contains("confirma que tienes la orden correcta")
-}
-
-internal fun resolveVerificationModalButton(screenText: String): String? {
-    val low = screenText.lowercase()
-    return when {
-        low.contains("confirma que tiene la orden correcta") || low.contains("confirma que tienes la orden correcta") -> "Continuar"
-        low.contains("estás en la tienda correcta") || low.contains("estas en la tienda correcta") || low.contains("lejos del cliente") -> "Entendido"
-        else -> null
-    }
-}
-
-// 3. Pantalla "Dash en pausa" y resumen ("This dash so far")
-internal fun isDashPausedOrSummary(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("dash en pausa") ||
-        low.contains("this dash so far") ||
-        low.contains("reanudar dash") ||
-        low.contains("finalizar dash")
-}
-
-// 4. Pantallas de cámara, escaneo ID (SCANDIT), foto de entrega y firma
-internal fun isCameraOrSignatureScreen(screenText: String): Boolean {
-    val low = screenText.lowercase()
-    return low.contains("scandit") ||
-        low.contains("se requiere la firma del destinatario") ||
-        low.contains("recibí esta orden") ||
-        low.contains("recibi esta orden") ||
-        low.contains("cargando tu foto") ||
-        low.contains("volver a tomar") ||
-        (low.contains("listo") && (low.contains("foto") || low.contains("recibo") || low.contains("firma")))
-}
-
-// 5. Contexto de aplicación en primer plano
-internal fun isDoorDashPackage(packageName: String?): Boolean {
-    return packageName == "com.dashrod.dasher"
-}
-
-internal fun isDashPilotPackage(packageName: String?): Boolean {
-    return packageName == "com.dashpilotauto.app"
-}
-
-// 6. Entrada numérica segura en Filtros y AR (evita resetear al borrar parcialmente)
-internal fun sanitizeNumericInputDraft(rawInput: String, fallbackValue: String): String {
-    val trimmed = rawInput.trim()
-    if (trimmed.isEmpty()) return ""
-    val cleaned = trimmed.replace(Regex("[^0-9.]"), "")
-    return if (cleaned.isEmpty()) fallbackValue else cleaned
-}
-
-// 7. Limpieza de códigos de portones/PIN
-internal fun sanitizeGateCode(rawCode: String): String {
-    val cleaned = rawCode
-        .replace(Regex("(?i)\bdel\b"), "")
-        .replace("#", "")
-        .trim()
-    return if (cleaned.isNotEmpty()) cleaned else rawCode.trim()
-}
-
-// 8. Sincronización por parada en stacks (Retiro / Entregar)
-internal fun buildStopScopedRecord(
-    stopTitle: String,
-    screenText: String,
-    previousCustomer: String = "Sin detectar"
-): StopContextRecord {
-    val resolvedCustomer = resolveCustomerName(null, "$stopTitle\n$screenText").let {
-        if (it == "Sin detectar" && previousCustomer != "Sin detectar") previousCustomer else it
-    }
-    val aptMatch = Regex("""(?im)(?:apt\.?|suite|bldg|building)\s*[#:\-]?\s*([A-Za-z0-9\-]+)""").find(screenText)
-    val aptSuite = aptMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
-    val stopKey = "${stopTitle.trim().lowercase()}|${resolvedCustomer.lowercase()}|$aptSuite"
-    return StopContextRecord(
-        stopKey = stopKey,
-        customerName = resolvedCustomer,
-        storeName = stopTitle.trim(),
-        aptSuite = aptSuite,
-        deliveryNote = screenText.take(240).trim()
-    )
-}
-
-// === FOUR_BUBBLE_LAYOUTS_START ===
-@Composable
-private fun BubbleInlineSettingsPanel(
-    isLightSurface: Boolean,
-    onSaveSnapshot: () -> Unit,
-    onOpenApp: () -> Unit
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var showTimeLocal by remember { mutableStateOf(AppPrefs.isBubbleShowTimeEnabled(context)) }
-    var showDpmLocal by remember { mutableStateOf(AppPrefs.isBubbleShowDpmEnabled(context)) }
-    var showMpmLocal by remember { mutableStateOf(AppPrefs.isBubbleShowMpmEnabled(context)) }
-    var showCustLocal by remember { mutableStateOf(AppPrefs.isBubbleShowCustomerEnabled(context)) }
-
-    val panelBg = if (isLightSurface) Color(0xFFD5DFEA) else Color(0x550F172A)
-    val textColor = if (isLightSurface) Color(0xFF0F172A) else Color.White
-
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        color = panelBg,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5538BDF8)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ajuste Rápido de Burbuja", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 12.sp)
-
-            // Selector rápido de los 4 modelos en vivo
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Cristal", "Relieve", "Cyber", "M3").forEachIndexed { idx, lbl ->
-                    val sel = AppPrefs.bubbleThemeIndex == idx
-                    androidx.compose.material3.Surface(
-                        onClick = { AppPrefs.bubbleThemeIndex = idx },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        color = if (sel) Color(0xFF0EA5E9) else Color(0x3364748B),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp)) {
-                            Text(lbl, color = if (sel) Color.White else textColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            // Toggles de métricas visibles
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(
-                    Triple("Min", showTimeLocal) { v: Boolean -> showTimeLocal = v; AppPrefs.setBubbleShowTimeEnabled(context, v) },
-                    Triple("$/mi", showDpmLocal) { v: Boolean -> showDpmLocal = v; AppPrefs.setBubbleShowDpmEnabled(context, v) },
-                    Triple("m/mi", showMpmLocal) { v: Boolean -> showMpmLocal = v; AppPrefs.setBubbleShowMpmEnabled(context, v) },
-                    Triple("Cliente", showCustLocal) { v: Boolean -> showCustLocal = v; AppPrefs.setBubbleShowCustomerEnabled(context, v) }
-                ).forEach { (lbl, checked, onToggle) ->
-                    androidx.compose.material3.Surface(
-                        onClick = { onToggle(!checked) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        color = if (checked) Color(0x3322C55E) else Color(0x2264748B),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (checked) Color(0xFF22C55E) else Color(0x4494A3B8)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp)) {
-                            Text(lbl, color = if (checked) Color(0xFF22C55E) else textColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                androidx.compose.material3.Button(
-                    onClick = onSaveSnapshot,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0EA5E9), contentColor = Color.White),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Snapshot", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                androidx.compose.material3.Button(
-                    onClick = onOpenApp,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF334155), contentColor = Color.White),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("Abrir App", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-            }
-        }
-    }
-}
-
 @Composable
 private fun BubbleMessagesTabPanel(
     isLightSurface: Boolean,
@@ -1135,26 +845,36 @@ private fun BubbleMessagesTabPanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            androidx.compose.material3.Surface(
+            Surface(
                 onClick = { onToggleAutoMsg(!autoMsgOn) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = if (autoMsgOn) Color(0x3322C55E) else Color(0x22EF4444),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444)),
+                border = BorderStroke(1.dp, if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444)),
                 modifier = Modifier.weight(1f)
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
-                    Text(if (autoMsgOn) "AutoMsg: ON" else "AutoMsg: OFF", color = if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (autoMsgOn) "AutoMsg: ON" else "AutoMsg: OFF",
+                        color = if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-            androidx.compose.material3.Surface(
+            Surface(
                 onClick = { onToggleDynVars(!dynVarsOn) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = if (dynVarsOn) Color(0x3338BDF8) else Color(0x2264748B),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (dynVarsOn) Color(0xFF38BDF8) else Color(0xFF64748B)),
+                border = BorderStroke(1.dp, if (dynVarsOn) Color(0xFF38BDF8) else Color(0xFF64748B)),
                 modifier = Modifier.weight(1f)
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
-                    Text(if (dynVarsOn) "Vars: ON" else "Vars: OFF", color = if (dynVarsOn) Color(0xFF38BDF8) else textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (dynVarsOn) "Vars: ON" else "Vars: OFF",
+                        color = if (dynVarsOn) Color(0xFF38BDF8) else textColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -1162,12 +882,12 @@ private fun BubbleMessagesTabPanel(
         if (templates.isEmpty()) {
             Text("Sin plantillas guardadas", color = textColor.copy(alpha = 0.7f), fontSize = 12.sp)
         } else {
-            templates.take(4).forEach { tpl ->
-                androidx.compose.material3.Surface(
+            templates.filter { it.enabled }.take(4).forEach { tpl ->
+                Surface(
                     onClick = { onSendQuickTemplate(tpl) },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = cardBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4438BDF8)),
+                    border = BorderStroke(1.dp, Color(0x4438BDF8)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
@@ -1179,849 +899,6 @@ private fun BubbleMessagesTabPanel(
         }
     }
 }
-
-
-@Composable
-private fun BubbleMiniActionRing(
-    autoClickOn: Boolean,
-    showCloseBtn: Boolean,
-    showScanBtn: Boolean,
-    showVoiceBtn: Boolean,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onForceScan: () -> Unit,
-    onTriggerVoice: () -> Unit,
-    onClose: () -> Unit
-) {
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-        color = Color(0xCC0F172A),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6638BDF8)),
-        shadowElevation = 4.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        ) {
-            Text(
-                text = if (autoClickOn) "⏸" else "▶",
-                color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier.clickable { onToggleAutoClick(!autoClickOn) }.padding(horizontal = 2.dp)
-            )
-            if (showScanBtn) {
-                Text(
-                    text = "↻",
-                    color = Color(0xFF38BDF8),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.clickable { onForceScan() }.padding(horizontal = 2.dp)
-                )
-            }
-            if (showVoiceBtn) {
-                Text(
-                    text = "🎙",
-                    fontSize = 11.sp,
-                    modifier = Modifier.clickable { onTriggerVoice() }.padding(horizontal = 2.dp)
-                )
-            }
-            if (showCloseBtn) {
-                Text(
-                    text = "✕",
-                    color = Color(0xFFF87171),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.clickable { onClose() }.padding(horizontal = 2.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BubbleExtraCommandsBar(
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onSaveSnapshot: () -> Unit
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val cfgVer = AppPrefs.bubbleConfigVersion
-    val showAccept = remember(cfgVer) { AppPrefs.isBubbleCmdAcceptEnabled(context) }
-    val showReject = remember(cfgVer) { AppPrefs.isBubbleCmdRejectEnabled(context) }
-    val showPause5m = remember(cfgVer) { AppPrefs.isBubbleCmdPause5mEnabled(context) }
-    val showGas15 = remember(cfgVer) { AppPrefs.isBubbleCmdGas15Enabled(context) }
-    val showVoice = remember(cfgVer) { AppPrefs.isBubbleCmdVoiceEnabled(context) }
-    val showColdZone = remember(cfgVer) { AppPrefs.isBubbleCmdColdZoneEnabled(context) }
-    val showSnap = remember(cfgVer) { AppPrefs.isBubbleCmdSaveSnapEnabled(context) }
-    val showClose = remember(cfgVer) { AppPrefs.isBubbleCloseBtnEnabled(context) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        if (showAccept || showReject) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (showAccept) {
-                    androidx.compose.material3.Surface(
-                        onClick = {
-                            if (AppPrefs.triggerBubbleCommand(context, "ACCEPT")) {
-                                AppPrefs.recordManualBubbleDecision(context, true, "Aceptada desde Burbuja")
-                                AppPrefs.setBotPaused(context, false)
-                                android.widget.Toast.makeText(context, "Aceptar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
-                            } else {
-                                android.widget.Toast.makeText(context, "Activa el comando Aceptar en Burbuja", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                        color = Color(0x3322C55E),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF22C55E)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
-                            Text("Aceptar", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
-                }
-                if (showReject) {
-                    androidx.compose.material3.Surface(
-                        onClick = {
-                            if (AppPrefs.triggerBubbleCommand(context, "REJECT")) {
-                                AppPrefs.recordManualBubbleDecision(context, false, "Rechazada desde Burbuja")
-                                android.widget.Toast.makeText(context, "Rechazar enviado a Accesibilidad", android.widget.Toast.LENGTH_SHORT).show()
-                            } else {
-                                android.widget.Toast.makeText(context, "Activa el comando Rechazar en Burbuja", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                        color = Color(0x33EF4444),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
-                            Text("Rechazar", color = Color(0xFFF87171), fontSize = 11.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
-                }
-            }
-        }
-
-        val quickChips = buildList<Triple<String, Color, () -> Unit>> {
-            if (showPause5m) add(Triple("Pausa 5m", Color(0xFFFBBF24)) {
-                AppPrefs.setBotPaused(context, true)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    AppPrefs.setBotPaused(context, false)
-                }, 5 * 60 * 1000L)
-                android.widget.Toast.makeText(context, "Autoclick pausado por 5 min", android.widget.Toast.LENGTH_SHORT).show()
-            })
-            if (showGas15) add(Triple("+$15 Gas", Color(0xFF38BDF8)) {
-                android.widget.Toast.makeText(context, "+$15 Gas registrado en jornada", android.widget.Toast.LENGTH_SHORT).show()
-            })
-            if (showVoice) add(Triple("🎙 Voz", Color(0xFF10B981)) {
-                if (AppPrefs.voiceCommandsEnabled) {
-                    com.dashpilotauto.app.service.VoiceCommandController.startListening(context, AppPrefs.voiceLocaleTag)
-                    android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    android.widget.Toast.makeText(context, "Activa Comandos de Voz primero", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            })
-            if (showColdZone) add(Triple("❄ Zona", Color(0xFF7DD3FC)) {
-                com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
-                android.widget.Toast.makeText(context, "Contador de Zona Fría reiniciado", android.widget.Toast.LENGTH_SHORT).show()
-            })
-            if (showSnap) add(Triple("📷 Snap", Color(0xFFA78BFA)) { onSaveSnapshot() })
-            if (showClose) add(Triple("✕ Quitar", Color(0xFFF87171)) { onClose() })
-        }
-
-        quickChips.chunked(3).forEach { rowItems ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                rowItems.forEach { (label, tint, action) ->
-                    androidx.compose.material3.Surface(
-                        onClick = action,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
-                        color = tint.copy(alpha = 0.14f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.55f)),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 5.dp, horizontal = 3.dp)) {
-                            Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FourDesignOfferBubbleRoot(
-    expanded: Boolean,
-    autoClickOn: Boolean,
-    offerHeadline: String,
-    storeText: String,
-    customerText: String,
-    minutesText: String,
-    dpmText: String,
-    mpmText: String,
-    showTime: Boolean,
-    showDpm: Boolean,
-    showMpm: Boolean,
-    showCustomer: Boolean,
-    templates: List<QuickMessageTemplate>,
-    autoMsgOn: Boolean,
-    dynVarsOn: Boolean,
-    onToggleExpand: () -> Unit,
-    onDrag: (Float, Float) -> Unit,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit,
-    onSaveSnapshot: () -> Unit,
-    onToggleAutoMsg: (Boolean) -> Unit,
-    onToggleDynVars: (Boolean) -> Unit,
-    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
-) {
-    val ringHex by com.dashpilotauto.app.data.AppPrefs.tenMinRingColorHex.collectAsState()
-    val fCtx = androidx.compose.ui.platform.LocalContext.current
-    var tenMinActive by remember { mutableStateOf(false) }
-    var tenMinSec by remember { mutableIntStateOf(600) }
-    androidx.compose.runtime.LaunchedEffect(tenMinActive) {
-        while (tenMinActive && tenMinSec > 0) {
-            kotlinx.coroutines.delay(1000L)
-            tenMinSec -= 1
-        }
-        if (tenMinSec <= 0) {
-            tenMinActive = false
-            tenMinSec = 600
-        }
-    }
-    if (!expanded) {
-        val isAcc = offerHeadline.contains("ACEPTAD", true)
-        val isRej = offerHeadline.contains("RECHAZAD", true)
-        val vSym = when {
-            isAcc -> "✓"
-            isRej -> "✕"
-            else -> null
-        }
-        UnTimeCircleTenMinBubble(
-            payoutText = offerHeadline.substringBefore("•").trim().ifBlank { "DP" },
-            metricsText = minutesText.ifBlank { "10m" },
-            verdictSymbol = vSym,
-            verdictIsAccept = isAcc,
-            tenMinActive = tenMinActive,
-            tenMinRemainingSec = tenMinSec,
-            ringColorHex = ringHex,
-            bubbleSizeDp = 50,
-            onToggleExpand = { onToggleExpand() },
-            onToggleTenMin = {
-                if (tenMinActive) {
-                    tenMinActive = false
-                    tenMinSec = 600
-                } else {
-                    tenMinSec = 600
-                    tenMinActive = true
-                }
-            },
-            onChangeRingColor = { newHex ->
-                com.dashpilotauto.app.data.AppPrefs.setTenMinRingColorHex(fCtx, newHex)
-            },
-            onDrag = { dx, dy -> onDrag(dx, dy) }
-        )
-        return
-    }
-
-    val design = BubbleDesign.values().getOrElse(AppPrefs.bubbleThemeIndex) { BubbleDesign.GLASSMORPHISM }
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Oferta, 1 = Mensajes
-    var inlineCfgOpen by remember { mutableStateOf(false) }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .padding(4.dp)
-            .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    onDrag(dragAmount.x, dragAmount.y)
-                }
-            }
-    ) {
-        val pillBg = when (design) {
-            BubbleDesign.GLASSMORPHISM -> Color(0x991E293B)
-            BubbleDesign.NEUMORPHISM -> Color(0xFFE6ECF2)
-            BubbleDesign.NEON_CYBERPUNK -> Color(0xEB070B14)
-            BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceVariant
-        }
-        val pillBorder = when (design) {
-            BubbleDesign.GLASSMORPHISM -> Color(0x88E2E8F0)
-            BubbleDesign.NEUMORPHISM -> Color(0xFFB8C4D4)
-            BubbleDesign.NEON_CYBERPUNK -> Color(0xFF00FFCC)
-            BubbleDesign.MATERIAL_YOU -> MaterialTheme.colorScheme.primary
-        }
-        val pillText = if (design == BubbleDesign.NEUMORPHISM) Color(0xFF0F172A) else Color.White
-        val pillShape = if (design == BubbleDesign.NEON_CYBERPUNK) {
-            androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-        } else {
-            androidx.compose.foundation.shape.RoundedCornerShape(50)
-        }
-
-        androidx.compose.material3.Surface(
-            onClick = onToggleExpand,
-            shape = pillShape,
-            color = pillBg,
-            border = androidx.compose.foundation.BorderStroke(1.2.dp, pillBorder),
-            shadowElevation = if (design == BubbleDesign.NEUMORPHISM) 6.dp else 2.dp,
-            modifier = Modifier.pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
-                    change.consume()
-                    onDrag(dragAmount.x, dragAmount.y)
-                }
-            }
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(
-                            if (autoClickOn) Color(0xFF22C55E) else Color(0xFFEF4444),
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                )
-                Text("DP", color = pillText, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                Text(if (expanded) "<" else ">", color = pillText.copy(alpha = 0.8f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-        }
-
-        if (expanded) {
-            when (design) {
-                BubbleDesign.GLASSMORPHISM -> GlassmorphismBubbleLayout(
-                    activeTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    inlineCfgOpen = inlineCfgOpen,
-                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
-                    autoClickOn = autoClickOn,
-                    offerHeadline = offerHeadline,
-                    storeText = storeText,
-                    customerText = customerText,
-                    minutesText = minutesText,
-                    dpmText = dpmText,
-                    mpmText = mpmText,
-                    showTime = showTime,
-                    showDpm = showDpm,
-                    showMpm = showMpm,
-                    showCustomer = showCustomer,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onMinimize = onMinimize,
-                    onClose = onClose,
-                    onForceScan = onForceScan,
-                    onToggleAutoClick = onToggleAutoClick,
-                    onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll,
-                    onSaveSnapshot = onSaveSnapshot,
-                    onToggleAutoMsg = onToggleAutoMsg,
-                    onToggleDynVars = onToggleDynVars,
-                    onSendQuickTemplate = onSendQuickTemplate
-                )
-                BubbleDesign.NEUMORPHISM -> NeumorphismExecutiveLayout(
-                    activeTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    inlineCfgOpen = inlineCfgOpen,
-                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
-                    autoClickOn = autoClickOn,
-                    offerHeadline = offerHeadline,
-                    storeText = storeText,
-                    customerText = customerText,
-                    minutesText = minutesText,
-                    dpmText = dpmText,
-                    mpmText = mpmText,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onMinimize = onMinimize,
-                    onClose = onClose,
-                    onForceScan = onForceScan,
-                    onToggleAutoClick = onToggleAutoClick,
-                    onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll,
-                    onSaveSnapshot = onSaveSnapshot,
-                    onToggleAutoMsg = onToggleAutoMsg,
-                    onToggleDynVars = onToggleDynVars,
-                    onSendQuickTemplate = onSendQuickTemplate
-                )
-                BubbleDesign.NEON_CYBERPUNK -> CyberpunkHudLayout(
-                    activeTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    inlineCfgOpen = inlineCfgOpen,
-                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
-                    autoClickOn = autoClickOn,
-                    offerHeadline = offerHeadline,
-                    storeText = storeText,
-                    customerText = customerText,
-                    minutesText = minutesText,
-                    dpmText = dpmText,
-                    mpmText = mpmText,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onMinimize = onMinimize,
-                    onClose = onClose,
-                    onForceScan = onForceScan,
-                    onToggleAutoClick = onToggleAutoClick,
-                    onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll,
-                    onSaveSnapshot = onSaveSnapshot,
-                    onToggleAutoMsg = onToggleAutoMsg,
-                    onToggleDynVars = onToggleDynVars,
-                    onSendQuickTemplate = onSendQuickTemplate
-                )
-                BubbleDesign.MATERIAL_YOU -> MaterialYouDockLayout(
-                    activeTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    inlineCfgOpen = inlineCfgOpen,
-                    onToggleInlineCfg = { inlineCfgOpen = !inlineCfgOpen },
-                    autoClickOn = autoClickOn,
-                    offerHeadline = offerHeadline,
-                    storeText = storeText,
-                    customerText = customerText,
-                    minutesText = minutesText,
-                    dpmText = dpmText,
-                    mpmText = mpmText,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onMinimize = onMinimize,
-                    onClose = onClose,
-                    onForceScan = onForceScan,
-                    onToggleAutoClick = onToggleAutoClick,
-                    onOpenApp = onOpenApp,
-                    onCopyAll = onCopyAll,
-                    onSaveSnapshot = onSaveSnapshot,
-                    onToggleAutoMsg = onToggleAutoMsg,
-                    onToggleDynVars = onToggleDynVars,
-                    onSendQuickTemplate = onSendQuickTemplate
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassmorphismBubbleLayout(
-    activeTab: Int,
-    onSelectTab: (Int) -> Unit,
-    inlineCfgOpen: Boolean,
-    onToggleInlineCfg: () -> Unit,
-    autoClickOn: Boolean,
-    offerHeadline: String,
-    storeText: String,
-    customerText: String,
-    minutesText: String,
-    dpmText: String,
-    mpmText: String,
-    showTime: Boolean,
-    showDpm: Boolean,
-    showMpm: Boolean,
-    showCustomer: Boolean,
-    templates: List<QuickMessageTemplate>,
-    autoMsgOn: Boolean,
-    dynVarsOn: Boolean,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit,
-    onSaveSnapshot: () -> Unit,
-    onToggleAutoMsg: (Boolean) -> Unit,
-    onToggleDynVars: (Boolean) -> Unit,
-    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
-) {
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-        color = Color(0xB81E293B),
-        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0x88E2E8F0)),
-        modifier = Modifier.width(304.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Surface(
-                        onClick = { onSelectTab(0) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        color = if (activeTab == 0) Color(0xFF0EA5E9) else Color(0x33FFFFFF),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (activeTab == 0) Color(0xFF38BDF8) else Color(0x55FFFFFF))
-                    ) {
-                        Text("Oferta", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                    }
-                    androidx.compose.material3.Surface(
-                        onClick = { onSelectTab(1) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        color = if (activeTab == 1) Color(0xFF0EA5E9) else Color(0x33FFFFFF),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55FFFFFF))
-                    ) {
-                        Text("Mensajes", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                    }
-                    Text("App", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.clickable { onOpenApp() }.padding(horizontal = 4.dp, vertical = 4.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("↻", color = Color(0xFFE2E8F0), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onForceScan() }.padding(2.dp))
-                    Text("—", color = Color(0xFFE2E8F0), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMinimize() }.padding(2.dp))
-                    Text("✕", color = Color(0xFFE2E8F0), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onClose() }.padding(2.dp))
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                androidx.compose.material3.Surface(
-                    onClick = onToggleInlineCfg,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                    color = if (inlineCfgOpen) Color(0x4438BDF8) else Color(0x2838BDF8),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38BDF8))
-                ) {
-                    Text(if (inlineCfgOpen) "Cerrar Ajuste" else "Ajuste Burbuja", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                }
-                androidx.compose.material3.Surface(
-                    onClick = onCopyAll,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                    color = Color(0x2822C55E),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF22C55E))
-                ) {
-                    Text("Copiar Todo", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-                }
-            }
-
-            if (inlineCfgOpen) {
-                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
-            }
-
-            if (activeTab == 1) {
-                BubbleMessagesTabPanel(
-                    isLightSurface = false,
-                    templates = templates,
-                    autoMsgOn = autoMsgOn,
-                    dynVarsOn = dynVarsOn,
-                    onToggleAutoMsg = onToggleAutoMsg,
-                    onToggleDynVars = onToggleDynVars,
-                    onSendQuickTemplate = onSendQuickTemplate
-                )
-            } else {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (autoClickOn) "Autoclick • ON" else "Autoclick • OFF", color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    androidx.compose.material3.Switch(checked = autoClickOn, onCheckedChange = onToggleAutoClick)
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Oferta: $offerHeadline", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                    Text("Tienda: $storeText", color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                    if (showCustomer) {
-                        Text("Cliente: $customerText", color = Color(0xFF7DD3FC), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val metrics = buildList {
-                        if (showTime) add(minutesText to Color(0xFFFBBF24))
-                        if (showDpm) add(dpmText to Color(0xFF4ADE80))
-                        if (showMpm) add(mpmText to Color(0xFF38BDF8))
-                    }
-                    metrics.forEach { (label, txtColor) ->
-                        androidx.compose.material3.Surface(
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                            color = Color(0x33FFFFFF),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x44FFFFFF)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
-                                Text(label, color = txtColor, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NeumorphismExecutiveLayout(
-    activeTab: Int,
-    onSelectTab: (Int) -> Unit,
-    inlineCfgOpen: Boolean,
-    onToggleInlineCfg: () -> Unit,
-    autoClickOn: Boolean,
-    offerHeadline: String,
-    storeText: String,
-    customerText: String,
-    minutesText: String,
-    dpmText: String,
-    mpmText: String,
-    templates: List<QuickMessageTemplate>,
-    autoMsgOn: Boolean,
-    dynVarsOn: Boolean,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit,
-    onSaveSnapshot: () -> Unit,
-    onToggleAutoMsg: (Boolean) -> Unit,
-    onToggleDynVars: (Boolean) -> Unit,
-    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
-) {
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-        color = Color(0xFFE6ECF2),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFFFFFFF)),
-        shadowElevation = 10.dp,
-        modifier = Modifier.width(306.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    androidx.compose.material3.Surface(
-                        onClick = { onSelectTab(0) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                        color = if (activeTab == 0) Color(0xFF0F172A) else Color(0xFFCBD5E1)
-                    ) { Text("Oferta", color = if (activeTab == 0) Color.White else Color(0xFF0F172A), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
-                    androidx.compose.material3.Surface(
-                        onClick = { onSelectTab(1) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                        color = if (activeTab == 1) Color(0xFF0F172A) else Color(0xFFCBD5E1)
-                    ) { Text("Mensajes", color = if (activeTab == 1) Color.White else Color(0xFF0F172A), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Switch(checked = autoClickOn, onCheckedChange = onToggleAutoClick)
-                    Text("—", color = Color(0xFF334155), fontWeight = FontWeight.Black, modifier = Modifier.clickable { onMinimize() }.padding(4.dp))
-                    Text("✕", color = Color(0xFF334155), fontWeight = FontWeight.Black, modifier = Modifier.clickable { onClose() }.padding(4.dp))
-                }
-            }
-
-            if (inlineCfgOpen) {
-                BubbleInlineSettingsPanel(isLightSurface = true, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
-            }
-
-            if (activeTab == 1) {
-                BubbleMessagesTabPanel(true, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
-            } else {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.Surface(
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                        color = Color(0xFFDCE4EE),
-                        modifier = Modifier.weight(1.45f)
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(offerHeadline, color = Color(0xFF0F172A), fontWeight = FontWeight.Black, fontSize = 16.sp)
-                            Text(storeText, color = Color(0xFF1D4ED8), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                            Text(customerText, color = Color(0xFF475569), fontSize = 11.sp, maxLines = 1)
-                        }
-                    }
-                    Column(modifier = Modifier.weight(0.9f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(minutesText to Color(0xFFB45309), dpmText to Color(0xFF15803D), mpmText to Color(0xFF0369A1)).forEach { (m, c) ->
-                            androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), color = Color(0xFFF1F5F9), modifier = Modifier.fillMaxWidth()) {
-                                Text(m, color = c, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
-                            }
-                        }
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Button(onClick = onCopyAll, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A), contentColor = Color.White), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Copiar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                androidx.compose.material3.Button(onClick = onForceScan, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFCBD5E1), contentColor = Color(0xFF0F172A)), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Scan", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                androidx.compose.material3.Button(onClick = onToggleInlineCfg, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White), contentPadding = PaddingValues(vertical = 6.dp), modifier = Modifier.weight(1f)) { Text("Ajustes", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CyberpunkHudLayout(
-    activeTab: Int,
-    onSelectTab: (Int) -> Unit,
-    inlineCfgOpen: Boolean,
-    onToggleInlineCfg: () -> Unit,
-    autoClickOn: Boolean,
-    offerHeadline: String,
-    storeText: String,
-    customerText: String,
-    minutesText: String,
-    dpmText: String,
-    mpmText: String,
-    templates: List<QuickMessageTemplate>,
-    autoMsgOn: Boolean,
-    dynVarsOn: Boolean,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit,
-    onSaveSnapshot: () -> Unit,
-    onToggleAutoMsg: (Boolean) -> Unit,
-    onToggleDynVars: (Boolean) -> Unit,
-    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
-) {
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-        color = Color(0xF0070B14),
-        border = androidx.compose.foundation.BorderStroke(1.8.dp, Color(0xFF00FFCC)),
-        modifier = Modifier.width(304.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF0F172A), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("$minutesText  |  $dpmText  |  $mpmText", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (activeTab == 0) "MSG" else "OFR", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.clickable { onSelectTab(if (activeTab == 0) 1 else 0) })
-                    Text("—", color = Color(0xFF94A3B8), modifier = Modifier.clickable { onMinimize() })
-                    Text("✕", color = Color(0xFFF43F5E), modifier = Modifier.clickable { onClose() })
-                }
-            }
-
-            if (inlineCfgOpen) {
-                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
-            }
-
-            if (activeTab == 1) {
-                BubbleMessagesTabPanel(false, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF0B1324), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(offerHeadline, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                    Text("TIENDA // $storeText", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("CLIENTE // $customerText", color = Color(0xFFA78BFA), fontSize = 12.sp, maxLines = 1)
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { onToggleAutoClick(!autoClickOn) }, border = androidx.compose.foundation.BorderStroke(1.2.dp, if (autoClickOn) Color(0xFF22C55E) else Color(0xFFF43F5E)), modifier = Modifier.weight(1f)) {
-                    Text(if (autoClickOn) "AUTO: ON" else "AUTO: OFF", color = if (autoClickOn) Color(0xFF4ADE80) else Color(0xFFF87171), fontSize = 11.sp, fontWeight = FontWeight.Black)
-                }
-                androidx.compose.material3.OutlinedButton(onClick = onCopyAll, border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00FFCC)), modifier = Modifier.weight(1f)) {
-                    Text("COPIAR", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Black)
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = onForceScan, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8)), modifier = Modifier.weight(1f)) {
-                    Text("SCAN", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                androidx.compose.material3.OutlinedButton(onClick = onToggleInlineCfg, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24)), modifier = Modifier.weight(1f)) {
-                    Text("AJUSTES", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MaterialYouDockLayout(
-    activeTab: Int,
-    onSelectTab: (Int) -> Unit,
-    inlineCfgOpen: Boolean,
-    onToggleInlineCfg: () -> Unit,
-    autoClickOn: Boolean,
-    offerHeadline: String,
-    storeText: String,
-    customerText: String,
-    minutesText: String,
-    dpmText: String,
-    mpmText: String,
-    templates: List<QuickMessageTemplate>,
-    autoMsgOn: Boolean,
-    dynVarsOn: Boolean,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
-    onForceScan: () -> Unit,
-    onToggleAutoClick: (Boolean) -> Unit,
-    onOpenApp: () -> Unit,
-    onCopyAll: () -> Unit,
-    onSaveSnapshot: () -> Unit,
-    onToggleAutoMsg: (Boolean) -> Unit,
-    onToggleDynVars: (Boolean) -> Unit,
-    onSendQuickTemplate: (QuickMessageTemplate) -> Unit
-) {
-    androidx.compose.material3.Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
-        modifier = Modifier.width(304.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    androidx.compose.material3.Surface(
-                        onClick = { onToggleAutoClick(!autoClickOn) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        color = if (autoClickOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Text(if (autoClickOn) "Auto ON" else "Auto OFF", color = if (autoClickOn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                    }
-                    androidx.compose.material3.Surface(
-                        onClick = { onSelectTab(if (activeTab == 0) 1 else 0) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(if (activeTab == 0) "Mensajes" else "Oferta", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMinimize() }.padding(4.dp))
-                    Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onClose() }.padding(4.dp))
-                }
-            }
-
-            if (inlineCfgOpen) {
-                BubbleInlineSettingsPanel(isLightSurface = false, onSaveSnapshot = onSaveSnapshot, onOpenApp = onOpenApp)
-            }
-
-            if (activeTab == 1) {
-                BubbleMessagesTabPanel(false, templates, autoMsgOn, dynVarsOn, onToggleAutoMsg, onToggleDynVars, onSendQuickTemplate)
-            } else {
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(offerHeadline, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text("$storeText • $customerText", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(minutesText, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(dpmText, color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(mpmText, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Ajustes" to onToggleInlineCfg, "Copiar" to onCopyAll, "Scan" to onForceScan).forEach { (lbl, action) ->
-                    androidx.compose.material3.FilledTonalButton(onClick = action, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
-                        Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
-// === FOUR_BUBBLE_LAYOUTS_END ===
-
-
 
 @Composable
 fun UnTimeCircleTenMinBubble(
@@ -2035,9 +912,9 @@ fun UnTimeCircleTenMinBubble(
     bubbleSizeDp: Int,
     onToggleExpand: () -> Unit,
     onToggleTenMin: () -> Unit,
-    onChangeRingColor: (Long) -> Unit
-,
-    onDrag: ((Float, Float) -> Unit)? = null) {
+    onChangeRingColor: (Long) -> Unit,
+    onDrag: ((Float, Float) -> Unit)? = null
+) {
     val ringColor = Color(ringColorHex)
     val progress = if (tenMinActive) (tenMinRemainingSec.toFloat() / 600f).coerceIn(0f, 1f) else 0f
     var showColorPicker by remember { mutableStateOf(false) }
@@ -2049,17 +926,29 @@ fun UnTimeCircleTenMinBubble(
         0xFFA855F7L
     )
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = if (onDrag != null) {
+            Modifier.pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount.x, dragAmount.y)
+                }
+            }
+        } else {
+            Modifier
+        }
+    ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size((bubbleSizeDp + 12).dp)
                 .clickable { onToggleExpand() }
         ) {
-            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     color = Color(0x28FFFFFF),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                    style = Stroke(width = 2.dp.toPx())
                 )
                 if (tenMinActive) {
                     drawArc(
@@ -2067,18 +956,18 @@ fun UnTimeCircleTenMinBubble(
                         startAngle = -90f,
                         sweepAngle = 360f * progress,
                         useCenter = false,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        style = Stroke(
                             width = 2.5.dp.toPx(),
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            cap = StrokeCap.Round
                         )
                     )
                 }
             }
 
-            androidx.compose.material3.Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
+            Surface(
+                shape = CircleShape,
                 color = Color(0xF20B1220),
-                border = androidx.compose.foundation.BorderStroke(
+                border = BorderStroke(
                     width = 1.5.dp,
                     color = when {
                         verdictSymbol != null && verdictIsAccept -> Color(0xFF22C55E)
@@ -2126,15 +1015,15 @@ fun UnTimeCircleTenMinBubble(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            androidx.compose.material3.Surface(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
                 color = if (tenMinActive) ringColor else Color(0xFF1E293B),
                 modifier = Modifier.clickable { onToggleTenMin() }
             ) {
                 val mins = tenMinRemainingSec / 60
                 val secs = tenMinRemainingSec % 60
                 Text(
-                    text = if (tenMinActive) String.format(java.util.Locale.US, "10m %d:%02d", mins, secs) else "10 min",
+                    text = if (tenMinActive) String.format(Locale.US, "10m %d:%02d", mins, secs) else "10 min",
                     color = if (tenMinActive) Color(0xFF071019) else Color.White,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
@@ -2144,8 +1033,8 @@ fun UnTimeCircleTenMinBubble(
                 )
             }
 
-            androidx.compose.material3.Surface(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
                 color = Color(0xFF1E293B),
                 modifier = Modifier.clickable { showColorPicker = !showColorPicker }
             ) {
@@ -2170,7 +1059,7 @@ fun UnTimeCircleTenMinBubble(
                     Box(
                         modifier = Modifier
                             .size(16.dp)
-                            .background(Color(hex), androidx.compose.foundation.shape.CircleShape)
+                            .background(Color(hex), CircleShape)
                             .clickable {
                                 onChangeRingColor(hex)
                                 showColorPicker = false

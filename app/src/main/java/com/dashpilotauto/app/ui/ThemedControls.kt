@@ -13,6 +13,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.dashpilotauto.app.data.AppThemeStyle
 
@@ -64,6 +68,10 @@ fun ThemedSwitch(
             .clip(trackShape)
             .background(trackColor)
             .border(if (isCyber) 1.5.dp else 1.dp, borderColor, trackShape)
+            .semantics {
+                role = Role.Switch
+                stateDescription = if (checked) "Activado" else "Desactivado"
+            }
             .clickable { onCheckedChange(!checked) }
             .padding(3.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart

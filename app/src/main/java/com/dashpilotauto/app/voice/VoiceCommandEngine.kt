@@ -16,6 +16,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.core.content.ContextCompat
+import com.dashpilotauto.app.data.AppPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.text.Normalizer
@@ -88,9 +89,15 @@ object VoiceCommandEngine {
     private var ttsReady = false
     private var keepListening = false
 
+    fun getAcceptedAccumulatedTotal(): Double {
+        return AppPrefs.historyRecords.value
+            .filter { it.accepted }
+            .sumOf { it.payout }
+    }
+
     fun speakConfirmation(context: Context, messageEs: String, messageEn: String = messageEs) {
-        if (!com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) return
-        val isEn = com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag.startsWith("en", ignoreCase = true)
+        if (!AppPrefs.voiceTtsConfirmationEnabled) return
+        val isEn = AppPrefs.voiceLocaleTag.startsWith("en", ignoreCase = true)
         val phrase = if (isEn) messageEn else messageEs
         val locale = if (isEn) Locale.US else Locale("es", "US")
 
@@ -134,7 +141,7 @@ object VoiceCommandEngine {
     private val _commandSignalPulse = MutableStateFlow(false)
     val commandSignalPulse: StateFlow<Boolean> = _commandSignalPulse
 
-    private val _lastSignalBanner = MutableStateFlow("Listo")
+    private val _lastSignalBanner = MutableStateFlow("Listo • v3.23.72")
     val lastSignalBanner: StateFlow<String> = _lastSignalBanner
 
     private val _lastTranscript = MutableStateFlow("")
@@ -314,14 +321,24 @@ object VoiceCommandEngine {
         }
 
         if (!spokenConfirmation.isNullOrBlank()) {
-            speakIfEnabled(spokenConfirmation)
+            speakIfEnabled(context, spokenConfirmation)
         }
     }
 
-    fun speakIfEnabled(text: String) {
-        if (!_voiceFeedbackEnabled.value || !ttsReady) return
+    fun speakIfEnabled(context: Context? = null, text: String) {
+        if (!_voiceFeedbackEnabled.value) return
         mainHandler.post {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dp_voice_${System.currentTimeMillis()}")
+            if (tts == null && context != null) {
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        tts?.language = Locale("es", "US")
+                        ttsReady = true
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dp_voice_${System.currentTimeMillis()}")
+                    }
+                }
+            } else if (ttsReady) {
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dp_voice_${System.currentTimeMillis()}")
+            }
         }
     }
 
@@ -573,6 +590,10 @@ object VoiceCommandEngine {
                 return ev
             }
             VoiceIntentAction.ACCEPT_ORDER -> {
+                val bubbleOffer = AppPrefs.bubbleState.value
+                val addedPayout = if (bubbleOffer.hasOffer && bubbleOffer.payout > 0.0) bubbleOffer.payout else 0.0
+                val projectedAccum = getAcceptedAccumulatedTotal() + addedPayout
+
                 if (effectiveSim) {
                     if (!effectiveSimHasOrder) {
                         val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = false, guardReason = "Guardia activa: no hay orden simulada en pantalla.")
@@ -581,7 +602,12 @@ object VoiceCommandEngine {
                         return ev
                     }
                     effectiveAcceptCb?.invoke()
-                    triggerExecutionSignal(context, "✓ Orden Simulada Aceptada", "Orden simulada aceptada")
+                    val simAccum = getAcceptedAccumulatedTotal()
+                    triggerExecutionSignal(
+                        context,
+                        "✓ Orden Simulada Aceptada • Acum: $${"%.2f".format(simAccum)}",
+                        String.format(Locale("es", "US"), "Orden simulada aceptada. Dinero acumulado: %.2f dólares", simAccum)
+                    )
                     val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = "Orden simulada aceptada por comando de voz.")
                     recordEvent(ev)
                     return ev
@@ -595,12 +621,18 @@ object VoiceCommandEngine {
                     return ev
                 }
                 val ok = onExecuteAcceptOrder?.invoke() ?: false
-                if (ok) triggerExecutionSignal(context, "✓ Orden Aceptada por Voz", "Orden aceptada")
+                if (ok) {
+                    triggerExecutionSignal(
+                        context,
+                        "✓ Aceptada • Acum: $${"%.2f".format(projectedAccum)}",
+                        String.format(Locale("es", "US"), "Orden aceptada. Dinero acumulado: %.2f dólares", projectedAccum)
+                    )
+                }
                 val ev = VoiceExecutionEvent(
                     spokenText = spokenText,
                     action = action,
                     executed = ok,
-                    guardReason = if (ok) "Oferta aceptada por comando de voz." else "No se encontró el botón Aceptar de forma segura."
+                    guardReason = if (ok) "Oferta aceptada por voz. Acumulado: $${"%.2f".format(projectedAccum)}" else "No se encontró el botón Aceptar de forma segura."
                 )
                 recordEvent(ev)
                 return ev
@@ -650,7 +682,7 @@ object VoiceCommandEngine {
                     VoiceIntentAction.SEND_QUICK_TEXT_ARRIVING -> 4
                     else -> 5
                 }
-                val resolvedMsg = resolveEditedQuickText(context, slot)
+                val resolvedMsg = AppPrefs.formatMessageForCurrentContext(context, resolveEditedQuickText(context, slot))
                 if (effectiveSim) {
                     effectiveQuickCb?.invoke(slot, resolvedMsg)
                     triggerExecutionSignal(context, "✉ Mensaje #$slot Simulado", "Mensaje $slot ejecutado")
@@ -678,7 +710,24 @@ object VoiceCommandEngine {
                 return ev
             }
             VoiceIntentAction.READ_CURRENT_OFFER -> {
-                val summary = onReadCurrentOfferSummary?.invoke() ?: "No hay oferta activa en pantalla."
+                val st = AppPrefs.bubbleState.value
+                val accum = getAcceptedAccumulatedTotal()
+                val summary = onReadCurrentOfferSummary?.invoke() ?: if (st.hasOffer && st.payout > 0.0) {
+                    String.format(
+                        Locale("es", "US"),
+                        "Orden de %.2f dólares, %.1f millas, %d minutos. Dinero acumulado: %.2f dólares.",
+                        st.payout,
+                        st.miles,
+                        st.minutes,
+                        accum
+                    )
+                } else {
+                    String.format(
+                        Locale("es", "US"),
+                        "No hay oferta activa en pantalla. Dinero acumulado: %.2f dólares.",
+                        accum
+                    )
+                }
                 triggerExecutionSignal(context, "Leyendo Oferta", summary)
                 val ev = VoiceExecutionEvent(spokenText = spokenText, action = action, executed = true, guardReason = summary)
                 recordEvent(ev)

@@ -3,6 +3,7 @@ package com.dashpilotauto.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,28 +55,40 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
     var newStage by remember { mutableStateOf(MessageStage.QUICK_ONLY) }
     var editingTemplate by remember { mutableStateOf<QuickMessageTemplate?>(null) }
 
-    fun saveStageTimings() {
+    fun saveStageTimings(showToast: Boolean = false) {
+        val d1 = (arriveStoreDelayText.trim().toIntOrNull() ?: AppPrefs.getMsgArriveStoreDelay(context)).coerceIn(0, 15)
+        val d2 = (afterConfirmDelayText.trim().toIntOrNull() ?: AppPrefs.getMsgAfterConfirmDelay(context)).coerceIn(0, 15)
+        val d3 = (beforeDeliveryDelayText.trim().toIntOrNull() ?: AppPrefs.getMsgBeforeDeliveryDelay(context)).coerceIn(0, 15)
+        arriveStoreDelayText = d1.toString()
+        afterConfirmDelayText = d2.toString()
+        beforeDeliveryDelayText = d3.toString()
+
         AppPrefs.setAutoMessagesMasterEnabled(context, autoMasterOn)
         AppPrefs.setDynamicVarsEnabled(context, dynamicVarsOn)
         AppPrefs.setMsgAutoPressSendEnabled(context, autoPressSendOn)
         AppPrefs.setMsgArriveStoreEnabled(context, arriveStoreOn)
-        arriveStoreDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgArriveStoreDelay(context, it) }
+        AppPrefs.setMsgArriveStoreDelay(context, d1)
         AppPrefs.setMsgAfterConfirmEnabled(context, afterConfirmOn)
-        afterConfirmDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgAfterConfirmDelay(context, it) }
+        AppPrefs.setMsgAfterConfirmDelay(context, d2)
         AppPrefs.setMsgBeforeDeliveryEnabled(context, beforeDeliveryOn)
-        beforeDeliveryDelayText.trim().toIntOrNull()?.let { AppPrefs.setMsgBeforeDeliveryDelay(context, it) }
+        AppPrefs.setMsgBeforeDeliveryDelay(context, d3)
+
+        if (showToast) {
+            Toast.makeText(context, "Mensajes y tiempos guardados (v3.23.72)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun copyAndQueue(text: String) {
+        if (text.isBlank()) return
         try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("DashPilot Mensaje", text))
         } catch (_: Exception) {}
         AppPrefs.queueBubbleManualMessage(text)
+        Toast.makeText(context, "Mensaje copiado y en cola de envío", Toast.LENGTH_SHORT).show()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Bloque 1: Automatización por etapas y tiempos de ejecución
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -104,7 +117,6 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                         colors = SwitchDefaults.colors(checkedTrackColor = uiTheme.primaryAccent)
                     )
                 }
-
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -156,7 +168,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                 )
 
                 Button(
-                    onClick = { saveStageTimings() },
+                    onClick = { saveStageTimings(showToast = true) },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = uiTheme.primaryAccent)
@@ -166,7 +178,6 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
             }
         }
 
-        // Bloque 2: Crear nuevo texto rápido (se sincroniza con la burbuja)
         Card(
             colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -190,7 +201,6 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 )
-
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -280,7 +290,6 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
             )
         }
 
-        // Bloque 3: Lista de mensajes predeterminados y personalizados
         templates.forEach { tpl ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),

@@ -1,15 +1,7 @@
 package com.dashpilotauto.app.ui
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.AcUnit
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,20 +23,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.BuildConfig
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.AppThemeStyle
+import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.util.ApkReleaseInfo
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import com.dashpilotauto.app.util.DashPilotVoiceCopilot
-import com.dashpilotauto.app.data.AppThemeStyle
-import com.dashpilotauto.app.data.BubbleLiveOfferState
-import com.dashpilotauto.app.data.OrderHistoryRecord
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private enum class AppMenuTab(
     val title: String,
@@ -60,13 +46,9 @@ private enum class AppMenuTab(
     BURBUJA("Burbuja", "Burbuja", Icons.Rounded.BubbleChart),
     PAQUETES("Paquetes", "Paquetes", Icons.Rounded.Apps),
     TEMAS("Temas", "Temas", Icons.Rounded.Palette),
-    SIMULADOR("Simulador", "Simulador", Icons.Rounded.Speed),
     UPDATES("Updates", "Updates", Icons.Rounded.SystemUpdate),
     PORTONES("Portones", "Portones", Icons.Rounded.Key),
-    DIAGNOSTICO("Diagnóstico", "Diagnóstico", Icons.Rounded.MonitorHeart),
-    ZONA_FRIA("Zona Fría", "Zona Fría", Icons.Rounded.AcUnit),
-    VOZ("Voz", "Voz", Icons.Rounded.Mic),
-    EVIDENCIA("Evidencia", "Evidencia", Icons.Rounded.PhotoCamera)
+    VOZ("Voz", "Voz", Icons.Rounded.Mic)
 }
 
 private enum class HistoryFilterMode(val label: String) {
@@ -117,7 +99,6 @@ private fun Editable3x3MenuGrid(
         "users" -> Icons.Rounded.People
         "packages" -> Icons.Rounded.Apps
         "themes" -> Icons.Rounded.Palette
-        "sim" -> Icons.Rounded.Speed
         "settings" -> Icons.Rounded.Settings
         "speed" -> Icons.Rounded.Bolt
         "pin" -> Icons.Rounded.Key
@@ -252,7 +233,6 @@ fun DashPilotScreen(
         AppPrefs.init(context)
     }
 
-    // null = menú principal en cuadrícula 3x3; no null = vista completa de la pestaña elegida
     var activeTab by remember { mutableStateOf<AppMenuTab?>(null) }
     BackHandler(enabled = activeTab != null) { activeTab = null }
     var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
@@ -265,19 +245,10 @@ fun DashPilotScreen(
     val theme by AppPrefs.themeStyleFlow.collectAsState()
     val masterActive by AppPrefs.masterAppActiveFlow.collectAsState()
 
-    val filteredHistory = remember(historyList, historyMode) {
-        when (historyMode) {
-            HistoryFilterMode.TODAS -> historyList
-            HistoryFilterMode.ACEPTADAS -> historyList.filter { it.accepted }
-            HistoryFilterMode.RECHAZADAS -> historyList.filter { !it.accepted }
-        }
-    }
-
     val acceptedSum = remember(historyList) { historyList.filter { it.accepted }.sumOf { it.payout } }
     val rejectedSum = remember(historyList) { historyList.filter { !it.accepted }.sumOf { it.payout } }
     val acceptedCount = remember(historyList) { historyList.count { it.accepted } }
     val rejectedCount = remember(historyList) { historyList.count { !it.accepted } }
-    val formatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     val currentSelection = activeTab
     if (currentSelection == null) {
@@ -306,18 +277,18 @@ fun DashPilotScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                androidx.compose.material3.Surface(
+                Surface(
                     onClick = { activeTab = null },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = theme.elevatedSurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, theme.borderColor)
+                    border = BorderStroke(1.dp, theme.borderColor)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        androidx.compose.material3.Icon(
+                        Icon(
                             imageVector = Icons.Rounded.ArrowBack,
                             contentDescription = "Volver al Menú",
                             tint = theme.primaryAccent,
@@ -339,6 +310,7 @@ fun DashPilotScreen(
                 )
             }
         }
+
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -373,7 +345,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.23.70",
+                                text = "DashPilotAuto • v3.23.72 (${BuildConfig.VERSION_NAME})",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -403,7 +375,7 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
-                item { RequiredPermissionsSetupCard(theme) }
+                // 1. Círculo de encender primero
                 item {
                     CenteredMasterCircleSwitch(
                         theme = theme,
@@ -418,7 +390,20 @@ fun DashPilotScreen(
                         }
                     )
                 }
-                item { SummaryTotalsBanner(theme, acceptedSum, rejectedSum, acceptedCount, rejectedCount) }
+
+                // 2. Montos segundo (diseño dinámico y acumulado claro)
+                item {
+                    SummaryTotalsBanner(
+                        theme = theme,
+                        acceptedSum = acceptedSum,
+                        rejectedSum = rejectedSum,
+                        acceptedCount = acceptedCount,
+                        rejectedCount = rejectedCount
+                    )
+                }
+
+                // 3. Bloque de verificación en rojo hasta activarse tercero
+                item { RequiredPermissionsSetupCard(theme) }
 
                 item {
                     Card(
@@ -437,10 +422,10 @@ fun DashPilotScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Burbuja flotante movible (banner lateral)", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Burbuja flotante movible", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        if (bubbleEnabled) "Activa • Orden y Mensajes rápidos sin bloquear toques" else "Desactivada",
-                                        color = if (bubbleEnabled) Color(0xFF4ADE80) else theme.textSecondary,
+                                        if (bubbleEnabled) "Activa • Orden y Mensajes rápidos" else "Desactivada",
+                                        color = if (bubbleEnabled) Color(0xFF4ADE80) else Color(0xFFF87171),
                                         fontSize = 11.sp
                                     )
                                 }
@@ -457,7 +442,7 @@ fun DashPilotScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Pausar autoclick (modo manual / Finalizar Dash)", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Pausar autoclick", color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         if (botPaused) "Pausado • Toques libres" else "Motor activo según filtros",
                                         color = if (botPaused) Color(0xFFFBBF24) else theme.secondaryAccent,
@@ -509,15 +494,13 @@ fun DashPilotScreen(
             AppMenuTab.BURBUJA -> {
                 item { BubbleTabSection(theme) }
             }
+
             AppMenuTab.PAQUETES -> {
                 item { PackagesTabSection(theme, onOpenAccessibilitySettings) }
             }
+
             AppMenuTab.TEMAS -> {
                 item { ThemesTabSection(theme) }
-            }
-
-            AppMenuTab.SIMULADOR -> {
-                item { NativeDasherSimulatorTab() }
             }
 
             AppMenuTab.HISTORIAL -> {
@@ -532,186 +515,8 @@ fun DashPilotScreen(
                 item { PortonesTabSection(theme) }
             }
 
-            AppMenuTab.DIAGNOSTICO -> {
-                item { DiagnosticoTabSection(theme) }
-            }
-            AppMenuTab.ZONA_FRIA -> {
-                item { ZonaFriaTabSection(theme) }
-            }
             AppMenuTab.VOZ -> {
                 item { VozTabSection(theme) }
-            }
-            AppMenuTab.EVIDENCIA -> {
-                item { EvidenciaTabSection(theme) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThreeByThreeLauncherGrid(
-    theme: AppThemeStyle,
-    tabs: List<AppMenuTab>,
-    onSelectTab: (AppMenuTab) -> Unit
-) {
-    val rows = remember(tabs) { tabs.chunked(3) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(theme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "DashPilotAuto • v3.23.70",
-                        color = theme.textPrimary,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp
-                    )
-                    Text(
-                        text = "Toca una pestaña para abrir su panel",
-                        color = theme.textSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.GridView,
-                    contentDescription = null,
-                    tint = theme.primaryAccent
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-
-        // InertPlusOnlyCard: Cuadro con solo el ícono '+' sin ninguna acción ni comando
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(92.dp)
-                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = theme.textSecondary,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
-
-            rows.forEachIndexed { rowIdx, rowItems ->
-                val isLastRow = rowIdx == rows.lastIndex
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    rowItems.forEach { tab ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
-                                .clickable { onSelectTab(tab) }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Surface(
-                                    color = theme.elevatedSurface,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.size(46.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = tab.title,
-                                            tint = if (tab == AppMenuTab.UPDATES) Color(0xFF4ADE80) else theme.primaryAccent,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    text = tab.shortLabel,
-                                    color = theme.textPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-
-                    // En la última fila, coloca un cuadro solo con el ícono '+' sin acción ni comando
-                    if (isLastRow && rowItems.size < 3) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .border(1.5.dp, theme.borderColor, RoundedCornerShape(18.dp))
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = theme.textSecondary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        repeat(2 - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
-                        }
-                    } else {
-                        repeat(3 - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
-                        }
-                    }
-                }
             }
         }
     }
@@ -775,7 +580,6 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
     val ctxFilters = LocalContext.current
     val modeFilters = com.dashpilotauto.app.voice.VoiceCommandEngine.decisionMode.collectAsState().value
     val hapticOn = com.dashpilotauto.app.voice.VoiceCommandEngine.hapticFeedbackEnabled.collectAsState().value
-
     val context = LocalContext.current
 
     Card(
@@ -784,10 +588,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Control Voz vs. Autoclick Automático", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
-            }
+            Text("Control Voz vs. Autoclick Automático", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -821,6 +622,7 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
+
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
     var autoReject2 by remember { mutableStateOf(AppPrefs.isAutoRejectStep2Enabled(context)) }
@@ -1176,30 +978,96 @@ private fun SummaryTotalsBanner(
     acceptedCount: Int,
     rejectedCount: Int
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF052E16)),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.weight(1f).border(1.dp, Color(0xFF16A34A), RoundedCornerShape(16.dp))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("ACEPTADAS ($acceptedCount)", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text("$${"%.2f".format(acceptedSum)}", color = Color(0xFF22C55E), fontSize = 22.sp, fontWeight = FontWeight.Black)
+    val totalProcessed = acceptedSum + rejectedSum
+    val acceptanceRatePct = if (totalProcessed > 0.0) ((acceptedSum / totalProcessed) * 100.0).toInt().coerceIn(0, 100) else 0
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF052E16)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .border(1.5.dp, Color(0xFF22C55E), RoundedCornerShape(18.dp))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "ACUMULADO ($acceptedCount)",
+                        color = Color(0xFF4ADE80),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "$${"%.2f".format(acceptedSum)}",
+                        color = Color(0xFF22C55E),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "Órdenes aceptadas",
+                        color = Color(0xFF86EFAC),
+                        fontSize = 10.sp
+                    )
+                }
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .border(1.5.dp, Color(0xFFEF4444), RoundedCornerShape(18.dp))
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "RECHAZADAS ($rejectedCount)",
+                        color = Color(0xFFF87171),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "$${"%.2f".format(rejectedSum)}",
+                        color = Color(0xFFEF4444),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = "Órdenes rechazadas",
+                        color = Color(0xFFFCA5A5),
+                        fontSize = 10.sp
+                    )
+                }
             }
         }
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A)),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.weight(1f).border(1.dp, Color(0xFFDC2626), RoundedCornerShape(16.dp))
+
+        Surface(
+            color = theme.cardSurface,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, theme.borderColor),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("RECHAZADAS ($rejectedCount)", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text("$${"%.2f".format(rejectedSum)}", color = Color(0xFFEF4444), fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Balance total evaluado: $${"%.2f".format(totalProcessed)}",
+                    color = theme.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Efectividad: $acceptanceRatePct%",
+                    color = theme.secondaryAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
             }
         }
     }
 }
-
 
 @Composable
 private fun CenteredMasterCircleSwitch(
@@ -1224,8 +1092,8 @@ private fun CenteredMasterCircleSwitch(
             color = circleBg,
             shape = CircleShape,
             modifier = Modifier
-                .size(98.dp)
-                .border(3.5.dp, circleBorder, CircleShape)
+                .size(104.dp)
+                .border(4.dp, circleBorder, CircleShape)
                 .clickable { onToggleMaster(!isActive) }
         ) {
             Column(
@@ -1237,7 +1105,7 @@ private fun CenteredMasterCircleSwitch(
                     imageVector = if (isActive) Icons.Rounded.PowerSettingsNew else Icons.Rounded.PowerOff,
                     contentDescription = stateWord,
                     tint = labelColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(32.dp)
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -1276,14 +1144,12 @@ private fun CenteredMasterCircleSwitch(
     }
 }
 
-
 @Composable
 private fun UpdatesTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.23.72 (${BuildConfig.VERSION_NAME})") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1323,9 +1189,9 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             res.onSuccess { info ->
                                 releaseInfo = info
                                 statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
+                                    "Instalada: v3.23.72 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
                                 } else {
-                                    "Actualizada en v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
+                                    "Actualizada en v3.23.72 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                                 }
                             }.onFailure { err ->
                                 statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
@@ -1355,13 +1221,13 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                                 onClick = {
                                     if (rel.apkUrl.isNotBlank()) {
                                         DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descargando v${(releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.28", latestVersionCode = 32228, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.28.apk", changelog = "Actualización DashPilotAuto")).latestVersionName} y lanzando instalador automáticamente..."
-                                com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                    context = context,
-                                    apkUrl = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.28", latestVersionCode = 32228, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.28.apk", changelog = "Actualización DashPilotAuto")).apkUrl,
-                                    versionName = (releaseInfo ?: com.dashpilotauto.app.util.ApkReleaseInfo(latestVersionName = "3.22.28", latestVersionCode = 32228, apkUrl = "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/DashPilotAuto-v3.22.28.apk", changelog = "Actualización DashPilotAuto")).latestVersionName,
-                                    onStatus = { msg -> statusText = msg }
-                                )
+                                        statusText = "Descargando v${rel.latestVersionName} y lanzando instalador..."
+                                        com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
+                                            context = context,
+                                            apkUrl = rel.apkUrl,
+                                            versionName = rel.latestVersionName,
+                                            onStatus = { msg -> statusText = msg }
+                                        )
                                     } else {
                                         statusText = "El manifiesto no contiene apkUrl válida."
                                     }
@@ -1401,10 +1267,7 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
         modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 16.sp)
-            }
+            Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
             OutlinedTextField(
                 value = addrInput,
                 onValueChange = { addrInput = it },
@@ -1535,539 +1398,20 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
 }
 
 @Composable
-private fun DiagnosticoTabSection(theme: AppThemeStyle) {
+private fun VozTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
-    val bubble by AppPrefs.bubbleState.collectAsState()
-    val isNight = remember { DashPilotAdvancedStore.isNightHoursNow() }
-    var diagMsg by remember { mutableStateOf("Listo para probar voz TTS y estado del sistema.") }
+    val enabled = AppPrefs.voiceCommandsEnabled
+    val localeTag = AppPrefs.voiceLocaleTag
+    val lastText = com.dashpilotauto.app.service.VoiceCommandController.lastRecognizedText
+    val lastCmd = com.dashpilotauto.app.service.VoiceCommandController.lastTriggeredCommand
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Diagnóstico en Vivo y Pruebas", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
-
-            OutlinedButton(
-                onClick = {
-                    com.dashpilotauto.app.widget.DashPilotTelemetryWidgetProvider.triggerGlobalUpdate(context)
-                    android.widget.Toast.makeText(context, "Widgets de jornada sincronizados", android.widget.Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Sincronizar Widgets de Pantalla", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                }
-            }
-
-            var dailyGoal by remember { mutableStateOf(160.0) }
-            var targetMinAr by remember { mutableStateOf(70) }
-            var selectedShift by remember { mutableStateOf(com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.NORMAL) }
-            val historyList: List<OrderHistoryRecord> = AppPrefs.historyRecords.collectAsState().value
-            val earnedToday: Double = remember(historyList, selectedShift) {
-                val baseSum: Double = historyList.filter { rec -> rec.accepted }.sumOf { rec -> rec.payout }
-                val mult: Double = when (selectedShift) {
-                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.NORMAL -> 1.0
-                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.RAIN -> 1.15
-                    com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.RUSH -> 1.10
-                }
-                baseSum * mult
-            }
-            val totalOps: Int = historyList.size.coerceAtLeast(1)
-            val acceptedOps: Int = historyList.count { rec -> rec.accepted }
-            val currentArPct: Int = ((acceptedOps * 100) / totalOps).coerceIn(0, 100)
-            val metrics = remember(earnedToday, dailyGoal, selectedShift) {
-                com.dashpilotauto.app.widget.WidgetEnhancementManager.computeDailyMetrics(
-                    earned = earnedToday,
-                    goal = dailyGoal,
-                    activeMinutes = 120,
-                    totalMiles = (earnedToday / 1.8).coerceAtLeast(1.0)
-                )
-            }
-            val arAlertText = remember(currentArPct, targetMinAr) {
-                com.dashpilotauto.app.widget.WidgetEnhancementManager.acceptanceRateAlertText(currentArPct, targetMinAr)
-            }
-
-            Surface(
-                color = theme.elevatedSurface,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Meta Diaria y Perfil de Turno", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 13.sp)
-                        Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    }
-                    Text(
-                        "Ganancia estimada: $${"%.2f".format(metrics.earned)} / $${"%.0f".format(metrics.goal)} (${metrics.progressPercent}%)",
-                        color = theme.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Ritmo: $${"%.2f".format(metrics.dollarsPerHour)}/h • $${"%.2f".format(metrics.dollarsPerMile)}/mi",
-                        color = Color(0xFF4ADE80),
-                        fontSize = 11.sp
-                    )
-                    Text(arAlertText, color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        com.dashpilotauto.app.widget.WidgetEnhancementManager.ShiftProfile.entries.forEach { prof ->
-                            val activeProf = selectedShift == prof
-                            Button(
-                                onClick = { selectedShift = prof },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (activeProf) theme.primaryAccent else theme.cardSurface,
-                                    contentColor = Color.White
-                                )
-                            ) {
-                                Text("${prof.label}", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(120.0, 160.0, 220.0).forEach { gVal ->
-                            val selGoal = dailyGoal == gVal
-                            OutlinedButton(
-                                onClick = { dailyGoal = gVal },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Meta $${gVal.toInt()}", fontSize = 10.sp, color = if (selGoal) Color(0xFF4ADE80) else theme.textPrimary)
-                            }
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(60, 70, 80).forEach { arVal ->
-                            val selAr = targetMinAr == arVal
-                            OutlinedButton(
-                                onClick = { targetMinAr = arVal },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("AR $arVal%", fontSize = 10.sp, color = if (selAr) Color(0xFF38BDF8) else theme.textPrimary)
-                            }
-                        }
-                    }
-                }
-            }
-            Text("Horario nocturno (8 PM - 6 AM): ${if (isNight) "Sí" else "No"}", color = theme.textSecondary, fontSize = 12.sp)
-            Text("Última lectura: ${bubble.merchant.ifBlank { "Ninguna" }} • $${"%.2f".format(bubble.payout)} • ${"%.1f".format(bubble.miles)} mi", color = theme.textPrimary, fontSize = 12.sp)
-            Text("Estado en burbuja: ${bubble.verdict.ifBlank { "En espera" }}", color = theme.secondaryAccent, fontSize = 12.sp)
-            Text(diagMsg, color = Color(0xFFFBBF24), fontSize = 11.sp)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = {
-                        DashPilotVoiceCopilot.speak(context, "Copiloto DashPilot listo. 14 dólares con 50 centavos, 3.2 millas, aceptada.", force = true)
-                        diagMsg = "Prueba de voz TTS enviada en español."
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
-                ) {
-                    Text("Probar Voz TTS", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = {
-                        DashPilotAdvancedStore.setBubbleSnoozeUntilMs(context, 0L)
-                        diagMsg = "Pausa temporal de burbuja limpiada."
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Quitar Pausa 5m", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeadTimeColdZoneCard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled
-    val threshold = com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes
-    val elapsed = com.dashpilotauto.app.service.DeadTimeMonitor.elapsedMinutes()
-    val options = listOf(5, 10, 15, 20)
-
-    androidx.compose.material3.Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = Color(0xFF1E293B)
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Monitor de Tiempo Muerto",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Sin ofertas: $elapsed min • Límite: $threshold min",
-                        color = if (elapsed >= threshold) Color(0xFFFBBF24) else Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = enabled,
-                    onCheckedChange = {
-                        com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled = it
-                        if (it) com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                options.forEach { mins ->
-                    val selected = threshold == mins
-                    androidx.compose.material3.Button(
-                        onClick = { com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes = mins },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = if (selected) Color(0xFF38BDF8) else Color(0xFF334155),
-                            contentColor = if (selected) Color(0xFF0F172A) else Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("${mins}m", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            androidx.compose.material3.Button(
-                onClick = {
-                    com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
-                    android.widget.Toast.makeText(context, "Contador de zona fría reiniciado", android.widget.Toast.LENGTH_SHORT).show()
-                },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0F172A),
-                    contentColor = Color(0xFF38BDF8)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Reiniciar contador de espera", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun VoiceCommandsCard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled
-    val lastText = com.dashpilotauto.app.service.VoiceCommandController.lastRecognizedText
-    val lastCmd = com.dashpilotauto.app.service.VoiceCommandController.lastTriggeredCommand
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = Color(0xFF1E293B)
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Comandos de Voz Manos Libres",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Di: Aceptar • Rechazar • Llegada • Pausar",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = enabled,
-                    onCheckedChange = {
-                        com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled = it
-                        if (!it) com.dashpilotauto.app.service.VoiceCommandController.stopListening()
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Último audio: ${lastText.ifBlank { "Ninguno" }} • Acción: ${lastCmd?.name ?: "—"}",
-                color = Color(0xFF38BDF8),
-                fontSize = 12.sp
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        if (com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) {
-                            com.dashpilotauto.app.service.VoiceCommandController.startListening(context)
-                            android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
-                        } else {
-                            android.widget.Toast.makeText(context, "Activa primero los comandos de voz", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF10B981),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-
-                androidx.compose.material3.Button(
-                    onClick = {
-                        com.dashpilotauto.app.service.VoiceCommandController.stopListening()
-                        android.widget.Toast.makeText(context, "Micrófono detenido", android.widget.Toast.LENGTH_SHORT).show()
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF334155),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Detener", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeliveryEvidenceCard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp
-    val lastEv = com.dashpilotauto.app.service.DeliveryEvidenceManager.lastEvidence
-    val count = com.dashpilotauto.app.service.DeliveryEvidenceManager.capturedCount
-
-    val cameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            val saved = com.dashpilotauto.app.service.DeliveryEvidenceManager.stampAndSaveEvidence(
-                context = context,
-                sourceBitmap = bitmap
-            )
-            if (saved != null) {
-                android.widget.Toast.makeText(
-                    context,
-                    "Evidencia guardada (${saved.timestampText})",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            } else {
-                android.widget.Toast.makeText(
-                    context,
-                    "No se pudo guardar la foto de evidencia",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = Color(0xFF1E293B)
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Evidencia de Entrega (Foto + GPS)",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = "Álbum: Pictures/DashPilotEvidence • Capturas: $count",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = enabled,
-                    onCheckedChange = {
-                        com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp = it
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = if (lastEv != null) {
-                    "Última: ${lastEv.timestampText} • ${lastEv.gpsText}"
-                } else {
-                    "Sin evidencias capturadas en esta sesión"
-                },
-                color = Color(0xFF38BDF8),
-                fontSize = 12.sp
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            androidx.compose.material3.Button(
-                onClick = {
-                    if (com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp) {
-                        cameraLauncher.launch(null)
-                    } else {
-                        android.widget.Toast.makeText(
-                            context,
-                            "Activa primero el grabador de evidencia",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF38BDF8),
-                    contentColor = Color(0xFF0F172A)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Tomar Foto de Evidencia con Hora y GPS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ZonaFriaTabSection(theme: AppThemeStyle) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled
-    val threshold = com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes
-    val elapsed = com.dashpilotauto.app.service.DeadTimeMonitor.elapsedMinutes()
-    val options = listOf(5, 10, 15, 20)
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF111C2E)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f)),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Monitor de Tiempo Muerto • Zona Fría",
-                        color = Color(0xFF38BDF8),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Sin ofertas: $elapsed min • Alerta al llegar a $threshold min",
-                        color = if (elapsed >= threshold) Color(0xFFFBBF24) else Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = enabled,
-                    onCheckedChange = {
-                        com.dashpilotauto.app.data.AppPrefs.deadTimeAlertEnabled = it
-                        if (it) com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Umbral de espera antes de alertar", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                options.forEach { mins ->
-                    val selected = threshold == mins
-                    androidx.compose.material3.Button(
-                        onClick = { com.dashpilotauto.app.data.AppPrefs.deadTimeThresholdMinutes = mins },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = if (selected) Color(0xFF38BDF8) else Color(0xFF1E293B),
-                            contentColor = if (selected) Color(0xFF0F172A) else Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("${mins}m", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            androidx.compose.material3.Button(
-                onClick = {
-                    com.dashpilotauto.app.service.DeadTimeMonitor.resetStreak()
-                    android.widget.Toast.makeText(context, "Contador de zona fría reiniciado", android.widget.Toast.LENGTH_SHORT).show()
-                },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1E293B),
-                    contentColor = Color(0xFF38BDF8)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Reiniciar contador de espera", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun VozTabSection(theme: AppThemeStyle) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled
-    val localeTag = com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag
-    val lastText = com.dashpilotauto.app.service.VoiceCommandController.lastRecognizedText
-    val lastCmd = com.dashpilotauto.app.service.VoiceCommandController.lastTriggeredCommand
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF111C2E)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111C2E)),
+        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -2088,10 +1432,10 @@ private fun VozTabSection(theme: AppThemeStyle) {
                         fontSize = 12.sp
                     )
                 }
-                androidx.compose.material3.Switch(
+                Switch(
                     checked = enabled,
                     onCheckedChange = {
-                        com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled = it
+                        AppPrefs.voiceCommandsEnabled = it
                         if (!it) com.dashpilotauto.app.service.VoiceCommandController.stopListening()
                     }
                 )
@@ -2101,53 +1445,45 @@ private fun VozTabSection(theme: AppThemeStyle) {
             Text("Activar / desactivar comandos individuales", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
             listOf(
-                Triple("Voz: Aceptar oferta", com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled = v },
-                Triple("Voz: Rechazar oferta", com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled = v },
-                Triple("Voz: Enviar llegada", com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled = v },
-                Triple("Voz: Pausar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled = v },
-                Triple("Voz: Escanear pantalla", com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled = v },
-                Triple("Confirmación auditiva (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = v },
-                Triple("Voz: Leer oferta (TTS)", com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled = v },
-                Triple("Voz: Reanudar autoclick", com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled) { v: Boolean -> com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled = v }
+                Triple("Voz: Aceptar oferta", AppPrefs.voiceCmdAcceptEnabled) { v: Boolean -> AppPrefs.voiceCmdAcceptEnabled = v },
+                Triple("Voz: Rechazar oferta", AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> AppPrefs.voiceCmdRejectEnabled = v },
+                Triple("Voz: Enviar llegada", AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> AppPrefs.voiceCmdArrivalEnabled = v },
+                Triple("Voz: Pausar autoclick", AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> AppPrefs.voiceCmdPauseEnabled = v },
+                Triple("Voz: Escanear pantalla", AppPrefs.voiceCmdScanEnabled) { v: Boolean -> AppPrefs.voiceCmdScanEnabled = v },
+                Triple("Confirmación auditiva (TTS)", AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> AppPrefs.voiceTtsConfirmationEnabled = v },
+                Triple("Voz: Leer oferta (TTS)", AppPrefs.voiceCmdReadOfferEnabled) { v: Boolean -> AppPrefs.voiceCmdReadOfferEnabled = v },
+                Triple("Voz: Reanudar autoclick", AppPrefs.voiceCmdResumeEnabled) { v: Boolean -> AppPrefs.voiceCmdResumeEnabled = v }
             ).forEach { (label, stateVal, onChange) ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                        if (label.contains("TTS") || label.contains("Reanudar")) {
-                            Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                        }
-                    }
+                    Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
                     ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            androidx.compose.material3.Button(
+            Button(
                 onClick = {
-                    val prevTts = com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled
-                    com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = true
+                    val prevTts = AppPrefs.voiceTtsConfirmationEnabled
+                    AppPrefs.voiceTtsConfirmationEnabled = true
                     com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(
                         context = context,
                         messageEs = "Prueba de voz activa en DashPilotAuto",
                         messageEn = "Voice confirmation test active in DashPilotAuto"
                     )
                     if (!prevTts) {
-                        com.dashpilotauto.app.data.AppPrefs.voiceTtsConfirmationEnabled = false
+                        AppPrefs.voiceTtsConfirmationEnabled = false
                     }
                 },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = theme.primaryAccent,
                     contentColor = Color.White
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("", color = Color(0xFFEF4444), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                }
+                Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text("Idioma de reconocimiento", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -2157,11 +1493,11 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("es-US" to "Español", "en-US" to "English").forEach { (tag, label) ->
+                listOf("es-US" to "Español", "en-US" to "English").forEach { (tag: String, label: String) ->
                     val selected = localeTag == tag
-                    androidx.compose.material3.Button(
-                        onClick = { com.dashpilotauto.app.data.AppPrefs.voiceLocaleTag = tag },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    Button(
+                        onClick = { AppPrefs.voiceLocaleTag = tag },
+                        colors = ButtonDefaults.buttonColors(
                             containerColor = if (selected) Color(0xFF10B981) else Color(0xFF1E293B),
                             contentColor = if (selected) Color(0xFF0F172A) else Color.White
                         ),
@@ -2184,16 +1520,16 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                androidx.compose.material3.Button(
+                Button(
                     onClick = {
-                        if (com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) {
+                        if (AppPrefs.voiceCommandsEnabled) {
                             com.dashpilotauto.app.service.VoiceCommandController.startListening(context, localeTag)
                             android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
                         } else {
                             android.widget.Toast.makeText(context, "Activa primero los comandos de voz", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF10B981),
                         contentColor = Color.White
                     ),
@@ -2202,12 +1538,12 @@ private fun VozTabSection(theme: AppThemeStyle) {
                     Text("Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
-                androidx.compose.material3.Button(
+                Button(
                     onClick = {
                         com.dashpilotauto.app.service.VoiceCommandController.stopListening()
                         android.widget.Toast.makeText(context, "Micrófono detenido", android.widget.Toast.LENGTH_SHORT).show()
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF334155),
                         contentColor = Color.White
                     ),
@@ -2221,115 +1557,8 @@ private fun VozTabSection(theme: AppThemeStyle) {
 }
 
 @Composable
-private fun EvidenciaTabSection(theme: AppThemeStyle) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val enabled = com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp
-    val lastEv = com.dashpilotauto.app.service.DeliveryEvidenceManager.lastEvidence
-    val count = com.dashpilotauto.app.service.DeliveryEvidenceManager.capturedCount
-    val tagOptions = listOf("En puerta", "Con código", "Recepción")
-    var selectedTag by remember { mutableStateOf("En puerta") }
-
-    val cameraLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            val saved = com.dashpilotauto.app.service.DeliveryEvidenceManager.stampAndSaveEvidence(context, bitmap)
-            if (saved != null) {
-                android.widget.Toast.makeText(context, "Evidencia [$selectedTag] guardada (${saved.timestampText})", android.widget.Toast.LENGTH_LONG).show()
-            } else {
-                android.widget.Toast.makeText(context, "No se pudo guardar la evidencia", android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    androidx.compose.material3.Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF111C2E)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.4f)),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Evidencia de Entrega • Foto + Hora + GPS",
-                        color = Color(0xFFFBBF24),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Álbum: Pictures/DashPilotEvidence • Capturas: $count",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = enabled,
-                    onCheckedChange = { com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp = it }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = if (lastEv != null) {
-                    "Última: ${lastEv.timestampText} • ${lastEv.gpsText}"
-                } else {
-                    "Sin evidencias capturadas en esta sesión"
-                },
-                color = Color(0xFF38BDF8),
-                fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                tagOptions.forEach { tagLabel ->
-                    val activeTag = selectedTag == tagLabel
-                    OutlinedButton(
-                        onClick = { selectedTag = tagLabel },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            "$tagLabel",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (activeTag) Color(0xFFFBBF24) else Color.White,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            androidx.compose.material3.Button(
-                onClick = {
-                    if (com.dashpilotauto.app.data.AppPrefs.deliveryEvidenceAutoStamp) {
-                        cameraLauncher.launch(null)
-                    } else {
-                        android.widget.Toast.makeText(context, "Activa primero la evidencia de entrega", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFBBF24),
-                    contentColor = Color(0xFF0F172A)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Capturar Foto de Evidencia ($selectedTag • Hora + GPS)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
 private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var refreshTick by remember { mutableIntStateOf(0) }
 
     val runtimePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -2373,21 +1602,31 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
         } else true
     }
 
-    val totalGranted = listOf(accessibilityOk, overlayOk, micOk, locOk, camOk, notifOk).count { it }
-    val allReady = totalGranted == 6
+    val statusItems = listOf(
+        "Accesibilidad" to accessibilityOk,
+        "Burbuja" to overlayOk,
+        "Micrófono" to micOk,
+        "GPS" to locOk,
+        "Cámara" to camOk,
+        "Notificaciones" to notifOk
+    )
+    val totalGranted = statusItems.count { it.second }
+    val allReady = totalGranted == statusItems.size
 
-    androidx.compose.material3.Card(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-        border = androidx.compose.foundation.BorderStroke(
-            1.4.dp,
-            if (allReady) Color(0xFF22C55E) else Color(0xFFF59E0B)
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (allReady) Color(0xFF052E16) else Color(0xFF2A090D)
         ),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+        border = BorderStroke(
+            1.6.dp,
+            if (allReady) Color(0xFF22C55E) else Color(0xFFEF4444)
+        ),
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2395,42 +1634,68 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (allReady) "Permisos del Sistema: Completos" else "Habilitar Permisos Obligatorios",
-                        color = if (allReady) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        text = if (allReady) "Servicios y Permisos: Verificados" else "Verificación Pendiente (Inactivos en Rojo)",
+                        color = if (allReady) Color(0xFF4ADE80) else Color(0xFFF87171),
                         fontWeight = FontWeight.Black,
                         fontSize = 14.sp
                     )
                     Text(
-                        text = "$totalGranted / 6 activos • Requeridos para ejecutar comandos",
-                        color = Color(0xFF94A3B8),
+                        text = "$totalGranted / ${statusItems.size} activos • Se marcan en rojo hasta activarse",
+                        color = if (allReady) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
                         fontSize = 11.sp
                     )
                 }
-                androidx.compose.material3.TextButton(onClick = { refreshTick++ }) {
+                TextButton(onClick = { refreshTick++ }) {
                     Text("Verificar", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+
+            statusItems.chunked(3).forEach { rowItems ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowItems.forEach { (label, active) ->
+                        val chipBg = if (active) Color(0xFF14532D) else Color(0xFF7F1D1D)
+                        val chipBorder = if (active) Color(0xFF22C55E) else Color(0xFFEF4444)
+                        val chipText = if (active) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
+                        Surface(
+                            color = chipBg,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, chipBorder),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            val statusMark = if (active) "✓" else "✕"
+                            Text(
+                                text = "$statusMark $label",
+                                color = chipText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                 }
             }
 
             if (!allReady) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!accessibilityOk) {
-                        androidx.compose.material3.Button(
+                        Button(
                             onClick = {
                                 context.startActivity(
                                     android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2563EB),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFDC2626),
                                 contentColor = Color.White
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text("1. Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("Activar Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                     if (!overlayOk) {
-                        androidx.compose.material3.Button(
+                        Button(
                             onClick = {
                                 context.startActivity(
                                     android.content.Intent(
@@ -2439,18 +1704,18 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                                     ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF0EA5E9),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFDC2626),
                                 contentColor = Color.White
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f)
-                        ) { Text("2. Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("Activar Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
 
                 if (!micOk || !locOk || !camOk || !notifOk) {
-                    androidx.compose.material3.Button(
+                    Button(
                         onClick = {
                             val req = buildList {
                                 if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
@@ -2462,13 +1727,13 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
                             }.toTypedArray()
                             if (req.isNotEmpty()) runtimePermLauncher.launch(req)
                         },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF10B981),
-                            contentColor = Color(0xFF0F172A)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFDC2626),
+                            contentColor = Color.White
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Conceder Micrófono, GPS, Cámara y Notificaciones", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Activar Permisos Pendientes (Micrófono, GPS, Cámara, Notif.)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -2482,270 +1747,44 @@ private fun ScrollableOrganizedMenu(
     tabs: List<AppMenuTab>,
     onSelectTab: (AppMenuTab) -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-
-    val filteredTabs = remember(tabs, searchQuery) {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) tabs
-        else tabs.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                it.shortLabel.contains(q, ignoreCase = true)
-        }
-    }
-
-    val controlNames = setOf("INICIO", "FILTROS_AR", "FILTROS", "VOZ", "ZONA_FRIA", "DIAGNOSTICO")
-    val bubbleNames = setOf("BURBUJA", "MENSAJES", "TEMAS", "EVIDENCIA")
-
-    val controlTabs = remember(filteredTabs) { filteredTabs.filter { it.name in controlNames } }
-    val bubbleTabs = remember(filteredTabs) { filteredTabs.filter { it.name in bubbleNames } }
-    val assignedNames = remember(controlTabs, bubbleTabs) {
-        (controlTabs + bubbleTabs).map { it.name }.toSet()
-    }
-    val otherTabs = remember(filteredTabs, assignedNames) { filteredTabs.filter { it.name !in assignedNames } }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding()
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "DashPilotAuto • Menú",
-                        color = theme.textPrimary,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 20.sp
-                    )
-                    Text(
-                        text = "${filteredTabs.size} de ${tabs.size} módulos disponibles",
-                        color = theme.textSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                    color = theme.elevatedSurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, theme.borderColor)
-                ) {
-                    Text(
-                        text = theme.title,
-                        color = theme.primaryAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-
-        item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = "Buscar módulo (ej. Burbuja, Voz, Filtros, Temas...)",
-                        color = theme.textSecondary,
-                        fontSize = 12.sp
-                    )
-                },
-                leadingIcon = {
-                    androidx.compose.material3.Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Buscar",
-                        tint = theme.primaryAccent
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        androidx.compose.material3.IconButton(onClick = { searchQuery = "" }) {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Limpiar búsqueda",
-                                tint = theme.textSecondary
-                            )
-                        }
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = theme.textPrimary,
-                    unfocusedTextColor = theme.textPrimary,
-                    focusedContainerColor = theme.cardSurface,
-                    unfocusedContainerColor = theme.cardSurface,
-                    focusedBorderColor = theme.primaryAccent,
-                    unfocusedBorderColor = theme.borderColor
-                ),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+            Text(
+                text = "DashPilotAuto • Menú v3.23.72",
+                color = theme.textPrimary,
+                fontWeight = FontWeight.Black,
+                fontSize = 20.sp
             )
         }
-
-        if (filteredTabs.isEmpty()) {
-            item {
-                Text(
-                    text = "No se encontraron módulos para \"$searchQuery\".",
-                    color = theme.textSecondary,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            }
-        }
-
-        if (controlTabs.isNotEmpty()) {
-            item {
-                MenuSectionHeader("Operación, Filtros y Automatización", theme)
-            }
-            items(controlTabs.chunked(2)) { pair ->
-                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
-            }
-        }
-
-        if (bubbleTabs.isNotEmpty()) {
-            item {
-                MenuSectionHeader("Burbuja, Mensajes, Temas y Evidencia", theme)
-            }
-            items(bubbleTabs.chunked(2)) { pair ->
-                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
-            }
-        }
-
-        if (otherTabs.isNotEmpty()) {
-            item {
-                MenuSectionHeader("Historial, Portones y Sistema", theme)
-            }
-            items(otherTabs.chunked(2)) { pair ->
-                MenuPairRow(pair = pair, theme = theme, onSelectTab = onSelectTab)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuSectionHeader(title: String, theme: AppThemeStyle) {
-    Text(
-        text = title,
-        color = theme.secondaryAccent,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-    )
-}
-
-@Composable
-private fun MenuPairRow(
-    pair: List<AppMenuTab>,
-    theme: AppThemeStyle,
-    onSelectTab: (AppMenuTab) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        pair.forEach { tab ->
-            val hasNewBadge = com.dashpilotauto.app.data.AppPrefs.hasNewFeaturesForTab(tab.name)
-            androidx.compose.material3.Card(
-                onClick = {
-                    com.dashpilotauto.app.data.AppPrefs.markTabNewFeaturesSeen(tab.name)
-                    onSelectTab(tab)
-                },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(theme.cardCornerDp.dp),
-                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = theme.cardSurface),
-                border = androidx.compose.foundation.BorderStroke(
-                    if (hasNewBadge) 1.5.dp else theme.borderWidthDp.dp,
-                    if (hasNewBadge) Color(0xFFEF4444) else theme.borderColor
-                ),
-                modifier = Modifier.weight(1f)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        items(tabs.chunked(2)) { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { tab ->
+                    Card(
+                        onClick = { onSelectTab(tab) },
+                        shape = RoundedCornerShape(theme.cardCornerDp.dp),
+                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                        border = BorderStroke(theme.borderWidthDp.dp, theme.borderColor),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.title,
-                            tint = theme.primaryAccent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        if (hasNewBadge) {
-                            Text(
-                                text = "",
-                                color = Color(0xFFEF4444),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 20.sp
-                            )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(tab.icon, contentDescription = tab.title, tint = theme.primaryAccent, modifier = Modifier.size(22.dp))
+                            Text(tab.title, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
-                    Text(
-                        text = tab.title,
-                        color = theme.textPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1
-                    )
                 }
-            }
-        }
-        if (pair.size == 1) {
-            Spacer(modifier = Modifier.weight(1f))
-        }
-    }
-}
-@Composable
-fun ScrollableBoxMenuStrip(
-    items: List<String>,
-    selectedIndex: Int,
-    accentColor: androidx.compose.ui.graphics.Color,
-    onSelectIndex: (Int) -> Unit
-) {
-    androidx.compose.foundation.lazy.LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        items(items.size) { idx ->
-            val label = items[idx]
-            val active = idx == selectedIndex
-            androidx.compose.material3.Surface(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                color = if (active) accentColor.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color(0xFF111B2E),
-                border = androidx.compose.foundation.BorderStroke(
-                    width = if (active) 1.6.dp else 1.dp,
-                    color = if (active) accentColor else androidx.compose.ui.graphics.Color(0xFF24344D)
-                ),
-                modifier = Modifier
-                    .height(48.dp)
-                    .clickable { onSelectIndex(idx) }
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF94A3B8),
-                        fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

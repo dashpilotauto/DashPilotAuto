@@ -1,9 +1,5 @@
 package com.dashpilotauto.app.util
 
-import android.os.Looper
-
-import android.os.Handler
-
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -12,6 +8,9 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.core.content.FileProvider
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -26,7 +25,7 @@ import java.util.Locale
 data class RouteExpenseEntry(
     val id: Long,
     val timestampMs: Long,
-    val category: String, // Gasolina, Lavado, Peaje, Otro
+    val category: String,
     val amount: Double,
     val note: String = ""
 )
@@ -90,6 +89,36 @@ object DashPilotVoiceCopilot {
         } catch (_: Exception) {}
     }
 
+    fun speakAcceptedOfferWithAccumulated(
+        context: Context,
+        payout: Double,
+        miles: Double,
+        minutes: Int,
+        accumulatedTotal: Double,
+        english: Boolean = false
+    ) {
+        val phrase = if (english) {
+            String.format(
+                Locale.US,
+                "Order accepted for %.2f dollars, %.1f miles, %d minutes. Total accumulated: %.2f dollars.",
+                payout,
+                miles,
+                minutes,
+                accumulatedTotal
+            )
+        } else {
+            String.format(
+                Locale("es", "US"),
+                "Orden aceptada de %.2f dólares, %.1f millas, %d minutos. Dinero acumulado: %.2f dólares.",
+                payout,
+                miles,
+                minutes,
+                accumulatedTotal
+            )
+        }
+        speak(context, phrase, force = true)
+    }
+
     fun shutdown() {
         try {
             tts?.stop()
@@ -105,7 +134,6 @@ object DashPilotAdvancedStore {
 
     private fun p(c: Context) = c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
-    // --- Autoclick avanzado ---
     fun isAutoDirectionsEnabled(c: Context) = p(c).getBoolean("auto_directions_enabled", true)
     fun setAutoDirectionsEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("auto_directions_enabled", v).apply()
 
@@ -145,7 +173,6 @@ object DashPilotAdvancedStore {
     fun isHumanJitterEnabled(c: Context) = p(c).getBoolean("human_jitter", true)
     fun setHumanJitterEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("human_jitter", v).apply()
 
-    // --- Voz TTS, Seguridad en Ruta, Espera en Tienda y Salud Térmica ---
     fun isVoiceTtsEnabled(c: Context) = p(c).getBoolean("voice_tts_on", true)
     fun setVoiceTtsEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("voice_tts_on", v).apply()
 
@@ -177,15 +204,12 @@ object DashPilotAdvancedStore {
     fun getVehicleCostPerMile(c: Context) = p(c).getFloat("vehicle_cost_per_mile", 0.16f)
     fun setVehicleCostPerMile(c: Context, v: Float) = p(c).edit().putFloat("vehicle_cost_per_mile", v.coerceIn(0f, 2f)).apply()
 
-    // --- Diseño / Estructura ---
     fun getUiLayoutPreset(c: Context): String = p(c).getString("ui_layout_preset", "SPLIT_COMMAND") ?: "SPLIT_COMMAND"
     fun setUiLayoutPreset(c: Context, preset: String) = p(c).edit().putString("ui_layout_preset", preset).apply()
 
     fun getVisualSkinPreset(c: Context): String = p(c).getString("visual_skin_preset", "TACTICAL_DARK_GLASS") ?: "TACTICAL_DARK_GLASS"
     fun setVisualSkinPreset(c: Context, skin: String) = p(c).edit().putString("visual_skin_preset", skin).apply()
 
-
-    // --- Interruptores individuales de funciones y comandos dentro de la Burbuja ---
     fun isBubblePinButtonEnabled(c: Context) = p(c).getBoolean("bubble_show_pin_btn", true)
     fun setBubblePinButtonEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_show_pin_btn", v).apply()
 
@@ -204,12 +228,10 @@ object DashPilotAdvancedStore {
     fun isBubbleSmartPayoutTintEnabled(c: Context) = p(c).getBoolean("bubble_smart_payout_tint", true)
     fun setBubbleSmartPayoutTintEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_smart_payout_tint", v).apply()
 
-    // --- Snooze de 5 minutos en burbuja ---
     fun getBubbleSnoozeUntilMs(c: Context): Long = p(c).getLong("bubble_snooze_until", 0L)
     fun setBubbleSnoozeUntilMs(c: Context, ts: Long) = p(c).edit().putLong("bubble_snooze_until", ts).apply()
     fun isBubbleSnoozedNow(c: Context): Boolean = System.currentTimeMillis() < getBubbleSnoozeUntilMs(c)
 
-    // --- Gate Vault (PIN / Códigos de acceso guardados por dirección) ---
     fun saveGatePinForAddress(c: Context, address: String, pin: String) {
         val cleanAddr = address.trim()
         val cleanPin = pin.trim()
@@ -279,7 +301,6 @@ object DashPilotAdvancedStore {
         }
     }
 
-    // --- Gastos rápidos en ruta (Gasolina, Lavado, Peaje) ---
     fun addRouteExpense(c: Context, category: String, amount: Double, note: String = "") {
         if (amount <= 0.0) return
         val list = getRouteExpenses(c).toMutableList()
@@ -316,7 +337,6 @@ object DashPilotAdvancedStore {
         }
     }
 
-    // --- Tiendas bloqueadas desde Ranking de Rechazos ---
     fun toggleBlockedMerchant(c: Context, merchant: String) {
         val clean = merchant.trim()
         if (clean.isBlank()) return
@@ -338,7 +358,6 @@ object DashPilotAdvancedStore {
         return getBlockedMerchants(c).any { m.contains(it, ignoreCase = true) || it.contains(m, ignoreCase = true) }
     }
 
-    // --- Escáner de señales especiales en pantalla ---
     fun analyzeScreenSpecialFlags(texts: List<String>, addressHint: String): SpecialDeliveryFlags {
         val joined = texts.joinToString(" • ")
         val hasDrinks = Regex(
@@ -351,10 +370,10 @@ object DashPilotAdvancedStore {
         val itemsMatch = Regex("""(\d+)\s*(items|artículos|productos)""", RegexOption.IGNORE_CASE).find(joined)
         val itemsCount = itemsMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         val isCatering = joined.contains("catering", true) ||
-            joined.contains("large order", true) ||
-            joined.contains("pedido grande", true) ||
-            subtotalVal >= 80.0 ||
-            itemsCount >= 12
+                joined.contains("large order", true) ||
+                joined.contains("pedido grande", true) ||
+                subtotalVal >= 80.0 ||
+                itemsCount >= 12
 
         val explicitGateRegex = Regex(
             """(?:código de portón|codigo de porton|gate code|gate|pin|código|codigo|code|clave|acceso|buzón)\s*[:#\-]?\s*([#*0-9A-Za-z]{3,10})""",
@@ -364,11 +383,11 @@ object DashPilotAdvancedStore {
         val extractedPin = (explicitMatch?.groupValues?.getOrNull(1) ?: "").trim()
 
         val requiresPinOrHand = extractedPin.isNotBlank() ||
-            joined.contains("entregar en mano", true) ||
-            joined.contains("hand it to me", true) ||
-            joined.contains("solicitar pin", true) ||
-            joined.contains("firma requerida", true) ||
-            joined.contains("signature required", true)
+                joined.contains("entregar en mano", true) ||
+                joined.contains("hand it to me", true) ||
+                joined.contains("solicitar pin", true) ||
+                joined.contains("firma requerida", true) ||
+                joined.contains("signature required", true)
 
         val requiresId = Regex(
             """\b(escanear id|escaneo de id|identificación|identificacion|scan id|verify id|check id|21\+|alcohol|id required|requiere id)\b""",
@@ -395,7 +414,6 @@ object DashPilotAdvancedStore {
         )
     }
 
-    // --- Estado Nocturno y Salud Térmica / Batería ---
     fun isNightHoursNow(): Boolean {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return hour >= 20 || hour < 6
@@ -418,7 +436,6 @@ object DashPilotAdvancedStore {
         }
     }
 
-    // --- Analítica de Mapa de Calor y Ranking de Rechazos ---
     fun computeHourlyHotspotSummary(records: List<OrderHistoryRecord>): List<Pair<String, String>> {
         val accepted = records.filter { it.accepted }
         if (accepted.isEmpty()) return emptyList()
@@ -450,7 +467,6 @@ object DashPilotAdvancedStore {
             .take(6)
     }
 
-    // --- Receptor de actualización de APK dentro de la app ---
     fun getSavedUpdateManifestUrl(c: Context): String =
         p(c).getString("apk_manifest_url", "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json")
             ?: "https://raw.githubusercontent.com/dashpilotauto/DashPilotAuto/main/version.json"
@@ -471,10 +487,10 @@ object DashPilotAdvancedStore {
             val json = JSONObject(body)
             Result.success(
                 ApkReleaseInfo(
-                    latestVersionName = json.optString("versionName", "3.22.15"),
-                    latestVersionCode = json.optInt("versionCode", 32215),
+                    latestVersionName = json.optString("versionName", "3.23.72"),
+                    latestVersionCode = json.optInt("versionCode", 32372),
                     apkUrl = json.optString("apkUrl", ""),
-                    changelog = json.optString("changelog", "Mejoras de estabilidad y automatización.")
+                    changelog = json.optString("changelog", "Versión v3.23.72: estabilización de voz, acumulado, mensajes y verificación.")
                 )
             )
         } catch (e: Exception) {
@@ -514,8 +530,8 @@ object DashPilotAdvancedStore {
     data class CustomGridTile(
         val id: String,
         val label: String,
-        val tabKey: String, // FILTROS, MENSAJES, HISTORIAL, BURBUJA, AJUSTES, UPDATES
-        val iconKey: String // update, bubble, filter, msg, history, settings, speed, pin
+        val tabKey: String,
+        val iconKey: String
     )
 
     fun getCustomGridTiles(c: Context): List<CustomGridTile> {
@@ -529,7 +545,7 @@ object DashPilotAdvancedStore {
             CustomGridTile("t6", "Burbuja", "BURBUJA", "bubble"),
             CustomGridTile("t7", "Paquetes", "PAQUETES", "packages"),
             CustomGridTile("t8", "Temas", "TEMAS", "themes"),
-            CustomGridTile("t9", "Simulador", "SIMULADOR", "sim"),
+            CustomGridTile("t9", "Voz", "VOZ", "speed"),
             CustomGridTile("t10", "Updates", "UPDATES", "update")
         )
         if (raw.isBlank()) return defaults
@@ -570,15 +586,14 @@ object DashPilotAdvancedStore {
     fun setBubbleAutoDockEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("bubble_autodock_4s", v).apply()
 }
 
-
 object DashPilotAutoUpdaterHelper {
-    fun installApkFile(context: android.content.Context, apkFile: File): Boolean {
+    fun installApkFile(context: Context, apkFile: File): Boolean {
         return try {
             if (!apkFile.exists() || apkFile.length() <= 0L) return false
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 if (!context.packageManager.canRequestPackageInstalls()) {
                     val settingsIntent = Intent(
-                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:${context.packageName}")
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(settingsIntent)
@@ -600,7 +615,7 @@ object DashPilotAutoUpdaterHelper {
     }
 
     fun downloadAndInstallApk(
-        context: android.content.Context,
+        context: Context,
         apkUrl: String,
         versionName: String,
         onStatus: (String) -> Unit
@@ -615,7 +630,7 @@ object DashPilotAutoUpdaterHelper {
             if (targetFile.exists()) {
                 targetFile.delete()
             }
-            val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val request = DownloadManager.Request(Uri.parse(apkUrl))
                 .setTitle("DashPilotAuto v$versionName")
                 .setDescription("Descargando actualización automática...")

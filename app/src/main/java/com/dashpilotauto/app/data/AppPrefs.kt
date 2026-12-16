@@ -1,1129 +1,627 @@
 package com.dashpilotauto.app.data
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
-import android.content.Context
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import kotlin.math.abs
 
+data class CustomerOrderEntry(
+    val timestampMs: Long = System.currentTimeMillis(),
+    val storeName: String = "Tienda",
+    val storeAddress: String = "",
+    val payout: Double = 0.0,
+    val miles: Double = 0.0,
+    val minutes: Int = 0,
+    val accessCode: String = ""
+)
+
+data class CustomerRecord(
+    val id: Long = System.currentTimeMillis(),
+    val name: String = "Cliente",
+    val address: String = "",
+    val dwellingType: String = "",
+    val accessCode: String = "",
+    val lastSeenMs: Long = System.currentTimeMillis(),
+    val orders: List<CustomerOrderEntry> = emptyList()
+)
 
 data class DailyEarningsEntry(
-    val id: Long,
-    val dateMillis: Long,
-    val dateLabel: String,
-    val totalAmount: Double,
-    val ordersCount: Int = 0
+    val id: Long = System.currentTimeMillis(),
+    val dateMillis: Long = System.currentTimeMillis(),
+    val dateLabel: String = "",
+    val totalAmount: Double = 0.0,
+    val ordersCount: Int = 0,
+    val note: String = ""
 )
 
 data class WeeklyEarningsEntry(
-    val id: Long,
-    val rangeLabel: String,
-    val startMillis: Long,
-    val endMillis: Long,
-    val totalAmount: Double,
-    val daysIncluded: Int = 0
+    val id: Long = System.currentTimeMillis(),
+    val weekStartMillis: Long = System.currentTimeMillis(),
+    val startMillis: Long = weekStartMillis,
+    val endMillis: Long = weekStartMillis + 6 * 86_400_000L,
+    val rangeLabel: String = "",
+    val daysIncluded: Int = 7,
+    val totalAmount: Double = 0.0,
+    val ordersCount: Int = 0,
+    val note: String = ""
 )
 
+
 object AppPrefs {
-    private val _tenMinRingColorHex = MutableStateFlow(0xFFFBBF24L)
-    val tenMinRingColorHex: StateFlow<Long> = _tenMinRingColorHex.asStateFlow()
-    var voiceLocaleTag by mutableStateOf("es-US")
+    private const val PREFS_NAME = "dashpilot_prefs_v1"
+    private lateinit var prefs: SharedPreferences
 
-    var deliveryEvidenceAutoStamp by mutableStateOf(true)
-
-    var voiceCommandsEnabled by mutableStateOf(true)
-
-    var deadTimeAlertEnabled by mutableStateOf(true)
-    var deadTimeThresholdMinutes by mutableIntStateOf(15)
-
-    var bubbleThemeIndex by mutableIntStateOf(0)
-    var bubbleConfigVersion by mutableIntStateOf(0)
-    var voiceCmdAcceptEnabled by mutableStateOf(true)
-    var voiceCmdRejectEnabled by mutableStateOf(true)
-    var voiceCmdArrivalEnabled by mutableStateOf(true)
-    var voiceCmdPauseEnabled by mutableStateOf(true)
-    var voiceCmdScanEnabled by mutableStateOf(true)
-    var voiceTtsConfirmationEnabled by mutableStateOf(true)
-    var voiceCmdReadOfferEnabled by mutableStateOf(true)
-    var voiceCmdResumeEnabled by mutableStateOf(true)
-    var deadTimeVoiceAlertEnabled by mutableStateOf(true)
-
-    val tabsWithNewFeatures = mutableStateListOf("EVIDENCIA", "ZONA_FRIA", "DIAGNOSTICO", "MENSAJES", "BURBUJA", "PORTONES", "VOZ")
-
-    fun hasNewFeaturesForTab(tabName: String): Boolean = tabsWithNewFeatures.contains(tabName)
-
-    fun markTabNewFeaturesSeen(tabName: String) {
-        tabsWithNewFeatures.remove(tabName)
-    }
-
-
-    private const val PREFS = "dashpilot_prefs_v3190"
-
+    private val _bubbleEnabledFlow = MutableStateFlow(false)
+    val bubbleEnabledFlow: StateFlow<Boolean> = _bubbleEnabledFlow.asStateFlow()
+    private val _botPausedFlow = MutableStateFlow(false)
+    val botPausedFlow: StateFlow<Boolean> = _botPausedFlow.asStateFlow()
+    private val _masterAppActiveFlow = MutableStateFlow(true)
+    val masterAppActiveFlow: StateFlow<Boolean> = _masterAppActiveFlow.asStateFlow()
     private val _bubbleState = MutableStateFlow(BubbleLiveOfferState())
     val bubbleState: StateFlow<BubbleLiveOfferState> = _bubbleState.asStateFlow()
-
-    private val _savedBubbleSnapshots = MutableStateFlow<List<BubbleLiveOfferState>>(emptyList())
-    val savedBubbleSnapshots: StateFlow<List<BubbleLiveOfferState>> = _savedBubbleSnapshots.asStateFlow()
-
+    private val _bubbleTouchPassthrough = MutableStateFlow(false)
+    val bubbleTouchPassthrough: StateFlow<Boolean> = _bubbleTouchPassthrough.asStateFlow()
+    private val _manualScanTrigger = MutableStateFlow(0L)
+    val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
+    private val _pendingBubbleAction = MutableStateFlow<String?>(null)
+    val pendingBubbleAction: StateFlow<String?> = _pendingBubbleAction.asStateFlow()
+    private val _pendingBubbleMessage = MutableStateFlow<String?>(null)
+    val pendingBubbleMessage: StateFlow<String?> = _pendingBubbleMessage.asStateFlow()
     private val _historyRecords = MutableStateFlow<List<OrderHistoryRecord>>(emptyList())
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
-
     private val _dailyEarningsFlow = MutableStateFlow<List<DailyEarningsEntry>>(emptyList())
     val dailyEarningsFlow: StateFlow<List<DailyEarningsEntry>> = _dailyEarningsFlow.asStateFlow()
-
     private val _weeklyEarningsFlow = MutableStateFlow<List<WeeklyEarningsEntry>>(emptyList())
     val weeklyEarningsFlow: StateFlow<List<WeeklyEarningsEntry>> = _weeklyEarningsFlow.asStateFlow()
+    private val _savedBubbleSnapshots = MutableStateFlow<List<BubbleLiveOfferState>>(emptyList())
+    val savedBubbleSnapshots: StateFlow<List<BubbleLiveOfferState>> = _savedBubbleSnapshots.asStateFlow()
+    private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.entries.first())
+    val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
+    private val _bubbleEffectFlow = MutableStateFlow(BubbleExpandEffect.RIGHT_BANNER)
+    val bubbleEffectFlow: StateFlow<BubbleExpandEffect> = _bubbleEffectFlow.asStateFlow()
+    private val _messageTemplates = MutableStateFlow<List<QuickMessageTemplate>>(QuickMessageTemplate.defaults())
+    val messageTemplates: StateFlow<List<QuickMessageTemplate>> = _messageTemplates.asStateFlow()
+    private val _dynamicVarsEnabledFlow = MutableStateFlow(true)
+    val dynamicVarsEnabledFlow: StateFlow<Boolean> = _dynamicVarsEnabledFlow.asStateFlow()
+    private val _activeCustomerName = MutableStateFlow("")
+    val activeCustomerName: StateFlow<String> = _activeCustomerName.asStateFlow()
+    private val _activeStoreName = MutableStateFlow("")
+    val activeStoreName: StateFlow<String> = _activeStoreName.asStateFlow()
+    private val _enabledPackagesFlow = MutableStateFlow(setOf("com.doordash.driverapp", "com.dashersim.pro"))
+    val enabledPackagesFlow: StateFlow<Set<String>> = _enabledPackagesFlow.asStateFlow()
+    private val _lastDetectedPackageFlow = MutableStateFlow("")
+    val lastDetectedPackageFlow: StateFlow<String> = _lastDetectedPackageFlow.asStateFlow()
+    private val _blacklistFlow = MutableStateFlow<List<String>>(emptyList())
+    val blacklistFlow: StateFlow<List<String>> = _blacklistFlow.asStateFlow()
+    private val _customersFlow = MutableStateFlow<List<CustomerRecord>>(emptyList())
+    val customersFlow: StateFlow<List<CustomerRecord>> = _customersFlow.asStateFlow()
+    private val _seenTabsFlow = MutableStateFlow<Set<String>>(emptySet())
+    val seenTabsFlow: StateFlow<Set<String>> = _seenTabsFlow.asStateFlow()
+    private val _tenMinRingColorHex = MutableStateFlow(0xFFFBBF24L)
+    val tenMinRingColorHex: StateFlow<Long> = _tenMinRingColorHex.asStateFlow()
 
+    var bubbleConfigVersion by mutableIntStateOf(0)
+    var bubbleThemeIndex by mutableIntStateOf(0)
+    var customAccentColorHex by mutableStateOf(0xFF00E5FF)
+
+    var voiceCommandsEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_commands_enabled", false) else false
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_commands_enabled", value).apply() }
+    var voiceLocaleTag: String
+        get() = if (::prefs.isInitialized) prefs.getString("voice_locale_tag", "es-US") ?: "es-US" else "es-US"
+        set(value) { if (::prefs.isInitialized) prefs.edit().putString("voice_locale_tag", value).apply() }
+    var voiceCmdAcceptEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_accept", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_accept", value).apply() }
+    var voiceCmdRejectEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_reject", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_reject", value).apply() }
+    var voiceCmdArrivalEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_arrival", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_arrival", value).apply() }
+    var voiceCmdPauseEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_pause", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_pause", value).apply() }
+    var voiceCmdScanEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_scan", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_scan", value).apply() }
+    var voiceTtsConfirmationEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_tts_confirm", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_tts_confirm", value).apply() }
+    var voiceCmdReadOfferEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_read_offer", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_read_offer", value).apply() }
+    var voiceCmdResumeEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("voice_cmd_resume", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("voice_cmd_resume", value).apply() }
+
+    private var sentStagesOrderId: String = ""
+    private val sentStagesSet = mutableSetOf<String>()
+
+    fun init(context: Context) {
+        if (!::prefs.isInitialized) prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _bubbleEnabledFlow.value = prefs.getBoolean("bubble_enabled", false)
+        _botPausedFlow.value = prefs.getBoolean("bot_paused", false)
+        _masterAppActiveFlow.value = prefs.getBoolean("master_app_active", true)
+        _historyRecords.value = loadHistoryFromPrefs()
+        _dailyEarningsFlow.value = loadDailyEarningsFromPrefs()
+        _weeklyEarningsFlow.value = loadWeeklyEarningsFromPrefs()
+        _savedBubbleSnapshots.value = loadSnapshotsFromPrefs()
+        _themeStyleFlow.value = loadThemeFromPrefs()
+        _bubbleEffectFlow.value = loadBubbleEffectFromPrefs()
+        _messageTemplates.value = loadTemplatesFromPrefs()
+        _dynamicVarsEnabledFlow.value = prefs.getBoolean("msg_dynamic_vars_on", true)
+        _enabledPackagesFlow.value = loadEnabledPackagesFromPrefs()
+        _lastDetectedPackageFlow.value = prefs.getString("last_detected_pkg", "") ?: ""
+        _blacklistFlow.value = loadBlacklistFromPrefs()
+        _customersFlow.value = loadCustomersFromPrefs()
+        _seenTabsFlow.value = prefs.getString("seen_tabs_csv", "")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
+        _tenMinRingColorHex.value = prefs.getLong("ten_min_ring_color_hex", 0xFFFBBF24L)
+    }
+
+    fun getAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): Double = records.filter { it.accepted }.sumOf { it.payout }
+    fun formatAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): String = String.format(Locale("es", "US"), "%.2f", getAcceptedTotalPayout(records))
+    fun setTenMinRingColorHex(context: Context, hex: Long) { _tenMinRingColorHex.value = hex; context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong("ten_min_ring_color_hex", hex).apply() }
+    fun notifyBubbleConfigChanged() { bubbleConfigVersion++ }
+    fun hasNewFeaturesForTab(tabName: String): Boolean = tabName in setOf("INICIO", "FILTROS_AR", "MENSAJES", "BURBUJA", "TEMAS", "HISTORIAL", "USUARIOS", "PAQUETES") && tabName !in _seenTabsFlow.value
+    fun markTabNewFeaturesSeen(tabName: String) {
+        if (tabName in _seenTabsFlow.value) return
+        val updated = _seenTabsFlow.value + tabName
+        _seenTabsFlow.value = updated
+        if (::prefs.isInitialized) prefs.edit().putString("seen_tabs_csv", updated.joinToString(",")).apply()
+    }
+    fun markStageSentForOrder(context: Context, orderId: String, stageName: String) {
+        if (orderId.isBlank() || stageName.isBlank()) return
+        if (sentStagesOrderId != orderId) { sentStagesOrderId = orderId; sentStagesSet.clear() }
+        sentStagesSet.add(stageName)
+    }
+    fun hasStageBeenSentForOrder(orderId: String, stageName: String): Boolean = orderId.isNotBlank() && sentStagesOrderId == orderId && sentStagesSet.contains(stageName)
+    fun getSentStagesForOrder(context: Context, orderId: String): Set<String> = if (orderId.isBlank() || sentStagesOrderId != orderId) emptySet() else sentStagesSet.toSet()
+    fun clearSentStagesForOrder(context: Context) { sentStagesOrderId = ""; sentStagesSet.clear() }
+    fun setDetectedCustomerAndStore(customer: String, store: String) {
+        val c = DynamicMessageResolver.sanitizeCustomerName(customer)
+        val s = DynamicMessageResolver.sanitizeStoreName(store)
+        if (c.isNotBlank()) _activeCustomerName.value = c
+        if (s.isNotBlank()) _activeStoreName.value = s
+    }
+    fun updateActiveDeliveryContext(customerName: String?, storeName: String?) {
+        val cleanCust = DynamicMessageResolver.sanitizeCustomerName(customerName)
+        val cleanStore = DynamicMessageResolver.sanitizeStoreName(storeName)
+        if (cleanCust.isNotBlank()) _activeCustomerName.value = cleanCust
+        if (cleanStore.isNotBlank()) _activeStoreName.value = cleanStore
+    }
+    fun clearActiveDeliveryContext() { _activeCustomerName.value = ""; _activeStoreName.value = "" }
+    fun isBubbleEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_enabled", false) }
+    fun setBubbleEnabled(context: Context, enabled: Boolean) { init(context); prefs.edit().putBoolean("bubble_enabled", enabled).apply(); _bubbleEnabledFlow.value = enabled }
+    fun isBotPaused(context: Context): Boolean { init(context); return prefs.getBoolean("bot_paused", false) }
+    fun setBotPaused(context: Context, paused: Boolean) { init(context); prefs.edit().putBoolean("bot_paused", paused).apply(); _botPausedFlow.value = paused }
+    fun isMasterAppActive(context: Context): Boolean { init(context); return prefs.getBoolean("master_app_active", true) }
+    fun setMasterAppActive(context: Context, active: Boolean) { init(context); prefs.edit().putBoolean("master_app_active", active).apply(); _masterAppActiveFlow.value = active }
+    fun setBubbleTouchPassthrough(passthrough: Boolean) { _bubbleTouchPassthrough.value = passthrough }
+    fun requestImmediateScan() { _manualScanTrigger.value = System.nanoTime() }
+    fun queueManualBubbleAction(action: String) { _pendingBubbleAction.value = action }
+    fun consumeManualBubbleAction(): String? { val c = _pendingBubbleAction.value; if (c != null) _pendingBubbleAction.value = null; return c }
+    fun queueBubbleManualMessage(text: String) { if (text.isNotBlank()) _pendingBubbleMessage.value = text.trim() }
+    fun consumePendingBubbleMessage(): String? { val c = _pendingBubbleMessage.value; if (c != null) _pendingBubbleMessage.value = null; return c }
+    fun setBubbleExpanded(expanded: Boolean) { _bubbleState.value = _bubbleState.value.copy(expanded = expanded) }
+    fun updateBubbleOffer(hasOffer: Boolean, phase: String, merchant: String, address: String, payout: Double, miles: Double, minutes: Int, verdict: String, statusSummary: String, autoExpand: Boolean? = null) {
+        _bubbleState.value = BubbleLiveOfferState(hasOffer, phase, merchant, address, payout, miles, minutes, verdict, statusSummary, autoExpand ?: _bubbleState.value.expanded)
+    }
+    fun clearBubbleOffer() { _bubbleState.value = _bubbleState.value.copy(hasOffer = false, phase = "", merchant = "", address = "", payout = 0.0, miles = 0.0, minutes = 0, verdict = "", statusSummary = "Buscando ofertas...") }
+    fun saveCurrentBubbleSnapshot(context: Context) {
+        val cur = _bubbleState.value
+        if (!cur.hasOffer || cur.payout <= 0.0) return
+        init(context)
+        val updated = (listOf(cur.copy(expanded = false)) + _savedBubbleSnapshots.value).take(25)
+        _savedBubbleSnapshots.value = updated
+        val arr = JSONArray()
+        updated.forEach { s -> arr.put(JSONObject().apply { put("hasOffer", s.hasOffer); put("phase", s.phase); put("merchant", s.merchant); put("address", s.address); put("payout", s.payout); put("miles", s.miles); put("minutes", s.minutes); put("verdict", s.verdict); put("statusSummary", s.statusSummary) }) }
+        prefs.edit().putString("saved_snapshots_json", arr.toString()).apply()
+    }
+    fun clearSavedBubbleSnapshots(context: Context) { init(context); _savedBubbleSnapshots.value = emptyList(); prefs.edit().remove("saved_snapshots_json").apply() }
+    private fun loadSnapshotsFromPrefs(): List<BubbleLiveOfferState> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("saved_snapshots_json", null) ?: return emptyList()
+        return try { val arr = JSONArray(raw); (0 until arr.length()).mapNotNull { i -> val o = arr.optJSONObject(i) ?: return@mapNotNull null; BubbleLiveOfferState(o.optBoolean("hasOffer", true), o.optString("phase", ""), o.optString("merchant", ""), o.optString("address", ""), o.optDouble("payout", 0.0), o.optDouble("miles", 0.0), o.optInt("minutes", 0), o.optString("verdict", ""), o.optString("statusSummary", ""), false) } } catch (_: Exception) { emptyList() }
+    }
+    private fun persistHistory(updated: List<OrderHistoryRecord>) {
+        _historyRecords.value = updated
+        if (!::prefs.isInitialized) return
+        val arr = JSONArray()
+        updated.forEach { r -> arr.put(JSONObject().apply { put("id", r.id); put("timestampMs", r.timestampMs); put("merchant", r.merchant); put("address", r.address); put("payout", r.payout); put("miles", r.miles); put("minutes", r.minutes); put("accepted", r.accepted); put("reason", r.reason); put("customerName", r.customerName); put("customerAddress", r.customerAddress) }) }
+        prefs.edit().putString("history_json", arr.toString()).apply()
+    }
+    fun addHistoryRecord(context: Context, record: OrderHistoryRecord) { init(context); persistHistory((listOf(record) + _historyRecords.value).take(120)) }
+    fun updateHistoryRecord(context: Context, updatedRecord: OrderHistoryRecord) { init(context); persistHistory(_historyRecords.value.map { if (it.id == updatedRecord.id) updatedRecord else it }) }
+    fun deleteHistoryRecord(context: Context, id: Long) { init(context); persistHistory(_historyRecords.value.filterNot { it.id == id }) }
+    fun clearHistoryRecords(context: Context) { init(context); _historyRecords.value = emptyList(); prefs.edit().remove("history_json").apply() }
+    fun clearHistory(context: Context) = clearHistoryRecords(context)
+    private fun loadHistoryFromPrefs(): List<OrderHistoryRecord> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("history_json", null) ?: return emptyList()
+        return try { val arr = JSONArray(raw); (0 until arr.length()).mapNotNull { i -> val o = arr.optJSONObject(i) ?: return@mapNotNull null; OrderHistoryRecord(o.optLong("id", System.currentTimeMillis() + i), o.optLong("timestampMs", System.currentTimeMillis()), o.optString("merchant", "Tienda"), o.optString("address", ""), o.optDouble("payout", 0.0), o.optDouble("miles", 0.0), o.optInt("minutes", 0), o.optBoolean("accepted", false), o.optString("reason", ""), o.optString("customerName", ""), o.optString("customerAddress", "")) } } catch (_: Exception) { emptyList() }
+    }
+    private fun persistDailyEarnings(updated: List<DailyEarningsEntry>) {
+        _dailyEarningsFlow.value = updated
+        if (!::prefs.isInitialized) return
+        val arr = JSONArray()
+        updated.forEach { e -> arr.put(JSONObject().apply { put("id", e.id); put("dateMillis", e.dateMillis); put("dateLabel", e.dateLabel); put("totalAmount", e.totalAmount); put("note", e.note) }) }
+        prefs.edit().putString("daily_earnings_json", arr.toString()).apply()
+    }
+    fun addDailyEarnings(context: Context, entry: DailyEarningsEntry) { init(context); persistDailyEarnings((listOf(entry) + _dailyEarningsFlow.value).take(90)) }
+    fun updateDailyEarnings(context: Context, entry: DailyEarningsEntry) { init(context); persistDailyEarnings(_dailyEarningsFlow.value.map { if (it.id == entry.id) entry else it }) }
+    fun deleteDailyEarnings(context: Context, id: Long) { init(context); persistDailyEarnings(_dailyEarningsFlow.value.filterNot { it.id == id }) }
+    private fun loadDailyEarningsFromPrefs(): List<DailyEarningsEntry> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("daily_earnings_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                DailyEarningsEntry(
+                    id = o.optLong("id", System.currentTimeMillis() + i),
+                    dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
+                    dateLabel = o.optString("dateLabel", ""),
+                    totalAmount = o.optDouble("totalAmount", 0.0),
+                    ordersCount = o.optInt("ordersCount", 0),
+                    note = o.optString("note", "")
+                )
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+    private fun persistWeeklyEarnings(updated: List<WeeklyEarningsEntry>) {
+        _weeklyEarningsFlow.value = updated
+        if (!::prefs.isInitialized) return
+        val arr = JSONArray()
+        updated.forEach { e -> arr.put(JSONObject().apply { put("id", e.id); put("weekStartMillis", e.weekStartMillis); put("rangeLabel", e.rangeLabel); put("daysIncluded", e.daysIncluded); put("totalAmount", e.totalAmount); put("note", e.note) }) }
+        prefs.edit().putString("weekly_earnings_json", arr.toString()).apply()
+    }
+    fun addWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) { init(context); persistWeeklyEarnings((listOf(entry) + _weeklyEarningsFlow.value).take(52)) }
+    fun updateWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) { init(context); persistWeeklyEarnings(_weeklyEarningsFlow.value.map { if (it.id == entry.id) entry else it }) }
+    fun deleteWeeklyEarnings(context: Context, id: Long) { init(context); persistWeeklyEarnings(_weeklyEarningsFlow.value.filterNot { it.id == id }) }
+    private fun loadWeeklyEarningsFromPrefs(): List<WeeklyEarningsEntry> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("weekly_earnings_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val startMs = o.optLong("startMillis", o.optLong("weekStartMillis", System.currentTimeMillis()))
+                WeeklyEarningsEntry(
+                    id = o.optLong("id", System.currentTimeMillis() + i),
+                    weekStartMillis = startMs,
+                    startMillis = startMs,
+                    endMillis = o.optLong("endMillis", startMs + 6 * 86_400_000L),
+                    rangeLabel = o.optString("rangeLabel", ""),
+                    daysIncluded = o.optInt("daysIncluded", 7),
+                    totalAmount = o.optDouble("totalAmount", 0.0),
+                    ordersCount = o.optInt("ordersCount", 0),
+                    note = o.optString("note", "")
+                )
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+    fun getWeeklyEarningsGoal(context: Context): Double { init(context); return prefs.getFloat("weekly_earnings_goal", 900.0f).toDouble() }
+    fun setWeeklyEarningsGoal(context: Context, goal: Double) { init(context); prefs.edit().putFloat("weekly_earnings_goal", goal.toFloat().coerceIn(50f, 10000f)).apply() }
+    fun enrichAcceptedOrderCustomer(context: Context, customerName: String, customerAddress: String) {
+        if (customerName.isBlank()) return
+        init(context)
+        val current = _historyRecords.value
+        val idx = current.indexOfFirst { it.accepted && it.customerName.isBlank() }
+        if (idx >= 0) {
+            val mutable = current.toMutableList()
+            mutable[idx] = mutable[idx].copy(customerName = customerName.trim(), customerAddress = customerAddress.trim().ifBlank { mutable[idx].customerAddress })
+            persistHistory(mutable)
+        }
+    }
+    fun upsertCustomerOrder(context: Context, customerName: String, customerAddress: String, dwellingHintText: String, detectedAccessCode: String, storeName: String, storeAddress: String, payout: Double, miles: Double, minutes: Int) {
+        if (customerName.isBlank()) return
+        init(context)
+        val cleanName = customerName.trim()
+        val cleanAddr = customerAddress.trim()
+        val existing: List<CustomerRecord> = _customersFlow.value
+        val existingMatch: CustomerRecord? = existing.firstOrNull { rec: CustomerRecord -> rec.name.equals(cleanName, ignoreCase = true) || (cleanAddr.isNotBlank() && rec.address.equals(cleanAddr, ignoreCase = true)) }
+        val orderEntry = CustomerOrderEntry(System.currentTimeMillis(), storeName.ifBlank { "Tienda" }, storeAddress, payout, miles, minutes, detectedAccessCode)
+        val updatedCustomer: CustomerRecord = if (existingMatch != null) existingMatch.copy(name = cleanName, address = cleanAddr.ifBlank { existingMatch.address }, dwellingType = dwellingHintText.ifBlank { existingMatch.dwellingType }, accessCode = detectedAccessCode.ifBlank { existingMatch.accessCode }, lastSeenMs = System.currentTimeMillis(), orders = (listOf(orderEntry) + existingMatch.orders).take(25)) else CustomerRecord(System.currentTimeMillis(), cleanName, cleanAddr, dwellingHintText, detectedAccessCode, System.currentTimeMillis(), listOf(orderEntry))
+        val updatedList: List<CustomerRecord> = (listOf(updatedCustomer) + existing.filterNot { rec: CustomerRecord -> rec.id == updatedCustomer.id }).take(100)
+        _customersFlow.value = updatedList
+        val arr = JSONArray()
+        updatedList.forEach { c: CustomerRecord ->
+            val ordersArr = JSONArray()
+            c.orders.forEach { ord: CustomerOrderEntry -> ordersArr.put(JSONObject().apply { put("timestampMs", ord.timestampMs); put("storeName", ord.storeName); put("storeAddress", ord.storeAddress); put("payout", ord.payout); put("miles", ord.miles); put("minutes", ord.minutes); put("accessCode", ord.accessCode) }) }
+            arr.put(JSONObject().apply { put("id", c.id); put("name", c.name); put("address", c.address); put("dwellingType", c.dwellingType); put("accessCode", c.accessCode); put("lastSeenMs", c.lastSeenMs); put("orders", ordersArr) })
+        }
+        prefs.edit().putString("customers_json", arr.toString()).apply()
+    }
+    private fun loadCustomersFromPrefs(): List<CustomerRecord> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("customers_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val ordersArr = o.optJSONArray("orders") ?: JSONArray()
+                val orders = (0 until ordersArr.length()).mapNotNull { j -> val u = ordersArr.optJSONObject(j) ?: return@mapNotNull null; CustomerOrderEntry(u.optLong("timestampMs", 0L), u.optString("storeName", "Tienda"), u.optString("storeAddress", ""), u.optDouble("payout", 0.0), u.optDouble("miles", 0.0), u.optInt("minutes", 0), u.optString("accessCode", "")) }
+                CustomerRecord(o.optLong("id", System.currentTimeMillis() + i), o.optString("name", "Cliente"), o.optString("address", ""), o.optString("dwellingType", ""), o.optString("accessCode", ""), o.optLong("lastSeenMs", 0L), orders)
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+    fun setThemeStyle(context: Context, style: AppThemeStyle) { init(context); prefs.edit().putString("theme_name", style.name).apply(); _themeStyleFlow.value = style }
+    private fun loadThemeFromPrefs(): AppThemeStyle = if (!::prefs.isInitialized) AppThemeStyle.entries.first() else AppThemeStyle.entries.firstOrNull { it.name == prefs.getString("theme_name", AppThemeStyle.entries.first().name) } ?: AppThemeStyle.entries.first()
+    fun setBubbleExpandEffect(context: Context, effect: BubbleExpandEffect) { init(context); prefs.edit().putString("bubble_effect", effect.name).apply(); _bubbleEffectFlow.value = effect }
+    private fun loadBubbleEffectFromPrefs(): BubbleExpandEffect = if (!::prefs.isInitialized) BubbleExpandEffect.RIGHT_BANNER else BubbleExpandEffect.entries.firstOrNull { it.name == prefs.getString("bubble_effect", BubbleExpandEffect.RIGHT_BANNER.name) } ?: BubbleExpandEffect.RIGHT_BANNER
+
+    fun isMinPayoutFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("min_payout_on", true) }
+    fun setMinPayoutFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("min_payout_on", v).apply() }
+    fun getMinPayout(context: Context): Float { init(context); return prefs.getFloat("min_payout", 6.0f) }
+    fun setMinPayout(context: Context, v: Float) { init(context); prefs.edit().putFloat("min_payout", v.coerceIn(0f, 200f)).apply() }
+    fun isMinDpmFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("min_dpm_on", true) }
+    fun setMinDpmFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("min_dpm_on", v).apply() }
+    fun getMinDpm(context: Context): Float { init(context); return prefs.getFloat("min_dpm", 1.5f) }
+    fun setMinDpm(context: Context, v: Float) { init(context); prefs.edit().putFloat("min_dpm", v.coerceIn(0f, 50f)).apply() }
+    fun isMaxMilesFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("max_miles_on", false) }
+    fun setMaxMilesFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("max_miles_on", v).apply() }
+    fun getMaxMiles(context: Context): Float { init(context); return prefs.getFloat("max_miles", 12.0f) }
+    fun setMaxMiles(context: Context, v: Float) { init(context); prefs.edit().putFloat("max_miles", v.coerceIn(0.5f, 100f)).apply() }
+    fun isMaxTimeFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("max_time_on", false) }
+    fun setMaxTimeFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("max_time_on", v).apply() }
+    fun getMaxTime(context: Context): Int { init(context); return prefs.getInt("max_time", 45) }
+    fun setMaxTime(context: Context, v: Int) { init(context); prefs.edit().putInt("max_time", v.coerceIn(5, 240)).apply() }
+    fun isMaxMinPerMileEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("max_mpm_on", false) }
+    fun setMaxMinPerMileEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("max_mpm_on", v).apply() }
+    fun getMaxMinPerMile(context: Context): Float { init(context); return prefs.getFloat("max_mpm", 5.0f) }
+    fun setMaxMinPerMile(context: Context, v: Float) { init(context); prefs.edit().putFloat("max_mpm", v.coerceIn(0.5f, 60f)).apply() }
+    fun isMinPerStopFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("min_per_stop_on", false) }
+    fun setMinPerStopFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("min_per_stop_on", v).apply() }
+    fun getMinPerStop(context: Context): Float { init(context); return prefs.getFloat("min_per_stop", 5.0f) }
+    fun setMinPerStop(context: Context, v: Float) { init(context); prefs.edit().putFloat("min_per_stop", v.coerceIn(0f, 100f)).apply() }
+    fun isHighRateOverrideEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("high_rate_override_on", true) }
+    fun setHighRateOverrideEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("high_rate_override_on", v).apply() }
+    fun getHighRateOverrideDpm(context: Context): Float { init(context); return prefs.getFloat("high_rate_override_dpm", 2.5f) }
+    fun setHighRateOverrideDpm(context: Context, v: Float) { init(context); prefs.edit().putFloat("high_rate_override_dpm", v.coerceIn(0.5f, 50f)).apply() }
+    fun isMinArFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("min_ar_on", false) }
+    fun setMinArFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("min_ar_on", v).apply() }
+    fun getMinAr(context: Context): Int { init(context); return prefs.getInt("min_ar", 70) }
+    fun setMinAr(context: Context, v: Int) { init(context); prefs.edit().putInt("min_ar", v.coerceIn(0, 100)).apply() }
+    fun isStep1DelayEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("step_1_delay_on", true) }
+    fun setStep1DelayEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("step_1_delay_on", v).apply() }
+    fun getActionDelay(context: Context): Int { init(context); return prefs.getInt("action_delay", 1) }
+    fun setActionDelay(context: Context, v: Int) { init(context); prefs.edit().putInt("action_delay", v.coerceIn(0, 15)).apply() }
+    fun isStep2DelayEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("step_2_delay_on", true) }
+    fun setStep2DelayEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("step_2_delay_on", v).apply() }
+    fun getStep2Delay(context: Context): Int { init(context); return prefs.getInt("step_2_delay", 1) }
+    fun setStep2Delay(context: Context, v: Int) { init(context); prefs.edit().putInt("step_2_delay", v.coerceIn(0, 15)).apply() }
+    fun isAutoAcceptEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("auto_accept", true) }
+    fun setAutoAcceptEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("auto_accept", v).apply() }
+    fun isAutoRejectStep1Enabled(context: Context): Boolean { init(context); return prefs.getBoolean("auto_reject_1", true) }
+    fun setAutoRejectStep1Enabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("auto_reject_1", v).apply() }
+    fun isAutoRejectStep2Enabled(context: Context): Boolean { init(context); return prefs.getBoolean("auto_reject_2", true) }
+    fun setAutoRejectStep2Enabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("auto_reject_2", v).apply() }
+    fun isDismissPopupsEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("dismiss_popups", true) }
+    fun setDismissPopupsEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("dismiss_popups", v).apply() }
+    fun isStoreDirectionsAutoEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("store_directions_auto", true) }
+    fun setStoreDirectionsAutoEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("store_directions_auto", v).apply() }
+    fun isPickupRouteAutoEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("pickup_route_auto", true) }
+    fun setPickupRouteAutoEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("pickup_route_auto", v).apply() }
+    fun isRouteDelayEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("route_delay_on", false) }
+    fun setRouteDelayEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("route_delay_on", v).apply() }
+    fun getRouteDelaySeconds(context: Context): Int { init(context); return prefs.getInt("route_delay_sec", 1) }
+    fun setRouteDelaySeconds(context: Context, v: Int) { init(context); prefs.edit().putInt("route_delay_sec", v.coerceIn(0, 15)).apply() }
+    fun isAptFlagEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("apt_flag_on", true) }
+    fun setAptFlagEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("apt_flag_on", v).apply() }
+    fun isPauseWhenSearchingEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("pause_when_searching_on", true) }
+    fun setPauseWhenSearchingEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("pause_when_searching_on", v).apply() }
+    fun isStackSmartFilterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("stack_smart_filter_on", true) }
+    fun setStackSmartFilterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("stack_smart_filter_on", v).apply() }
+    fun getStackMinPerStop(context: Context): Float { init(context); return prefs.getFloat("stack_min_per_stop", 5.5f) }
+    fun setStackMinPerStop(context: Context, v: Float) { init(context); prefs.edit().putFloat("stack_min_per_stop", v.coerceIn(0f, 100f)).apply() }
+    fun getStackMinStopsTrigger(context: Context): Int { init(context); return prefs.getInt("stack_min_stops_trigger", 2) }
+    fun setStackMinStopsTrigger(context: Context, v: Int) { init(context); prefs.edit().putInt("stack_min_stops_trigger", v.coerceIn(2, 10)).apply() }
+    fun getStackMaxMpm(context: Context): Float { init(context); return prefs.getFloat("stack_max_mpm", 4.2f) }
+    fun setStackMaxMpm(context: Context, v: Float) { init(context); prefs.edit().putFloat("stack_max_mpm", v.coerceIn(0.5f, 60f)).apply() }
+
+    fun isAutoMessagesMasterEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_master_on", false) }
+    fun setAutoMessagesMasterEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_master_on", v).apply() }
+    fun isDynamicVarsEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_dynamic_vars_on", true) }
+    fun setDynamicVarsEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_dynamic_vars_on", v).apply(); _dynamicVarsEnabledFlow.value = v }
+    fun formatMessageForCurrentContext(context: Context, rawText: String): String { init(context); return DynamicMessageResolver.resolve(rawText, _dynamicVarsEnabledFlow.value, _activeCustomerName.value, _activeStoreName.value) }
+    fun isMsgAutoPressSendEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_auto_press_send", true) }
+    fun setMsgAutoPressSendEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_auto_press_send", v).apply() }
+    fun isMsgArriveStoreEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_arrive_store_on", false) }
+    fun setMsgArriveStoreEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_arrive_store_on", v).apply() }
+    fun getMsgArriveStoreDelay(context: Context): Int { init(context); return prefs.getInt("msg_arrive_store_delay", 2) }
+    fun setMsgArriveStoreDelay(context: Context, v: Int) { init(context); prefs.edit().putInt("msg_arrive_store_delay", v.coerceIn(0, 15)).apply() }
+    fun isMsgAfterConfirmEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_after_confirm_on", false) }
+    fun setMsgAfterConfirmEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_after_confirm_on", v).apply() }
+    fun getMsgAfterConfirmDelay(context: Context): Int { init(context); return prefs.getInt("msg_after_confirm_delay", 2) }
+    fun setMsgAfterConfirmDelay(context: Context, v: Int) { init(context); prefs.edit().putInt("msg_after_confirm_delay", v.coerceIn(0, 15)).apply() }
+    fun isMsgBeforeDeliveryEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("msg_before_delivery_on", false) }
+    fun setMsgBeforeDeliveryEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("msg_before_delivery_on", v).apply() }
+    fun getMsgBeforeDeliveryDelay(context: Context): Int { init(context); return prefs.getInt("msg_before_delivery_delay", 2) }
+    fun setMsgBeforeDeliveryDelay(context: Context, v: Int) { init(context); prefs.edit().putInt("msg_before_delivery_delay", v.coerceIn(0, 15)).apply() }
+    fun getActiveTemplateForStage(context: Context, stage: MessageStage): QuickMessageTemplate? { init(context); return _messageTemplates.value.firstOrNull { it.enabled && it.stage == stage } }
+    fun upsertMessageTemplate(context: Context, template: QuickMessageTemplate) {
+        init(context)
+        val existing = _messageTemplates.value.toMutableList()
+        val idx = existing.indexOfFirst { it.id == template.id }
+        if (idx >= 0) existing[idx] = template else existing.add(0, template)
+        saveTemplatesList(existing)
+    }
+    fun deleteMessageTemplate(context: Context, templateId: Long) { init(context); saveTemplatesList(_messageTemplates.value.filterNot { it.id == templateId }) }
+    fun restoreDefaultMessages(context: Context) { init(context); saveTemplatesList(QuickMessageTemplate.defaults()) }
+    private fun saveTemplatesList(list: List<QuickMessageTemplate>) {
+        _messageTemplates.value = list
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString("msg_templates_json", arr.toString()).apply()
+    }
+    private fun loadTemplatesFromPrefs(): List<QuickMessageTemplate> {
+        if (!::prefs.isInitialized) return QuickMessageTemplate.defaults()
+        val raw = prefs.getString("msg_templates_json", null) ?: return QuickMessageTemplate.defaults()
+        return try { val arr = JSONArray(raw); val p = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { QuickMessageTemplate.fromJson(it) } }; if (p.isEmpty()) QuickMessageTemplate.defaults() else p } catch (_: Exception) { QuickMessageTemplate.defaults() }
+    }
+
+    fun isBubbleShowTimeEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_show_time", true) }
+    fun setBubbleShowTimeEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_show_time", v).apply() }
+    fun isBubbleShowDpmEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_show_dpm", true) }
+    fun setBubbleShowDpmEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_show_dpm", v).apply() }
+    fun isBubbleShowMpmEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_show_mpm", true) }
+    fun setBubbleShowMpmEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_show_mpm", v).apply() }
+    fun isBubbleShowCustomerEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_show_customer", true) }
+    fun setBubbleShowCustomerEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_show_customer", v).apply() }
+    fun isBubbleCmdQuickMsgEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_quick_msg", true) }
+    fun setBubbleCmdQuickMsgEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_quick_msg", v).apply() }
+    fun isBubbleCmdAcceptEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_accept", true) }
+    fun setBubbleCmdAcceptEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_accept", v).apply() }
+    fun isBubbleCmdRejectEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_reject", true) }
+    fun setBubbleCmdRejectEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_reject", v).apply() }
+    fun isBubbleCmdSaveSnapEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_save_snap", true) }
+    fun setBubbleCmdSaveSnapEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_save_snap", v).apply() }
+    fun isBubbleCmdScanNowEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_scan_now", true) }
+    fun setBubbleCmdScanNowEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_scan_now", v).apply() }
+    fun isBubbleMiniBarEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_mini_bar", true) }
+    fun setBubbleMiniBarEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_mini_bar", v).apply() }
+    fun isBubbleCloseBtnEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_close_btn", true) }
+    fun setBubbleCloseBtnEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_close_btn", v).apply() }
+    fun isBubbleCmdPause5mEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_pause_5m", true) }
+    fun setBubbleCmdPause5mEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_pause_5m", v).apply() }
+    fun isBubbleCmdGas15Enabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_gas_15", true) }
+    fun setBubbleCmdGas15Enabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_gas_15", v).apply() }
+    fun isBubbleCmdVoiceEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_voice", true) }
+    fun setBubbleCmdVoiceEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_voice", v).apply() }
+    fun isBubbleCmdColdZoneEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_cold_zone", true) }
+    fun setBubbleCmdColdZoneEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_cold_zone", v).apply() }
+    fun isBubbleCmdCopyAllEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_copy_all", true) }
+    fun setBubbleCmdCopyAllEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_copy_all", v).apply() }
+    fun isBubbleCmdOpenAppEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("bubble_cmd_open_app", true) }
+    fun setBubbleCmdOpenAppEnabled(context: Context, v: Boolean) { init(context); prefs.edit().putBoolean("bubble_cmd_open_app", v).apply() }
+
+    fun isPackageAllowedForOffers(context: Context, packageName: String?, ownPackageName: String): Boolean {
+        if (packageName.isNullOrBlank() || packageName == ownPackageName) return false
+        init(context)
+        return _enabledPackagesFlow.value.contains(packageName)
+    }
+    fun setPackageEnabled(context: Context, packageName: String, enabled: Boolean) {
+        if (packageName.isBlank()) return
+        init(context)
+        val updated = _enabledPackagesFlow.value.toMutableSet()
+        if (enabled) updated.add(packageName) else updated.remove(packageName)
+        _enabledPackagesFlow.value = updated
+        prefs.edit().putString("enabled_packages", updated.joinToString(",")).apply()
+    }
+    fun setLastDetectedPackage(packageName: String) {
+        if (packageName.isBlank()) return
+        _lastDetectedPackageFlow.value = packageName
+        if (::prefs.isInitialized) prefs.edit().putString("last_detected_pkg", packageName).apply()
+    }
+    private fun loadEnabledPackagesFromPrefs(): Set<String> {
+        if (!::prefs.isInitialized) return setOf("com.doordash.driverapp", "com.dashersim.pro")
+        val raw = prefs.getString("enabled_packages", null) ?: return setOf("com.doordash.driverapp", "com.dashersim.pro")
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun isAutoRejectBlacklistEnabled(context: Context): Boolean { init(context); return prefs.getBoolean("auto_reject_blacklist", true) }
+    fun setAutoRejectBlacklistEnabled(context: Context, enabled: Boolean) { init(context); prefs.edit().putBoolean("auto_reject_blacklist", enabled).apply() }
+    fun addBlacklistEntry(context: Context, entry: String) {
+        val clean = entry.trim()
+        if (clean.isBlank()) return
+        init(context)
+        val updated = (_blacklistFlow.value.filterNot { it.equals(clean, ignoreCase = true) } + clean).distinct()
+        _blacklistFlow.value = updated
+        prefs.edit().putString("blacklist_entries", updated.joinToString("||")).apply()
+    }
+    fun removeBlacklistEntry(context: Context, entry: String) {
+        init(context)
+        val updated = _blacklistFlow.value.filterNot { it.equals(entry, ignoreCase = true) }
+        _blacklistFlow.value = updated
+        prefs.edit().putString("blacklist_entries", updated.joinToString("||")).apply()
+    }
+    fun isAddressBlacklisted(context: Context, candidateText: String): Boolean {
+        if (candidateText.isBlank()) return false
+        init(context)
+        val low = candidateText.lowercase(Locale.getDefault())
+        return _blacklistFlow.value.any { entry -> entry.isNotBlank() && low.contains(entry.lowercase(Locale.getDefault())) }
+    }
+    private fun loadBlacklistFromPrefs(): List<String> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("blacklist_entries", "") ?: ""
+        return raw.split("||").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun getDailyEarningsGoal(context: Context): Double { init(context); return prefs.getFloat("daily_earnings_goal", 150.0f).toDouble() }
+    fun setDailyEarningsGoal(context: Context, goal: Double) { init(context); prefs.edit().putFloat("daily_earnings_goal", goal.toFloat().coerceIn(10f, 2000f)).apply() }
+
+    // --- Soporte DeadTimeMonitor ---
+    var deadTimeVoiceAlertEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("dead_time_voice_alert", true) else true
+        set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("dead_time_voice_alert", value).apply() }
+
+    // --- Soporte PackagesTabSection ---
+    val lastDetectedPackage: StateFlow<String> get() = _lastDetectedPackageFlow
+
+    fun isExternalPackagesEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("external_packages_enabled", true)
+    }
+    fun setExternalPackagesEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("external_packages_enabled", enabled).apply()
+    }
+    fun isDasherSimProEnabled(context: Context): Boolean {
+        init(context)
+        return _enabledPackagesFlow.value.contains("com.dashersim.pro")
+    }
+    fun setDasherSimProEnabled(context: Context, enabled: Boolean) {
+        setPackageEnabled(context, "com.dashersim.pro", enabled)
+    }
+    fun getExtraPackages(context: Context): String {
+        init(context)
+        return (_enabledPackagesFlow.value - setOf("com.doordash.driverapp", "com.dashersim.pro")).joinToString(", ")
+    }
+    fun setExtraPackages(context: Context, packagesCsv: String) {
+        init(context)
+        val base = _enabledPackagesFlow.value.intersect(setOf("com.doordash.driverapp", "com.dashersim.pro"))
+        val extras = packagesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val updated = base + extras
+        _enabledPackagesFlow.value = updated
+        prefs.edit().putString("enabled_packages", updated.joinToString(",")).apply()
+    }
+
+    // --- Soporte CustomersTabSection (usa CustomerProfile de CustomerModels.kt) ---
     private val _customerProfiles = MutableStateFlow<List<CustomerProfile>>(emptyList())
     val customerProfiles: StateFlow<List<CustomerProfile>> = _customerProfiles.asStateFlow()
 
     private val _selectedCustomerKey = MutableStateFlow<String?>(null)
     val selectedCustomerKey: StateFlow<String?> = _selectedCustomerKey.asStateFlow()
 
-    private val _messageTemplates = MutableStateFlow<List<QuickMessageTemplate>>(emptyList())
-    val messageTemplates: StateFlow<List<QuickMessageTemplate>> = _messageTemplates.asStateFlow()
-
-    private val _pendingBubbleMessage = MutableStateFlow<String?>(null)
-    val pendingBubbleMessage: StateFlow<String?> = _pendingBubbleMessage.asStateFlow()
-
-    private val _manualBubbleAction = MutableStateFlow<String?>(null)
-    val manualBubbleAction: StateFlow<String?> = _manualBubbleAction.asStateFlow()
-
-    private val _activeCustomerName = MutableStateFlow("")
-    val activeCustomerName: StateFlow<String> = _activeCustomerName.asStateFlow()
-
-    private val _activeStoreName = MutableStateFlow("")
-    val activeStoreName: StateFlow<String> = _activeStoreName.asStateFlow()
-
-    private val _dynamicVarsEnabledFlow = MutableStateFlow(true)
-    val dynamicVarsEnabledFlow: StateFlow<Boolean> = _dynamicVarsEnabledFlow.asStateFlow()
-
-    private val _manualScanTrigger = MutableStateFlow(0L)
-    val manualScanTrigger: StateFlow<Long> = _manualScanTrigger.asStateFlow()
-
-    private val _lastDetectedPackage = MutableStateFlow("")
-    val lastDetectedPackage: StateFlow<String> = _lastDetectedPackage.asStateFlow()
-
-    private val _bubbleTouchPassthrough = MutableStateFlow(false)
-    val bubbleTouchPassthrough: StateFlow<Boolean> = _bubbleTouchPassthrough.asStateFlow()
-
-    private val _bubbleEnabledFlow = MutableStateFlow(false)
-    val bubbleEnabledFlow: StateFlow<Boolean> = _bubbleEnabledFlow.asStateFlow()
-
-    private val _botPausedFlow = MutableStateFlow(false)
-    val botPausedFlow: StateFlow<Boolean> = _botPausedFlow.asStateFlow()
-
-    private val _masterAppActiveFlow = MutableStateFlow(true)
-    val masterAppActiveFlow: StateFlow<Boolean> = _masterAppActiveFlow.asStateFlow()
-
-    private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.OBSIDIAN_TELEMETRY)
-    val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
-
-    private val _bubbleEffectFlow = MutableStateFlow(BubbleExpandEffect.RIGHT_BANNER)
-    val bubbleEffectFlow: StateFlow<BubbleExpandEffect> = _bubbleEffectFlow.asStateFlow()
-
-    @Volatile private var lastAutoExpandedOfferKey: String = ""
-    @Volatile private var manualCollapseOverride: Boolean = false
-
-    fun init(context: Context) {
-        _bubbleEnabledFlow.value = isBubbleEnabled(context)
-        _botPausedFlow.value = isBotPaused(context)
-        _themeStyleFlow.value = getThemeStyle(context)
-        _bubbleEffectFlow.value = getBubbleExpandEffect(context)
-        _dynamicVarsEnabledFlow.value = isDynamicVarsEnabled(context)
-        _selectedCustomerKey.value = prefs(context).getString("selected_customer_key", null)
-        loadHistory(context)
-        loadSavedBubbleSnapshots(context)
-        loadCustomers(context)
-        loadMessages(context)
-    }
-
-    fun requestImmediateScan() {
-        manualCollapseOverride = false
-        lastAutoExpandedOfferKey = ""
-        _manualScanTrigger.value = System.currentTimeMillis()
-    }
-
-    fun queueBubbleManualMessage(text: String) {
-        if (text.isNotBlank()) {
-            _pendingBubbleMessage.value = text.trim()
-        }
-    }
-
-    fun consumePendingBubbleMessage(): String? {
-        val msg = _pendingBubbleMessage.value
-        _pendingBubbleMessage.value = null
-        return msg
-    }
-
-    fun setBubbleTouchPassthrough(passthrough: Boolean) {
-        _bubbleTouchPassthrough.value = passthrough
-    }
-
-    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-
-    fun getThemeStyle(c: Context): AppThemeStyle =
-        AppThemeStyle.fromName(prefs(c).getString("app_theme_style", AppThemeStyle.OBSIDIAN_TELEMETRY.name))
-
-    fun setThemeStyle(c: Context, style: AppThemeStyle) {
-        prefs(c).edit().putString("app_theme_style", style.name).apply()
-        _themeStyleFlow.value = style
-    }
-
-    fun getBubbleExpandEffect(c: Context): BubbleExpandEffect =
-        BubbleExpandEffect.fromName(prefs(c).getString("bubble_expand_effect", BubbleExpandEffect.RIGHT_BANNER.name))
-
-    fun setBubbleExpandEffect(c: Context, effect: BubbleExpandEffect) {
-        prefs(c).edit().putString("bubble_expand_effect", effect.name).apply()
-        _bubbleEffectFlow.value = effect
-    }
-
-
-    fun dispatchManualBubbleAction(action: String) {
-        _manualBubbleAction.value = action
-    }
-
-    private var _pendingManualBubbleCmd: String? = null
-
-    fun recordManualBubbleDecision(context: Context, accepted: Boolean, reason: String) {
-        val st = _bubbleState.value
-        val cust = activeCustomerName.value.trim()
-        val store = st.merchant.ifBlank { activeStoreName.value.ifBlank { "Orden manual" } }
-        addHistoryRecord(
-            context,
-            OrderHistoryRecord(
-                id = System.currentTimeMillis(),
-                timestampMs = System.currentTimeMillis(),
-                merchant = store,
-                address = st.address.ifBlank { "Sin dirección" },
-                payout = st.payout,
-                miles = st.miles,
-                minutes = st.minutes,
-                accepted = accepted,
-                reason = reason,
-                customerName = cust,
-                customerAddress = st.address.ifBlank { "" }
-            )
-        )
-    }
-
-    fun triggerBubbleCommand(context: Context, action: String): Boolean {
-        val allowed = when (action) {
-            "ACCEPT" -> isBubbleCmdAcceptEnabled(context)
-            "REJECT" -> isBubbleCmdRejectEnabled(context)
-            "SCAN" -> isBubbleCmdScanNowEnabled(context)
-            else -> true
-        }
-        if (!allowed) return false
-        _pendingManualBubbleCmd = action
-        requestImmediateScan()
-        return true
-    }
-
-    fun consumeManualBubbleAction(): String? {
-        val act = _manualBubbleAction.value
-        _manualBubbleAction.value = null
-        return act
-    }
-
-    fun isBubbleShowTimeEnabled(c: Context) = prefs(c).getBoolean("bub_show_time", true)
-    fun setBubbleShowTimeEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_time", v).apply()
-
-    fun isBubbleShowDpmEnabled(c: Context) = prefs(c).getBoolean("bub_show_dpm", true)
-    fun setBubbleShowDpmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_dpm", v).apply()
-
-    fun isBubbleShowMpmEnabled(c: Context) = prefs(c).getBoolean("bub_show_mpm", true)
-    fun setBubbleShowMpmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_mpm", v).apply()
-
-    fun isBubbleShowCustomerEnabled(c: Context) = prefs(c).getBoolean("bub_show_customer", true)
-    fun setBubbleShowCustomerEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_show_customer", v).apply()
-
-    fun isBubbleCmdQuickMsgEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_quick_msg", true)
-    fun setBubbleCmdQuickMsgEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_quick_msg", v).apply()
-
-    fun isBubbleCmdAcceptEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_accept", true)
-    fun setBubbleCmdAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_accept", v).apply()
-
-    fun isBubbleCmdRejectEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_reject", true)
-    fun setBubbleCmdRejectEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_reject", v).apply()
-
-    fun isBubbleCmdSaveSnapEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_save_snap", true)
-    fun setBubbleCmdSaveSnapEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bub_cmd_save_snap", v).apply()
-
-    fun isBubbleCmdScanNowEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_scan_now", true)
-    fun setBubbleCmdScanNowEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_scan_now", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleMiniBarEnabled(c: Context) = prefs(c).getBoolean("bub_mini_bar", true)
-    fun setBubbleMiniBarEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_mini_bar", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCloseBtnEnabled(c: Context) = prefs(c).getBoolean("bub_close_btn", true)
-    fun setBubbleCloseBtnEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_close_btn", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdPause5mEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_pause5m", true)
-    fun setBubbleCmdPause5mEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_pause5m", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdGas15Enabled(c: Context) = prefs(c).getBoolean("bub_cmd_gas15", true)
-    fun setBubbleCmdGas15Enabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_gas15", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdVoiceEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_voice", true)
-    fun setBubbleCmdVoiceEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_voice", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdColdZoneEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_cold_zone", true)
-    fun setBubbleCmdColdZoneEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_cold_zone", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdCopyAllEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_copy_all", true)
-    fun setBubbleCmdCopyAllEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_copy_all", v).apply(); bubbleConfigVersion++ }
-
-    fun isBubbleCmdOpenAppEnabled(c: Context) = prefs(c).getBoolean("bub_cmd_open_app", true)
-    fun setBubbleCmdOpenAppEnabled(c: Context, v: Boolean) { prefs(c).edit().putBoolean("bub_cmd_open_app", v).apply(); bubbleConfigVersion++ }
-
-    fun notifyBubbleConfigChanged() { bubbleConfigVersion++ }
-
-
-    fun isExternalPackagesEnabled(c: Context) = prefs(c).getBoolean("pkg_external_enabled", true)
-    fun setExternalPackagesEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pkg_external_enabled", v).apply()
-
-    fun isDasherSimProEnabled(c: Context) = prefs(c).getBoolean("pkg_dasher_sim_pro_enabled", true)
-    fun setDasherSimProEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pkg_dasher_sim_pro_enabled", v).apply()
-
-    fun getExtraPackages(c: Context): String = prefs(c).getString("pkg_extra_list", "") ?: ""
-    fun setExtraPackages(c: Context, raw: String) = prefs(c).edit().putString("pkg_extra_list", raw.trim()).apply()
-
-    fun setLastDetectedPackage(pkg: String) {
-        if (pkg.isNotBlank() && _lastDetectedPackage.value != pkg) {
-            _lastDetectedPackage.value = pkg
-        }
-    }
-
-    fun isPackageAllowedForOffers(c: Context, targetPkg: String, ownPkg: String): Boolean {
-        if (targetPkg.isBlank()) return false
-        if (targetPkg == ownPkg || targetPkg == "com.doordash.driverapp") return true
-        if (!isExternalPackagesEnabled(c)) return false
-        if (targetPkg == "com.dashersim.pro") return isDasherSimProEnabled(c)
-        val extraSet = getExtraPackages(c)
-            .split(",")
-            .map { it.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-            .toSet()
-        return targetPkg.lowercase() in extraSet
-    }
-
-    // Interruptores maestros (solo en Inicio)
-
-
-    fun isStackSmartFilterEnabled(c: Context): Boolean = prefs(c).getBoolean("stack_smart_filter_v3207", true)
-    fun setStackSmartFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("stack_smart_filter_v3207", v).apply()
-
-    fun getStackMinPerStop(c: Context): Float = prefs(c).getFloat("stack_min_per_stop_v3207", 5.5f)
-    fun setStackMinPerStop(c: Context, v: Float) = prefs(c).edit().putFloat("stack_min_per_stop_v3207", v.coerceAtLeast(0f)).apply()
-
-    fun getStackMinStopsTrigger(c: Context): Int = prefs(c).getInt("stack_min_stops_v3207", 2)
-    fun setStackMinStopsTrigger(c: Context, v: Int) = prefs(c).edit().putInt("stack_min_stops_v3207", v.coerceAtLeast(2)).apply()
-
-    fun getStackMaxMpm(c: Context): Float = prefs(c).getFloat("stack_max_mpm_v3207", 5.8f)
-    fun setStackMaxMpm(c: Context, v: Float) = prefs(c).edit().putFloat("stack_max_mpm_v3207", v.coerceAtLeast(0.5f)).apply()
-
-    fun getDailyEarningsGoal(c: Context): Double = prefs(c).getString("daily_goal_v3207", "150.00")?.toDoubleOrNull() ?: 150.0
-    fun setDailyEarningsGoal(c: Context, v: Double) = prefs(c).edit().putString("daily_goal_v3207", v.coerceAtLeast(1.0).toString()).apply()
-
-    fun getWeeklyEarningsGoal(c: Context): Double = prefs(c).getString("weekly_goal_v3207", "900.00")?.toDoubleOrNull() ?: 900.0
-    fun setWeeklyEarningsGoal(c: Context, v: Double) = prefs(c).edit().putString("weekly_goal_v3207", v.coerceAtLeast(1.0).toString()).apply()
-
-
-    fun getSentStagesForOrder(c: Context, orderKey: String): Set<String> {
-        if (orderKey.isBlank()) return emptySet()
-        val savedKey = prefs(c).getString("msg_stage_order_key_v32013", "") ?: ""
-        if (savedKey != orderKey) return emptySet()
-        val raw = prefs(c).getString("msg_stage_sent_csv_v32013", "") ?: ""
-        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    }
-
-    fun markStageSentForOrder(c: Context, orderKey: String, stageName: String) {
-        if (orderKey.isBlank() || stageName.isBlank()) return
-        val existing = getSentStagesForOrder(c, orderKey).toMutableSet()
-        existing.add(stageName)
-        prefs(c).edit()
-            .putString("msg_stage_order_key_v32013", orderKey)
-            .putString("msg_stage_sent_csv_v32013", existing.joinToString(","))
-            .apply()
-    }
-
-    fun clearSentStagesForOrder(c: Context) {
-        prefs(c).edit()
-            .remove("msg_stage_order_key_v32013")
-            .remove("msg_stage_sent_csv_v32013")
-            .apply()
-    }
-
-
-    fun ensureDefaultStageTemplates(context: Context) {
-        val current = _messageTemplates.value
-        val hasStore = current.any { it.stage == MessageStage.ARRIVE_STORE && it.body.isNotBlank() }
-        val hasAfter = current.any { it.stage == MessageStage.AFTER_CONFIRM_ORDER && it.body.isNotBlank() }
-        val hasBefore = current.any { it.stage == MessageStage.BEFORE_DELIVERY && it.body.isNotBlank() }
-        if (hasStore && hasAfter && hasBefore) return
-
-        val base = current.toMutableList()
-        val now = System.currentTimeMillis()
-        if (!hasStore) {
-            base.add(
-                QuickMessageTemplate(
-                    id = now + 1L,
-                    title = "Llegada a {tienda}",
-                    body = "Hola {cliente}, ya llegué a {tienda} para recoger tu pedido.",
-                    stage = MessageStage.ARRIVE_STORE,
-                    enabled = true
-                )
-            )
-        }
-        if (!hasAfter) {
-            base.add(
-                QuickMessageTemplate(
-                    id = now + 2L,
-                    title = "Pedido recogido en {tienda}",
-                    body = "Hola {cliente}, ya recogí tu orden en {tienda} y voy en camino.",
-                    stage = MessageStage.AFTER_CONFIRM_ORDER,
-                    enabled = true
-                )
-            )
-        }
-        if (!hasBefore) {
-            base.add(
-                QuickMessageTemplate(
-                    id = now + 3L,
-                    title = "Llegando con tu pedido",
-                    body = "Hola {cliente}, estoy cerca con tu pedido de {tienda}. ¿Alguna indicación extra para la entrega?",
-                    stage = MessageStage.BEFORE_DELIVERY,
-                    enabled = true
-                )
-            )
-        }
-        _messageTemplates.value = base
-        try {
-            val arr = org.json.JSONArray()
-            base.forEach { t ->
-                val o = org.json.JSONObject()
-                o.put("id", t.id)
-                o.put("title", t.title)
-                o.put("body", t.body)
-                o.put("stage", t.stage.name)
-                o.put("enabled", t.enabled)
-                arr.put(o)
-            }
-            prefs(context).edit().putString("message_templates_json_v32015", arr.toString()).apply()
-        } catch (_: Exception) {}
-    }
-
-    fun setDetectedCustomerAndStore(customerName: String, storeName: String) {
-        val cClean = customerName.trim()
-        val sClean = storeName.trim()
-        if (cClean.isNotBlank()) {
-            _activeCustomerName.value = cClean
-        }
-        if (sClean.isNotBlank()) {
-            _activeStoreName.value = sClean
-        }
-        val curBubble = _bubbleState.value
-        if (curBubble.hasOffer && cClean.isNotBlank()) {
-            _bubbleState.value = curBubble.copy(
-                merchant = if (sClean.isNotBlank()) sClean else curBubble.merchant,
-                address = if (curBubble.address.contains("Cliente:")) curBubble.address else "Cliente: $cClean • ${curBubble.address}"
-            )
-        }
-    }
-
-    fun isMasterAppActive(c: Context): Boolean = prefs(c).getBoolean("master_app_active_v3204", true)
-
-    fun setMasterAppActive(c: Context, active: Boolean) {
-        prefs(c).edit().putBoolean("master_app_active_v3204", active).apply()
-        _masterAppActiveFlow.value = active
-        _botPausedFlow.value = !active
-    }
-
-    fun isBotPaused(c: Context) = prefs(c).getBoolean("bot_paused", false)
-    fun setBotPaused(c: Context, paused: Boolean) {
-        prefs(c).edit().putBoolean("bot_paused", paused).apply()
-        _botPausedFlow.value = paused
-    }
-
-    fun isBubbleEnabled(c: Context) = prefs(c).getBoolean("bubble_enabled", false)
-    fun setBubbleEnabled(c: Context, v: Boolean) {
-        prefs(c).edit().putBoolean("bubble_enabled", v).apply()
-        _bubbleEnabledFlow.value = v
-    }
-
-    // Acciones y tiempos de oferta (pestaña Filtros)
-    fun isPauseWhenSearchingEnabled(c: Context) = prefs(c).getBoolean("pause_when_searching", true)
-    fun setPauseWhenSearchingEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("pause_when_searching", v).apply()
-
-    fun isAutoAcceptEnabled(c: Context) = prefs(c).getBoolean("auto_accept", false)
-    fun setAutoAcceptEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_accept", v).apply()
-
-    fun isAutoRejectStep1Enabled(c: Context) = prefs(c).getBoolean("auto_reject_step1", false)
-    fun setAutoRejectStep1Enabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_step1", v).apply()
-
-    fun isAutoRejectStep2Enabled(c: Context) = prefs(c).getBoolean("auto_reject_step2", false)
-    fun setAutoRejectStep2Enabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_step2", v).apply()
-
-    fun isAutoRejectBlacklistEnabled(c: Context) = prefs(c).getBoolean("auto_reject_blacklist_on", false)
-    fun setAutoRejectBlacklistEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_reject_blacklist_on", v).apply()
-
-    fun isStoreDirectionsAutoEnabled(c: Context) = prefs(c).getBoolean("dd_store_indications_on", true)
-    fun setStoreDirectionsAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_store_indications_on", v).apply()
-
-    fun isPickupRouteAutoEnabled(c: Context) = prefs(c).getBoolean("dd_pickup_indications_on", true)
-    fun setPickupRouteAutoEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_pickup_indications_on", v).apply()
-
-    fun isRouteDelayEnabled(c: Context) = prefs(c).getBoolean("dd_route_delay_on", true)
-    fun setRouteDelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_route_delay_on", v).apply()
-
-    fun getRouteDelaySeconds(c: Context) = prefs(c).getInt("dd_route_delay_sec", 1).coerceIn(0, 8)
-    fun setRouteDelaySeconds(c: Context, v: Int) = prefs(c).edit().putInt("dd_route_delay_sec", v.coerceIn(0, 8)).apply()
-
-    fun isAptFlagEnabled(c: Context) = prefs(c).getBoolean("dd_apt_flag_on", true)
-    fun setAptFlagEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dd_apt_flag_on", v).apply()
-
-    fun isDismissPopupsEnabled(c: Context) = prefs(c).getBoolean("dismiss_popups", false)
-    fun setDismissPopupsEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("dismiss_popups", v).apply()
-
-    fun isMinPayoutFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_payout_on", true)
-    fun setMinPayoutFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_payout_on", v).apply()
-    fun getMinPayout(c: Context) = prefs(c).getFloat("min_payout", 7.0f)
-    fun setMinPayout(c: Context, v: Float) = prefs(c).edit().putFloat("min_payout", v.coerceAtLeast(0f)).apply()
-
-    fun isMinDpmFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_dpm_on", true)
-    fun setMinDpmFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_dpm_on", v).apply()
-    fun getMinDpm(c: Context) = prefs(c).getFloat("min_dpm", 1.5f)
-    fun setMinDpm(c: Context, v: Float) = prefs(c).edit().putFloat("min_dpm", v.coerceAtLeast(0f)).apply()
-
-    fun isMaxMilesFilterEnabled(c: Context) = prefs(c).getBoolean("filter_max_miles_on", true)
-    fun setMaxMilesFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_miles_on", v).apply()
-    fun getMaxMiles(c: Context) = prefs(c).getFloat("max_miles", 8.5f)
-    fun setMaxMiles(c: Context, v: Float) = prefs(c).edit().putFloat("max_miles", v.coerceAtLeast(0.1f)).apply()
-
-    fun isMaxTimeFilterEnabled(c: Context) = prefs(c).getBoolean("filter_max_time_on", true)
-    fun setMaxTimeFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_time_on", v).apply()
-    fun getMaxTime(c: Context) = prefs(c).getInt("max_time", 30)
-    fun setMaxTime(c: Context, v: Int) = prefs(c).edit().putInt("max_time", v.coerceAtLeast(1)).apply()
-
-    fun isMaxMinPerMileEnabled(c: Context) = prefs(c).getBoolean("filter_max_mpm_on", true)
-    fun setMaxMinPerMileEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_max_mpm_on", v).apply()
-    fun getMaxMinPerMile(c: Context) = prefs(c).getFloat("max_mpm", 6.5f)
-    fun setMaxMinPerMile(c: Context, v: Float) = prefs(c).edit().putFloat("max_mpm", v.coerceAtLeast(0.5f)).apply()
-
-    fun isMinPerStopFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_per_stop_on", false)
-    fun setMinPerStopFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_per_stop_on", v).apply()
-    fun getMinPerStop(c: Context) = prefs(c).getFloat("min_per_stop", 6.0f)
-    fun setMinPerStop(c: Context, v: Float) = prefs(c).edit().putFloat("min_per_stop", v.coerceAtLeast(0f)).apply()
-
-    fun isHighRateOverrideEnabled(c: Context) = prefs(c).getBoolean("override_high_rate_on", true)
-    fun setHighRateOverrideEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("override_high_rate_on", v).apply()
-    fun getHighRateOverrideDpm(c: Context) = prefs(c).getFloat("override_high_rate_dpm", 2.5f)
-    fun setHighRateOverrideDpm(c: Context, v: Float) = prefs(c).edit().putFloat("override_high_rate_dpm", v.coerceAtLeast(0.1f)).apply()
-
-    fun isMinArFilterEnabled(c: Context) = prefs(c).getBoolean("filter_min_ar_on", false)
-    fun setMinArFilterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("filter_min_ar_on", v).apply()
-    fun getMinAr(c: Context) = prefs(c).getInt("min_ar", 0)
-    fun setMinAr(c: Context, v: Int) = prefs(c).edit().putInt("min_ar", v.coerceIn(0, 100)).apply()
-
-    fun isStep1DelayEnabled(c: Context) = prefs(c).getBoolean("delay_step1_on", true)
-    fun setStep1DelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("delay_step1_on", v).apply()
-    fun getActionDelay(c: Context) = prefs(c).getInt("action_delay", 2).coerceIn(0, 15)
-    fun setActionDelay(c: Context, v: Int) = prefs(c).edit().putInt("action_delay", v.coerceIn(0, 15)).apply()
-
-    fun isStep2DelayEnabled(c: Context) = prefs(c).getBoolean("delay_step2_on", true)
-    fun setStep2DelayEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("delay_step2_on", v).apply()
-    fun getStep2Delay(c: Context) = prefs(c).getInt("step2_delay", 1).coerceIn(0, 10)
-    fun setStep2Delay(c: Context, v: Int) = prefs(c).edit().putInt("step2_delay", v.coerceIn(0, 10)).apply()
-
-    // Configuración de Mensajes Automáticos (pestaña Mensajes + Burbuja)
-    
-    fun isDynamicVarsEnabled(c: Context) = prefs(c).getBoolean("msg_dynamic_vars_on", true)
-    fun setDynamicVarsEnabled(c: Context, v: Boolean) {
-        prefs(c).edit().putBoolean("msg_dynamic_vars_on", v).apply()
-        _dynamicVarsEnabledFlow.value = v
-    }
-
-    fun updateActiveDeliveryContext(customerName: String?, storeName: String?) {
-        val cleanCust = DynamicMessageResolver.sanitizeCustomerName(customerName)
-        if (cleanCust.isNotEmpty()) {
-            _activeCustomerName.value = cleanCust
-        }
-        val cleanStore = DynamicMessageResolver.sanitizeStoreName(storeName)
-        if (cleanStore.isNotEmpty()) {
-            _activeStoreName.value = cleanStore
-        }
-    }
-
-    fun clearActiveDeliveryContext() {
-        _activeCustomerName.value = ""
-        _activeStoreName.value = ""
-    }
-
-    fun formatMessageForCurrentContext(context: Context, rawBody: String): String {
-        return DynamicMessageResolver.resolve(
-            templateBody = rawBody,
-            dynamicVarsEnabled = isDynamicVarsEnabled(context),
-            rawCustomerName = _activeCustomerName.value,
-            rawStoreName = _activeStoreName.value
-        )
-    }
-
-    fun isAutoMessagesMasterEnabled(c: Context) = prefs(c).getBoolean("msg_auto_master_on", false)
-    fun setAutoMessagesMasterEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_auto_master_on", v).apply()
-
-    fun isMsgArriveStoreEnabled(c: Context) = prefs(c).getBoolean("msg_arrive_store_on", true)
-    fun setMsgArriveStoreEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_arrive_store_on", v).apply()
-    fun getMsgArriveStoreDelay(c: Context) = prefs(c).getInt("msg_arrive_store_delay", 2).coerceIn(0, 15)
-    fun setMsgArriveStoreDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_arrive_store_delay", v.coerceIn(0, 15)).apply()
-
-    fun isMsgAfterConfirmEnabled(c: Context) = prefs(c).getBoolean("msg_after_confirm_on", true)
-    fun setMsgAfterConfirmEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_after_confirm_on", v).apply()
-    fun getMsgAfterConfirmDelay(c: Context) = prefs(c).getInt("msg_after_confirm_delay", 2).coerceIn(0, 15)
-    fun setMsgAfterConfirmDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_after_confirm_delay", v.coerceIn(0, 15)).apply()
-
-    fun isMsgBeforeDeliveryEnabled(c: Context) = prefs(c).getBoolean("msg_before_delivery_on", true)
-    fun setMsgBeforeDeliveryEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_before_delivery_on", v).apply()
-    fun getMsgBeforeDeliveryDelay(c: Context) = prefs(c).getInt("msg_before_delivery_delay", 2).coerceIn(0, 15)
-    fun setMsgBeforeDeliveryDelay(c: Context, v: Int) = prefs(c).edit().putInt("msg_before_delivery_delay", v.coerceIn(0, 15)).apply()
-
-    fun isMsgAutoPressSendEnabled(c: Context) = prefs(c).getBoolean("msg_auto_press_send_on", true)
-    fun setMsgAutoPressSendEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("msg_auto_press_send_on", v).apply()
-
-    fun loadMessages(context: Context): List<QuickMessageTemplate> {
-        val raw = prefs(context).getString("quick_messages_json", null)
-        if (raw == null) {
-            val defs = QuickMessageTemplate.defaults()
-            persistMessages(context, defs)
-            return defs
-        }
-        val list = ArrayList<QuickMessageTemplate>()
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                QuickMessageTemplate.fromJson(obj)?.let { list.add(it) }
-            }
-        } catch (_: Exception) {}
-        _messageTemplates.value = list
-        return list
-    }
-
-    private fun persistMessages(context: Context, list: List<QuickMessageTemplate>) {
+    private fun persistCustomerProfiles(list: List<CustomerProfile>) {
+        _customerProfiles.value = list
+        if (!::prefs.isInitialized) return
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        prefs(context).edit().putString("quick_messages_json", arr.toString()).apply()
-        _messageTemplates.value = list
+        prefs.edit().putString("customer_profiles_v2_json", arr.toString()).apply()
     }
 
-    fun upsertMessageTemplate(context: Context, template: QuickMessageTemplate) {
-        val current = loadMessages(context).toMutableList()
-        val idx = current.indexOfFirst { it.id == template.id }
-        if (idx >= 0) {
-            current[idx] = template
-        } else {
-            current.add(0, template)
-        }
-        persistMessages(context, current)
+    fun selectCustomer(context: Context, key: String?) {
+        init(context)
+        _selectedCustomerKey.value = key
     }
 
-    fun deleteMessageTemplate(context: Context, id: Long) {
-        val updated = loadMessages(context).filterNot { it.id == id }
-        persistMessages(context, updated)
-    }
-
-    fun restoreDefaultMessages(context: Context) {
-        persistMessages(context, QuickMessageTemplate.defaults())
-    }
-
-    fun getActiveTemplateForStage(context: Context, stage: MessageStage): QuickMessageTemplate? {
-        return loadMessages(context).firstOrNull { it.stage == stage && it.enabled && it.body.isNotBlank() }
-    }
-
-    // Estado de burbuja
-    fun updateBubbleOffer(
-        hasOffer: Boolean,
-        phase: String,
-        merchant: String,
-        address: String,
-        payout: Double,
-        miles: Double,
-        minutes: Int,
-        verdict: String,
-        statusSummary: String,
-        autoExpand: Boolean = true
-    ) {
-        val cleanMerchant = merchant.ifBlank { "Tienda" }
-        val offerKey = "$cleanMerchant|$payout|$miles|$minutes"
-        val isNewOffer = hasOffer && offerKey != lastAutoExpandedOfferKey
-        if (isNewOffer) {
-            lastAutoExpandedOfferKey = offerKey
-            manualCollapseOverride = false
-        }
-        val nextExpanded = when {
-            !hasOffer -> _bubbleState.value.expanded && phase.startsWith("MSG")
-            manualCollapseOverride -> false
-            isNewOffer && autoExpand -> true
-            else -> _bubbleState.value.expanded
-        }
-        _bubbleState.value = BubbleLiveOfferState(
-            hasOffer = hasOffer,
-            phase = phase,
-            merchant = cleanMerchant,
-            address = address.ifBlank { "Dirección pendiente" },
-            payout = payout,
-            miles = miles,
-            minutes = minutes,
-            verdict = verdict,
-            statusSummary = statusSummary,
-            expanded = nextExpanded
-        )
-    }
-
-    fun setBubbleExpanded(expanded: Boolean) {
-        manualCollapseOverride = !expanded
-        _bubbleState.value = _bubbleState.value.copy(expanded = expanded)
-    }
-
-    fun clearBubbleOffer() {
-        lastAutoExpandedOfferKey = ""
-        manualCollapseOverride = true
-        _bubbleState.value = BubbleLiveOfferState(
-            hasOffer = false,
-            phase = "LIBRE",
-            merchant = "Buscando ofertas",
-            address = "Pantalla libre para Finalizar Dash",
-            payout = 0.0,
-            miles = 0.0,
-            minutes = 0,
-            verdict = "LISTO",
-            statusSummary = "Sin oferta activa • Toques libres",
-            expanded = false
-        )
-    }
-
-    fun saveCurrentBubbleSnapshot(context: Context) {
-        val current = _bubbleState.value
-        if (!current.hasOffer || current.payout <= 0.0) return
-        val updated = listOf(current.copy(expanded = false)) + _savedBubbleSnapshots.value
-        val trimmed = updated.take(40)
-        val arr = JSONArray()
-        trimmed.forEach { snap ->
-            arr.put(
-                JSONObject().apply {
-                    put("hasOffer", snap.hasOffer)
-                    put("phase", snap.phase)
-                    put("merchant", snap.merchant)
-                    put("address", snap.address)
-                    put("payout", snap.payout)
-                    put("miles", snap.miles)
-                    put("minutes", snap.minutes)
-                    put("verdict", snap.verdict)
-                    put("statusSummary", snap.statusSummary)
-                }
-            )
-        }
-        prefs(context).edit().putString("saved_bubble_snapshots", arr.toString()).apply()
-        _savedBubbleSnapshots.value = trimmed
-    }
-
-    fun loadSavedBubbleSnapshots(context: Context): List<BubbleLiveOfferState> {
-        val raw = prefs(context).getString("saved_bubble_snapshots", "[]") ?: "[]"
-        val out = ArrayList<BubbleLiveOfferState>()
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                out.add(
-                    BubbleLiveOfferState(
-                        hasOffer = obj.optBoolean("hasOffer", true),
-                        phase = obj.optString("phase", "GUARDADA"),
-                        merchant = obj.optString("merchant", "Tienda"),
-                        address = obj.optString("address", "Dirección"),
-                        payout = obj.optDouble("payout", 0.0),
-                        miles = obj.optDouble("miles", 0.0),
-                        minutes = obj.optInt("minutes", 0),
-                        verdict = obj.optString("verdict", "GUARDADA"),
-                        statusSummary = obj.optString("statusSummary", ""),
-                        expanded = false
-                    )
-                )
-            }
-        } catch (_: Exception) {}
-        _savedBubbleSnapshots.value = out
-        return out
-    }
-
-    fun clearSavedBubbleSnapshots(context: Context) {
-        prefs(context).edit().putString("saved_bubble_snapshots", "[]").apply()
-        _savedBubbleSnapshots.value = emptyList()
-    }
-
-    private fun isJunkMerchant(name: String): Boolean {
-        val low = name.trim().lowercase()
-        if (low.length < 2 || low.length > 52) return true
-        val junkTokens = listOf(
-            "dashpilotauto", "abrir configuración", "abrir configuracion",
-            "lecturas guardadas", "historial del automatizador", "ganancias garantizadas",
-            "alcohol, edad 21+", "activa • despliega", "burbuja flotante",
-            "motor activo según filtros", "dirección no detectada", "direccion no detectada",
-            "antes de confirmar", "después:", "despues:", "usuarios guardados",
-            "filtros y ar", "simulador", "mensajes"
-        )
-        if (junkTokens.any { low.contains(it) }) return true
-        if (low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$"""))) return true
-        return false
-    }
-
-    fun loadHistory(context: Context): List<OrderHistoryRecord> {
-        val raw = prefs(context).getString("history_json", "[]") ?: "[]"
-        val list = ArrayList<OrderHistoryRecord>()
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                OrderHistoryRecord.fromJson(obj)?.let { rec ->
-                    if (!isJunkMerchant(rec.merchant) && rec.payout > 0.0) {
-                        list.add(rec)
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-        _historyRecords.value = list
-        return list
-    }
-
-    fun addHistoryRecord(context: Context, record: OrderHistoryRecord) {
-        if (isJunkMerchant(record.merchant) || record.payout <= 0.0) return
-        val current = loadHistory(context)
-        val isDuplicate = current.any { existing ->
-            existing.merchant.equals(record.merchant, ignoreCase = true) &&
-                abs(existing.payout - record.payout) < 0.01 &&
-                abs(existing.miles - record.miles) < 0.15 &&
-                existing.accepted == record.accepted &&
-                abs(record.timestampMs - existing.timestampMs) < 45_000L
-        }
-        if (isDuplicate) return
-
-        val updated = (listOf(record) + current).take(200)
-        val arr = JSONArray()
-        updated.forEach { arr.put(it.toJson()) }
-        prefs(context).edit().putString("history_json", arr.toString()).apply()
-        _historyRecords.value = updated
-    }
-
-
-
-    private fun loadDailyWeeklyFromPrefs(context: Context) {
-        try {
-            val dRaw = prefs(context).getString("daily_earnings_json_v3202", "[]") ?: "[]"
-            val dArr = org.json.JSONArray(dRaw)
-            val dList = ArrayList<DailyEarningsEntry>(dArr.length())
-            for (i in 0 until dArr.length()) {
-                val o = dArr.getJSONObject(i)
-                dList.add(
-                    DailyEarningsEntry(
-                        id = o.optLong("id", System.currentTimeMillis() + i),
-                        dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
-                        dateLabel = o.optString("dateLabel", ""),
-                        totalAmount = o.optDouble("totalAmount", 0.0),
-                        ordersCount = o.optInt("ordersCount", 0)
-                    )
-                )
-            }
-            _dailyEarningsFlow.value = dList
-        } catch (_: Exception) {}
-
-        try {
-            val wRaw = prefs(context).getString("weekly_earnings_json_v3202", "[]") ?: "[]"
-            val wArr = org.json.JSONArray(wRaw)
-            val wList = ArrayList<WeeklyEarningsEntry>(wArr.length())
-            for (i in 0 until wArr.length()) {
-                val o = wArr.getJSONObject(i)
-                wList.add(
-                    WeeklyEarningsEntry(
-                        id = o.optLong("id", System.currentTimeMillis() + i),
-                        rangeLabel = o.optString("rangeLabel", ""),
-                        startMillis = o.optLong("startMillis", System.currentTimeMillis()),
-                        endMillis = o.optLong("endMillis", System.currentTimeMillis()),
-                        totalAmount = o.optDouble("totalAmount", 0.0),
-                        daysIncluded = o.optInt("daysIncluded", 0)
-                    )
-                )
-            }
-            _weeklyEarningsFlow.value = wList
-        } catch (_: Exception) {}
-    }
-
-    private fun saveDailyList(context: Context, list: List<DailyEarningsEntry>) {
-        _dailyEarningsFlow.value = list
-        try {
-            val arr = org.json.JSONArray()
-            list.forEach { e ->
-                val o = org.json.JSONObject()
-                o.put("id", e.id)
-                o.put("dateMillis", e.dateMillis)
-                o.put("dateLabel", e.dateLabel)
-                o.put("totalAmount", e.totalAmount)
-                o.put("ordersCount", e.ordersCount)
-                arr.put(o)
-            }
-            prefs(context).edit().putString("daily_earnings_json_v3202", arr.toString()).apply()
-        } catch (_: Exception) {}
-    }
-
-    private fun saveWeeklyList(context: Context, list: List<WeeklyEarningsEntry>) {
-        _weeklyEarningsFlow.value = list
-        try {
-            val arr = org.json.JSONArray()
-            list.forEach { e ->
-                val o = org.json.JSONObject()
-                o.put("id", e.id)
-                o.put("rangeLabel", e.rangeLabel)
-                o.put("startMillis", e.startMillis)
-                o.put("endMillis", e.endMillis)
-                o.put("totalAmount", e.totalAmount)
-                o.put("daysIncluded", e.daysIncluded)
-                arr.put(o)
-            }
-            prefs(context).edit().putString("weekly_earnings_json_v3202", arr.toString()).apply()
-        } catch (_: Exception) {}
-    }
-
-    fun addDailyEarnings(context: Context, entry: DailyEarningsEntry) {
-        if (_dailyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
-        ensureDefaultStageTemplates(context)
-        _masterAppActiveFlow.value = isMasterAppActive(context)
-        val next = listOf(entry) + _dailyEarningsFlow.value.filterNot { it.id == entry.id }
-        saveDailyList(context, next)
-    }
-
-    fun updateDailyEarnings(context: Context, updated: DailyEarningsEntry) {
-        val next = _dailyEarningsFlow.value.map { if (it.id == updated.id) updated else it }
-        saveDailyList(context, next)
-    }
-
-    fun deleteDailyEarnings(context: Context, id: Long) {
-        val next = _dailyEarningsFlow.value.filterNot { it.id == id }
-        saveDailyList(context, next)
-    }
-
-    fun addWeeklyEarnings(context: Context, entry: WeeklyEarningsEntry) {
-        if (_weeklyEarningsFlow.value.isEmpty()) loadDailyWeeklyFromPrefs(context)
-        ensureDefaultStageTemplates(context)
-        _masterAppActiveFlow.value = isMasterAppActive(context)
-        val next = listOf(entry) + _weeklyEarningsFlow.value.filterNot { it.id == entry.id }
-        saveWeeklyList(context, next)
-    }
-
-    fun updateWeeklyEarnings(context: Context, updated: WeeklyEarningsEntry) {
-        val next = _weeklyEarningsFlow.value.map { if (it.id == updated.id) updated else it }
-        saveWeeklyList(context, next)
-    }
-
-    fun deleteWeeklyEarnings(context: Context, id: Long) {
-        val next = _weeklyEarningsFlow.value.filterNot { it.id == id }
-        saveWeeklyList(context, next)
-    }
-
-    fun updateHistoryRecord(context: Context, updated: OrderHistoryRecord) {
-        val next = _historyRecords.value.map { if (it.id == updated.id) updated else it }
-        saveHistoryListInternal(context, next)
-    }
-
-    fun deleteHistoryRecord(context: Context, recordId: Long) {
-        val next = _historyRecords.value.filterNot { it.id == recordId }
-        saveHistoryListInternal(context, next)
-    }
-
-    fun enrichAcceptedOrderCustomer(context: Context, customerName: String, customerAddress: String) {
-        val cleanName = customerName.trim()
-        val cleanAddr = customerAddress.trim()
-        if (cleanName.isBlank() && cleanAddr.isBlank()) return
-        val current = _historyRecords.value
-        val idx = current.indexOfFirst { it.accepted }
-        if (idx >= 0) {
-            val item = current[idx]
-            val mergedCust = if (cleanName.isNotBlank()) cleanName else item.customerName
-            val mergedAddr = if (cleanAddr.isNotBlank() && cleanAddr != "Dirección pendiente") cleanAddr else item.customerAddress
-            if (mergedCust != item.customerName || mergedAddr != item.customerAddress) {
-                val updated = item.copy(customerName = mergedCust, customerAddress = mergedAddr)
-                val next = current.toMutableList().apply { set(idx, updated) }
-                saveHistoryListInternal(context, next)
-            }
-        }
-        val bState = _bubbleState.value
-        if (bState.hasOffer && cleanName.isNotBlank()) {
-            _bubbleState.value = bState.copy(
-                address = if (cleanAddr.isNotBlank()) "Cliente: $cleanName • $cleanAddr" else "Cliente: $cleanName"
-            )
-        }
-    }
-
-
-    private fun saveHistoryListInternal(context: Context, list: List<OrderHistoryRecord>) {
-        _historyRecords.value = list
-        try {
-            val arr = org.json.JSONArray()
-            list.take(250).forEach { item ->
-                val obj = org.json.JSONObject()
-                obj.put("id", item.id)
-                obj.put("timestampMs", item.timestampMs)
-                obj.put("merchant", item.merchant)
-                obj.put("address", item.address)
-                obj.put("payout", item.payout)
-                obj.put("miles", item.miles)
-                obj.put("minutes", item.minutes)
-                obj.put("accepted", item.accepted)
-                obj.put("reason", item.reason)
-                obj.put("customerName", item.customerName)
-                obj.put("customerAddress", item.customerAddress)
-                arr.put(obj)
-            }
-            prefs(context).edit().putString("history_records_json_v3198", arr.toString()).apply()
-        } catch (_: Exception) {}
-    }
-
-    fun clearHistory(context: Context) {
-        prefs(context).edit().putString("history_json", "[]").apply()
-        _historyRecords.value = emptyList()
-    }
-
-    // Gestión de Usuarios
-    private fun normalizeCustomerKey(name: String): String =
-        name.trim().lowercase(Locale.getDefault()).replace(Regex("""\s+"""), " ")
-
-    fun loadCustomers(context: Context): List<CustomerProfile> {
-        val raw = prefs(context).getString("customers_json", "[]") ?: "[]"
-        val list = ArrayList<CustomerProfile>()
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                CustomerProfile.fromJson(obj)?.let { list.add(it) }
-            }
-        } catch (_: Exception) {}
-        _customerProfiles.value = list
-        return list
-    }
-
-    private fun persistCustomers(context: Context, list: List<CustomerProfile>) {
-        val arr = JSONArray()
-        list.take(300).forEach { arr.put(it.toJson()) }
-        prefs(context).edit().putString("customers_json", arr.toString()).apply()
-        _customerProfiles.value = list.take(300)
-    }
-
-    fun selectCustomer(context: Context, customerKey: String?) {
-        _selectedCustomerKey.value = customerKey
-        prefs(context).edit().putString("selected_customer_key", customerKey).apply()
-    }
-
-    fun isAddressBlacklisted(context: Context, addressOrName: String): Boolean {
-        val q = addressOrName.trim().lowercase(Locale.getDefault())
-        if (q.isBlank()) return false
-        return _customerProfiles.value.any { c ->
-            c.blacklisted && (
-                (c.customerName.isNotBlank() && q.contains(c.customerName.lowercase(Locale.getDefault()))) ||
-                    (c.customerAddress.isNotBlank() && c.customerAddress != "Dirección pendiente" &&
-                        q.contains(c.customerAddress.lowercase(Locale.getDefault()).take(18)))
-                )
-        }
-    }
-
-    fun upsertCustomerOrder(
-        context: Context,
-        customerName: String,
-        customerAddress: String,
-        dwellingHintText: String,
-        detectedAccessCode: String,
-        storeName: String,
-        storeAddress: String,
-        payout: Double,
-        miles: Double,
-        minutes: Int
-    ) {
-        val cleanName = customerName.trim()
-        if (cleanName.length < 2 || isJunkMerchant(cleanName)) return
-        val key = normalizeCustomerKey(cleanName)
-        val combinedHint = "$customerAddress $dwellingHintText"
-        val detectedType = DwellingType.detect(combinedHint)
-        val cleanCustomerAddr = customerAddress.trim().ifBlank { "Dirección pendiente" }
-        val cleanStore = storeName.trim().ifBlank { "Tienda" }
-        val cleanStoreAddr = storeAddress.trim().ifBlank { "Dirección de tienda no detectada" }
-        val cleanCode = detectedAccessCode.trim()
-
-        val current = loadCustomers(context).toMutableList()
-        val idx = current.indexOfFirst { it.customerKey == key }
-        val now = System.currentTimeMillis()
-
-        val newOrder = CustomerStoreOrder(
-            orderId = now,
-            timestampMs = now,
-            storeName = cleanStore,
-            storeAddress = cleanStoreAddr,
-            payout = payout.coerceAtLeast(0.0),
-            miles = miles.coerceAtLeast(0.0),
-            minutes = minutes.coerceAtLeast(0)
-        )
-
-        if (idx >= 0) {
-            val existing = current[idx]
-            val isDup = existing.orders.any { ord ->
-                ord.storeName.equals(cleanStore, ignoreCase = true) &&
-                    abs(ord.payout - newOrder.payout) < 0.01 &&
-                    abs(now - ord.timestampMs) < 90_000L
-            }
-            val updatedOrders = if (isDup || newOrder.payout <= 0.0) {
-                existing.orders
-            } else {
-                listOf(newOrder) + existing.orders
-            }
-            val mergedAddr = if (cleanCustomerAddr != "Dirección pendiente") cleanCustomerAddr else existing.customerAddress
-            val mergedType = if (detectedType != DwellingType.CASA) detectedType else existing.dwellingType
-            val mergedCode = if (cleanCode.isNotBlank()) cleanCode else existing.accessCode
-            val updatedProfile = existing.copy(
-                customerAddress = mergedAddr,
-                dwellingType = mergedType,
-                accessCode = mergedCode,
-                lastUpdatedMs = now,
-                orders = updatedOrders
-            )
-            current.removeAt(idx)
-            current.add(0, updatedProfile)
-        } else {
-            val initialOrders = if (newOrder.payout > 0.0) listOf(newOrder) else emptyList()
-            current.add(
-                0,
-                CustomerProfile(
-                    customerKey = key,
-                    customerName = cleanName,
-                    customerAddress = cleanCustomerAddr,
-                    dwellingType = detectedType,
-                    accessCode = cleanCode,
-                    lastUpdatedMs = now,
-                    orders = initialOrders
-                )
-            )
-        }
-        if (_selectedCustomerKey.value == null) {
-            selectCustomer(context, key)
-        }
-        persistCustomers(context, current)
+    fun clearCustomers(context: Context) {
+        init(context)
+        _customersFlow.value = emptyList()
+        _customerProfiles.value = emptyList()
+        _selectedCustomerKey.value = null
+        prefs.edit().remove("customers_json").remove("customer_profiles_v2_json").apply()
     }
 
     fun updateCustomerDetails(
@@ -1136,60 +634,51 @@ object AppPrefs {
         newNote: String,
         blacklisted: Boolean
     ) {
-        val cleanName = newName.trim().ifBlank { return }
-        val newKey = normalizeCustomerKey(cleanName)
-        val current = loadCustomers(context).toMutableList()
-        val idx = current.indexOfFirst { it.customerKey == originalKey }
-        if (idx < 0) return
-        val existing = current[idx]
-        current[idx] = existing.copy(
-            customerKey = newKey,
-            customerName = cleanName,
-            customerAddress = newAddress.trim().ifBlank { "Dirección pendiente" },
-            dwellingType = newDwellingType,
-            accessCode = newAccessCode.trim(),
-            note = newNote.trim(),
-            blacklisted = blacklisted,
-            lastUpdatedMs = System.currentTimeMillis()
-        )
-        if (_selectedCustomerKey.value == originalKey) {
-            selectCustomer(context, newKey)
+        init(context)
+        val cleanName = newName.trim().ifBlank { "Cliente" }
+        val newKey = cleanName.lowercase(Locale.getDefault())
+        val updated = _customerProfiles.value.map { item ->
+            if (item.customerKey == originalKey) {
+                item.copy(
+                    customerKey = newKey,
+                    customerName = cleanName,
+                    customerAddress = newAddress.trim(),
+                    dwellingType = newDwellingType,
+                    accessCode = newAccessCode.trim(),
+                    note = newNote.trim(),
+                    blacklisted = blacklisted,
+                    lastUpdatedMs = System.currentTimeMillis()
+                )
+            } else item
         }
-        persistCustomers(context, current)
+        if (blacklisted && newAddress.isNotBlank()) {
+            addBlacklistEntry(context, newAddress.trim())
+        }
+        persistCustomerProfiles(updated)
+        if (_selectedCustomerKey.value == originalKey) {
+            _selectedCustomerKey.value = newKey
+        }
     }
 
     fun toggleCustomerBlacklist(context: Context, customerKey: String) {
-        val current = loadCustomers(context).toMutableList()
-        val idx = current.indexOfFirst { it.customerKey == customerKey }
-        if (idx < 0) return
-        val existing = current[idx]
-        current[idx] = existing.copy(
-            blacklisted = !existing.blacklisted,
-            lastUpdatedMs = System.currentTimeMillis()
-        )
-        persistCustomers(context, current)
+        init(context)
+        val updated = _customerProfiles.value.map { item ->
+            if (item.customerKey == customerKey) {
+                val next = !item.blacklisted
+                if (next && item.customerAddress.isNotBlank()) {
+                    addBlacklistEntry(context, item.customerAddress)
+                }
+                item.copy(blacklisted = next, lastUpdatedMs = System.currentTimeMillis())
+            } else item
+        }
+        persistCustomerProfiles(updated)
     }
 
     fun deleteCustomer(context: Context, customerKey: String) {
-        val updated = loadCustomers(context).filterNot { it.customerKey == customerKey }
+        init(context)
+        persistCustomerProfiles(_customerProfiles.value.filterNot { it.customerKey == customerKey })
         if (_selectedCustomerKey.value == customerKey) {
-            selectCustomer(context, updated.firstOrNull()?.customerKey)
+            _selectedCustomerKey.value = null
         }
-        persistCustomers(context, updated)
-    }
-
-    fun clearCustomers(context: Context) {
-        selectCustomer(context, null)
-        prefs(context).edit().putString("customers_json", "[]").apply()
-        _customerProfiles.value = emptyList()
-    }
-
-    fun getTenMinRingColorHex(c: Context): Long =
-        prefs(c).getLong("bubble_10m_ring_color_v32341", 0xFFFBBF24L)
-
-    fun setTenMinRingColorHex(c: Context, colorHex: Long) {
-        _tenMinRingColorHex.value = colorHex
-        prefs(c).edit().putLong("bubble_10m_ring_color_v32341", colorHex).apply()
-        runCatching { notifyBubbleConfigChanged() }
     }
 }

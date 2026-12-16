@@ -2,12 +2,12 @@ package com.dashpilotauto.app.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.graphics.Path as AndroidPath
-import android.graphics.Rect
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Path as AndroidPath
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,42 +16,15 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
-import com.dashpilotauto.app.util.DashPilotAdvancedStore
-import com.dashpilotauto.app.util.DashPilotVoiceCopilot
 import com.dashpilotauto.app.data.DynamicMessageResolver
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotVoiceCopilot
+import java.util.Locale
 
 var lastIndicacionesClick = 0L
-
-
-    // Asegurarse de que el nombre del cliente y tienda no cambien por basura dentro del chat
-    private fun updateSafeStopContext(screenText: String, currentContext: StopContextRecord): StopContextRecord {
-        val lowText = screenText.lowercase()
-        // No actualizar si estamos en la ventana de chat para evitar leer "Chat con el cliente"
-        if (lowText.contains("escribe un mensaje") || lowText.contains("type a message")) {
-            return currentContext 
-        }
-        
-        // Lógica existente de extracción de nombre de tienda (ajustada para ignorar "Chat...")
-        var extractedStore = currentContext.storeName
-        // ... (Tu lógica de extracción de tienda actual aquí, pero ignorando "Chat con el cliente") ...
-        if (extractedStore.lowercase().contains("chat con el cliente") || extractedStore.isBlank()) {
-           extractedStore = currentContext.storeName // Mantener el anterior si lee basura
-        }
-
-        // Extraer cliente solo si vemos "Orden para" u "Order for"
-        var extractedCustomer = currentContext.customerName
-        if (lowText.contains("orden para") || lowText.contains("order for") || lowText.contains("comenzar retiro")) {
-            val potentialName = resolveCustomerName(null, screenText)
-            if (potentialName != "Sin detectar" && potentialName != "Ingresa" && !potentialName.lowercase().contains("ntes")) {
-                extractedCustomer = potentialName
-            }
-        }
-        
-        return currentContext.copy(customerName = extractedCustomer, storeName = extractedStore)
-    }
 
 class DashPilotAccessibilityService : AccessibilityService() {
 
@@ -84,17 +57,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var sentAfterConfirmMsg = false
     @Volatile private var sentBeforeDeliveryMsg = false
     @Volatile private var lastMessageDispatchMs: Long = 0L
-    @Volatile private var arriveStoreAttemptMs: Long = 0L
-    @Volatile private var afterConfirmAttemptMs: Long = 0L
-    @Volatile private var beforeDeliveryAttemptMs: Long = 0L
     @Volatile private var currentOrderSessionKey: String = ""
     @Volatile private var sentStagesForOrder: MutableSet<String> = mutableSetOf()
     @Volatile private var lastSentStageName: String = "NINGUNA"
     @Volatile private var currentDeliveryStageName: String = "ESPERA"
-    @Volatile private var lastStableOfferSignature: String = ""
-    @Volatile private var lastStableOfferFirstSeenMs: Long = 0L
-    @Volatile private var lastExecutedOfferSignature: String = ""
-    @Volatile private var lastExecutedOfferMs: Long = 0L
     @Volatile private var storeArrivalStartedMs: Long = 0L
     @Volatile private var sentStoreWaitAlertForSession: Boolean = false
     @Volatile private var lastDoorDashForegroundMs: Long = 0L
@@ -102,7 +68,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var autoClickedDirectionsForOrder: Boolean = false
     @Volatile private var lastDirectionsClickMs: Long = 0L
     @Volatile private var queuedStageToSend: MessageStage? = null
-
 
     private val scanRunnable = object : Runnable {
         override fun run() {
@@ -112,20 +77,76 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
             }
             val now = SystemClock.elapsedRealtime()
-            // Nunca interrumpe mientras hay gesto activo o un toque manual reciente (< 350ms)
             if (!isActionLocked && (now - lastManualTouchSeenMs) > 350L) {
                 try {
                     evaluateScreen(rootInActiveWindow)
                 } catch (_: Exception) {}
             }
-            handler.postDelayed(this, 850L)
+            val nextInterval = DashPilotAdvancedStore.getRecommendedScanIntervalMs(applicationContext, 850L)
+            handler.postDelayed(this, nextInterval)
         }
+    }
+
+    private fun bindVoiceControllerCallbacks() {
+        VoiceCommandController.hasActiveOfferDetected = pendingEval != null
+        VoiceCommandController.onAcceptOffer = {
+            handler.post {
+                executeSafeManualDecision(rootInActiveWindow, "ACCEPT")
+            }
+        }
+        VoiceCommandController.onRejectOffer = {
+            handler.post {
+                executeSafeManualDecision(rootInActiveWindow, "REJECT")
+            }
+        }
+        VoiceCommandController.onSendArrivalMessage = {
+            handler.post {
+                val rootNow = rootInActiveWindow
+                val pkgNow = rootNow?.packageName?.toString().orEmpty()
+                val msg = defaultMessageForStage(MessageStage.ARRIVE_STORE)
+                if (rootNow != null && pkgNow.isNotBlank()) {
+                    pasteAndSendInDoorDashChat(rootNow, msg, "VOICE_ARRIVAL")
+                } else {
+                    AppPrefs.queueBubbleManualMessage(
+                        AppPrefs.formatMessageForCurrentContext(applicationContext, msg)
+                    )
+                }
+            }
+        }
+        VoiceCommandController.onPauseAutoclick = {
+            handler.post {
+                AppPrefs.setBotPaused(applicationContext, true)
+            }
+        }
+        VoiceCommandController.onResumeAutoclick = {
+            handler.post {
+                AppPrefs.setBotPaused(applicationContext, false)
+            }
+        }
+        VoiceCommandController.onScanScreen = {
+            handler.post {
+                AppPrefs.requestImmediateScan()
+                evaluateScreen(rootInActiveWindow)
+            }
+        }
+    }
+
+    private fun clearVoiceControllerCallbacks() {
+        VoiceCommandController.hasActiveOfferDetected = false
+        VoiceCommandController.onAcceptOffer = null
+        VoiceCommandController.onRejectOffer = null
+        VoiceCommandController.onSendArrivalMessage = null
+        VoiceCommandController.onPauseAutoclick = null
+        VoiceCommandController.onResumeAutoclick = null
+        VoiceCommandController.onScanScreen = null
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         AppPrefs.init(applicationContext)
+        DashPilotVoiceCopilot.init(applicationContext)
         AppPrefs.setBubbleTouchPassthrough(false)
+        bindVoiceControllerCallbacks()
         handler.post(scanRunnable)
     }
 
@@ -135,14 +156,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
         AppPrefs.setBubbleTouchPassthrough(false)
         isActionLocked = false
         pendingEval = null
-        VoiceCommandController.hasActiveOfferDetected = false
         awaitingStoreRouteAfterAccept = false
+        clearVoiceControllerCallbacks()
         return super.onUnbind(intent)
     }
 
-    
     private fun executeSafeManualDecision(
-        root: android.view.accessibility.AccessibilityNodeInfo?,
+        root: AccessibilityNodeInfo?,
         action: String
     ): Boolean {
         val activeRoot = root ?: rootInActiveWindow ?: return false
@@ -155,7 +175,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "ACCEPT" -> {
                 isActionLocked = true
                 runGestureWithoutBubbleCollision {
-        AutoAcceptRejectOptimizer.clickAcceptButton(activeRoot, this@DashPilotAccessibilityService)
+                    AutoAcceptRejectOptimizer.clickAcceptButton(activeRoot, this@DashPilotAccessibilityService)
                 }
                 awaitingStoreRouteAfterAccept = true
                 handler.postDelayed({ isActionLocked = false }, 550L)
@@ -256,11 +276,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun extractOfferPayout(texts: List<String>): Double? {
-        // Prioriza montos de oferta y evita líneas como "este dash" o "ganancias garantizadas"
         val candidateLines = texts.filterNot { line ->
             line.contains("este dash", ignoreCase = true) ||
-                line.contains("ganancias garantizadas", ignoreCase = true) ||
-                line.contains("propina", ignoreCase = true)
+                    line.contains("ganancias garantizadas", ignoreCase = true) ||
+                    line.contains("propina", ignoreCase = true)
         }
         for (line in candidateLines) {
             val m = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(line)
@@ -288,11 +307,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun isAptOrBuilding(joined: String): Boolean {
         return joined.contains("apt", ignoreCase = true) ||
-            joined.contains("suite", ignoreCase = true) ||
-            joined.contains("edificio", ignoreCase = true) ||
-            joined.contains("apartamento", ignoreCase = true) ||
-            joined.contains("bldg", ignoreCase = true) ||
-            joined.contains("unit", ignoreCase = true)
+                joined.contains("suite", ignoreCase = true) ||
+                joined.contains("edificio", ignoreCase = true) ||
+                joined.contains("apartamento", ignoreCase = true) ||
+                joined.contains("bldg", ignoreCase = true) ||
+                joined.contains("unit", ignoreCase = true)
     }
 
     private fun extractMerchantAndAddress(texts: List<String>): Pair<String, String> {
@@ -309,24 +328,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val filtered = texts.filter { t ->
             val low = t.lowercase()
             low !in ignoredExact &&
-                !low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$""")) &&
-                !low.matches(Regex("""^\d+(\.\d+)?\s*(mi|miles|millas)$""", RegexOption.IGNORE_CASE)) &&
-                !low.matches(Regex("""^\d+\s*(min|minutos|minutes)$""", RegexOption.IGNORE_CASE)) &&
-                !low.matches(Regex("""^0:\d{2}$""")) &&
-                !low.startsWith("antes de las") &&
-                !low.startsWith("para llevar antes") &&
-                !low.contains("recogida estimada", true) &&
-                !low.contains("paradas", true) &&
-                !low.contains("tasa de aceptación", true) &&
-                !low.contains("índice de aceptación", true) &&
-                !low.contains("¿confirmas", true) &&
-                !low.contains("reduce el índice", true) &&
-                !low.contains("pago elevado", true) &&
-                !low.contains("dashpilotauto", true) &&
-                !low.contains("abrir configuración", true) &&
-                !low.contains("lecturas guardadas", true) &&
-                !low.contains("ganancias garantizadas", true) &&
-                !low.contains("este dash", true)
+                    !low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$""")) &&
+                    !low.matches(Regex("""^\d+(\.\d+)?\s*(mi|miles|millas)$""", RegexOption.IGNORE_CASE)) &&
+                    !low.matches(Regex("""^\d+\s*(min|minutos|minutes)$""", RegexOption.IGNORE_CASE)) &&
+                    !low.matches(Regex("""^0:\d{2}$""")) &&
+                    !low.startsWith("antes de las") &&
+                    !low.startsWith("para llevar antes") &&
+                    !low.contains("recogida estimada", true) &&
+                    !low.contains("paradas", true) &&
+                    !low.contains("tasa de aceptación", true) &&
+                    !low.contains("índice de aceptación", true) &&
+                    !low.contains("¿confirmas", true) &&
+                    !low.contains("reduce el índice", true) &&
+                    !low.contains("pago elevado", true) &&
+                    !low.contains("dashpilotauto", true) &&
+                    !low.contains("abrir configuración", true) &&
+                    !low.contains("lecturas guardadas", true) &&
+                    !low.contains("ganancias garantizadas", true) &&
+                    !low.contains("este dash", true)
         }
 
         val addressCandidate = filtered.firstOrNull { line ->
@@ -336,12 +355,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val merchantCandidate = filtered.firstOrNull { line ->
             line != addressCandidate &&
-                line.length in 2..48 &&
-                !line.startsWith("Apt", ignoreCase = true) &&
-                !line.startsWith("Nombre del edificio", ignoreCase = true) &&
-                !line.startsWith("DP") &&
-                !line.startsWith("ANTES") &&
-                !line.startsWith("DESPUES")
+                    line.length in 2..48 &&
+                    !line.startsWith("Apt", ignoreCase = true) &&
+                    !line.startsWith("Nombre del edificio", ignoreCase = true) &&
+                    !line.startsWith("DP") &&
+                    !line.startsWith("ANTES") &&
+                    !line.startsWith("DESPUES")
         } ?: ""
 
         return merchantCandidate to addressCandidate
@@ -378,17 +397,17 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         val detailLines = texts.filter { line ->
             line.contains("apt", ignoreCase = true) ||
-                line.contains("suite", ignoreCase = true) ||
-                line.contains("edificio", ignoreCase = true) ||
-                line.contains("apartamento", ignoreCase = true) ||
-                line.contains("bldg", ignoreCase = true) ||
-                line.contains("unit", ignoreCase = true) ||
-                line.contains("código", ignoreCase = true) ||
-                line.contains("codigo", ignoreCase = true) ||
-                line.contains("gate", ignoreCase = true) ||
-                line.contains("pin", ignoreCase = true) ||
-                line.contains("acceso", ignoreCase = true) ||
-                line.contains("#")
+                    line.contains("suite", ignoreCase = true) ||
+                    line.contains("edificio", ignoreCase = true) ||
+                    line.contains("apartamento", ignoreCase = true) ||
+                    line.contains("bldg", ignoreCase = true) ||
+                    line.contains("unit", ignoreCase = true) ||
+                    line.contains("código", ignoreCase = true) ||
+                    line.contains("codigo", ignoreCase = true) ||
+                    line.contains("gate", ignoreCase = true) ||
+                    line.contains("pin", ignoreCase = true) ||
+                    line.contains("acceso", ignoreCase = true) ||
+                    line.contains("#")
         }
         val baseAddr = (addressLines.firstOrNull() ?: fallbackAddress).ifBlank { "Dirección pendiente" }
         val extraDetail = detailLines.firstOrNull { !baseAddr.contains(it, ignoreCase = true) && it != customerName && it.length < 45 }
@@ -479,7 +498,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return null
     }
 
-
     private fun ensureOrderSession(merchantHint: String, customerHint: String) {
         if (currentOrderSessionKey.isBlank()) {
             val cleanM = merchantHint.trim().lowercase()
@@ -510,7 +528,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         autoClickedDirectionsForOrder = false
         queuedStageToSend = null
     }
-
 
     private fun isNoiseScreenToken(line: String): Boolean {
         val low = line.trim().lowercase()
@@ -585,14 +602,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return ""
     }
 
-
     private fun handleAdvancedRealTimeSignals(pkg: String, texts: List<String>) {
         val now = SystemClock.elapsedRealtime()
         if (pkg == "com.doordash.driverapp" || pkg == "com.dashersim.pro") {
             lastDoorDashForegroundMs = now
         }
 
-        // 1. Escáner de Bebidas, Catering, PIN de portón y Escaneo de ID
         val addrHint = AppPrefs.bubbleState.value.address
         val flags = DashPilotAdvancedStore.analyzeScreenSpecialFlags(texts, addrHint)
         if (flags.detectedPin.isNotBlank()) {
@@ -612,7 +627,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. Cronómetro silencioso de espera en tienda (ARRIVE_STORE)
         if (currentDeliveryStageName == MessageStage.ARRIVE_STORE.name && DashPilotAdvancedStore.isStoreWaitTimerEnabled(applicationContext)) {
             if (storeArrivalStartedMs == 0L) {
                 storeArrivalStartedMs = now
@@ -633,7 +647,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             storeArrivalStartedMs = 0L
         }
 
-        // 3. Auto-Stop al cumplir Meta Diaria
         if (DashPilotAdvancedStore.isAutoStopOnGoalEnabled(applicationContext) && AppPrefs.isMasterAppActive(applicationContext)) {
             val goal = AppPrefs.getDailyEarningsGoal(applicationContext)
             val cal = java.util.Calendar.getInstance().apply {
@@ -655,10 +668,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
-
     private fun tryAutoClickDirectionsButton(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isTargetPkg = pkg == "com.doordash.driverapp" ||
-            (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
+                (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
         if (!isTargetPkg) return false
         if (!DashPilotAdvancedStore.isAutoDirectionsEnabled(applicationContext)) return false
         if (autoClickedDirectionsForOrder) return false
@@ -666,7 +678,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastDirectionsClickMs < 2500L) return false
 
-        // Si ya dice "Ruta iniciada" o estamos en pantalla de oferta ("Aceptar"/"Rechazar"), no pulsar
         val isOfferCard = texts.any { it.equals("Aceptar", true) || it.equals("Accept", true) }
         val routeAlreadyStarted = texts.any {
             it.contains("ruta iniciada", true) || it.contains("route started", true) || it.contains("en ruta", true)
@@ -696,9 +707,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return clicked
     }
 
+    private fun defaultMessageForStage(stage: MessageStage): String {
+        return when (stage) {
+            MessageStage.ARRIVE_STORE -> "Hola {cliente}, ya llegué a {tienda} y estoy revisando tu pedido."
+            MessageStage.AFTER_CONFIRM_ORDER -> "Hola {cliente}, ya recogí tu orden en {tienda} y voy en camino."
+            MessageStage.BEFORE_DELIVERY -> "Hola {cliente}, estoy llegando a tu ubicación con tu pedido de {tienda}."
+            else -> ""
+        }
+    }
+
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isMsgCapablePkg = pkg == "com.doordash.driverapp" ||
-            (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
+                (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
         if (!isMsgCapablePkg) return false
 
         val now = SystemClock.elapsedRealtime()
@@ -726,24 +746,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val hasStoreCue = texts.any {
             it.contains("llegué a la tienda", true) ||
-                it.contains("llegaste a la tienda", true) ||
-                it.contains("recoger pedido", true) ||
-                it.contains("recoger antes de", true) ||
-                it.contains("confirmar recogida", true) ||
-                it.contains("arrived at store", true) ||
-                it.contains("confirm pickup", true)
+                    it.contains("llegaste a la tienda", true) ||
+                    it.contains("recoger pedido", true) ||
+                    it.contains("recoger antes de", true) ||
+                    it.contains("confirmar recogida", true) ||
+                    it.contains("arrived at store", true) ||
+                    it.contains("confirm pickup", true)
         }
         val hasCustomerDeliveryCue = texts.any {
             it.contains("entrega para", true) ||
-                it.contains("entregar a", true) ||
-                it.contains("deliver to", true) ||
-                it.contains("en camino al cliente", true)
+                    it.contains("entregar a", true) ||
+                    it.contains("deliver to", true) ||
+                    it.contains("en camino al cliente", true)
         }
         val hasBeforeDropoffCue = texts.any {
             it.contains("completar entrega", true) ||
-                it.contains("finalizar entrega", true) ||
-                it.contains("tomar foto", true) ||
-                it.contains("complete delivery", true)
+                    it.contains("finalizar entrega", true) ||
+                    it.contains("tomar foto", true) ||
+                    it.contains("complete delivery", true)
         }
 
         val detectedStage = when {
@@ -769,20 +789,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
             else -> false
         }
         val isEarlyStage = detectedStage.ordinal <= 2
-            if (!stageEnabled && !isEarlyStage) return false
+        if (!stageEnabled && !isEarlyStage) return false
 
-        val tpl = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)
-        if (tpl == null || tpl.body.isBlank()) return false
+        val tplBody = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)?.body
+            ?.trim()
+            .orEmpty()
+            .ifBlank { defaultMessageForStage(detectedStage) }
+        if (tplBody.isBlank()) return false
 
-        // Verifica si en la pantalla actual existe caja de chat o botón para abrir chat
         val hasChatUiNow = findEditableChatField(root) != null ||
-            AutoAcceptRejectOptimizer.findNodeByLabels(
-                root,
-                listOf("mensaje", "message", "chat", "enviar mensaje", "sms")
-            ) != null
+                AutoAcceptRejectOptimizer.findNodeByLabels(
+                    root,
+                    listOf("mensaje", "message", "chat", "enviar mensaje", "sms")
+                ) != null
 
         if (!hasChatUiNow) {
-            // Deja el mensaje en cola para dispararlo apenas se abra el chat o aparezca el botón, sin marcarlo como enviado antes de tiempo
             queuedStageToSend = detectedStage
             return false
         }
@@ -810,7 +831,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         isActionLocked = true
         lastMessageDispatchMs = now
         handler.postDelayed({
-            pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tpl.body, "STAGE_${detectedStage.name}")
+            pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tplBody, "STAGE_${detectedStage.name}")
             handler.postDelayed({
                 isActionLocked = false
                 AppPrefs.setBubbleTouchPassthrough(false)
@@ -819,7 +840,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         return true
     }
-
 
     private fun clickNodeOrCenterBounds(node: AccessibilityNodeInfo): Boolean {
         if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) {
@@ -830,20 +850,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (current == null) break
             if (current.isClickable) {
                 try {
-                    if (run {
-            val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
-            if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
-                val now = System.currentTimeMillis()
-                if (now - lastIndicacionesClick > 20000L) {
-                    lastIndicacionesClick = now
-                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                } else {
-                    false
-                }
-            } else {
-                current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-        }) return true
+                    val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
+                    val allowed = if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastIndicacionesClick > 20000L) {
+                            lastIndicacionesClick = now
+                            true
+                        } else {
+                            false
+                        }
+                    } else {
+                        true
+                    }
+                    if (allowed && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return true
+                    }
                 } catch (_: Exception) {}
             }
             current = current.parent
@@ -870,26 +891,26 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun tryHandleInAppDoorDashIndications(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isRouteCapablePkg = pkg == "com.doordash.driverapp" ||
-            (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
+                (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
         if (!isRouteCapablePkg) return false
 
         val now = SystemClock.elapsedRealtime()
         VoiceCommandController.hasActiveOfferDetected = pendingEval != null
-            val active = pendingEval
+        val active = pendingEval
 
         val isOfferCard = texts.any {
             it.equals("aceptar", true) || it.equals("accept", true) ||
-                it.contains("aceptar orden", true) || it.contains("accept offer", true)
+                    it.contains("aceptar orden", true) || it.contains("accept offer", true)
         } && texts.any {
             it.equals("rechazar", true) || it.equals("decline", true) ||
-                it.contains("rechazar orden", true) || it.contains("decline offer", true)
+                    it.contains("rechazar orden", true) || it.contains("decline offer", true)
         }
         if (isOfferCard) return false
 
         val isConfirmRejectScreen = texts.any { t ->
             val low = t.lowercase()
             low == "rechazar oferta" || low == "confirmar rechazo" ||
-                low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
+                    low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
         }
         if (isConfirmRejectScreen) return false
 
@@ -903,19 +924,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val isDeliveringToCustomer = texts.any {
             it.contains("entrega para", ignoreCase = true) ||
-                it.contains("entregar a", ignoreCase = true) ||
-                it.contains("deliver to", ignoreCase = true) ||
-                it.contains("déjalo en la puerta", ignoreCase = true) ||
-                it.contains("apt./suite", ignoreCase = true) ||
-                it.contains("apt./ suite", ignoreCase = true) ||
-                it.contains("completar entrega", ignoreCase = true) ||
-                it.contains("finalizar entrega", ignoreCase = true)
+                    it.contains("entregar a", ignoreCase = true) ||
+                    it.contains("deliver to", ignoreCase = true) ||
+                    it.contains("déjalo en la puerta", ignoreCase = true) ||
+                    it.contains("apt./suite", ignoreCase = true) ||
+                    it.contains("apt./ suite", ignoreCase = true) ||
+                    it.contains("completar entrega", ignoreCase = true) ||
+                    it.contains("finalizar entrega", ignoreCase = true)
         }
 
         if (isDeliveringToCustomer) {
             awaitingDeliveryRouteAfterPickup = true
             awaitingStoreRouteAfterAccept = false
-            awaitingDeliveryRouteAfterPickup = false
         }
 
         val routeDelayMs = if (AppPrefs.isRouteDelayEnabled(applicationContext)) {
@@ -924,11 +944,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
             0L
         }
 
-        // 1) Autoclick Indicaciones para ir a la tienda después de aceptar la orden
         val shouldGoToStore = !isDeliveringToCustomer &&
-            AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
-            (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) &&
-            (now - lastStoreRouteClickMs) > 2200L
+                AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
+                (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) &&
+                (now - lastStoreRouteClickMs) > 2200L
 
         if (shouldGoToStore) {
             isActionLocked = true
@@ -944,7 +963,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
                 if (ok) {
                     awaitingStoreRouteAfterAccept = false
-            awaitingDeliveryRouteAfterPickup = false
                     if (active != null && active.payout > 0.0) {
                         AppPrefs.updateBubbleOffer(
                             hasOffer = true,
@@ -968,10 +986,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return true
         }
 
-        // 2) Autoclick Indicaciones para llevar la orden al cliente
         val shouldDeliverToCustomer = (isDeliveringToCustomer || awaitingDeliveryRouteAfterPickup) &&
-            AppPrefs.isPickupRouteAutoEnabled(applicationContext) &&
-            (now - lastPickupRouteClickMs) > 2200L
+                AppPrefs.isPickupRouteAutoEnabled(applicationContext) &&
+                (now - lastPickupRouteClickMs) > 2200L
 
         if (shouldDeliverToCustomer) {
             isActionLocked = true
@@ -1022,6 +1039,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.setLastDetectedPackage(pkg)
             AutoAcceptRejectOptimizer.resetOfferCycle()
             pendingEval = null
+            VoiceCommandController.hasActiveOfferDetected = false
             AppPrefs.setBubbleTouchPassthrough(false)
         }
         if (!AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName)) return
@@ -1098,13 +1116,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val isSearchingOffers = texts.any {
             it.contains("buscando ofertas", ignoreCase = true) ||
-                it.contains("buscando pedidos", ignoreCase = true)
+                    it.contains("buscando pedidos", ignoreCase = true)
         }
 
         val isConfirmScreen = texts.any { t ->
             val low = t.lowercase()
             low == "rechazar oferta" || low == "confirmar rechazo" ||
-                low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
+                    low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
         }
 
         val hasAccept = texts.any { it.contains("aceptar", true) || it.contains("accept", true) }
@@ -1119,6 +1137,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (AppPrefs.isPauseWhenSearchingEnabled(applicationContext)) {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
                 pendingEval = null
+                VoiceCommandController.hasActiveOfferDetected = false
                 AppPrefs.clearBubbleOffer()
                 return
             }
@@ -1129,7 +1148,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return
         }
 
-        // CAPA 2: Confirmación de rechazo
         if (isConfirmScreen) {
             val active = pendingEval
             if (active != null && active.payout > 0.0) {
@@ -1192,6 +1210,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                             }
                             AutoAcceptRejectOptimizer.resetOfferCycle()
                             pendingEval = null
+                            VoiceCommandController.hasActiveOfferDetected = false
                         }
                         handler.postDelayed({
                             isActionLocked = false
@@ -1205,11 +1224,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (!hasAccept || !hasReject) {
             handleAdvancedRealTimeSignals(pkg, texts)
-        if (!isActionLocked && tryAutoClickDirectionsButton(root, pkg, texts)) {
-            handler.postDelayed({ isActionLocked = false }, 750L)
-            return
-        }
-        if (tryHandleDoorDashMessages(root, pkg, texts)) return
+            if (!isActionLocked && tryAutoClickDirectionsButton(root, pkg, texts)) {
+                handler.postDelayed({ isActionLocked = false }, 750L)
+                return
+            }
+            if (tryHandleDoorDashMessages(root, pkg, texts)) return
             if (tryHandleInAppDoorDashIndications(root, pkg, texts)) return
             dismissPopupsIfEnabled(root)
             return
@@ -1236,7 +1255,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val minPerMile = if (minutes > 0) minutes.toDouble() / miles else 0.0
         val perStop = payout / stops.coerceAtLeast(1)
         val isBlacklisted = AppPrefs.isAddressBlacklisted(applicationContext, "$merchant $address") &&
-            AppPrefs.isAutoRejectBlacklistEnabled(applicationContext)
+                AppPrefs.isAutoRejectBlacklistEnabled(applicationContext)
 
         val failures = ArrayList<String>()
         if (isBlacklisted) failures.add("Cliente/dirección en Lista Negra")
@@ -1280,8 +1299,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val highRateOverride = !isBlacklisted &&
-            AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
-            dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
+                AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
+                dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
 
         val shouldAccept = failures.isEmpty() || highRateOverride
         val aptBadge = if (aptFlag && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
@@ -1292,7 +1311,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             else -> "$metricsTag • ${failures.joinToString(" • ")}"
         }
 
-        pendingEval = PendingOfferEval(
+        val currentEval = PendingOfferEval(
             fingerprint = fingerprint,
             merchant = merchant,
             address = address,
@@ -1303,6 +1322,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             shouldAccept = shouldAccept,
             reason = reasonText
         )
+        pendingEval = currentEval
+        VoiceCommandController.hasActiveOfferDetected = true
 
         val delaySecs = if (AppPrefs.isStep1DelayEnabled(applicationContext)) {
             AppPrefs.getActionDelay(applicationContext)
@@ -1328,24 +1349,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             isActionLocked = true
             handler.postDelayed({
                 val clicked = runGestureWithoutBubbleCollision {
-                    run {
-                    val activeText = rootInActiveWindow?.let { n ->
-                        val sb = StringBuilder()
-                        fun walk(x: android.view.accessibility.AccessibilityNodeInfo?) {
-                            if (x == null) return
-                            x.text?.let { sb.append(it).append(" ") }
-                            x.contentDescription?.let { sb.append(it).append(" ") }
-                            for (i in 0 until x.childCount) walk(x.getChild(i))
-                        }
-                        walk(n)
-                        sb.toString()
-                    }.orEmpty()
-                    val payVal = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-                    val miVal = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-                    val minVal = Regex("""(\d+)\s*(min|mins|minutos|minutes)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-                    if (payVal > 0.0) speakOfferAndVerdictV32341(payVal, miVal, minVal, true)
-                }
-                AutoAcceptRejectOptimizer.clickAcceptButton(
+                    AutoAcceptRejectOptimizer.clickAcceptButton(
                         rootInActiveWindow ?: root,
                         this@DashPilotAccessibilityService
                     )
@@ -1373,9 +1377,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
                             minutes = minutes,
                             accepted = true,
                             reason = reasonText,
-                            currentCust,
-                            address.ifBlank { "Sin dirección" }
+                            customerName = currentCust,
+                            customerAddress = address.ifBlank { "Sin dirección" }
                         )
+                    )
+                    val previousAcceptedSum = AppPrefs.historyRecords.value
+                        .filter { it.accepted }
+                        .sumOf { it.payout }
+                    val newAccumulatedSum = previousAcceptedSum + payout
+                    speakOfferAndVerdictV32341(
+                        payout = payout,
+                        miles = miles,
+                        minutes = minutes,
+                        accepted = true,
+                        accumulatedTotal = newAccumulatedSum
                     )
                     AppPrefs.updateBubbleOffer(
                         hasOffer = true,
@@ -1386,7 +1401,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         miles = miles,
                         minutes = minutes,
                         verdict = "ACEPTADO",
-                        statusSummary = if (currentCust.isNotBlank()) "Aceptado • Cliente: $currentCust" else "Aceptado automáticamente • $reasonText"
+                        statusSummary = if (currentCust.isNotBlank()) {
+                            "Aceptado • Cliente: $currentCust • Acum: $${"%.2f".format(newAccumulatedSum)}"
+                        } else {
+                            "Aceptado • Acumulado: $${"%.2f".format(newAccumulatedSum)}"
+                        }
                     )
                     AutoAcceptRejectOptimizer.resetOfferCycle()
                 }
@@ -1399,28 +1418,17 @@ class DashPilotAccessibilityService : AccessibilityService() {
             isActionLocked = true
             handler.postDelayed({
                 runGestureWithoutBubbleCollision {
-                    run {
-                    val activeText = rootInActiveWindow?.let { n ->
-                        val sb = StringBuilder()
-                        fun walk(x: android.view.accessibility.AccessibilityNodeInfo?) {
-                            if (x == null) return
-                            x.text?.let { sb.append(it).append(" ") }
-                            x.contentDescription?.let { sb.append(it).append(" ") }
-                            for (i in 0 until x.childCount) walk(x.getChild(i))
-                        }
-                        walk(n)
-                        sb.toString()
-                    }.orEmpty()
-                    val payVal = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-                    val miVal = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-                    val minVal = Regex("""(\d+)\s*(min|mins|minutos|minutes)""", RegexOption.IGNORE_CASE).find(activeText)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-                    if (payVal > 0.0) speakOfferAndVerdictV32341(payVal, miVal, minVal, false)
-                }
-                AutoAcceptRejectOptimizer.clickRejectStepOne(
+                    AutoAcceptRejectOptimizer.clickRejectStepOne(
                         rootInActiveWindow ?: root,
                         this@DashPilotAccessibilityService
                     )
                 }
+                speakOfferAndVerdictV32341(
+                    payout = payout,
+                    miles = miles,
+                    minutes = minutes,
+                    accepted = false
+                )
                 AppPrefs.updateBubbleOffer(
                     hasOffer = true,
                     phase = "DESPUES_CAPA_1",
@@ -1460,23 +1468,42 @@ class DashPilotAccessibilityService : AccessibilityService() {
         payout: Double,
         miles: Double,
         minutes: Int,
-        accepted: Boolean
+        accepted: Boolean,
+        accumulatedTotal: Double? = null
     ) {
-        val key = String.format(java.util.Locale.US, "%.2f_%.1f_%d_%s", payout, miles, minutes, accepted)
+        val totalToReport = accumulatedTotal ?: AppPrefs.historyRecords.value
+            .filter { it.accepted }
+            .sumOf { it.payout }
+        val key = String.format(
+            Locale.US,
+            "%.2f_%.1f_%d_%s_%.2f",
+            payout,
+            miles,
+            minutes,
+            accepted,
+            totalToReport
+        )
         val now = System.currentTimeMillis()
-        if (key == lastSpokenOfferKeyV32341 && (now - lastSpokenOfferTimeV32341) < 4000L) return
+        if (key == lastSpokenOfferKeyV32341 && (now - lastSpokenOfferTimeV32341) < 3500L) return
         lastSpokenOfferKeyV32341 = key
         lastSpokenOfferTimeV32341 = now
 
         val offerMsg = String.format(
-            java.util.Locale("es", "US"),
+            Locale("es", "US"),
             "Orden de %.2f dólares, %.1f millas, %d minutos.",
             payout,
             miles,
             minutes
         )
-        val verdictMsg = if (accepted) "Orden aceptada." else "Orden rechazada."
+        val verdictMsg = if (accepted) {
+            String.format(
+                Locale("es", "US"),
+                "Orden aceptada. Dinero acumulado: %.2f dólares.",
+                totalToReport
+            )
+        } else {
+            "Orden rechazada."
+        }
         DashPilotVoiceCopilot.speak(applicationContext, "$offerMsg $verdictMsg", force = true)
     }
-
 }

@@ -28,7 +28,7 @@ object DynamicMessageResolver {
 
     fun sanitizeCustomerName(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        var cleaned = raw
+        val cleaned = raw
             .replace(Regex("""^(entrega para|entregar a|deliver to|chat con|mensaje a|customer)[:\s-]*""", RegexOption.IGNORE_CASE), "")
             .trim()
         if (cleaned.isBlank()) return ""
@@ -38,7 +38,6 @@ object DynamicMessageResolver {
         if (cleaned.any { it.isDigit() }) return ""
         if (cleaned.length !in 2..32) return ""
 
-        // Toma el primer nombre real (ej. "Stephen M." -> "Stephen")
         val firstToken = cleaned.split(Regex("""\s+""")).firstOrNull()?.trim().orEmpty()
         if (firstToken.length < 2 || firstToken.lowercase(Locale.getDefault()) in invalidCustomerExact) return ""
         return firstToken.replaceFirstChar {
@@ -71,16 +70,13 @@ object DynamicMessageResolver {
 
         var text = templateBody
 
-        // 1. Resolver {cliente}
         if (validCustomer.isNotEmpty()) {
             text = text.replace(Regex("""\{cliente\}""", RegexOption.IGNORE_CASE), validCustomer)
         } else {
-            // Elimina "{cliente}" junto con espacios y coma adyacente para evitar "Hola , ..." o huecos
-            text = text.replace(Regex("""\s*\{cliente\}\s*,""", RegexOption.IGNORE_CASE), ",")
+            text = text.replace(Regex("""\s*\{cliente\}\s*,""", RegexOption.IGNORE_CASE), "")
             text = text.replace(Regex("""\s*\{cliente\}\s*""", RegexOption.IGNORE_CASE), " ")
         }
 
-        // 2. Resolver {tienda}
         if (validStore.isNotEmpty()) {
             text = text.replace(Regex("""\{tienda\}""", RegexOption.IGNORE_CASE), validStore)
         } else {
@@ -88,7 +84,6 @@ object DynamicMessageResolver {
             text = text.replace(Regex("""\s*\{tienda\}\s*""", RegexOption.IGNORE_CASE), " ")
         }
 
-        // 3. Limpieza final de espacios múltiples y puntuación huérfana
         text = text
             .replace(Regex("""\s+([,.;!?])"""), "$1")
             .replace(Regex("""\s{2,}"""), " ")

@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.voice.VoiceCommandEngine
 import java.text.Normalizer
 import java.util.Locale
 
@@ -33,7 +35,7 @@ object VoiceCommandController {
         private set
 
     @Volatile
-    var lastStatusMessage: String = "Listo"
+    var lastStatusMessage: String = "Listo • v3.23.72"
         private set
 
     @Volatile
@@ -66,11 +68,16 @@ object VoiceCommandController {
     private var recognizer: SpeechRecognizer? = null
     private var appContext: Context? = null
 
+    private fun currentAcceptedAccumulated(extraAmount: Double = 0.0): Double {
+        val baseSum = AppPrefs.historyRecords.value
+            .filter { it.accepted }
+            .sumOf { it.payout }
+        return (baseSum + extraAmount).coerceAtLeast(0.0)
+    }
+
     private fun normalizeSpokenPhrase(raw: String): String {
         val decomposed = Normalizer.normalize(raw.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
         return decomposed
-            .replace(Regex("\\p{Mn}+"), "")
-            .replace(Regex("\\p{Mn}+"), "")
             .replace(Regex("\\p{Mn}+"), "")
             .trim()
     }
@@ -82,20 +89,20 @@ object VoiceCommandController {
         val tokens = clean.split(" ").toSet()
         return when {
             tokens.any { it in setOf("aceptar", "acepta", "aceptala", "tomar", "toma", "agarra", "accept", "take") } ||
-                clean.contains("aceptar orden") || clean.contains("tomar orden") || clean.contains("accept offer") ->
+                    clean.contains("aceptar orden") || clean.contains("tomar orden") || clean.contains("accept offer") ->
                 HandsFreeVoiceCommand.ACCEPT_OFFER
             tokens.any { it in setOf("rechazar", "rechaza", "rechazala", "pasa", "pasar", "saltar", "decline", "reject", "skip") } ||
-                clean.contains("rechazar orden") || clean.contains("decline offer") ->
+                    clean.contains("rechazar orden") || clean.contains("decline offer") ->
                 HandsFreeVoiceCommand.REJECT_OFFER
             tokens.any { it in setOf("llegada", "llegue", "camino", "arrived", "arrive") } ||
-                clean.contains("en camino") || clean.contains("ya llegue") ->
+                    clean.contains("en camino") || clean.contains("ya llegue") ->
                 HandsFreeVoiceCommand.SEND_ARRIVAL
             tokens.any { it in setOf("pausar", "pausa", "detener", "deten", "silencio", "pause", "stop") } ->
                 HandsFreeVoiceCommand.PAUSE_AUTOCLICK
             tokens.any { it in setOf("escanear", "escanea", "actualizar", "scan", "refresh") } ->
                 HandsFreeVoiceCommand.SCAN_SCREEN
             tokens.any { it in setOf("leer", "lee", "cuanto", "detalles", "read", "details") } ||
-                clean.contains("leer oferta") || clean.contains("read offer") ->
+                    clean.contains("leer oferta") || clean.contains("read offer") ->
                 HandsFreeVoiceCommand.READ_OFFER
             tokens.any { it in setOf("reanudar", "reanuda", "activar", "activa", "resume", "start") } ->
                 HandsFreeVoiceCommand.RESUME_AUTOCLICK
@@ -105,7 +112,7 @@ object VoiceCommandController {
 
     fun executeTranscript(transcript: String): HandsFreeVoiceCommand? {
         lastRecognizedText = transcript
-        if (!com.dashpilotauto.app.data.AppPrefs.voiceCommandsEnabled) {
+        if (!AppPrefs.voiceCommandsEnabled) {
             lastStatusMessage = "Voz desactivada"
             return null
         }
@@ -115,13 +122,13 @@ object VoiceCommandController {
             return null
         }
         val allowed = when (cmd) {
-            HandsFreeVoiceCommand.ACCEPT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdAcceptEnabled
-            HandsFreeVoiceCommand.REJECT_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdRejectEnabled
-            HandsFreeVoiceCommand.SEND_ARRIVAL -> com.dashpilotauto.app.data.AppPrefs.voiceCmdArrivalEnabled
-            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdPauseEnabled
-            HandsFreeVoiceCommand.SCAN_SCREEN -> com.dashpilotauto.app.data.AppPrefs.voiceCmdScanEnabled
-            HandsFreeVoiceCommand.READ_OFFER -> com.dashpilotauto.app.data.AppPrefs.voiceCmdReadOfferEnabled
-            HandsFreeVoiceCommand.RESUME_AUTOCLICK -> com.dashpilotauto.app.data.AppPrefs.voiceCmdResumeEnabled
+            HandsFreeVoiceCommand.ACCEPT_OFFER -> AppPrefs.voiceCmdAcceptEnabled
+            HandsFreeVoiceCommand.REJECT_OFFER -> AppPrefs.voiceCmdRejectEnabled
+            HandsFreeVoiceCommand.SEND_ARRIVAL -> AppPrefs.voiceCmdArrivalEnabled
+            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> AppPrefs.voiceCmdPauseEnabled
+            HandsFreeVoiceCommand.SCAN_SCREEN -> AppPrefs.voiceCmdScanEnabled
+            HandsFreeVoiceCommand.READ_OFFER -> AppPrefs.voiceCmdReadOfferEnabled
+            HandsFreeVoiceCommand.RESUME_AUTOCLICK -> AppPrefs.voiceCmdResumeEnabled
         }
         if (!allowed) {
             lastStatusMessage = "Comando bloqueado por interruptor"
@@ -139,45 +146,82 @@ object VoiceCommandController {
         isExecutingVoiceAction = true
         lastCommandExecutionMs = nowMs
         try {
-        lastTriggeredCommand = cmd
-        lastStatusMessage = "Ejecutado: ${cmd.name}"
-        when (cmd) {
-            HandsFreeVoiceCommand.ACCEPT_OFFER -> {
-                onAcceptOffer?.invoke()
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Oferta aceptada", "Offer accepted") }
-            }
-            HandsFreeVoiceCommand.REJECT_OFFER -> {
-                onRejectOffer?.invoke()
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Oferta rechazada", "Offer declined") }
-            }
-            HandsFreeVoiceCommand.SEND_ARRIVAL -> {
-                onSendArrivalMessage?.invoke()
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Mensaje de llegada enviado", "Arrival message sent") }
-            }
-            HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> {
-                onPauseAutoclick?.invoke()
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Autoclick pausado", "Autoclick paused") }
-            }
-            HandsFreeVoiceCommand.SCAN_SCREEN -> {
-                onScanScreen?.invoke() ?: com.dashpilotauto.app.data.AppPrefs.requestImmediateScan()
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Escaneando pantalla", "Scanning screen") }
-            }
-            HandsFreeVoiceCommand.READ_OFFER -> {
-                val st = com.dashpilotauto.app.data.AppPrefs.bubbleState.value
-                if (st.hasOffer && st.payout > 0.0) {
-                    val esMsg = String.format(java.util.Locale.US, "Oferta de %.2f dólares por %.1f millas y %d minutos", st.payout, st.miles, st.minutes)
-                    val enMsg = String.format(java.util.Locale.US, "Offer %.2f dollars for %.1f miles and %d minutes", st.payout, st.miles, st.minutes)
-                    appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
-                } else {
-                    appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "No hay oferta activa en pantalla", "No active offer on screen") }
+            lastTriggeredCommand = cmd
+            lastStatusMessage = "Ejecutado: ${cmd.name}"
+            when (cmd) {
+                HandsFreeVoiceCommand.ACCEPT_OFFER -> {
+                    val offerPayout = AppPrefs.bubbleState.value.payout.takeIf { it > 0.0 } ?: 0.0
+                    val totalAccum = currentAcceptedAccumulated(offerPayout)
+                    onAcceptOffer?.invoke()
+                    val esMsg = String.format(
+                        Locale("es", "US"),
+                        "Oferta aceptada. Dinero acumulado: %.2f dólares",
+                        totalAccum
+                    )
+                    val enMsg = String.format(
+                        Locale.US,
+                        "Offer accepted. Accumulated earnings: %.2f dollars",
+                        totalAccum
+                    )
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
+                }
+                HandsFreeVoiceCommand.REJECT_OFFER -> {
+                    onRejectOffer?.invoke()
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Oferta rechazada", "Offer declined") }
+                }
+                HandsFreeVoiceCommand.SEND_ARRIVAL -> {
+                    onSendArrivalMessage?.invoke()
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Mensaje de llegada enviado", "Arrival message sent") }
+                }
+                HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> {
+                    onPauseAutoclick?.invoke()
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Autoclick pausado", "Autoclick paused") }
+                }
+                HandsFreeVoiceCommand.SCAN_SCREEN -> {
+                    onScanScreen?.invoke() ?: AppPrefs.requestImmediateScan()
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Escaneando pantalla", "Scanning screen") }
+                }
+                HandsFreeVoiceCommand.READ_OFFER -> {
+                    val st = AppPrefs.bubbleState.value
+                    val accum = currentAcceptedAccumulated(0.0)
+                    if (st.hasOffer && st.payout > 0.0) {
+                        val esMsg = String.format(
+                            Locale("es", "US"),
+                            "Oferta de %.2f dólares por %.1f millas y %d minutos. Dinero acumulado: %.2f dólares",
+                            st.payout,
+                            st.miles,
+                            st.minutes,
+                            accum
+                        )
+                        val enMsg = String.format(
+                            Locale.US,
+                            "Offer %.2f dollars for %.1f miles and %d minutes. Accumulated earnings: %.2f dollars",
+                            st.payout,
+                            st.miles,
+                            st.minutes,
+                            accum
+                        )
+                        appContext?.let { VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
+                    } else {
+                        val esMsg = String.format(
+                            Locale("es", "US"),
+                            "No hay oferta activa en pantalla. Dinero acumulado: %.2f dólares",
+                            accum
+                        )
+                        val enMsg = String.format(
+                            Locale.US,
+                            "No active offer on screen. Accumulated earnings: %.2f dollars",
+                            accum
+                        )
+                        appContext?.let { VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
+                    }
+                }
+                HandsFreeVoiceCommand.RESUME_AUTOCLICK -> {
+                    onResumeAutoclick?.invoke() ?: appContext?.let { ctx -> AppPrefs.setBotPaused(ctx, false) }
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Autoclick reanudado", "Autoclick resumed") }
                 }
             }
-            HandsFreeVoiceCommand.RESUME_AUTOCLICK -> {
-                onResumeAutoclick?.invoke() ?: appContext?.let { ctx -> com.dashpilotauto.app.data.AppPrefs.setBotPaused(ctx, false) }
-                appContext?.let { com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(it, "Autoclick reanudado", "Autoclick resumed") }
-            }
-        }
-        return cmd
+            return cmd
         } finally {
             isExecutingVoiceAction = false
         }
