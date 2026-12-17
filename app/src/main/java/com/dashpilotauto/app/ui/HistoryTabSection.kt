@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.DailyEarningsEntry
+import com.dashpilotauto.app.data.DailyExpenseEntry
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.data.WeeklyEarningsEntry
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
@@ -31,7 +32,8 @@ import java.util.Locale
 private enum class HistoryTabFilterMode(val label: String) {
     ACEPTADAS("Aceptadas"),
     TODAS("Todas"),
-    RECHAZADAS("Rechazadas")
+    RECHAZADAS("Rechazadas"),
+    GASTOS("Gastos")
 }
 
 private enum class SaveModalTab(val title: String) {
@@ -112,7 +114,7 @@ private fun formatSpanishFullDate(dateMillis: Long): String {
         "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
     )
     val dName = days.getOrElse(cal.get(Calendar.DAY_OF_WEEK) - 1) { "día" }
-    val dayNum = "%02d".format(cal.get(Calendar.DAY_OF_MONTH))
+    val dayNum = "%02d".format(Locale.US, cal.get(Calendar.DAY_OF_MONTH))
     val mName = months.getOrElse(cal.get(Calendar.MONTH)) { "mes" }
     val yearNum = cal.get(Calendar.YEAR)
     return "$dName, $dayNum, $mName, $yearNum"
@@ -125,9 +127,9 @@ private fun formatDayMonthRange(startMillis: Long, endMillis: Long): String {
     )
     val c1 = Calendar.getInstance().apply { timeInMillis = startMillis }
     val c2 = Calendar.getInstance().apply { timeInMillis = endMillis }
-    val d1 = "%02d".format(c1.get(Calendar.DAY_OF_MONTH))
+    val d1 = "%02d".format(Locale.US, c1.get(Calendar.DAY_OF_MONTH))
     val m1 = months.getOrElse(c1.get(Calendar.MONTH)) { "" }
-    val d2 = "%02d".format(c2.get(Calendar.DAY_OF_MONTH))
+    val d2 = "%02d".format(Locale.US, c2.get(Calendar.DAY_OF_MONTH))
     val m2 = months.getOrElse(c2.get(Calendar.MONTH)) { "" }
     return "$d1 $m1 hasta $d2 $m2"
 }
@@ -160,8 +162,13 @@ private fun sundayOfWeekMillis(mondayMillis: Long): Long {
 @Composable
 fun HistoryTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        AppPrefs.rolloverDailyExpensesIfNewDay(context)
+    }
+
     val historyList by AppPrefs.historyRecords.collectAsState()
     val dailyList by AppPrefs.dailyEarningsFlow.collectAsState()
+    val dailyExpensesList by AppPrefs.dailyExpensesFlow.collectAsState()
     val weeklyList by AppPrefs.weeklyEarningsFlow.collectAsState()
     val manualExpensesAndWear by AppPrefs.manualExpensesAndWearFlow.collectAsState()
 
@@ -169,7 +176,10 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     var editingRecord by remember { mutableStateOf<OrderHistoryRecord?>(null) }
     var editingDaily by remember { mutableStateOf<DailyEarningsEntry?>(null) }
     var editingWeekly by remember { mutableStateOf<WeeklyEarningsEntry?>(null) }
-    var showManualExpenseDialog by remember { mutableStateOf(false) }
+    var editingDailyExpense by remember { mutableStateOf<DailyExpenseEntry?>(null) }
+    var showAddExpenseDialog by remember { mutableStateOf(false) }
+    var showEditExpenseDialog by remember { mutableStateOf(false) }
+    var showSaveDailyExpenseDialog by remember { mutableStateOf(false) }
     var netClearedOffset by remember { mutableStateOf(0.0) }
 
     var showSaveModal by remember { mutableStateOf(false) }
@@ -216,6 +226,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
             HistoryTabFilterMode.ACEPTADAS -> historyList.filter { it.accepted }
             HistoryTabFilterMode.TODAS -> historyList
             HistoryTabFilterMode.RECHAZADAS -> historyList.filter { !it.accepted }
+            HistoryTabFilterMode.GASTOS -> emptyList()
         }
     }
 
@@ -264,7 +275,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text("HOY ($dayAcceptedCount)", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("$${"%.2f".format(dayAcceptedSum)}", color = Color(0xFF4ADE80), fontSize = 16.sp, fontWeight = FontWeight.Black)
+                            Text("$${"%.2f".format(Locale.US, dayAcceptedSum)}", color = Color(0xFF4ADE80), fontSize = 16.sp, fontWeight = FontWeight.Black)
                         }
                     }
                     Card(
@@ -274,7 +285,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text("SEMANA LUN-DOM ($weekAcceptedCount)", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("$${"%.2f".format(weekAcceptedSum)}", color = theme.secondaryAccent, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                            Text("$${"%.2f".format(Locale.US, weekAcceptedSum)}", color = theme.secondaryAccent, fontSize = 16.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -287,7 +298,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                             Text("PROMEDIO $/MI", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("$${"%.2f".format(avgDollarsPerMile)}/mi", color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                            Text("$${"%.2f".format(Locale.US, avgDollarsPerMile)}/mi", color = Color(0xFF38BDF8), fontSize = 14.sp, fontWeight = FontWeight.Black)
                         }
                     }
                     Surface(
@@ -297,7 +308,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
                             Text("PROMEDIO $/H", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("$${"%.2f".format(avgDollarsPerHour)}/h", color = Color(0xFFFBBF24), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                            Text("$${"%.2f".format(Locale.US, avgDollarsPerHour)}/h", color = Color(0xFFFBBF24), fontSize = 14.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
@@ -312,7 +323,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Meta Hoy: $${"%.2f".format(dayAcceptedSum)} / $${"%.0f".format(dailyGoal)} (${(dailyProgress * 100).toInt()}%)",
+                            text = "Meta Hoy: $${"%.2f".format(Locale.US, dayAcceptedSum)} / $${"%.0f".format(Locale.US, dailyGoal)} (${(dailyProgress * 100).toInt()}%)",
                             color = theme.textPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -332,7 +343,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     )
 
                     Text(
-                        text = "Meta Semana (Lun-Dom): $${"%.2f".format(weekAcceptedSum)} / $${"%.0f".format(weeklyGoal)} (${(weeklyProgress * 100).toInt()}%)",
+                        text = "Meta Semana (Lun-Dom): $${"%.2f".format(Locale.US, weekAcceptedSum)} / $${"%.0f".format(Locale.US, weeklyGoal)} (${(weeklyProgress * 100).toInt()}%)",
                         color = theme.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -356,25 +367,30 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Total aceptadas (${acceptedOrders.size})", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("$${"%.2f".format(totalAcceptedEarnings)}", color = Color(0xFF22C55E), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                        Text("$${"%.2f".format(Locale.US, totalAcceptedEarnings)}", color = Color(0xFF22C55E), fontSize = 15.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
         }
 
         var expensesRefresh by remember { mutableIntStateOf(0) }
-        val routeExpenses = remember(expensesRefresh) { DashPilotAdvancedStore.getRouteExpenses(context) }
-        val costPerMile = remember { DashPilotAdvancedStore.getVehicleCostPerMile(context).toDouble() }
-        val totalExpensesSum = remember(routeExpenses) { routeExpenses.sumOf { it.amount } }
-        val estimatedFuelWear = remember(totalAcceptedMiles, costPerMile) { totalAcceptedMiles * costPerMile }
-        val totalExpensesAndWear = remember(manualExpensesAndWear, totalExpensesSum, estimatedFuelWear) {
-            manualExpensesAndWear + totalExpensesSum + estimatedFuelWear
+        val totalExpensesAndWear = remember(manualExpensesAndWear, expensesRefresh) {
+            manualExpensesAndWear.coerceAtLeast(0.0)
         }
         val netRealEarnings = remember(totalAcceptedEarnings, totalExpensesAndWear, netClearedOffset) {
             (totalAcceptedEarnings - totalExpensesAndWear - netClearedOffset).coerceAtLeast(0.0)
         }
         val hotspotSlots = remember(historyList) { DashPilotAdvancedStore.computeHourlyHotspotSummary(historyList) }
         val rejectRanking = remember(historyList) { DashPilotAdvancedStore.computeMerchantRejectRanking(historyList) }
+
+        fun executeClearExpenses() {
+            AppPrefs.clearManualExpensesAndWear(context)
+            runCatching {
+                val prefs = context.getSharedPreferences("dashpilot_advanced_store", android.content.Context.MODE_PRIVATE)
+                prefs.edit().remove("route_expenses_json").apply()
+            }
+            expensesRefresh++
+        }
 
         Card(
             colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
@@ -393,7 +409,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(
                             onClick = {
-                                DashPilotAdvancedStore.addRouteExpense(context, "Gasolina", 20.0, "Historial")
+                                AppPrefs.addManualExpensesAndWear(context, 20.0)
                                 expensesRefresh++
                             },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -402,7 +418,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         }
                         TextButton(
                             onClick = {
-                                DashPilotAdvancedStore.addRouteExpense(context, "Peaje/Lavado", 5.0, "Historial")
+                                AppPrefs.addManualExpensesAndWear(context, 5.0)
                                 expensesRefresh++
                             },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -417,7 +433,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                                 val minsSum = acceptedList.sumOf { it.minutes }
                                 val dpmVal = if (milesSum > 0.0) grossSum / milesSum else 0.0
                                 val dphVal = if (minsSum > 0) (grossSum / (minsSum / 60.0)) else 0.0
-                                val report = "Bruto (${acceptedList.size}): $${"%.2f".format(grossSum)} | Neto: $${"%.2f".format(netRealEarnings)} | Gastos: $${"%.2f".format(totalExpensesAndWear)} | $/mi: ${"%.2f".format(dpmVal)} | $/h: ${"%.2f".format(dphVal)}"
+                                val report = "Bruto (${acceptedList.size}): $${"%.2f".format(Locale.US, grossSum)} | Neto: $${"%.2f".format(Locale.US, netRealEarnings)} | Gastos: $${"%.2f".format(Locale.US, totalExpensesAndWear)} | $/mi: ${"%.2f".format(Locale.US, dpmVal)} | $/h: ${"%.2f".format(Locale.US, dphVal)}"
                                 try {
                                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Reporte", report))
@@ -449,7 +465,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                                     Text("Limpiar", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                            Text("$${"%.2f".format(netRealEarnings)}", color = Color(0xFF4ADE80), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            Text("$${"%.2f".format(Locale.US, netRealEarnings)}", color = Color(0xFF4ADE80), fontSize = 15.sp, fontWeight = FontWeight.Black)
                         }
                     }
                     Surface(
@@ -457,34 +473,54 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("GASTOS", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    TextButton(
-                                        onClick = { showManualExpenseDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(22.dp)
-                                    ) {
-                                        Text("Agregar / Editar", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            AppPrefs.clearManualExpensesAndWear(context)
-                                            expensesRefresh++
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(22.dp)
-                                    ) {
-                                        Text("Limpiar", color = Color(0xFFF87171), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
+                                Text("GASTOS HOY", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                TextButton(
+                                    onClick = { showSaveDailyExpenseDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Text("Guardar Día", color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                            Text("-$${"%.2f".format(totalExpensesAndWear)}", color = Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            Text(
+                                text = "$${"%.2f".format(Locale.US, totalExpensesAndWear)}",
+                                color = if (totalExpensesAndWear > 0.0) Color(0xFFF87171) else theme.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { showAddExpenseDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Text("Agregar", color = Color(0xFF4ADE80), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(
+                                    onClick = { showEditExpenseDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Text("Editar", color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(
+                                    onClick = { executeClearExpenses() },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Text("Limpiar", color = Color(0xFFF87171), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
@@ -537,7 +573,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("TOTAL SEMANAL (LUN-DOM)", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                            Text("$${"%.2f".format(wEntry.totalAmount)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Text("$${"%.2f".format(Locale.US, wEntry.totalAmount)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
                         }
                         Text(wEntry.rangeLabel, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("Días sumados: ${wEntry.daysIncluded}", color = theme.textSecondary, fontSize = 11.sp)
@@ -571,7 +607,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("TOTAL DIARIO", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 11.sp)
-                            Text("$${"%.2f".format(dEntry.totalAmount)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Text("$${"%.2f".format(Locale.US, dEntry.totalAmount)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
                         }
                         Text(dEntry.dateLabel, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -593,7 +629,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HistoryTabFilterMode.entries.forEach { mode ->
@@ -601,23 +637,109 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 Button(
                     onClick = { filterMode = mode },
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (selected) theme.primaryAccent else theme.elevatedSurface
+                        containerColor = if (selected) {
+                            if (mode == HistoryTabFilterMode.GASTOS) Color(0xFFDC2626) else theme.primaryAccent
+                        } else {
+                            theme.elevatedSurface
+                        }
                     )
                 ) {
-                    Text(mode.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.textPrimary)
+                    Text(
+                        text = mode.label,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color.White else theme.textPrimary,
+                        maxLines = 1
+                    )
                 }
             }
-            if (historyList.isNotEmpty()) {
+            if (filterMode != HistoryTabFilterMode.GASTOS && historyList.isNotEmpty()) {
                 IconButton(onClick = { AppPrefs.clearHistory(context) }) {
                     Icon(Icons.Rounded.DeleteSweep, contentDescription = "Borrar todo", tint = Color(0xFFF87171))
                 }
             }
         }
 
-        if (visibleRecords.isEmpty()) {
+        if (filterMode == HistoryTabFilterMode.GASTOS) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Gastos por Fecha (${dailyExpensesList.size})",
+                    color = Color(0xFFF87171),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
+                )
+                Button(
+                    onClick = { showSaveDailyExpenseDialog = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Guardar Fecha", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+
+            if (dailyExpensesList.isEmpty()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Aún no hay tarjetas de gastos guardadas por fecha. Al cambiar de día con gastos > $0.00 se guardan automáticamente o puedes guardarlos aquí.",
+                        color = theme.textSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                dailyExpensesList.forEach { expEntry ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.2.dp, Color(0xFFEF4444).copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("GASTO DEL DÍA", color = Color(0xFFF87171), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                Text(
+                                    text = "$${"%.2f".format(Locale.US, expEntry.totalAmount)}",
+                                    color = Color(0xFFF87171),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 15.sp
+                                )
+                            }
+                            Text(expEntry.dateLabel, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (expEntry.note.isNotBlank()) {
+                                Text(expEntry.note, color = theme.textSecondary, fontSize = 11.sp)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { editingDailyExpense = expEntry }) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp), tint = theme.primaryAccent)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Editar", color = theme.textPrimary, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = { AppPrefs.deleteDailyExpense(context, expEntry.id) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFF87171))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Eliminar", color = Color(0xFFF87171), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (visibleRecords.isEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
                 shape = RoundedCornerShape(16.dp),
@@ -678,8 +800,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         }
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("$${"%.2f".format(record.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                            Text("${"%.1f".format(record.miles)} mi", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("$${"%.2f".format(Locale.US, record.payout)}", color = accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            Text("${"%.1f".format(Locale.US, record.miles)} mi", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("${record.minutes} min", color = Color(0xFFFBBF24), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
@@ -704,68 +826,236 @@ fun HistoryTabSection(theme: AppThemeStyle) {
             }
         }
 
-        if (showManualExpenseDialog) {
-            var addExpenseText by remember { mutableStateOf("0.00") }
-            var setExpenseText by remember(manualExpensesAndWear) {
-                mutableStateOf("%.2f".format(manualExpensesAndWear))
+        if (showSaveDailyExpenseDialog) {
+            var chosenDayMs by remember { mutableStateOf(startOfTodayMs()) }
+            val dayStartSelected = remember(chosenDayMs) { startOfDayMillis(chosenDayMs) }
+            val formattedSelectedDay = remember(dayStartSelected) { formatSpanishFullDate(dayStartSelected) }
+            var dayExpenseAmount by remember(totalExpensesAndWear) {
+                mutableStateOf("%.2f".format(Locale.US, totalExpensesAndWear))
             }
+            var dayExpenseNote by remember { mutableStateOf("Gastos registrados en historial") }
+            var resetTodayAfterSave by remember { mutableStateOf(false) }
+
             AlertDialog(
-                onDismissRequest = { showManualExpenseDialog = false },
+                onDismissRequest = { showSaveDailyExpenseDialog = false },
                 containerColor = theme.cardSurface,
-                title = { Text("Gastos (Agregar o Editar)", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
+                title = { Text("Guardar Gastos por Fecha", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Suma un nuevo gasto al total actual o reemplaza el valor de gastos:",
-                            color = theme.textSecondary,
-                            fontSize = 12.sp
-                        )
+                        Text("Fecha:", color = theme.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Surface(
+                            color = theme.elevatedSurface,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { chosenDayMs -= 86_400_000L }) {
+                                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Día anterior", tint = theme.textPrimary)
+                                }
+                                Text(
+                                    text = formattedSelectedDay,
+                                    color = theme.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { chosenDayMs += 86_400_000L }) {
+                                    Icon(Icons.Rounded.ChevronRight, contentDescription = "Día siguiente", tint = theme.textPrimary)
+                                }
+                            }
+                        }
                         HighContrastField(
-                            value = addExpenseText,
-                            onValueChange = { addExpenseText = it },
-                            labelText = "Agregar monto a gastos ($)",
+                            value = dayExpenseAmount,
+                            onValueChange = { dayExpenseAmount = it },
+                            labelText = "Monto de gastos de esa fecha ($)",
                             theme = theme,
                             keyboardType = KeyboardType.Decimal
                         )
                         HighContrastField(
-                            value = setExpenseText,
-                            onValueChange = { setExpenseText = it },
-                            labelText = "Valor total directo de gastos ($)",
+                            value = dayExpenseNote,
+                            onValueChange = { dayExpenseNote = it },
+                            labelText = "Nota (opcional)",
+                            theme = theme
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Dejar gastos de hoy en $0.00 al guardar", color = theme.textSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = resetTodayAfterSave,
+                                onCheckedChange = { resetTodayAfterSave = it }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val amt = dayExpenseAmount.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            AppPrefs.addOrUpdateDailyExpense(
+                                context = context,
+                                entry = DailyExpenseEntry(
+                                    id = dayStartSelected,
+                                    dateMillis = dayStartSelected,
+                                    dateLabel = formattedSelectedDay,
+                                    totalAmount = amt,
+                                    note = dayExpenseNote.trim()
+                                )
+                            )
+                            if (resetTodayAfterSave) {
+                                AppPrefs.clearManualExpensesAndWear(context)
+                            }
+                            showSaveDailyExpenseDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Guardar Tarjeta", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveDailyExpenseDialog = false }) {
+                        Text("Cancelar", color = theme.textSecondary)
+                    }
+                }
+            )
+        }
+
+        val currentEditExpense = editingDailyExpense
+        if (currentEditExpense != null) {
+            var editDateLabel by remember(currentEditExpense.id) { mutableStateOf(currentEditExpense.dateLabel) }
+            var editAmountText by remember(currentEditExpense.id) {
+                mutableStateOf("%.2f".format(Locale.US, currentEditExpense.totalAmount))
+            }
+            var editNoteText by remember(currentEditExpense.id) { mutableStateOf(currentEditExpense.note) }
+
+            AlertDialog(
+                onDismissRequest = { editingDailyExpense = null },
+                containerColor = theme.cardSurface,
+                title = { Text("Editar Tarjeta de Gastos", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HighContrastField(editDateLabel, { editDateLabel = it }, "Fecha", theme)
+                        HighContrastField(editAmountText, { editAmountText = it }, "Monto ($)", theme, keyboardType = KeyboardType.Decimal)
+                        HighContrastField(editNoteText, { editNoteText = it }, "Nota", theme)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val amt = editAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0)
+                                ?: currentEditExpense.totalAmount
+                            AppPrefs.addOrUpdateDailyExpense(
+                                context = context,
+                                entry = currentEditExpense.copy(
+                                    dateLabel = editDateLabel.trim().ifBlank { currentEditExpense.dateLabel },
+                                    totalAmount = amt,
+                                    note = editNoteText.trim()
+                                )
+                            )
+                            editingDailyExpense = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editingDailyExpense = null }) {
+                        Text("Cancelar", color = theme.textSecondary)
+                    }
+                }
+            )
+        }
+
+        if (showAddExpenseDialog) {
+            var newExpenseText by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showAddExpenseDialog = false },
+                containerColor = theme.cardSurface,
+                title = { Text("Agregar Nuevo Gasto", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Gastos actuales: $${"%.2f".format(Locale.US, totalExpensesAndWear)}",
+                            color = theme.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        HighContrastField(
+                            value = newExpenseText,
+                            onValueChange = { newExpenseText = it },
+                            labelText = "Monto a sumar ($)",
                             theme = theme,
                             keyboardType = KeyboardType.Decimal
                         )
                     }
                 },
                 confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(
-                            onClick = {
-                                AppPrefs.clearManualExpensesAndWear(context)
-                                expensesRefresh++
-                                showManualExpenseDialog = false
+                    Button(
+                        onClick = {
+                            val addVal = newExpenseText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            if (addVal > 0.0) {
+                                AppPrefs.addManualExpensesAndWear(context, addVal)
                             }
-                        ) {
-                            Text("Limpiar", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = {
-                                val addVal = addExpenseText.replace(",", ".").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                                if (addVal > 0.0) {
-                                    AppPrefs.addManualExpensesAndWear(context, addVal)
-                                } else {
-                                    val directVal = setExpenseText.replace(",", ".").toDoubleOrNull() ?: manualExpensesAndWear
-                                    AppPrefs.setManualExpensesAndWear(context, directVal.coerceAtLeast(0.0))
-                                }
-                                showManualExpenseDialog = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                        ) {
-                            Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
+                            showAddExpenseDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                    ) {
+                        Text("Agregar", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showManualExpenseDialog = false }) {
+                    TextButton(onClick = { showAddExpenseDialog = false }) {
+                        Text("Cancelar", color = theme.textSecondary)
+                    }
+                }
+            )
+        }
+
+        if (showEditExpenseDialog) {
+            var editExpenseText by remember(totalExpensesAndWear) {
+                mutableStateOf("%.2f".format(Locale.US, totalExpensesAndWear))
+            }
+            AlertDialog(
+                onDismissRequest = { showEditExpenseDialog = false },
+                containerColor = theme.cardSurface,
+                title = { Text("Editar Valor de Gastos", color = theme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Reemplaza directamente el valor de gastos:",
+                            color = theme.textSecondary,
+                            fontSize = 12.sp
+                        )
+                        HighContrastField(
+                            value = editExpenseText,
+                            onValueChange = { editExpenseText = it },
+                            labelText = "Nuevo valor de gastos ($)",
+                            theme = theme,
+                            keyboardType = KeyboardType.Decimal
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val directVal = editExpenseText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0)
+                                ?: totalExpensesAndWear
+                            AppPrefs.setManualExpensesAndWear(context, directVal)
+                            showEditExpenseDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+                    ) {
+                        Text("Guardar Edición", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditExpenseDialog = false }) {
                         Text("Cancelar", color = theme.textSecondary)
                     }
                 }
@@ -773,8 +1063,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
         }
 
         if (showGoalsEditor) {
-            var dText by remember(dailyGoal) { mutableStateOf("%.2f".format(dailyGoal)) }
-            var wText by remember(weeklyGoal) { mutableStateOf("%.2f".format(weeklyGoal)) }
+            var dText by remember(dailyGoal) { mutableStateOf("%.2f".format(Locale.US, dailyGoal)) }
+            var wText by remember(weeklyGoal) { mutableStateOf("%.2f".format(Locale.US, weeklyGoal)) }
             AlertDialog(
                 onDismissRequest = { showGoalsEditor = false },
                 containerColor = theme.cardSurface,
@@ -788,8 +1078,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val nextD = dText.replace(",", ".").toDoubleOrNull()?.coerceAtLeast(1.0) ?: dailyGoal
-                            val nextW = wText.replace(",", ".").toDoubleOrNull()?.coerceAtLeast(1.0) ?: weeklyGoal
+                            val nextD = dText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(1.0) ?: dailyGoal
+                            val nextW = wText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(1.0) ?: weeklyGoal
                             AppPrefs.setDailyEarningsGoal(context, nextD)
                             AppPrefs.setWeeklyEarningsGoal(context, nextW)
                             dailyGoal = nextD
@@ -903,12 +1193,12 @@ private fun SaveThreeTabsDialog(
         acceptedOrdersForDay.sumOf { it.payout }
     }
     var dailyAmountText by remember(dayRangeStart, autoDaySum) {
-        mutableStateOf("%.2f".format(autoDaySum))
+        mutableStateOf("%.2f".format(Locale.US, autoDaySum))
     }
     val formattedDay = remember(dayRangeStart) { formatSpanishFullDate(dayRangeStart) }
 
     val defaultMonday = remember { mondayOfWeekMillis(System.currentTimeMillis()) }
-    val defaultSunday = remember(defaultMonday) { sundayOfWeekMillis(defaultMonday) }
+    val defaultSunday = remember { sundayOfWeekMillis(defaultMonday) }
     var weekStartMillis by remember { mutableStateOf(defaultMonday) }
     var weekEndMillis by remember { mutableStateOf(defaultSunday) }
 
@@ -922,7 +1212,7 @@ private fun SaveThreeTabsDialog(
         summedDaysInWeek.sumOf { it.totalAmount }
     }
     var weeklyAmountText by remember(autoWeekSum) {
-        mutableStateOf("%.2f".format(autoWeekSum))
+        mutableStateOf("%.2f".format(Locale.US, autoWeekSum))
     }
     val weekRangeLabel = remember(weekStartMillis, weekEndMillis) {
         formatDayMonthRange(weekStartMillis, weekEndMillis)
@@ -996,7 +1286,7 @@ private fun SaveThreeTabsDialog(
                             }
                         }
                         Text(
-                            text = "Órdenes aceptadas en fecha: ${acceptedOrdersForDay.size} • Detectado: $${"%.2f".format(autoDaySum)}",
+                            text = "Órdenes aceptadas en fecha: ${acceptedOrdersForDay.size} • Detectado: $${"%.2f".format(Locale.US, autoDaySum)}",
                             color = theme.secondaryAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1040,7 +1330,7 @@ private fun SaveThreeTabsDialog(
                             }
                         }
                         Text(
-                            text = "Días guardados (Lun-Dom): ${summedDaysInWeek.size} • Total días: $${"%.2f".format(autoWeekSum)}",
+                            text = "Días guardados (Lun-Dom): ${summedDaysInWeek.size} • Total días: $${"%.2f".format(Locale.US, autoWeekSum)}",
                             color = theme.secondaryAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1055,8 +1345,8 @@ private fun SaveThreeTabsDialog(
                 onClick = {
                     when (selectedTab) {
                         SaveModalTab.ORDEN -> {
-                            val pVal = payoutText.replace(",", ".").toDoubleOrNull() ?: 0.0
-                            val mVal = milesText.replace(",", ".").toDoubleOrNull() ?: 0.0
+                            val pVal = payoutText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
+                            val mVal = milesText.replace(",", ".").trim().toDoubleOrNull() ?: 0.0
                             val minVal = minutesText.trim().toIntOrNull() ?: 0
                             onSaveOrder(
                                 OrderHistoryRecord(
@@ -1076,7 +1366,7 @@ private fun SaveThreeTabsDialog(
                         }
 
                         SaveModalTab.DIARIO -> {
-                            val amt = dailyAmountText.replace(",", ".").toDoubleOrNull() ?: 0.0
+                            val amt = dailyAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
                             onSaveDaily(
                                 DailyEarningsEntry(
                                     id = System.currentTimeMillis(),
@@ -1089,7 +1379,7 @@ private fun SaveThreeTabsDialog(
                         }
 
                         SaveModalTab.SEMANA -> {
-                            val amt = weeklyAmountText.replace(",", ".").toDoubleOrNull() ?: autoWeekSum
+                            val amt = weeklyAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: autoWeekSum
                             onSaveWeekly(
                                 WeeklyEarningsEntry(
                                     id = System.currentTimeMillis(),
@@ -1124,7 +1414,7 @@ private fun DailyEditorDialog(
     onSave: (DailyEarningsEntry) -> Unit
 ) {
     var dateLabel by remember(entry.id) { mutableStateOf(entry.dateLabel) }
-    var amountText by remember(entry.id) { mutableStateOf("%.2f".format(entry.totalAmount)) }
+    var amountText by remember(entry.id) { mutableStateOf("%.2f".format(Locale.US, entry.totalAmount)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1139,7 +1429,7 @@ private fun DailyEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountText.replace(",", ".").toDoubleOrNull() ?: entry.totalAmount
+                    val amt = amountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: entry.totalAmount
                     onSave(entry.copy(dateLabel = dateLabel.trim().ifBlank { entry.dateLabel }, totalAmount = amt))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -1161,7 +1451,7 @@ private fun WeeklyEditorDialog(
     onSave: (WeeklyEarningsEntry) -> Unit
 ) {
     var rangeLabel by remember(entry.id) { mutableStateOf(entry.rangeLabel) }
-    var amountText by remember(entry.id) { mutableStateOf("%.2f".format(entry.totalAmount)) }
+    var amountText by remember(entry.id) { mutableStateOf("%.2f".format(Locale.US, entry.totalAmount)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1176,7 +1466,7 @@ private fun WeeklyEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountText.replace(",", ".").toDoubleOrNull() ?: entry.totalAmount
+                    val amt = amountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: entry.totalAmount
                     onSave(entry.copy(rangeLabel = rangeLabel.trim().ifBlank { entry.rangeLabel }, totalAmount = amt))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -1203,8 +1493,8 @@ private fun HistoryOrderEditorDialog(
     var customerAddress by remember(initial.id) {
         mutableStateOf(initial.customerAddress.ifBlank { initial.address })
     }
-    var payoutText by remember(initial.id) { mutableStateOf("%.2f".format(initial.payout)) }
-    var milesText by remember(initial.id) { mutableStateOf("%.1f".format(initial.miles)) }
+    var payoutText by remember(initial.id) { mutableStateOf("%.2f".format(Locale.US, initial.payout)) }
+    var milesText by remember(initial.id) { mutableStateOf("%.1f".format(Locale.US, initial.miles)) }
     var minutesText by remember(initial.id) { mutableStateOf(initial.minutes.toString()) }
 
     AlertDialog(
@@ -1226,8 +1516,8 @@ private fun HistoryOrderEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val pVal = payoutText.replace(",", ".").toDoubleOrNull() ?: 0.0
-                    val mVal = milesText.replace(",", ".").toDoubleOrNull() ?: 0.0
+                    val pVal = payoutText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
+                    val mVal = milesText.replace(",", ".").trim().toDoubleOrNull() ?: 0.0
                     val minVal = minutesText.trim().toIntOrNull() ?: 0
                     onSave(
                         initial.copy(
@@ -1256,10 +1546,10 @@ private fun HistoryOrderEditorDialog(
 
 internal fun formatDollarsPerMile(payout: Double, miles: Double): String {
     if (miles <= 0.01 || payout <= 0.0) return "— $/mi"
-    return String.format(java.util.Locale.US, "$%.2f/mi", payout / miles)
+    return String.format(Locale.US, "$%.2f/mi", payout / miles)
 }
 
 internal fun formatMinutesPerMile(minutes: Double, miles: Double): String {
     if (miles <= 0.01 || minutes <= 0.0) return "— min/mi"
-    return String.format(java.util.Locale.US, "%.1f min/mi", minutes / miles)
+    return String.format(Locale.US, "%.1f min/mi", minutes / miles)
 }

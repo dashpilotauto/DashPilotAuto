@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.Locale
 
 data class BlacklistedStoreCard(
@@ -72,6 +73,40 @@ data class DailyEarningsEntry(
     val note: String = ""
 )
 
+data class DailyExpenseEntry(
+    val id: Long = System.currentTimeMillis(),
+    val dateMillis: Long = System.currentTimeMillis(),
+    val dateLabel: String = "",
+    val totalAmount: Double = 0.0,
+    val note: String = ""
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("dateMillis", dateMillis)
+        put("dateLabel", dateLabel)
+        put("totalAmount", totalAmount)
+        put("note", note)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): DailyExpenseEntry? {
+            val idVal = obj.optLong("id", System.currentTimeMillis())
+            val msVal = obj.optLong("dateMillis", System.currentTimeMillis())
+            val labelVal = obj.optString("dateLabel", "")
+            val amtVal = obj.optDouble("totalAmount", 0.0)
+            val noteVal = obj.optString("note", "")
+            if (labelVal.isBlank() && amtVal <= 0.0) return null
+            return DailyExpenseEntry(
+                id = idVal,
+                dateMillis = msVal,
+                dateLabel = labelVal,
+                totalAmount = amtVal.coerceAtLeast(0.0),
+                note = noteVal
+            )
+        }
+    }
+}
+
 data class WeeklyEarningsEntry(
     val id: Long = System.currentTimeMillis(),
     val weekStartMillis: Long = System.currentTimeMillis(),
@@ -108,6 +143,8 @@ object AppPrefs {
     val historyRecords: StateFlow<List<OrderHistoryRecord>> = _historyRecords.asStateFlow()
     private val _dailyEarningsFlow = MutableStateFlow<List<DailyEarningsEntry>>(emptyList())
     val dailyEarningsFlow: StateFlow<List<DailyEarningsEntry>> = _dailyEarningsFlow.asStateFlow()
+    private val _dailyExpensesFlow = MutableStateFlow<List<DailyExpenseEntry>>(emptyList())
+    val dailyExpensesFlow: StateFlow<List<DailyExpenseEntry>> = _dailyExpensesFlow.asStateFlow()
     private val _weeklyEarningsFlow = MutableStateFlow<List<WeeklyEarningsEntry>>(emptyList())
     val weeklyEarningsFlow: StateFlow<List<WeeklyEarningsEntry>> = _weeklyEarningsFlow.asStateFlow()
     private val _savedBubbleSnapshots = MutableStateFlow<List<BubbleLiveOfferState>>(emptyList())
@@ -191,6 +228,7 @@ object AppPrefs {
         _masterAppActiveFlow.value = prefs.getBoolean("master_app_active", true)
         _historyRecords.value = loadHistoryFromPrefs()
         _dailyEarningsFlow.value = loadDailyEarningsFromPrefs()
+        _dailyExpensesFlow.value = loadDailyExpensesFromPrefs()
         _weeklyEarningsFlow.value = loadWeeklyEarningsFromPrefs()
         _savedBubbleSnapshots.value = loadSnapshotsFromPrefs()
         _themeStyleFlow.value = loadThemeFromPrefs()
@@ -209,6 +247,31 @@ object AppPrefs {
         _autoReadVoiceFlow.value = prefs.getBoolean("bubble_auto_read_voice", false)
     }
 
+    private fun dayStartMs(ms: Long): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = ms
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
+
+    private fun defaultDateLabelForMs(ms: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = ms }
+        val days = listOf("domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado")
+        val months = listOf(
+            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+        )
+        val dName = days.getOrElse(cal.get(Calendar.DAY_OF_WEEK) - 1) { "día" }
+        val dayNum = "%02d".format(Locale.US, cal.get(Calendar.DAY_OF_MONTH))
+        val mName = months.getOrElse(cal.get(Calendar.MONTH)) { "mes" }
+        val yearNum = cal.get(Calendar.YEAR)
+        return "$dName, $dayNum, $mName, $yearNum"
+    }
+
     fun getManualExpensesAndWear(context: Context): Double {
         init(context)
         return prefs.getFloat("manual_expenses_and_wear", 0.0f).toDouble()
@@ -217,7 +280,10 @@ object AppPrefs {
     fun setManualExpensesAndWear(context: Context, value: Double) {
         init(context)
         val safeVal = value.coerceIn(0.0, 50000.0)
-        prefs.edit().putFloat("manual_expenses_and_wear", safeVal.toFloat()).apply()
+        prefs.edit()
+            .putFloat("manual_expenses_and_wear", safeVal.toFloat())
+            .putLong("expenses_active_day_ms", dayStartMs(System.currentTimeMillis()))
+            .apply()
         _manualExpensesAndWearFlow.value = safeVal
     }
 
@@ -229,6 +295,85 @@ object AppPrefs {
 
     fun clearManualExpensesAndWear(context: Context) {
         setManualExpensesAndWear(context, 0.0)
+    }
+
+    private fun persistDailyExpenses(updated: List<DailyExpenseEntry>) {
+        _dailyExpensesFlow.value = updated
+        if (!::prefs.isInitialized) return
+        val arr = JSONArray()
+        updated.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString("daily_expenses_json", arr.toString()).apply()
+    }
+
+    private fun loadDailyExpensesFromPrefs(): List<DailyExpenseEntry> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("daily_expenses_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { DailyExpenseEntry.fromJson(it) }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addOrUpdateDailyExpense(context: Context, entry: DailyExpenseEntry) {
+        init(context)
+        val targetDay = dayStartMs(entry.dateMillis)
+        val cleanLabel = entry.dateLabel.trim().ifBlank { defaultDateLabelForMs(targetDay) }
+        val normalized = entry.copy(
+            dateMillis = targetDay,
+            dateLabel = cleanLabel,
+            totalAmount = entry.totalAmount.coerceAtLeast(0.0)
+        )
+        val existingIdx = _dailyExpensesFlow.value.indexOfFirst {
+            it.id == normalized.id || dayStartMs(it.dateMillis) == targetDay
+        }
+        val updated = if (existingIdx >= 0) {
+            _dailyExpensesFlow.value.mapIndexed { idx, item ->
+                if (idx == existingIdx) normalized.copy(id = item.id) else item
+            }
+        } else {
+            listOf(normalized) + _dailyExpensesFlow.value
+        }.sortedByDescending { dayStartMs(it.dateMillis) }.take(120)
+        persistDailyExpenses(updated)
+    }
+
+    fun deleteDailyExpense(context: Context, id: Long) {
+        init(context)
+        persistDailyExpenses(_dailyExpensesFlow.value.filterNot { it.id == id })
+    }
+
+    fun rolloverDailyExpensesIfNewDay(context: Context) {
+        init(context)
+        val todayMs = dayStartMs(System.currentTimeMillis())
+        val storedDayMs = prefs.getLong("expenses_active_day_ms", todayMs)
+        val currentExpenses = _manualExpensesAndWearFlow.value
+
+        if (storedDayMs < todayMs) {
+            if (currentExpenses > 0.0) {
+                val alreadySavedForDay = _dailyExpensesFlow.value.any { dayStartMs(it.dateMillis) == storedDayMs }
+                if (!alreadySavedForDay) {
+                    val autoEntry = DailyExpenseEntry(
+                        id = storedDayMs,
+                        dateMillis = storedDayMs,
+                        dateLabel = defaultDateLabelForMs(storedDayMs),
+                        totalAmount = currentExpenses,
+                        note = "Guardado automático al iniciar nuevo día"
+                    )
+                    val updated = (listOf(autoEntry) + _dailyExpensesFlow.value)
+                        .sortedByDescending { dayStartMs(it.dateMillis) }
+                        .take(120)
+                    persistDailyExpenses(updated)
+                }
+            }
+            prefs.edit()
+                .putFloat("manual_expenses_and_wear", 0.0f)
+                .putLong("expenses_active_day_ms", todayMs)
+                .apply()
+            _manualExpensesAndWearFlow.value = 0.0
+        } else if (!prefs.contains("expenses_active_day_ms")) {
+            prefs.edit().putLong("expenses_active_day_ms", todayMs).apply()
+        }
     }
 
     fun clearNetProfitAccumulated(context: Context) {

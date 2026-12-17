@@ -52,12 +52,6 @@ private enum class AppMenuTab(
     VOZ("Voz", "Voz", Icons.Rounded.Mic)
 }
 
-private enum class HistoryFilterMode(val label: String) {
-    TODAS("Todas"),
-    ACEPTADAS("Aceptadas"),
-    RECHAZADAS("Rechazadas")
-}
-
 @Composable
 private fun Editable3x3MenuGrid(
     theme: AppThemeStyle,
@@ -238,7 +232,6 @@ fun DashPilotScreen(
 
     var activeTab by remember { mutableStateOf<AppMenuTab?>(null) }
     BackHandler(enabled = activeTab != null) { activeTab = null }
-    var historyMode by remember { mutableStateOf(HistoryFilterMode.TODAS) }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
     val botPaused by AppPrefs.botPausedFlow.collectAsState()
@@ -348,7 +341,7 @@ fun DashPilotScreen(
                                 fontSize = 17.sp
                             )
                             Text(
-                                text = "DashPilotAuto • v3.23.72 (${BuildConfig.VERSION_NAME})",
+                                text = "DashPilotAuto • v3.23.74 (${BuildConfig.VERSION_NAME})",
                                 color = theme.textSecondary,
                                 fontSize = 11.sp
                             )
@@ -1153,7 +1146,7 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
     var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
     var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.23.72 (${BuildConfig.VERSION_NAME})") }
+    var statusText by remember { mutableStateOf("Versión instalada: v3.23.74 (${BuildConfig.VERSION_NAME})") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
     Card(
@@ -1193,9 +1186,9 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                             res.onSuccess { info ->
                                 releaseInfo = info
                                 statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v3.23.72 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
+                                    "Instalada: v3.23.74 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
                                 } else {
-                                    "Actualizada en v3.23.72 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
+                                    "Actualizada en v3.23.74 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                                 }
                             }.onFailure { err ->
                                 statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
@@ -1762,7 +1755,7 @@ private fun ScrollableOrganizedMenu(
     ) {
         item {
             Text(
-                text = "DashPilotAuto • Menú v3.23.72",
+                text = "DashPilotAuto • Menú v3.23.74",
                 color = theme.textPrimary,
                 fontWeight = FontWeight.Black,
                 fontSize = 20.sp
