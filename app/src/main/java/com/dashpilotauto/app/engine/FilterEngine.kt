@@ -54,6 +54,7 @@ object FilterEngine {
         val payout = offer.totalPayout
         val miles = offer.totalMiles
         val rawMinutes = offer.estimatedMinutes
+        val merchantLower = offer.merchantName.trim().lowercase(Locale.US)
         val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}"
             .lowercase(Locale.US)
 
@@ -91,22 +92,23 @@ object FilterEngine {
         }
 
         val hitBlacklist = blacklistedAddresses.firstOrNull { bad ->
-            bad.isNotBlank() && hayText.contains(bad.trim().lowercase(Locale.US))
+            val cleanBad = bad.trim().lowercase(Locale.US)
+            cleanBad.isNotEmpty() && (merchantLower.contains(cleanBad) || hayText.contains(cleanBad))
         }
         if (hitBlacklist != null) {
             return EvaluationResult(
                 decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
-                reason = "Regla Lista Negra ($hitBlacklist)",
+                reason = "Regla Lista Negra Tienda ($hitBlacklist)",
                 offer = offer
             )
         }
 
         val isStrongHighValueOrder = toggles.highValueOrderRescueEnabled &&
-            payout != null &&
-            ratio != null &&
-            payout >= profile.highValueRescueMinPayout &&
-            ratio >= profile.highValueRescueMinDollarsPerMile &&
-            ((hourly ?: profile.highValueRescueMinDollarsPerHour) >= profile.highValueRescueMinDollarsPerHour)
+                payout != null &&
+                ratio != null &&
+                payout >= profile.highValueRescueMinPayout &&
+                ratio >= profile.highValueRescueMinDollarsPerMile &&
+                ((hourly ?: profile.highValueRescueMinDollarsPerHour) >= profile.highValueRescueMinDollarsPerHour)
 
         if (isStrongHighValueOrder) {
             return if (canAutoAccept) {
@@ -207,8 +209,8 @@ object FilterEngine {
         }
 
         val isShopOrder = offer.isShopAndDeliver ||
-            listOf("dashmart", "7-eleven", "walgreens", "cvs", "dollar general", "target", "tom thumb", "kroger", "artículos", "items")
-                .any { hayText.contains(it) }
+                listOf("dashmart", "7-eleven", "walgreens", "cvs", "dollar general", "target", "tom thumb", "kroger", "artículos", "items")
+                    .any { hayText.contains(it) }
         if (toggles.shopAndDeliverFilterEnabled && isShopOrder) {
             if (offer.shopItemsCount > profile.maxShopItems) {
                 return EvaluationResult(

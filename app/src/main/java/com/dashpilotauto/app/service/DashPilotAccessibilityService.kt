@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.data.DynamicMessageResolver
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -282,7 +283,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     line.contains("propina", ignoreCase = true)
         }
         for (line in candidateLines) {
-            val m = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""").find(line)
+            val m = Regex("\\$\\s*(\\d+(?:\\.\\d{1,2})?)").find(line)
             val value = m?.groupValues?.getOrNull(1)?.toDoubleOrNull()
             if (value != null && value > 0.0 && value < 500.0) {
                 return value
@@ -292,10 +293,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun extractStopsCount(joined: String): Int {
-        val stopsMatch = Regex("""(\d+)\s*(paradas|stops|pedidos|orders|entregas|pickups)""", RegexOption.IGNORE_CASE).find(joined)
+        val stopsMatch = Regex("(\\d+)\\s*(paradas|stops|pedidos|orders|entregas|pickups)", RegexOption.IGNORE_CASE).find(joined)
         val explicitStops = stopsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
         if (explicitStops != null && explicitStops >= 2) return explicitStops
-        val plusMatches = Regex("""\+\s*(\d+)?\s*(parada|stop|pedido|order|entrega)?""", RegexOption.IGNORE_CASE).findAll(joined).count()
+        val plusMatches = Regex("\\+\\s*(\\d+)?\\s*(parada|stop|pedido|order|entrega)?", RegexOption.IGNORE_CASE).findAll(joined).count()
         val hasPlusToken = joined.contains(" + ") || joined.endsWith("+") || joined.contains("orden doble", true) || joined.contains("double order", true)
         return when {
             explicitStops != null -> explicitStops.coerceAtLeast(1)
@@ -328,10 +329,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val filtered = texts.filter { t ->
             val low = t.lowercase()
             low !in ignoredExact &&
-                    !low.matches(Regex("""^\+?\$?\s*\d+(\.\d+)?$""")) &&
-                    !low.matches(Regex("""^\d+(\.\d+)?\s*(mi|miles|millas)$""", RegexOption.IGNORE_CASE)) &&
-                    !low.matches(Regex("""^\d+\s*(min|minutos|minutes)$""", RegexOption.IGNORE_CASE)) &&
-                    !low.matches(Regex("""^0:\d{2}$""")) &&
+                    !low.matches(Regex("^\\+?\\$?\\s*\\d+(\\.\\d+)?$")) &&
+                    !low.matches(Regex("^\\d+(\\.\\d+)?\\s*(mi|miles|millas)$", RegexOption.IGNORE_CASE)) &&
+                    !low.matches(Regex("^\\d+\\s*(min|minutos|minutes)$", RegexOption.IGNORE_CASE)) &&
+                    !low.matches(Regex("^0:\\d{2}$")) &&
                     !low.startsWith("antes de las") &&
                     !low.startsWith("para llevar antes") &&
                     !low.contains("recogida estimada", true) &&
@@ -349,7 +350,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         val addressCandidate = filtered.firstOrNull { line ->
-            Regex("""\b\d{2,6}\s+[A-Za-z0-9\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\b""", RegexOption.IGNORE_CASE)
+            Regex("\\b\\d{2,6}\\s+[A-Za-z0-9\\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\\b", RegexOption.IGNORE_CASE)
                 .containsMatchIn(line) || line.contains("TX", ignoreCase = true)
         } ?: ""
 
@@ -370,7 +371,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val entregaIdx = texts.indexOfFirst { it.equals("entrega para", ignoreCase = true) || it.startsWith("entrega para", ignoreCase = true) }
         var customerName = ""
         if (entregaIdx >= 0) {
-            val inline = texts[entregaIdx].replace(Regex("""^(entrega para|entregar a|deliver to)[:\s-]*""", RegexOption.IGNORE_CASE), "").trim()
+            val inline = texts[entregaIdx].replace(Regex("^(entrega para|entregar a|deliver to)[:\\s-]*", RegexOption.IGNORE_CASE), "").trim()
             if (inline.length >= 2 && !inline.equals("cliente", ignoreCase = true)) {
                 customerName = inline
             } else {
@@ -392,7 +393,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (customerName.isBlank()) return null
 
         val addressLines = texts.filter { line ->
-            Regex("""\b\d{2,6}\s+[A-Za-z0-9\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\b""", RegexOption.IGNORE_CASE)
+            Regex("\\b\\d{2,6}\\s+[A-Za-z0-9\\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\\b", RegexOption.IGNORE_CASE)
                 .containsMatchIn(line) || line.contains("TX", ignoreCase = true)
         }
         val detailLines = texts.filter { line ->
@@ -540,14 +541,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "dash", "dasher", "total", "subtotal", "propina", "tip"
         )
         if (low in blockedExact) return true
-        if (Regex("""^\$?\d+([.,]\d+)?(\s*(mi|min|mins|minutos|miles))?$""").matches(low)) return true
-        if (Regex("""^\d+\s+(street|st|ave|avenue|blvd|rd|road|dr|drive|ln|lane|pkwy|parkway|way|ct|cir)\b""", RegexOption.IGNORE_CASE).matches(low)) return true
+        if (Regex("^\\$?\\d+([.,]\\d+)?(\\s*(mi|min|mins|minutos|miles))?$").matches(low)) return true
+        if (Regex("^\\d+\\s+(street|st|ave|avenue|blvd|rd|road|dr|drive|ln|lane|pkwy|parkway|way|ct|cir)\\b", RegexOption.IGNORE_CASE).matches(low)) return true
         return false
     }
 
     private fun extractCustomerNameSmart(texts: List<String>): String {
         val patterns = listOf(
-            Regex("""(?:cliente|customer|entrega para|entregar a|deliver to|pedido para|recoger pedido de)\s*[:\-]?\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,34})""", RegexOption.IGNORE_CASE)
+            Regex("(?:cliente|customer|entrega para|entregar a|deliver to|pedido para|recoger pedido de)\\s*[:\\-]?\\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,34})", RegexOption.IGNORE_CASE)
         )
         for (i in texts.indices) {
             val rawLine = texts[i].trim()
@@ -571,7 +572,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun extractStoreNameSmart(texts: List<String>, fallbackMerchant: String): String {
         val pickupPatterns = listOf(
-            Regex("""(?:recoger en|recoger desde|pickup at|pick up from|ir a|tienda)\s*[:\-]?\s*([A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ&'’.,\- ]{2,45})""", RegexOption.IGNORE_CASE)
+            Regex("(?:recoger en|recoger desde|pickup at|pick up from|ir a|tienda)\\s*[:\\-]?\\s*([A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ&'’.,\\- ]{2,45})", RegexOption.IGNORE_CASE)
         )
         for (i in texts.indices) {
             val rawLine = texts[i].trim()
@@ -622,7 +623,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             else if (flags.requiresPinOrHandToMe) alerts.add("Entrega en mano o PIN requerido")
             if (flags.hasDrinksOrFragile) alerts.add("Pedido con bebidas o artículos frágiles")
             if (flags.isHighValueCatering) alerts.add("Pedido grande o catering de alto valor")
-            if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext) && alerts.isNotEmpty()) {
+            if (AppPrefs.isAutoReadVoiceEnabled(applicationContext) && DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext) && alerts.isNotEmpty()) {
                 DashPilotVoiceCopilot.speak(applicationContext, alerts.joinToString(". "))
             }
         }
@@ -638,7 +639,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     val store = AppPrefs.activeStoreName.value.ifBlank { "el restaurante" }
                     val waitMsg = "Hola $cust, sigo esperando en $store porque tienen algo de demora con tu pedido. Te aviso en cuanto salga."
                     AppPrefs.queueBubbleManualMessage(waitMsg)
-                    if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
+                    if (AppPrefs.isAutoReadVoiceEnabled(applicationContext) && DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
                         DashPilotVoiceCopilot.speak(applicationContext, "Tiempo de espera cumplido en $store. Mensaje de demora preparado.")
                     }
                 }
@@ -661,7 +662,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 .sumOf { it.payout }
             if (todaySum >= goal) {
                 AppPrefs.setMasterAppActive(applicationContext, false)
-                if (DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
+                if (AppPrefs.isAutoReadVoiceEnabled(applicationContext) && DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
                     DashPilotVoiceCopilot.speak(applicationContext, "Meta diaria alcanzada. Sistema apagado automáticamente.", force = true)
                 }
             }
@@ -1067,7 +1068,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     line.startsWith("entregar a", ignoreCase = true) ||
                     line.startsWith("deliver to", ignoreCase = true)
                 ) {
-                    val inline = line.replace(Regex("""^(entrega para|entregar a|deliver to)[:\s-]*""", RegexOption.IGNORE_CASE), "").trim()
+                    val inline = line.replace(Regex("^(entrega para|entregar a|deliver to)[:\\s-]*", RegexOption.IGNORE_CASE), "").trim()
                     val cleanInline = DynamicMessageResolver.sanitizeCustomerName(inline)
                     if (cleanInline.isNotEmpty()) {
                         found = cleanInline
@@ -1236,8 +1237,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val joined = texts.joinToString(" | ")
         val payout = extractOfferPayout(texts) ?: return
-        val milesMatch = Regex("""(\d+(?:\.\d+)?)\s*(mi|miles|millas)""", RegexOption.IGNORE_CASE).find(joined)
-        val timeMatch = Regex("""(\d+)\s*(min|minutos|minutes)""", RegexOption.IGNORE_CASE).find(joined)
+        val milesMatch = Regex("(\\d+(?:\\.\\d+)?)\\s*(mi|miles|millas)", RegexOption.IGNORE_CASE).find(joined)
+        val timeMatch = Regex("(\\d+)\\s*(min|minutos|minutes)", RegexOption.IGNORE_CASE).find(joined)
 
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
         val minutes = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -1471,6 +1472,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
         accepted: Boolean,
         accumulatedTotal: Double? = null
     ) {
+        if (!AppPrefs.isAutoReadVoiceEnabled(applicationContext)) {
+            DashPilotStateHolder.stopSpeaking()
+            return
+        }
         val totalToReport = accumulatedTotal ?: AppPrefs.historyRecords.value
             .filter { it.accepted }
             .sumOf { it.payout }

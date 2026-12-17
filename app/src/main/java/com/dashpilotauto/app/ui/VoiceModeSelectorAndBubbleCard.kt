@@ -253,7 +253,7 @@ fun SimulatorVoiceTestCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        "Simular Filtros",
+                        text = "Simular Filtros",
                         color = if (decisionMode == AutomationDecisionMode.FILTERS) Color.White else inactiveBtnText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -268,7 +268,7 @@ fun SimulatorVoiceTestCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        "Simular Voz",
+                        text = "Simular Voz",
                         color = if (decisionMode == AutomationDecisionMode.VOICE_COMMANDS) Color.Black else inactiveBtnText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -311,7 +311,12 @@ fun SimulatorVoiceTestCard(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759)),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Voz: Aceptar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        text = "Voz: Aceptar",
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
                 }
 
                 Button(
@@ -328,7 +333,12 @@ fun SimulatorVoiceTestCard(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Voz: Rechazar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        text = "Voz: Rechazar",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
                 }
             }
 
@@ -344,7 +354,11 @@ fun SimulatorVoiceTestCard(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Voz: Mensaje 1", color = titleColor, fontSize = 12.sp)
+                    Text(
+                        text = "Voz: Mensaje 1",
+                        color = titleColor,
+                        fontSize = 12.sp
+                    )
                 }
 
                 OutlinedButton(
@@ -358,7 +372,11 @@ fun SimulatorVoiceTestCard(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Voz: Mensaje 2", color = titleColor, fontSize = 12.sp)
+                    Text(
+                        text = "Voz: Mensaje 2",
+                        color = titleColor,
+                        fontSize = 12.sp
+                    )
                 }
             }
 

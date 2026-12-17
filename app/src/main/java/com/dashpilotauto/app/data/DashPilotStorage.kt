@@ -1,11 +1,10 @@
 package com.dashpilotauto.app.data
 
-import com.dashpilotauto.app.BuildConfig
-
 import android.content.Context
+import com.dashpilotauto.app.BuildConfig
 import com.dashpilotauto.app.engine.AccentPalette
-import com.dashpilotauto.app.engine.ChangelogVersionEntry
 import com.dashpilotauto.app.engine.AppThemeConfig
+import com.dashpilotauto.app.engine.ChangelogVersionEntry
 import com.dashpilotauto.app.engine.DecisionHistoryEntry
 import com.dashpilotauto.app.engine.FilterProfile
 import com.dashpilotauto.app.engine.GateRecord
@@ -130,7 +129,6 @@ object DashPilotStorage {
             put("highValueOrderRescueEnabled", toggles.highValueOrderRescueEnabled)
             put("dropoffProximityAlertEnabled", toggles.dropoffProximityAlertEnabled)
             put("bubbleCompactPanelEnabled", toggles.bubbleCompactPanelEnabled)
-            put("highValueOrderRescueEnabled", toggles.highValueOrderRescueEnabled)
             put("hiddenTipDetectorEnabled", toggles.hiddenTipDetectorEnabled)
             put("arStreakShieldEnabled", toggles.arStreakShieldEnabled)
             put("mazeComplexAlertEnabled", toggles.mazeComplexAlertEnabled)
@@ -512,7 +510,6 @@ object DashPilotStorage {
         }
         return sb.toString()
     }
-
 
     private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
 

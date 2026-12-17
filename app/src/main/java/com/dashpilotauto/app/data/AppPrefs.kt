@@ -6,13 +6,42 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+
+data class BlacklistedStoreCard(
+    val id: Long = System.currentTimeMillis(),
+    val storeName: String = "",
+    val reason: String = "",
+    val enabled: Boolean = true,
+    val createdAtMs: Long = System.currentTimeMillis()
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("storeName", storeName)
+        put("reason", reason)
+        put("enabled", enabled)
+        put("createdAtMs", createdAtMs)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): BlacklistedStoreCard? {
+            val name = obj.optString("storeName", "").trim()
+            if (name.isBlank()) return null
+            return BlacklistedStoreCard(
+                id = obj.optLong("id", System.currentTimeMillis()),
+                storeName = name,
+                reason = obj.optString("reason", ""),
+                enabled = obj.optBoolean("enabled", true),
+                createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
+            )
+        }
+    }
+}
 
 data class CustomerOrderEntry(
     val timestampMs: Long = System.currentTimeMillis(),
@@ -54,7 +83,6 @@ data class WeeklyEarningsEntry(
     val ordersCount: Int = 0,
     val note: String = ""
 )
-
 
 object AppPrefs {
     private const val PREFS_NAME = "dashpilot_prefs_v1"
@@ -102,12 +130,21 @@ object AppPrefs {
     val lastDetectedPackageFlow: StateFlow<String> = _lastDetectedPackageFlow.asStateFlow()
     private val _blacklistFlow = MutableStateFlow<List<String>>(emptyList())
     val blacklistFlow: StateFlow<List<String>> = _blacklistFlow.asStateFlow()
+    private val _blacklistedStoresFlow = MutableStateFlow<List<BlacklistedStoreCard>>(emptyList())
+    val blacklistedStoresFlow: StateFlow<List<BlacklistedStoreCard>> = _blacklistedStoresFlow.asStateFlow()
+    private val _autoRejectBlacklistedStoresFlow = MutableStateFlow(true)
+    val autoRejectBlacklistedStoresFlow: StateFlow<Boolean> = _autoRejectBlacklistedStoresFlow.asStateFlow()
+    private val _manualExpensesAndWearFlow = MutableStateFlow(0.0)
+    val manualExpensesAndWearFlow: StateFlow<Double> = _manualExpensesAndWearFlow.asStateFlow()
     private val _customersFlow = MutableStateFlow<List<CustomerRecord>>(emptyList())
     val customersFlow: StateFlow<List<CustomerRecord>> = _customersFlow.asStateFlow()
     private val _seenTabsFlow = MutableStateFlow<Set<String>>(emptySet())
     val seenTabsFlow: StateFlow<Set<String>> = _seenTabsFlow.asStateFlow()
     private val _tenMinRingColorHex = MutableStateFlow(0xFFFBBF24L)
     val tenMinRingColorHex: StateFlow<Long> = _tenMinRingColorHex.asStateFlow()
+
+    private val _autoReadVoiceFlow = MutableStateFlow(false)
+    val autoReadVoiceFlow: StateFlow<Boolean> = _autoReadVoiceFlow.asStateFlow()
 
     var bubbleConfigVersion by mutableIntStateOf(0)
     var bubbleThemeIndex by mutableIntStateOf(0)
@@ -163,16 +200,157 @@ object AppPrefs {
         _enabledPackagesFlow.value = loadEnabledPackagesFromPrefs()
         _lastDetectedPackageFlow.value = prefs.getString("last_detected_pkg", "") ?: ""
         _blacklistFlow.value = loadBlacklistFromPrefs()
+        _blacklistedStoresFlow.value = loadBlacklistedStoresFromPrefs()
+        _autoRejectBlacklistedStoresFlow.value = prefs.getBoolean("auto_reject_blacklisted_stores", true)
+        _manualExpensesAndWearFlow.value = prefs.getFloat("manual_expenses_and_wear", 0.0f).toDouble()
         _customersFlow.value = loadCustomersFromPrefs()
         _seenTabsFlow.value = prefs.getString("seen_tabs_csv", "")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         _tenMinRingColorHex.value = prefs.getLong("ten_min_ring_color_hex", 0xFFFBBF24L)
+        _autoReadVoiceFlow.value = prefs.getBoolean("bubble_auto_read_voice", false)
+    }
+
+    fun getManualExpensesAndWear(context: Context): Double {
+        init(context)
+        return prefs.getFloat("manual_expenses_and_wear", 0.0f).toDouble()
+    }
+
+    fun setManualExpensesAndWear(context: Context, value: Double) {
+        init(context)
+        val safeVal = value.coerceIn(0.0, 50000.0)
+        prefs.edit().putFloat("manual_expenses_and_wear", safeVal.toFloat()).apply()
+        _manualExpensesAndWearFlow.value = safeVal
+    }
+
+    fun addManualExpensesAndWear(context: Context, deltaValue: Double) {
+        init(context)
+        val current = getManualExpensesAndWear(context)
+        setManualExpensesAndWear(context, (current + deltaValue).coerceAtLeast(0.0))
+    }
+
+    fun clearManualExpensesAndWear(context: Context) {
+        setManualExpensesAndWear(context, 0.0)
+    }
+
+    fun clearNetProfitAccumulated(context: Context) {
+        init(context)
+        val remaining = _historyRecords.value.filterNot { it.accepted }
+        persistHistory(remaining)
+        _dailyEarningsFlow.value = emptyList()
+        _weeklyEarningsFlow.value = emptyList()
+        prefs.edit().remove("daily_earnings_json").remove("weekly_earnings_json").apply()
+    }
+
+    fun isAutoRejectBlacklistedStoresEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("auto_reject_blacklisted_stores", true)
+    }
+
+    fun setAutoRejectBlacklistedStoresEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("auto_reject_blacklisted_stores", enabled).apply()
+        _autoRejectBlacklistedStoresFlow.value = enabled
+    }
+
+    private fun persistBlacklistedStores(list: List<BlacklistedStoreCard>) {
+        _blacklistedStoresFlow.value = list
+        if (!::prefs.isInitialized) return
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString("blacklisted_store_cards_json", arr.toString()).apply()
+    }
+
+    private fun loadBlacklistedStoresFromPrefs(): List<BlacklistedStoreCard> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("blacklisted_store_cards_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { BlacklistedStoreCard.fromJson(it) }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addBlacklistedStore(context: Context, storeName: String, reason: String = "Agregada desde lista negra") {
+        val clean = storeName.trim()
+        if (clean.isBlank()) return
+        init(context)
+        val existingIdx = _blacklistedStoresFlow.value.indexOfFirst {
+            it.storeName.equals(clean, ignoreCase = true)
+        }
+        val updated = if (existingIdx >= 0) {
+            _blacklistedStoresFlow.value.mapIndexed { idx, card ->
+                if (idx == existingIdx) {
+                    card.copy(
+                        enabled = true,
+                        reason = if (reason.isNotBlank()) reason.trim() else card.reason
+                    )
+                } else card
+            }
+        } else {
+            listOf(
+                BlacklistedStoreCard(
+                    id = System.currentTimeMillis(),
+                    storeName = clean,
+                    reason = reason.trim(),
+                    enabled = true,
+                    createdAtMs = System.currentTimeMillis()
+                )
+            ) + _blacklistedStoresFlow.value
+        }
+        persistBlacklistedStores(updated)
+    }
+
+    fun updateBlacklistedStore(context: Context, id: Long, newStoreName: String, newReason: String, enabled: Boolean) {
+        val clean = newStoreName.trim()
+        if (clean.isBlank()) return
+        init(context)
+        val updated = _blacklistedStoresFlow.value.map { card ->
+            if (card.id == id) {
+                card.copy(storeName = clean, reason = newReason.trim(), enabled = enabled)
+            } else card
+        }
+        persistBlacklistedStores(updated)
+    }
+
+    fun toggleBlacklistedStoreEnabled(context: Context, id: Long) {
+        init(context)
+        val updated = _blacklistedStoresFlow.value.map { card ->
+            if (card.id == id) card.copy(enabled = !card.enabled) else card
+        }
+        persistBlacklistedStores(updated)
+    }
+
+    fun deleteBlacklistedStore(context: Context, id: Long) {
+        init(context)
+        persistBlacklistedStores(_blacklistedStoresFlow.value.filterNot { it.id == id })
+    }
+
+    fun isStoreBlacklisted(context: Context, candidateStoreText: String): Boolean {
+        if (candidateStoreText.isBlank()) return false
+        init(context)
+        if (!_autoRejectBlacklistedStoresFlow.value) return false
+        val low = candidateStoreText.lowercase(Locale.getDefault())
+        return _blacklistedStoresFlow.value.any { card ->
+            card.enabled && card.storeName.isNotBlank() && low.contains(card.storeName.lowercase(Locale.getDefault()))
+        }
+    }
+
+    fun isAutoReadVoiceEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_auto_read_voice", false)
+    }
+
+    fun setAutoReadVoiceEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_auto_read_voice", enabled).apply()
+        _autoReadVoiceFlow.value = enabled
     }
 
     fun getAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): Double = records.filter { it.accepted }.sumOf { it.payout }
     fun formatAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): String = String.format(Locale("es", "US"), "%.2f", getAcceptedTotalPayout(records))
     fun setTenMinRingColorHex(context: Context, hex: Long) { _tenMinRingColorHex.value = hex; context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong("ten_min_ring_color_hex", hex).apply() }
     fun notifyBubbleConfigChanged() { bubbleConfigVersion++ }
-    fun hasNewFeaturesForTab(tabName: String): Boolean = tabName in setOf("INICIO", "FILTROS_AR", "MENSAJES", "BURBUJA", "TEMAS", "HISTORIAL", "USUARIOS", "PAQUETES") && tabName !in _seenTabsFlow.value
+    fun hasNewFeaturesForTab(tabName: String): Boolean = tabName in setOf("INICIO", "FILTROS_AR", "MENSAJES", "BURBUJA", "TEMAS", "HISTORIAL", "USUARIOS", "PAQUETES", "TIENDA") && tabName !in _seenTabsFlow.value
     fun markTabNewFeaturesSeen(tabName: String) {
         if (tabName in _seenTabsFlow.value) return
         val updated = _seenTabsFlow.value + tabName
@@ -560,12 +738,10 @@ object AppPrefs {
     fun getDailyEarningsGoal(context: Context): Double { init(context); return prefs.getFloat("daily_earnings_goal", 150.0f).toDouble() }
     fun setDailyEarningsGoal(context: Context, goal: Double) { init(context); prefs.edit().putFloat("daily_earnings_goal", goal.toFloat().coerceIn(10f, 2000f)).apply() }
 
-    // --- Soporte DeadTimeMonitor ---
     var deadTimeVoiceAlertEnabled: Boolean
         get() = if (::prefs.isInitialized) prefs.getBoolean("dead_time_voice_alert", true) else true
         set(value) { if (::prefs.isInitialized) prefs.edit().putBoolean("dead_time_voice_alert", value).apply() }
 
-    // --- Soporte PackagesTabSection ---
     val lastDetectedPackage: StateFlow<String> get() = _lastDetectedPackageFlow
 
     fun isExternalPackagesEnabled(context: Context): Boolean {
@@ -596,7 +772,6 @@ object AppPrefs {
         prefs.edit().putString("enabled_packages", updated.joinToString(",")).apply()
     }
 
-    // --- Soporte CustomersTabSection (usa CustomerProfile de CustomerModels.kt) ---
     private val _customerProfiles = MutableStateFlow<List<CustomerProfile>>(emptyList())
     val customerProfiles: StateFlow<List<CustomerProfile>> = _customerProfiles.asStateFlow()
 

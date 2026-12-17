@@ -22,8 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
-import com.dashpilotauto.app.data.CustomerProfile
 import com.dashpilotauto.app.data.AppThemeStyle
+import com.dashpilotauto.app.data.CustomerProfile
 import com.dashpilotauto.app.data.DwellingType
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -77,10 +77,10 @@ fun CustomersTabSection() {
             }
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isEmpty() ||
-                profile.customerName.lowercase().contains(q) ||
-                profile.customerAddress.lowercase().contains(q) ||
-                profile.accessCode.lowercase().contains(q) ||
-                profile.orders.any { it.storeName.lowercase().contains(q) }
+                    profile.customerName.lowercase().contains(q) ||
+                    profile.customerAddress.lowercase().contains(q) ||
+                    profile.accessCode.lowercase().contains(q) ||
+                    profile.orders.any { it.storeName.lowercase().contains(q) }
             matchesType && matchesQuery
         }
     }
@@ -510,7 +510,6 @@ private fun CustomerGroupCard(
                 )
             }
 
-            // Barra de acciones rápidas: Seleccionar, Editar, Lista Negra, Eliminar
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = onSelect,

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.engine.OfferLifecycleAndOptimizationEngine
 import com.dashpilotauto.app.engine.PriorityPresetAndDelayEngine
+import com.dashpilotauto.app.theme.AppDesignSystem
 import com.dashpilotauto.app.theme.DesignSystemThemeEngine
 import com.dashpilotauto.app.voice.AutomationDecisionMode
 import com.dashpilotauto.app.voice.VoiceCommandEngine
@@ -145,7 +146,14 @@ fun VoiceCommandTabScreen(
                             border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) tokens.acceptGreen else tokens.bodyColor.copy(alpha = 0.35f)),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text("${sec}s", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = tokens.titleColor, maxLines = 1, softWrap = false)
+                            Text(
+                                text = "${sec}s",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.titleColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -212,7 +220,12 @@ fun VoiceCommandTabScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Modo de Decisión", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = tokens.titleColor)
+                Text(
+                    text = "Modo de Decisión",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = tokens.titleColor
+                )
                 AutomationDecisionMode.entries.forEach { mode ->
                     val selected = decisionMode == mode
                     OutlinedButton(
@@ -230,8 +243,17 @@ fun VoiceCommandTabScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(mode.label, fontWeight = FontWeight.Bold, color = tokens.titleColor, fontSize = 13.sp)
-                            Text(if (selected) "ACTIVO" else "Elegir", color = if (selected) tokens.acceptGreen else tokens.primaryAccent, fontSize = 12.sp)
+                            Text(
+                                text = mode.label,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.titleColor,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = if (selected) "ACTIVO" else "Elegir",
+                                color = if (selected) tokens.acceptGreen else tokens.primaryAccent,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
@@ -246,9 +268,17 @@ fun VoiceCommandTabScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = if (isListening) tokens.rejectRed else tokens.acceptGreen),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(if (isListening) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = null, tint = if (isListening) Color.White else Color.Black)
+                    Icon(
+                        imageVector = if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
+                        contentDescription = null,
+                        tint = if (isListening) Color.White else Color.Black
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isListening) "Detener Micrófono" else "Activar Micrófono", color = if (isListening) Color.White else Color.Black, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (isListening) "Detener Micrófono" else "Activar Micrófono",
+                        color = if (isListening) Color.White else Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -260,7 +290,12 @@ fun VoiceCommandTabScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Señales y Prueba Instantánea", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = tokens.titleColor)
+                Text(
+                    text = "Señales y Prueba Instantánea",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = tokens.titleColor
+                )
                 FeatureToggleRow("Confirmación por Voz (TTS)", voiceTts, tokens.titleColor) {
                     VoiceCommandEngine.setVoiceFeedbackEnabled(context, it)
                 }
@@ -274,14 +309,29 @@ fun VoiceCommandTabScreen(
                 )
                 Surface(shape = RoundedCornerShape(16.dp), color = signalBg, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Señal: $signalBanner", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = tokens.titleColor)
-                        if (lastTranscript.isNotBlank()) Text("Último audio: \"$lastTranscript\"", fontSize = 11.sp, color = tokens.bodyColor)
+                        Text(
+                            text = "Señal: $signalBanner",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = tokens.titleColor
+                        )
+                        if (lastTranscript.isNotBlank()) {
+                            Text(
+                                text = "Último audio: \"$lastTranscript\"",
+                                fontSize = 11.sp,
+                                color = tokens.bodyColor
+                            )
+                        }
                     }
                 }
 
                 if (history.isNotEmpty()) {
                     history.take(4).forEach { item ->
-                        Text("${if (item.executed) "✓" else "⚠"} ${item.guardReason}", fontSize = 11.sp, color = if (item.executed) tokens.acceptGreen else Color(0xFFFF9F0A))
+                        Text(
+                            text = "${if (item.executed) "✓" else "⚠"} ${item.guardReason}",
+                            fontSize = 11.sp,
+                            color = if (item.executed) tokens.acceptGreen else Color(0xFFFF9F0A)
+                        )
                     }
                 }
             }
@@ -294,7 +344,7 @@ fun VoiceCommandTabScreen(
 @Composable
 private fun FeatureToggleRow(label: String, checked: Boolean, textColor: Color, onCheckedChange: (Boolean) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, color = textColor, modifier = Modifier.weight(1f))
+        Text(text = label, fontSize = 13.sp, color = textColor, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -325,18 +375,44 @@ fun DynamicBubblePreviewAndControlCard(isPaused: Boolean, onTogglePause: () -> U
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Surface(shape = CircleShape, color = bubbleCircleColor, modifier = Modifier.size(54.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (isVoiceActive) Icon(Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-                        else Text("DP", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        if (isVoiceActive) {
+                            Icon(Icons.Default.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                        } else {
+                            Text(
+                                text = "DP",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp
+                            )
+                        }
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Burbuja • ${decisionMode.label}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = tokens.titleColor)
-                    Text("Señal: $signalBanner", fontSize = 12.sp, color = tokens.bodyColor)
+                    Text(
+                        text = "Burbuja • ${decisionMode.label}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = tokens.titleColor
+                    )
+                    Text(
+                        text = "Señal: $signalBanner",
+                        fontSize = 12.sp,
+                        color = tokens.bodyColor
+                    )
                 }
                 OutlinedButton(onClick = onTogglePause, shape = tokens.buttonShape) {
-                    Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null, tint = tokens.titleColor, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                        contentDescription = null,
+                        tint = tokens.titleColor,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isPaused) "Reanudar" else "Pausa", fontSize = 11.sp, color = tokens.titleColor)
+                    Text(
+                        text = if (isPaused) "Reanudar" else "Pausa",
+                        fontSize = 11.sp,
+                        color = tokens.titleColor
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -348,7 +424,12 @@ fun DynamicBubblePreviewAndControlCard(isPaused: Boolean, onTogglePause: () -> U
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Voz Aceptar", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Voz Aceptar",
+                        color = Color.Black,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 Button(
                     onClick = { VoiceCommandEngine.processSpokenCommand(context, "Rechazar orden", isSimulation = true, simulatedHasOrder = true) },
@@ -358,7 +439,12 @@ fun DynamicBubblePreviewAndControlCard(isPaused: Boolean, onTogglePause: () -> U
                 ) {
                     Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Voz Rechazar", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Voz Rechazar",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -375,8 +461,13 @@ fun DesignSystemSelectorCard() {
 
     Surface(shape = tokens.cardShape, color = tokens.cardBackground, border = tokens.cardBorder, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Sistema de Diseño Visual", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = tokens.titleColor)
-            com.dashpilotauto.app.theme.AppDesignSystem.entries.forEach { sys ->
+            Text(
+                text = "Sistema de Diseño Visual",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = tokens.titleColor
+            )
+            AppDesignSystem.entries.forEach { sys ->
                 val isSelected = selected == sys
                 OutlinedButton(
                     onClick = { DesignSystemThemeEngine.selectSystem(context, sys) },
@@ -385,12 +476,21 @@ fun DesignSystemSelectorCard() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(sys.displayName, fontWeight = FontWeight.Bold, color = tokens.titleColor, fontSize = 13.sp)
-                        Text(if (isSelected) "APLICADO" else "Aplicar", color = if (isSelected) tokens.acceptGreen else tokens.primaryAccent, fontSize = 11.sp)
+                        Text(
+                            text = sys.displayName,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.titleColor,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = if (isSelected) "APLICADO" else "Aplicar",
+                            color = if (isSelected) tokens.acceptGreen else tokens.primaryAccent,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
-            if (selected == com.dashpilotauto.app.theme.AppDesignSystem.IOS_27_LIQUID_GLASS) {
+            if (selected == AppDesignSystem.IOS_27_LIQUID_GLASS) {
                 Slider(value = glassTint, onValueChange = { DesignSystemThemeEngine.setLiquidGlassTint(context, it) }, valueRange = 0.10f..0.95f)
             }
         }

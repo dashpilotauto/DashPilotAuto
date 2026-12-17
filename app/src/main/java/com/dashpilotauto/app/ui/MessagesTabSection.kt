@@ -120,7 +120,12 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Variables dinámicas {cliente} y {tienda}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Variables dinámicas {cliente} y {tienda}",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                         Text(
                             text = if (dynamicVarsOn) {
                                 val cLabel = activeCustomer.ifBlank { "Sin cliente aún" }
@@ -147,24 +152,24 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
                     title = "1) Al llegar a tienda (antes de confirmar)",
                     delayText = arriveStoreDelayText,
                     enabled = arriveStoreOn,
-                    onDelayChange = { arriveStoreDelayText = it },
-                    onToggle = { arriveStoreOn = it; saveStageTimings() }
+                    onDelayChange = { newVal -> arriveStoreDelayText = newVal },
+                    onToggle = { checked -> arriveStoreOn = checked; saveStageTimings() }
                 )
                 StageDelayRow(
                     theme = uiTheme,
                     title = "2) Después de confirmar la orden",
                     delayText = afterConfirmDelayText,
                     enabled = afterConfirmOn,
-                    onDelayChange = { afterConfirmDelayText = it },
-                    onToggle = { afterConfirmOn = it; saveStageTimings() }
+                    onDelayChange = { newVal -> afterConfirmDelayText = newVal },
+                    onToggle = { checked -> afterConfirmOn = checked; saveStageTimings() }
                 )
                 StageDelayRow(
                     theme = uiTheme,
                     title = "3) Antes de entregar la orden",
                     delayText = beforeDeliveryDelayText,
                     enabled = beforeDeliveryOn,
-                    onDelayChange = { beforeDeliveryDelayText = it },
-                    onToggle = { beforeDeliveryOn = it; saveStageTimings() }
+                    onDelayChange = { newVal -> beforeDeliveryDelayText = newVal },
+                    onToggle = { checked -> beforeDeliveryOn = checked; saveStageTimings() }
                 )
 
                 Button(

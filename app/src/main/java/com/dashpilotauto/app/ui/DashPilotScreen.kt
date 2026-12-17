@@ -40,6 +40,7 @@ private enum class AppMenuTab(
 ) {
     INICIO("Inicio", "Inicio", Icons.Rounded.Home),
     FILTROS_AR("Filtros y AR", "Filtros", Icons.Rounded.Tune),
+    TIENDA("Tienda", "Tienda", Icons.Rounded.Storefront),
     MENSAJES("Mensajes", "Mensajes", Icons.Rounded.ChatBubble),
     HISTORIAL("Historial", "Historial", Icons.Rounded.History),
     USUARIOS("Usuarios", "Usuarios", Icons.Rounded.People),
@@ -67,17 +68,18 @@ private fun Editable3x3MenuGrid(
     var tiles by remember { mutableStateOf(DashPilotAdvancedStore.getCustomGridTiles(context)) }
     var editingGrid by remember { mutableStateOf(true) }
     var newTileName by remember { mutableStateOf("") }
-    var newTileTab by remember { mutableStateOf("UPDATES") }
-    var newTileIcon by remember { mutableStateOf("update") }
+    var newTileTab by remember { mutableStateOf("TIENDA") }
+    var newTileIcon by remember { mutableStateOf("store") }
 
     fun resolveTab(key: String): AppMenuTab {
         val all = enumValues<AppMenuTab>()
         val k = key.trim().uppercase()
         all.firstOrNull { it.name.equals(k, ignoreCase = true) }?.let { return it }
         val aliases = when (k) {
+            "TIENDA", "STORE", "BLACKLIST", "LISTA_NEGRA" -> listOf("TIENDA", "FILTROS_AR")
             "UPDATES" -> listOf("UPDATES", "UPDATE", "AJUSTES", "SETTINGS")
-            "BURBUJA" -> listOf("BURBUJA", "BUBBLE", "FILTROS", "FILTERS")
-            "FILTROS" -> listOf("FILTROS", "FILTERS", "INICIO", "HOME")
+            "BURBUJA" -> listOf("BURBUJA", "BUBBLE", "FILTROS_AR")
+            "FILTROS" -> listOf("FILTROS_AR", "INICIO")
             "MENSAJES" -> listOf("MENSAJES", "MESSAGES", "CHAT")
             "HISTORIAL" -> listOf("HISTORIAL", "HISTORY", "CAJA")
             "AJUSTES" -> listOf("AJUSTES", "SETTINGS", "UPDATES")
@@ -92,6 +94,7 @@ private fun Editable3x3MenuGrid(
 
     fun resolveIcon(key: String) = when (key.lowercase()) {
         "home" -> Icons.Rounded.Home
+        "store" -> Icons.Rounded.Storefront
         "update" -> Icons.Rounded.SystemUpdate
         "bubble" -> Icons.Rounded.BubbleChart
         "msg" -> Icons.Rounded.Chat
@@ -111,7 +114,7 @@ private fun Editable3x3MenuGrid(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Menú 3x3 (Incluye Updates)", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Text("Menú 3x3 (Incluye Tienda y Updates)", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
             TextButton(
                 onClick = { editingGrid = !editingGrid },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -167,12 +170,12 @@ private fun Editable3x3MenuGrid(
                     OutlinedTextField(
                         value = newTileName,
                         onValueChange = { newTileName = it },
-                        label = { Text("Nombre del cuadro (ej. Updates)", fontSize = 11.sp) },
+                        label = { Text("Nombre del cuadro (ej. Tienda)", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("UPDATES" to "Updates", "BURBUJA" to "Burbuja", "FILTROS" to "Filtros", "HISTORIAL" to "Caja").forEach { (k, lbl) ->
+                        listOf("TIENDA" to "Tienda", "UPDATES" to "Updates", "BURBUJA" to "Burbuja", "HISTORIAL" to "Caja").forEach { (k, lbl) ->
                             Button(
                                 onClick = { newTileTab = k },
                                 modifier = Modifier.weight(1f),
@@ -182,7 +185,7 @@ private fun Editable3x3MenuGrid(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("update" to "Ícono Update", "bubble" to "Ícono Burbuja", "speed" to "Ícono Sniper", "pin" to "Ícono PIN").forEach { (ic, lbl) ->
+                        listOf("store" to "Ícono Tienda", "update" to "Ícono Update", "bubble" to "Ícono Burbuja", "pin" to "Ícono PIN").forEach { (ic, lbl) ->
                             Button(
                                 onClick = { newTileIcon = ic },
                                 modifier = Modifier.weight(1f),
@@ -194,7 +197,7 @@ private fun Editable3x3MenuGrid(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                val title = newTileName.trim().ifBlank { "Updates" }
+                                val title = newTileName.trim().ifBlank { "Tienda" }
                                 val added = DashPilotAdvancedStore.CustomGridTile(
                                     id = "tile_${System.currentTimeMillis()}",
                                     label = title,
@@ -375,7 +378,6 @@ fun DashPilotScreen(
 
         when (currentSelection) {
             AppMenuTab.INICIO -> {
-                // 1. Círculo de encender primero
                 item {
                     CenteredMasterCircleSwitch(
                         theme = theme,
@@ -391,7 +393,6 @@ fun DashPilotScreen(
                     )
                 }
 
-                // 2. Montos segundo (diseño dinámico y acumulado claro)
                 item {
                     SummaryTotalsBanner(
                         theme = theme,
@@ -402,7 +403,6 @@ fun DashPilotScreen(
                     )
                 }
 
-                // 3. Bloque de verificación en rojo hasta activarse tercero
                 item { RequiredPermissionsSetupCard(theme) }
 
                 item {
@@ -481,6 +481,10 @@ fun DashPilotScreen(
 
             AppMenuTab.FILTROS_AR -> {
                 item { FiltersAndArTypedSection(theme) }
+            }
+
+            AppMenuTab.TIENDA -> {
+                item { StoreBlacklistTabScreen(theme) }
             }
 
             AppMenuTab.MENSAJES -> {

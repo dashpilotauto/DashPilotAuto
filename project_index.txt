@@ -1,0 +1,590 @@
+PROJECT ROOT: /Users/angelinacastro/AndroidStudioProjects/DashPilotAuto
+TOTAL FILES SCANNED: 451
+================================================================================
+
+- README.md (17 lines, 452 bytes)
+- VERSION_TRACKER.md (24 lines, 8467 bytes)
+- build.gradle.kts (6 lines, 170 bytes)
+- deploy_v040.sh (103 lines, 4488 bytes)
+- final_build_v040.sh (561 lines, 28923 bytes)
+- fix_and_build_v040.sh (69 lines, 2836 bytes)
+- fix_app_prefs.sh (48 lines, 1656 bytes)
+- fix_main_and_upload.sh (116 lines, 5137 bytes)
+- patch_run.sh (42 lines, 1761 bytes)
+- revisar_editados.sh (107 lines, 3864 bytes)
+- run_clean_v040.sh (550 lines, 28408 bytes)
+- settings.gradle.kts (25 lines, 538 bytes)
+- sync_and_upload_v040.sh (671 lines, 33586 bytes)
+- upgrade_v040.sh (662 lines, 32970 bytes)
+- version.json (7 lines, 310 bytes)
+- app/build.gradle.kts (64 lines, 1733 bytes)
+- app/src/androidTest/java/com/dashpilotauto/app/ExampleInstrumentedTest.kt (24 lines, 669 bytes)
+  Symbols: useAppContext, ExampleInstrumentedTest, appContext
+- app/src/main/AndroidManifest.xml (133 lines, 5989 bytes)
+- app/src/main/assets/dasher_simulator.html (874 lines, 37924 bytes)
+- app/src/main/java/com/dashpilotauto/app/MainActivity.kt (73 lines, 2927 bytes)
+  Symbols: MainActivity, resumeCheckTick, _tick, svc, intent
+  Refs: setContent, MaterialTheme, getValue, mutableIntStateOf, setValue, AppPrefs, FloatingOfferBubbleService, DashPilotScreen
+- app/src/main/java/com/dashpilotauto/app/data/AppPrefs.kt (841 lines, 60611 bytes)
+  Symbols: toJson, fromJson, init, getManualExpensesAndWear, setManualExpensesAndWear, isAutoRejectBlacklistedStoresEnabled, setAutoRejectBlacklistedStoresEnabled, addBlacklistedStore, updateBlacklistedStore, toggleBlacklistedStoreEnabled, deleteBlacklistedStore, isStoreBlacklisted, isAutoReadVoiceEnabled, setAutoReadVoiceEnabled, getAcceptedTotalPayout, formatAcceptedTotalPayout, setTenMinRingColorHex, notifyBubbleConfigChanged, hasNewFeaturesForTab, markTabNewFeaturesSeen, markStageSentForOrder, hasStageBeenSentForOrder, getSentStagesForOrder, clearSentStagesForOrder, setDetectedCustomerAndStore, updateActiveDeliveryContext, clearActiveDeliveryContext, isBubbleEnabled, setBubbleEnabled, isBotPaused, setBotPaused, isMasterAppActive, setMasterAppActive, setBubbleTouchPassthrough, requestImmediateScan, queueManualBubbleAction, consumeManualBubbleAction, queueBubbleManualMessage, consumePendingBubbleMessage, setBubbleExpanded
+  Refs: getValue, mutableIntStateOf, mutableStateOf, setValue
+- app/src/main/java/com/dashpilotauto/app/data/BubbleLiveOfferState.kt (15 lines, 455 bytes)
+  Symbols: class, hasOffer, phase, merchant, address, payout, miles, minutes, verdict, statusSummary, expanded
+- app/src/main/java/com/dashpilotauto/app/data/CustomerModels.kt (167 lines, 6373 bytes)
+  Symbols: detect, fromName, extractCode, toJson, fromJson, class, AccessCodeDetector, low, labeledPatterns, candidates, match, raw, cleaned, orderId, timestampMs, storeName, storeAddress, payout, miles, minutes, customerKey, customerName, customerAddress, dwellingType, accessCode, note, blacklisted, lastUpdatedMs, orders, totalSpent, arr, ordersArr, parsedOrders, name
+- app/src/main/java/com/dashpilotauto/app/data/DashPilotStateHolder.kt (1163 lines, 48128 bytes)
+  Symbols: initContext, dismissLaunchChangelog, isGestureSafetyPaused, setPhoneCallActive, setManualTypingActive, setSplitScreenActive, onDriverLocationChanged, resetDailyCounters, updateScreenContext, notifyPickupDrinkOrItemsCheck, onDoorDashNewDeliveryNotification, updateTheme, generateBackupJson, importBackupJson, generateCsvReport, applyAutoScheduleIfEnabled, updateToggles, toggleBubbleExpanded, speak, stopSpeaking, clearHistory, toggleSimulationControlsExpanded, setSimulationScenario, setSimulationWaitSeconds, toggleSimulationPauseStoreSwitch, simulateStorePickupScreen, sendSimulatedPickupChatMessage, startSimulationLoop, stopSimulationLoop, triggerNextSimulatedOffer, confirmSimulatedDecline, setAutoPilotEnabled, toggleKillSwitchPause, toggleRainNightMode, setBubbleVisible, setBubbleSizeDp, selectProfile, updateActiveProfile, autocorrectActiveProfile, recordAccepted
+  Refs: BuildConfig, AppThemeConfig, ArProjection, BubbleVerdictState, ChangelogVersionEntry, DecisionAction, DecisionHistoryEntry, ExtractedDeliveryIntel, FilterEngine, FilterProfile, GateRecord, GeoGateManager, IndependentFeatureToggles, MockOrderSimulator, ParsedOffer, ScreenContextType, SimulationScenario, SimulationStage, SimulationUiState, StorePickupScreenDetector
+- app/src/main/java/com/dashpilotauto/app/data/DashPilotStorage.kt (646 lines, 39432 bytes)
+  Symbols: saveTheme, loadTheme, saveToggles, loadToggles, saveProfiles, loadProfiles, saveGateRecords, loadGateRecords, saveHistory, loadHistory, exportAllConfigJson, importAllConfigJson, buildCsvReport, shouldOpenChangelogOnLaunch, markChangelogSeen, defaultChangelogEntries, DashPilotStorage, obj, raw, style, palette, wStyle, array, prefs, list, idx, root, fmt, sb, h, m, r, lastSeen
+  Refs: BuildConfig, AccentPalette, ChangelogVersionEntry, AppThemeConfig, DecisionHistoryEntry, FilterProfile, GateRecord, IndependentFeatureToggles, UiDesignStyle
+- app/src/main/java/com/dashpilotauto/app/data/MessageModels.kt (163 lines, 6760 bytes)
+  Symbols: sanitizeCustomerName, sanitizeStoreName, resolve, toJson, fromJson, defaults, class, DynamicMessageResolver, invalidCustomerExact, invalidStoreExact, cleaned, low, firstToken, validCustomer, validStore, text, id, title, body, stage, enabled, stageName, parsedStage
+- app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt (54 lines, 1800 bytes)
+  Symbols: toJson, fromJson, class, id, timestampMs, merchant, address, payout, miles, minutes, accepted, reason, customerName, customerAddress, dollarsPerMile, minutesPerMile
+- app/src/main/java/com/dashpilotauto/app/data/ThemeModels.kt (106 lines, 3950 bytes)
+  Symbols: fromName, class, title, subtitle, background, cardSurface, elevatedSurface, borderColor, primaryAccent, secondaryAccent, textPrimary, textSecondary, cardCornerDp, borderWidthDp, switchStyle
+  Refs: Color
+- app/src/main/java/com/dashpilotauto/app/domain/intelligence/CommandCenterEngine.kt (89 lines, 3542 bytes)
+  Symbols: evaluateSmartOffer, buildWhatsAppContactUrl, formatPercent, class, CommandCenterEngine, grossEarnings, totalMiles, activeMinutes, acceptedCount, rejectedCount, dailyGoal, fuelCostPerMile, irsDeductionRate, estimatedFuelExpense, trueNetProfit, irsTaxDeductionSaved, realHourlyRate, dollarsPerMile, goalProgress, id, complexName, code, notes, distanceMeters, dpm, effectiveHours, projectedHourly, rawText, encoded
+- app/src/main/java/com/dashpilotauto/app/engine/AutoAcceptRejectOptimizer.kt (144 lines, 6081 bytes)
+  Symbols: canDispatchAction, markActionDispatched, shouldProcessOffer, resetOfferCycle, findNodeByLabels, triggerNodeOrGesture, clickAcceptButton, clickRejectStepOne, clickRejectConfirmStepTwo, AutoAcceptRejectOptimizer, clean, targets, queue, current, textVal, descVal, count, bestRect, targetNode, hops, r, cx, cy, path, gesture, clickableNode, canClick, ok, nodeEnabled, confirmNode
+- app/src/main/java/com/dashpilotauto/app/engine/BatchHunterExtendedDoorDashModule.kt (116 lines, 4697 bytes)
+  Symbols: init, updateSettings, addCustomFilter, toggleCustomFilter, removeCustomFilter, class, BatchHunterExtendedDoorDashModule, id, title, conditionSummary, minPay, maxMiles, enabled, deliveryOnlyEnabled, shopAndDeliverEnabled, tapDelayMs, scrollSpeedMs, eventLimitMs, soundAlertEnabled, notificationAlertEnabled, _settings, settings, _customFilters, customFilters, prefs, cur, next, nextId, rule
+- app/src/main/java/com/dashpilotauto/app/engine/BatchHunterStyleDoorDashEngine.kt (103 lines, 4455 bytes)
+  Symbols: init, update, canDispatchActionNow, evaluateDoorDashOffer, class, BatchHunterStyleDoorDashEngine, multiFilterMatchOr, eventCooldownMs, notifyWithoutAutoTap, minPayDollars, maxDistanceMiles, maxStopsOrCustomers, zoneFilterText, lastEventTimestampMs, _config, config, prefs, cur, next, now, cooldown, cfg, payOk, distOk, stopsOk, zoneOk, checks
+- app/src/main/java/com/dashpilotauto/app/engine/DoorDashParser.kt (166 lines, 7219 bytes)
+  Symbols: parseOffer, parseArProjection, extractDeliveryIntel, DoorDashParser, currencyRegex, milesRegex, minutesRegex, stopsRegex, arPairRegex, singleArRegex, gateHashStarRegex, gateDigitRegex, unitRegex, joined, lower, payoutMatch, milesMatch, minutesMatch, payout, miles, minutes, stops, isStacked, hasApt, merchant, l, address, badge, leg, fpBase, fp, pair, curr, proj, single, addressLine, unitMatch, hashCodes, hasAccessContext, digitCodes
+- app/src/main/java/com/dashpilotauto/app/engine/FilterEngine.kt (476 lines, 21964 bytes)
+  Symbols: isWithinSchedule, isEndOfShiftWindow, shouldAutoEnableFarming, evaluateOffer, evaluateDeclineArGate, FilterEngine, start, end, prevHour, canAutoAccept, canAutoDecline, payout, miles, rawMinutes, merchantLower, hayText, extraWaitMins, slowList, effectiveMinutes, deadheadMiles, totalEffectiveMiles, ratio, hourly, minPerMile, hitBlacklist, cleanBad, isStrongHighValueOrder, merchantKey, historicalBoost, effectivePayoutForHiddenTip, hiddenMerchants, isHighTicketMerchant, blockedTokens, matchedBlocked, estimatedTip, extraStops, minExpectedForStops, isShopOrder, zoneKey, goesToSafeHomeZone
+- app/src/main/java/com/dashpilotauto/app/engine/FlexToDoorDashAdapterEngine.kt (130 lines, 5041 bytes)
+  Symbols: init, setUseSubFilters, setImmediateAcceptEnabled, setVisibilityMode, matchPriorityTier, logOfferActivity, clearLogs, class, FlexToDoorDashAdapterEngine, priority, title, zoneHint, minPay, minDollarsPerMile, minDollarsPerHour, maxMiles, enabled, id, timestampLabel, merchantAndZone, payoutDollars, distanceMiles, durationMinutes, outcomeLabel, _useSubFilters, useSubFilters, _immediateAcceptEnabled, immediateAcceptEnabled, _visibilityMode, visibilityMode, _subFilterTiers, subFilterTiers, _activityLogs, activityLogs, prefs, visRaw, safeMiles, safeMins, dpm, dph
+- app/src/main/java/com/dashpilotauto/app/engine/GeoGateManager.kt (42 lines, 1368 bytes)
+  Symbols: distanceMeters, findNearestWithinRadius, class, GeoGateManager, record, r, dLat, dLon, a, c, d
+- app/src/main/java/com/dashpilotauto/app/engine/HumanizedGesturePolicy.kt (82 lines, 2399 bytes)
+  Symbols: planAction, class, HumanizedGesturePolicy, preActionDelayMs, tapDurationMs, jitterX, jitterY, allowed, reason, lastActionTimestampMs, actionsInCurrentMinute, minuteWindowStartMs, elapsedSinceLast, delayMs, pressMs, jx, jy
+- app/src/main/java/com/dashpilotauto/app/engine/MockOrderSimulator.kt (160 lines, 7822 bytes)
+  Symbols: generateNextOffer, MockOrderSimulator, name, address, zone, isGroceryOrConvenience, basePay, allMerchants, rng, merchant, housing, stackChoices, isStacked, miles, roundedMiles, paceMinPerMile, minutes, payout, base, boost, roundedPayout, currAr, arDrops, projAr, shopItems, destSuffix, legs, halfPay, halfMiles, halfMins, badge
+- app/src/main/java/com/dashpilotauto/app/engine/OfferEvaluationEngine.kt (243 lines, 10478 bytes)
+  Symbols: parseOfferFromScreenTexts, evaluate, class, OfferEvaluationEngine, merchantName, isStacked, payoutDollars, distanceMiles, estimatedMinutes, expectedStoreWaitMinutes, itemCount, estimatedTipDollars, currentArPercent, minArThreshold, maxArThreshold, returnToBaseMiles, nearGateMeters, blockedMerchants, whitelistedMerchants, minDollarsPerMile, minDollarsPerHour, maxMiles, maxTotalMinutes, safeConfirmRequired, antiMisTapCooldownMs, lastTapTimestampMs, nowTimestampMs, decision, dollarsPerMile, realDollarsPerHour, totalRealisticMinutes, hiddenTipLikely, reasonCode, detailedReason, joined, payoutMatch, payout, milesMatch, miles, minsMatch
+  Refs: SeparateMilesTimeFilterState
+- app/src/main/java/com/dashpilotauto/app/engine/OfferLifecycleAndOptimizationEngine.kt (106 lines, 4616 bytes)
+  Symbols: init, setAutoDisappearEnabled, setDisappearAfterSeconds, setVoiceIsolatedEnabled, analyzeOfferText, class, OfferLifecycleAndOptimizationEngine, payoutDollars, distanceMiles, estimatedMinutes, dollarsPerMile, dollarsPerHour, isHighValueZoneDfw, isApartmentLikely, isStackedOffer, _autoDisappearEnabled, autoDisappearEnabled, _disappearAfterSeconds, disappearAfterSeconds, _voiceIsolatedEnabled, voiceIsolatedEnabled, prefs, clamped, clean, payoutMatch, payout, milesMatch, miles, minMatch, mins, totalMins, dpm, dph, lower, dfwZones, highZone, aptLikely, stacked
+- app/src/main/java/com/dashpilotauto/app/engine/OfferModels.kt (371 lines, 14399 bytes)
+  Symbols: autocorrectedToRecommended, class, isLightMode, designStyle, widgetDesignStyle, widgetShowList, widgetCompactMode, widgetAutoRefreshEnabled, accentPalette, customButtonHex, customCardHex, merchantName, payout, distanceMiles, estimatedMinutes, isApartmentOrBuilding, fingerprint, totalPayout, totalMiles, isStacked, legs, hasApartmentOrBuilding, rawTexts, addressLine, stopsCount, badgeLabel, isShopAndDeliver, shopItemsCount, estimatedBasePay, remainingSeconds, simulatedCurrentAr, simulatedProjectedAr, mapZoneTitle, mapSurgeLabel, originLat, originLng, destLat, destLng, dollarsPerMile, miles
+- app/src/main/java/com/dashpilotauto/app/engine/PriorityPresetAndDelayEngine.kt (165 lines, 6551 bytes)
+  Symbols: init, applyPreset, updateTuning, onOfferCaught, clearCatchPause, computeHumanizedAcceptWaitMs, matchesPrioritySubFilter, class, PriorityPresetAndDelayEngine, id, priorityRank, name, minPayDollars, minDollarsPerMile, maxMiles, enabled, activePresetName, acceptDelayMs, travelTimeAdjustMinutes, stopAfterCatchEnabled, pausedAfterCatch, priorityRules, _config, config, prefs, preset, delayMs, travelAdj, stopAfter, paused, cur, updated, base, jitter, safeMiles, dpm
+- app/src/main/java/com/dashpilotauto/app/engine/RouteIntelligenceSuite.kt (38 lines, 1769 bytes)
+  Symbols: getStoreSpeedProfile, dismissAnnoyingPopupIfPresent, RouteIntelligenceSuite, class, low, dismissLabels, queue, node, txt, desc, target, hops
+- app/src/main/java/com/dashpilotauto/app/engine/RoutesTrafficClient.kt (116 lines, 4776 bytes)
+  Symbols: estimateTrafficDelay, class, RoutesTrafficClient, trafficMinutes, trafficDelaySeconds, hasSevereBottleneck, summary, live, mins, miles, minPerMile, lowerCtx, hitsCorridor, threshold, bottleneck, url, conn, body, responseText, json, routes, route0, durSec, staticSec, delaySec, severe, digits
+- app/src/main/java/com/dashpilotauto/app/engine/ScreenContextClassifier.kt (67 lines, 2593 bytes)
+  Symbols: analyze, class, ScreenContextClassifier, contextType, hasDrinkOrMissingItemsWarning, hasOfferSignals, joined, hasDrinkOrMissing, isDeclineModal, isPickupScreen, isChatScreen, hasDistanceOrTime, hasPayout
+- app/src/main/java/com/dashpilotauto/app/engine/StorePickupScreenDetector.kt (82 lines, 3631 bytes)
+  Symbols: detect, buildEmotionalArrivalMessage, class, StorePickupScreenDetector, customerName, itemsSummaryText, dueTimeText, hasVipTipOrRatingNote, hasChatOrCallIndicators, sessionKey, lowerAll, hasOrderForHeader, hasItemsSection, t, candidate, resolvedName, itemsLine, dueTimeLine, l, hasVipNote, hasChatOrCall, key, cleanName
+- app/src/main/java/com/dashpilotauto/app/licensing/LicenseGateManager.kt (95 lines, 4137 bytes)
+  Symbols: init, getDeviceId, expectedCodeForDevice, configurePaymentInfo, verifyAndUnlock, canUseFeature, class, LicenseGateManager, _isProUnlocked, isProUnlocked, _cashtag, cashtag, _oneTimePriceUsd, oneTimePriceUsd, _lastActivationMessage, lastActivationMessage, prefs, deviceId, expected, saved, raw, digest, cleanTag, cleanPrice, trimmed, validCode, vipCode
+- app/src/main/java/com/dashpilotauto/app/overlay/BubbleEnhancements.kt (7 lines, 183 bytes)
+  Symbols: BubbleEnhancements, offerSummary, decisionReason
+- app/src/main/java/com/dashpilotauto/app/overlay/FloatingBubbleService.kt (539 lines, 22505 bytes)
+  Symbols: FloatingBubbleService, overlayRoot, bubbleCircle, rightBadgeView, expandedPanel, quickTextsSubPanel, hudTextView, summaryTextView, gateButton, quickMsgButton, simAutoButton, profileButton, dismissTargetView, params, serviceScope, topCode, intent, channelId, channel, manager, st, topGate, notification, tv, targetParams, initialSizePx, iconView, circle, sideTab, hudTv, summaryTv, gateBtn, quickTextsListContainer, quickPresets, presetBtn, msgBtn, simAutoBtn, curr, profBtn, nextIdx
+  Refs: BubbleEnhancements, R, DashPilotStateHolder, BubbleVerdictState
+- app/src/main/java/com/dashpilotauto/app/service/DashPilotAccessibilityService.kt (1515 lines, 70807 bytes)
+  Symbols: DashPilotAccessibilityService, lastIndicacionesClick, fingerprint, merchant, address, isAptOrBuilding, payout, miles, minutes, shouldAccept, reason, handler, scanRunnable, manualTrigger, now, nextInterval, rootNow, pkgNow, msg, activeRoot, activePkg, txt, desc, raw, combinedClick, result, labels, node, list, queue, candidateLines, m, value, stopsMatch, explicitStops, plusMatches, hasPlusToken, ignoredExact, filtered, low
+  Refs: AccessCodeDetector, AppPrefs, DashPilotStateHolder, DynamicMessageResolver, MessageStage, OrderHistoryRecord, AutoAcceptRejectOptimizer, DashPilotAdvancedStore, DashPilotVoiceCopilot
+- app/src/main/java/com/dashpilotauto/app/service/DashPilotNotificationListener.kt (77 lines, 2767 bytes)
+  Symbols: isNewDeliveryNotification, launchDoorDashApp, DashPilotNotificationListener, pkg, extras, title, text, bigText, combined, deliveryKeywords, lower, pm, candidates, launchIntent
+  Refs: DashPilotStateHolder
+- app/src/main/java/com/dashpilotauto/app/service/DeadTimeMonitor.kt (79 lines, 2850 bytes)
+  Symbols: recordOfferActivity, resetStreak, elapsedMinutes, checkAndNotifyColdZone, DeadTimeMonitor, lastOfferTimestampMs, alertTriggeredForCurrentStreak, diffMs, safeThreshold, elapsed, pattern, vm, vibrator
+- app/src/main/java/com/dashpilotauto/app/service/DeliveryEvidenceManager.kt (192 lines, 7139 bytes)
+  Symbols: resolveBestGpsText, stampAndSaveEvidence, class, DeliveryEvidenceManager, uriString, timestampText, gpsText, labelText, lastEvidence, capturedCount, hasFine, hasCoarse, lm, providers, best, loc, now, stampFmt, fileFmt, cleanStore, cleanCustomer, orderLine, mutable, canvas, w, h, textSize, padding, lineHeight, bannerHeight, bgPaint, titlePaint, bodyPaint, baseY, fileName, savedUri, record, values, resolver, uri
+- app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt (1792 lines, 87880 bytes)
+  Symbols: BubbleThemeWrapper, BubbleActionButton, UnTimeCircleTenMinBubble, class, FloatingOfferBubbleService, bgColor, borderColor, contentColor, shadowElev, btnColor, border, lifecycleRegistry, store, savedStateController, mainHandler, windowManager, bubbleView, bubbleLayoutParams, lastPassthroughApplied, channelId, channel, manager, builder, notification, type, params, view, maxW, maxH, screenWidth, centerX, cm, intent, bubbleState, holderUi, appHistory, blacklistedStores, autoReadVoiceOn, passthrough, botPaused
+  Refs: AnimatedVisibility, animateColorAsState, FastOutSlowInEasing, RepeatMode, animateFloat, infiniteRepeatable, rememberInfiniteTransition, tween, expandHorizontally, expandVertically, fadeIn, fadeOut, shrinkHorizontally, shrinkVertically, BorderStroke, Canvas, background, border, clickable, detectDragGestures
+- app/src/main/java/com/dashpilotauto/app/service/VoiceCommandController.kt (300 lines, 12233 bytes)
+  Symbols: parseCommand, executeTranscript, startListening, stopListening, class, VoiceCommandController, lastRecognizedText, lastTriggeredCommand, isListening, lastStatusMessage, hasActiveOfferDetected, lastCommandExecutionMs, isExecutingVoiceAction, onAcceptOffer, onRejectOffer, onSendArrivalMessage, onPauseAutoclick, onScanScreen, onResumeAutoclick, recognizer, appContext, baseSum, decomposed, clean, tokens, cmd, allowed, nowMs, offerPayout, totalAccum, esMsg, enMsg, st, accum, sr, matches, topMatch, partial, intent
+  Refs: AppPrefs, VoiceCommandEngine
+- app/src/main/java/com/dashpilotauto/app/theme/DesignSystemThemeEngine.kt (203 lines, 9051 bytes)
+  Symbols: init, selectSystem, setLiquidGlassTint, rememberTokens, class, DesignSystemThemeEngine, system, dark, screenBackground, headerBrush, headerTextColor, cardBackground, cardBrush, cardBorder, cardShape, buttonShape, pillShape, primaryAccent, secondaryAccent, acceptGreen, rejectRed, titleColor, bodyColor, fontFamily, titleWeight, cardElevation, _selectedSystem, selectedSystem, _liquidGlassTint, liquidGlassTint, prefs, raw, clamped, glassTint, baseAlpha, c1, c2, bg, surf
+  Refs: BorderStroke, isSystemInDarkTheme, CircleShape, RoundedCornerShape, Composable, collectAsState, getValue, Brush, Color, Shape, FontFamily, FontWeight, Dp, dp
+- app/src/main/java/com/dashpilotauto/app/ui/AdvancedDoorDashSimulatorLab.kt (679 lines, 31422 bytes)
+  Symbols: AdvancedDoorDashSimulatorLab, pushAudit, launchNewSimulatedOffer, executeSimulatedAccept, executeSimulatedReject, class, context, tokens, tuning, windowSec, expireBehavior, isListening, lastTranscript, selectedTestMode, simMerchant, simPayoutText, simMilesText, simMinutesText, simItemsText, simIsStacked, filterMinDpm, filterMinDph, filterMaxMiles, filterMaxMins, autoExecuteEnabled, offerActive, remainingSeconds, lastOutcomeBanner, lastOutcomeSuccess, sentMessagePreview, auditLog, payout, miles, mins, items, snapshot, eval, micLauncher, payoutVal, milesVal
+  Refs: rememberLauncherForActivityResult, BorderStroke, background, *, rememberScrollState, RoundedCornerShape, verticalScroll, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, DoorDashOfferSnapshot, OfferDecision, OfferEvaluationEngine, PriorityPresetAndDelayEngine, DesignSystemThemeEngine, AutomationDecisionMode
+- app/src/main/java/com/dashpilotauto/app/ui/BatchHunterHomeLayoutAndTour.kt (369 lines, 15002 bytes)
+  Symbols: BatchHunterHomeStructureSection, UnifiedFiltersAndArKeywordGridSection, title, description, keywordTag, context, audit, showTour, tourStepIndex, tourSteps, statusCardBg, statusBorderColor, greenAction, step, active, fg, bg, tokens
+  Refs: BorderStroke, background, clickable, *, RoundedCornerShape, Icons, CheckCircle, Error, PlayArrow, Stop, Alignment, Modifier, Color, LocalContext, FontWeight, TextOverflow, dp, sp, Dialog, BatchHunterStyleDoorDashEngine
+- app/src/main/java/com/dashpilotauto/app/ui/BubbleTabSection.kt (369 lines, 18460 bytes)
+  Symbols: BubbleTabSection, TenMinRingColorSelectorCard, context, flowTheme, uiTheme, selectedEffect, bFeatures, silentMic, showTime, showDpm, showMpm, showCustomer, cmdQuickMsg, cmdAccept, cmdReject, cmdSaveSnap, cmdScanNow, miniBarOn, closeBtnOn, cmdPause5m, cmdGas15, cmdVoice, cmdColdZone, cmdCopyAll, cmdOpenApp, active, selectedIdx, options, ctx, selectedHex, colors, isSelected
+  Refs: BorderStroke, border, clickable, *, CircleShape, RoundedCornerShape, Icons, BubbleChart, Tune, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, AppPrefs, AppThemeStyle, BubbleExpandEffect, VoiceCommandEngine
+- app/src/main/java/com/dashpilotauto/app/ui/ContactAndLicenseTabScreen.kt (340 lines, 15694 bytes)
+  Symbols: ContactTabScreen, copyToClipboard, openWhatsAppWithText, context, isPro, cashtag, priceUsd, licenseMsg, dark, titleColor, subColor, cardBg, deviceId, senderName, messageTopic, messageDetail, copiedNotice, cashtagEdit, priceEdit, activationCodeInput, cm, cleanPhone, encoded, uri, intent, accOk, notifOk, ovlOk, diag, active, composed, cleanTag, cashIntent
+  Refs: isSystemInDarkTheme, *, rememberScrollState, RoundedCornerShape, verticalScroll, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, BuildConfig, LicenseGateManager
+- app/src/main/java/com/dashpilotauto/app/ui/CustomersTabSection.kt (577 lines, 29451 bytes)
+  Symbols: CustomersTabSection, cm, context, customers, uiTheme, selectedKey, autoRejectBlacklist, rejectBlacklistedOn, searchQuery, dwellingFilter, showAddForm, editingProfile, newCustomerName, newCustomerAddress, newAccessCode, newStoreName, newStoreAddress, newPayoutText, filteredCustomers, matchesType, q, matchesQuery, formatter, active, price, currentEdit, copyPayload, name, address, dwellingType, accessCode, note, blacklisted, expanded, borderColor
+  Refs: AnimatedVisibility, border, clickable, *, RoundedCornerShape, KeyboardOptions, Icons, Alignment, Modifier, Color, LocalContext, FontWeight, KeyboardType, dp, sp, AppPrefs, CustomerProfile, AppThemeStyle, DwellingType
+- app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt (1797 lines, 88767 bytes)
+  Symbols: resolveTab, resolveIcon, DashPilotScreen, applyTypedConfig, title, shortLabel, icon, context, tiles, editingGrid, newTileName, newTileTab, newTileIcon, all, k, aliases, hit, tile, target, active, added, updated, activeTab, historyMode, bubbleEnabled, botPaused, bubbleState, savedSnapshots, historyList, theme, masterActive, acceptedSum, rejectedSum, acceptedCount, rejectedCount, currentSelection, ctxFilters, modeFilters, hapticOn, autoAccept
+  Refs: BackHandler, BorderStroke, background, border, clickable, *, LazyColumn, items, CircleShape, RoundedCornerShape, KeyboardOptions, Icons, Alignment, Modifier, clip, Color, ImageVector, LocalContext, FontWeight, KeyboardType
+- app/src/main/java/com/dashpilotauto/app/ui/DoorDashRealisticOfferCard.kt (243 lines, 9475 bytes)
+  Symbols: DoorDashRealisticOfferOverlayCard, ddRed, ddRedDark, platinumBlue
+  Refs: BorderStroke, background, *, CircleShape, RoundedCornerShape, Icons, PersonPinCircle, Storefront, WorkspacePremium, Composable, Alignment, Modifier, Color, FontWeight, TextOverflow, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/DriverJournalTabScreen.kt (620 lines, 27681 bytes)
+  Symbols: init, updateDetectedCustomerName, extractCustomerName, setAutoSyncOrders, setDailyGoal, recordOrderEvent, saveDayEntry, deleteEntry, DriverJournalTabScreen, class, DriverJournalManager, id, dateStr, earnings, miles, hoursWorked, gasPrice, mpg, acceptedOrders, rejectedOrders, mood, note, _entries, entries, _autoSyncOrders, autoSyncOrders, _dailyGoal, dailyGoal, _detectedCustomerName, detectedCustomerName, prefs, cleaned, trimmed, patterns, m, words, safe, today, current, idx
+  Refs: background, border, clickable, isSystemInDarkTheme, *, rememberScrollState, RoundedCornerShape, verticalScroll, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/FlexSubFiltersAndActivityCard.kt (180 lines, 7946 bytes)
+  Symbols: FlexSubFiltersAndActivityCard, context, tokens, useSubFilters, immediateAccept, visibilityMode, tiers, logs, selected
+  Refs: BorderStroke, horizontalScroll, *, rememberScrollState, Alignment, Modifier, LocalContext, FontWeight, TextOverflow, dp, sp, BubbleVisibilityMode, FlexToDoorDashAdapterEngine, DesignSystemThemeEngine
+- app/src/main/java/com/dashpilotauto/app/ui/GateCrudSupport.kt (261 lines, 9285 bytes)
+  Symbols: editGate, deleteGate, deleteSelectedGates, deleteAllGates, GateBulkSelectionBar, GateEditDeleteActionsRow, GateCrudManager, method, clearMethod, ctx
+  Refs: *, RoundedCornerShape, Icons, CheckBox, CheckBoxOutlineBlank, DeleteSweep, DeleteOutline, Edit, Composable, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, DashPilotStateHolder
+- app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt (1213 lines, 61989 bytes)
+  Symbols: HistoryTabSection, cal, days, months, dName, dayNum, mName, yearNum, c1, c2, d1, m1, d2, m2, context, historyList, dailyList, weeklyList, manualExpensesAndWear, filterMode, editingRecord, editingDaily, editingWeekly, showManualExpenseDialog, showSaveModal, initialSaveTab, dayStart, weekStart, acceptedOrders, dayAcceptedSum, dayAcceptedCount, weekAcceptedSum, weekAcceptedCount, totalAcceptedEarnings, totalAcceptedMiles, totalAcceptedMinutes, avgDollarsPerMile, avgDollarsPerHour, dailyGoal, weeklyGoal
+  Refs: border, *, RoundedCornerShape, KeyboardOptions, Icons, Alignment, Modifier, Color, LocalContext, TextStyle, FontWeight, KeyboardType, dp, sp, AppPrefs, DashPilotAdvancedStore, AppThemeStyle, DailyEarningsEntry, OrderHistoryRecord, WeeklyEarningsEntry
+- app/src/main/java/com/dashpilotauto/app/ui/InicioTabControlPanel.kt (167 lines, 7225 bytes)
+  Symbols: InicioTabControlPanel, context, hiddenTabs, dark, titleColor, subColor, cardBg, showVisibilitySelector, configurableTabs, isVisible
+  Refs: isSystemInDarkTheme, *, RoundedCornerShape, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/Ios27MenuComponents.kt (26 lines, 1048 bytes)
+  Refs: animateColorAsState, Spring, animateDpAsState, spring, background, border, clickable, *, CircleShape, RoundedCornerShape, DropdownMenu, DropdownMenuItem, Surface, Text, Alignment, Modifier, clip, shadow, Color, FontWeight
+- app/src/main/java/com/dashpilotauto/app/ui/Ios27SettingsTheme.kt (350 lines, 14443 bytes)
+  Symbols: isAccessibilityServiceEnabled, areNotificationsEnabledForApp, Ios27Switch, Ios27DropdownTabSelector, Ios27LeftSidebarDrawer, HelpExampleDialog, class, am, enabled, trackColor, thumbOffset, expanded, currentTitle, isSelected, isUpdateTab, selected, isUpdate, activeTitle, exampleBody
+  Refs: TextButton, AlertDialog, animateColorAsState, Spring, animateDpAsState, spring, background, border, clickable, *, CircleShape, RoundedCornerShape, DropdownMenu, DropdownMenuItem, Surface, Text, Alignment, Modifier, clip, shadow
+- app/src/main/java/com/dashpilotauto/app/ui/IosInicioActionsDeck.kt (124 lines, 4816 bytes)
+  Symbols: IosInicioActionsDeck, dark, glassSurface, borderColor, secondaryText, secondaryBg
+  Refs: BorderStroke, background, isSystemInDarkTheme, *, RoundedCornerShape, Composable, Alignment, Modifier, shadow, Brush, Color, FontWeight, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/LiveNotificationTabScreen.kt (301 lines, 12187 bytes)
+  Symbols: init, setEnabled, setShowEarnings, setShowAr, isLiveTelemetryEnabled, cancelNotification, refreshNotification, LiveNotificationTabScreen, LiveStatusNotificationManager, _enabled, enabled, _showEarnings, showEarnings, _showAr, showAr, prefs, nm, channel, todayStr, todayEntry, earn, miles, acc, rej, total, ar, parts, openIntent, pi, notif, context, dark, titleColor, subColor, cardBg, intent
+  Refs: isSystemInDarkTheme, *, rememberScrollState, RoundedCornerShape, verticalScroll, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, MainActivity
+- app/src/main/java/com/dashpilotauto/app/ui/MessagesTabSection.kt (460 lines, 22921 bytes)
+  Symbols: MessagesTabSection, saveStageTimings, copyAndQueue, context, templates, activeTheme, uiTheme, autoMasterOn, dynamicVarsOn, activeCustomer, activeStore, autoPressSendOn, arriveStoreOn, arriveStoreDelayText, afterConfirmOn, afterConfirmDelayText, beforeDeliveryOn, beforeDeliveryDelayText, newTitle, newBody, newStage, editingTemplate, d1, d2, d3, cm, cLabel, sLabel, active, shortLabel, currentEdit, title, body, stage
+  Refs: border, *, RoundedCornerShape, KeyboardOptions, Icons, Send, ChatBubbleOutline, Delete, Edit, Alignment, Modifier, Color, LocalContext, FontWeight, KeyboardType, dp, sp, AppPrefs, AppThemeStyle, MessageStage
+- app/src/main/java/com/dashpilotauto/app/ui/NativeDasherSimulator.kt (357 lines, 18062 bytes)
+  Symbols: NativeDasherSimulatorTab, triggerOffer, payout, miles, minutes, merchant, address, badge, activeOffer, step2Decline, countdown, ar, variedIndex, autoBatch, batchSeconds, lastEvent, pool, offer, item, stores, dirs, p, mi, min, currentOffer
+  Refs: background, border, *, CircleShape, RoundedCornerShape, Alignment, Modifier, clip, Color, contentDescription, semantics, FontWeight, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/PackagesTabSection.kt (257 lines, 11803 bytes)
+  Symbols: PackagesTabSection, savePackagesConfig, am, enabledServices, context, serviceActive, lastPkg, externalPackagesOn, dasherSimProOn, extraPackagesText, statusNotice
+  Refs: border, *, RoundedCornerShape, Icons, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, AppPrefs, AppThemeStyle
+- app/src/main/java/com/dashpilotauto/app/ui/PresetsTimerAndSimulatorBridge.kt (71 lines, 2797 bytes)
+  Symbols: PresetsAndOfferTimerControlCard, ConnectedSimulatorVoiceAndTimerCard, context, features, windowSec, expireBehavior, autoDisappearOn, disappearSec, voiceIsolatedOn, bothAutoOff, actionLeft, disappearLeft
+  Refs: *, OfferLifecycleAndOptimizationEngine, PriorityPresetAndDelayEngine, TimeoutExpireBehavior, VoiceCommandEngine
+- app/src/main/java/com/dashpilotauto/app/ui/SeparateMilesTimeFilterTogglesCard.kt (89 lines, 3889 bytes)
+  Symbols: init, setMilesFilterEnabled, setTimeFilterEnabled, setStopsFilterEnabled, setMaxMilesLimit, setMaxMinutesLimit, setMaxStopsLimit, SeparateMilesTimeFilterTogglesCard, SeparateMilesTimeFilterState, _milesFilterEnabled, milesFilterEnabled, _timeFilterEnabled, timeFilterEnabled, _stopsFilterEnabled, stopsFilterEnabled, _maxMilesLimit, maxMilesLimit, _maxMinutesLimit, maxMinutesLimit, _maxStopsLimit, maxStopsLimit, prefs, clamped
+  Refs: Composable
+- app/src/main/java/com/dashpilotauto/app/ui/SingleMenuAndHeroCards.kt (168 lines, 5611 bytes)
+  Symbols: SingleMenuTopBar, LiveRouteStatusHeroCard, bg, fg
+  Refs: background, border, *, CircleShape, RoundedCornerShape, Icons, Menu, Composable, Alignment, Modifier, clip, Color, FontWeight, TextOverflow, dp, sp
+- app/src/main/java/com/dashpilotauto/app/ui/StoreBlacklistTabScreen.kt (255 lines, 12609 bytes)
+  Symbols: StoreBlacklistTabScreen, context, storeCards, autoRejectStoresOn, storeNameInput, reasonInput, editingCard, cleanName, currentEdit, borderCol
+  Refs: BorderStroke, border, *, RoundedCornerShape, Icons, Block, Delete, Edit, Storefront, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, AppPrefs, AppThemeStyle, BlacklistedStoreCard
+- app/src/main/java/com/dashpilotauto/app/ui/SystemPermissionsTabScreen.kt (397 lines, 15660 bytes)
+  Symbols: isBatteryOptimizationUnrestricted, requestUnrestrictedBatteryMode, auditDashPilotSystemPermissions, SystemPermissionsTabScreen, refreshAudit, class, accessibilityEnabled, overlayEnabled, batteryUnrestricted, notificationsEnabled, unknownSourcesEnabled, liveBarEnabled, recheckAfterInstallOrUpdate, pm, directIntent, appDetails, listIntent, am, enabledServices, accOk, overlayOk, batteryOk, postNotifOk, appNotifOk, notifOk, unknownOk, liveBarPrefs, liveBarOk, auditPrefs, lastBuildAudited, recheckFlag, context, lifecycleOwner, dark, titleColor, subColor, cardBg, audit, observer, missingCount
+  Refs: isSystemInDarkTheme, *, rememberScrollState, RoundedCornerShape, verticalScroll, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, LocalLifecycleOwner, BuildConfig
+- app/src/main/java/com/dashpilotauto/app/ui/TabVisibilityManager.kt (41 lines, 1623 bytes)
+  Symbols: init, isTabVisible, setTabVisible, TabVisibilityManager, _hiddenTabs, hiddenTabs, prefs, raw, next
+- app/src/main/java/com/dashpilotauto/app/ui/ThemedControls.kt (87 lines, 2859 bytes)
+  Symbols: ThemedSwitch, isCyber, isIos, trackShape, thumbShape, trackColor, borderColor, thumbColor
+  Refs: animateColorAsState, background, border, clickable, *, CircleShape, RoundedCornerShape, Composable, getValue, Alignment, Modifier, clip, Color, Role, role, semantics, stateDescription, dp, AppThemeStyle
+- app/src/main/java/com/dashpilotauto/app/ui/ThemesTabSection.kt (162 lines, 8838 bytes)
+  Symbols: ThemesTabSection, context, flowTheme, selectedTheme, selectedEffect, isSelected, activeBorder, active
+  Refs: background, border, clickable, *, CircleShape, RoundedCornerShape, Icons, CheckCircle, Palette, Refresh, ViewQuilt, Alignment, Modifier, clip, LocalContext, FontWeight, dp, sp, AppPrefs, AppThemeStyle
+- app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandControlCards.kt (22 lines, 862 bytes)
+  Refs: rememberLauncherForActivityResult, BorderStroke, isSystemInDarkTheme, *, RoundedCornerShape, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, AutomationDecisionMode, VoiceCommandEngine
+- app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandTabScreen.kt (399 lines, 21401 bytes)
+  Symbols: VoiceCommandTabScreen, DynamicBubblePreviewAndControlCard, DesignSystemSelectorCard, context, tokens, decisionMode, features, isListening, signalPulse, signalBanner, lastTranscript, history, voiceTts, hapticOn, windowSec, autoDisappearOn, disappearSec, voiceIsolatedOn, autoAcceptRejectOn, micLauncher, sel, selected, signalBg, isVoiceActive, bubbleCircleColor, glassTint, isSelected
+  Refs: rememberLauncherForActivityResult, animateColorAsState, BorderStroke, background, horizontalScroll, *, rememberScrollState, CircleShape, RoundedCornerShape, verticalScroll, Icons, Check, Close, Mic, MicOff, Pause, PlayArrow, Alignment, Modifier, Color
+- app/src/main/java/com/dashpilotauto/app/ui/VoiceModeSelectorAndBubbleCard.kt (383 lines, 17004 bytes)
+  Symbols: VoiceModeSelectorAndBubbleCard, SimulatorVoiceTestCard, context, decisionMode, isListening, lastTranscript, lastExecution, dark, cardBg, inactiveBtnBg, inactiveBtnText, titleColor, subColor, micPermissionLauncher, micLauncher
+  Refs: rememberLauncherForActivityResult, BorderStroke, isSystemInDarkTheme, *, RoundedCornerShape, Alignment, Modifier, Color, LocalContext, FontWeight, dp, sp, AutomationDecisionMode, VoiceCommandEngine
+- app/src/main/java/com/dashpilotauto/app/ui/WebStyleDasherSimulator.kt (51 lines, 1875 bytes)
+  Symbols: WebStyleDasherSimulatorTab
+  Refs: DisposableEffect, LocalContext, fillMaxWidth, heightIn, RoundedCornerShape, Composable, Modifier, clip, dp, AndroidView
+- app/src/main/java/com/dashpilotauto/app/ui/command/CommandCenterHomeScreen.kt (492 lines, 26222 bytes)
+  Symbols: CommandCenterHomeScreen, ContactAndMonetizationScreen, context, cardCorner, cardBorder, surfaceBg, animatedProgress, cm, active, senderName, category, messageBody, licenseInput, cleanTag, intent, ok, url
+  Refs: AnimatedVisibility, animateFloatAsState, BorderStroke, background, clickable, *, LazyColumn, CircleShape, RoundedCornerShape, Icons, Alignment, Modifier, clip, Brush, Color, ImageVector, LocalContext, FontWeight, Dp, dp
+- app/src/main/java/com/dashpilotauto/app/ui/theme/Color.kt (12 lines, 364 bytes)
+  Symbols: BgDark, SurfaceDark, AccentBlue, AccentGreen, AccentRed, AccentAmber, TextPrimary, TextSecondary
+  Refs: Color
+- app/src/main/java/com/dashpilotauto/app/ui/theme/Theme.kt (15 lines, 514 bytes)
+  Symbols: DashPilotTheme, iOSDarkScheme
+  Refs: MaterialTheme, darkColorScheme, Composable
+- app/src/main/java/com/dashpilotauto/app/ui/theme/Type.kt (34 lines, 990 bytes)
+  Symbols: Typography
+  Refs: Typography, TextStyle, FontFamily, FontWeight, sp
+- app/src/main/java/com/dashpilotauto/app/update/AppUpdateManager.kt (609 lines, 26344 bytes)
+  Symbols: requestOpenUpdateTab, consumeOpenUpdateTab, dismissPopupDialog, startBackgroundMonitor, cleanupDownloadedApks, getInstalledVersion, checkForUpdates, showSystemNotification, skipUpdate, downloadAndInstall, onDownloadCompleted, UpdateAvailablePopupDialog, NewUpdateAlertTag, UpdateTabScreen, class, AppUpdateManager, versionCode, versionName, downloadUrl, releaseNotes, bgScope, monitorStarted, _availableUpdate, availableUpdate, _showPopupDialog, showPopupDialog, _isChecking, isChecking, _isDownloading, isDownloading, _downloadProgress, downloadProgress, _downloadDetail, downloadDetail, _statusMessage, statusMessage, _pendingOpenUpdateTab, pendingOpenUpdateTab, appCtx, pollMs
+  Refs: rememberLauncherForActivityResult, clickable, isSystemInDarkTheme, *, rememberScrollState, RoundedCornerShape, verticalScroll, Modifier, Color, LocalContext, FontWeight, dp, sp, BuildConfig, MainActivity
+- app/src/main/java/com/dashpilotauto/app/update/UpdateDownloadReceiver.kt (25 lines, 912 bytes)
+  Symbols: UpdateDownloadReceiver, id
+- app/src/main/java/com/dashpilotauto/app/util/DashPilotAdvancedSuite.kt (685 lines, 31630 bytes)
+  Symbols: init, speak, speakAcceptedOfferWithAccumulated, shutdown, isAutoDirectionsEnabled, setAutoDirectionsEnabled, isAntiFalseTouchEnabled, setAntiFalseTouchEnabled, isFastSniperEnabled, setFastSniperEnabled, getFastSniperMinPayout, setFastSniperMinPayout, getFastSniperMinDpm, setFastSniperMinDpm, isDoubleCheckDelayEnabled, setDoubleCheckDelayEnabled, getDoubleCheckDelaySec, setDoubleCheckDelaySec, isAutoDeclineReasonEnabled, setAutoDeclineReasonEnabled, isOnlyAutoRejectMode, setOnlyAutoRejectMode, isDynamicArFloorEnabled, setDynamicArFloorEnabled, getCurrentArPercent, setCurrentArPercent, getCriticalArThreshold, setCriticalArThreshold, isMidRouteAddOnEnabled, setMidRouteAddOnEnabled, getAddOnMaxExtraMiles, setAddOnMaxExtraMiles, isHumanJitterEnabled, setHumanJitterEnabled, isVoiceTtsEnabled, setVoiceTtsEnabled, isStoreWaitTimerEnabled, setStoreWaitTimerEnabled, getStoreWaitMinutes, setStoreWaitMinutes
+  Refs: OrderHistoryRecord
+- app/src/main/java/com/dashpilotauto/app/voice/VoiceCommandEngine.kt (754 lines, 35594 bytes)
+  Symbols: getAcceptedAccumulatedTotal, speakConfirmation, init, setOfferWindowSeconds, setExpireBehavior, setSilentMicEnabled, updateBubbleFeatures, setDecisionMode, setVoiceFeedbackEnabled, setHapticFeedbackEnabled, hasMicrophonePermission, speakIfEnabled, startListening, stopListening, classifyIntent, resolveEditedQuickText, processSpokenCommand, class, VoiceCommandEngine, autoAcceptEnabled, autoRejectEnabled, voiceCommandsEnabled, quickTextsEnabled, gateCaptureEnabled, hiddenTipRadarEnabled, id, spokenText, action, executed, guardReason, resolvedQuickMessage, capturedGateCode, mainHandler, speechRecognizer, tts, ttsReady, keepListening, isEn, phrase, locale
+  Refs: AppPrefs
+- app/src/main/java/com/dashpilotauto/app/widget/DashPilotAcceptedWidgetProvider.kt (218 lines, 9717 bytes)
+  Symbols: triggerGlobalUpdate, renderWidget, broadcastPi, DashPilotAcceptedWidgetProvider, opts, topCode, mgr, ids, intent, ui, widgetStyle, isIos, isLight, minHeightDp, minWidthDp, isSmallHeight, isNarrowWidth, views, bgHex, titleColor, amountColor, textColor, metaColor, maxItems, fmt, acceptedList, listText, payStr, miStr, hr, openAppIntent
+  Refs: MainActivity, R, DashPilotStateHolder, UiDesignStyle
+- app/src/main/java/com/dashpilotauto/app/widget/DashPilotGateWidgetProvider.kt (125 lines, 5242 bytes)
+  Symbols: triggerGlobalUpdate, renderWidget, DashPilotGateWidgetProvider, topCode, mgr, ids, intent, ui, isIos, isLight, topGate, views, openPi, copyPi
+  Refs: MainActivity, R, DashPilotStateHolder, UiDesignStyle
+- app/src/main/java/com/dashpilotauto/app/widget/DashPilotTelemetryWidgetProvider.kt (145 lines, 6213 bytes)
+  Symbols: triggerGlobalUpdate, renderWidget, DashPilotTelemetryWidgetProvider, st, next, pausedNow, mgr, ids, intent, ui, isIos, isLight, views, openPi, profPi, togPi
+  Refs: MainActivity, R, DashPilotStateHolder, UiDesignStyle
+- app/src/main/java/com/dashpilotauto/app/widget/WidgetEnhancementManager.kt (104 lines, 3948 bytes)
+  Symbols: computeDailyMetrics, acceptanceRateAlertText, copyLatestGateCodeFromWidget, WidgetEnhancementManager, class, earned, goal, progressPercent, dollarsPerHour, dollarsPerMile, safeGoal, pct, hours, safeMiles, margin, firstItem, res, iter, valObj, item, codeField, code, cm
+  Refs: DashPilotStateHolder
+- app/src/main/res/drawable/ic_dashpilot_logo.xml (17 lines, 540 bytes)
+- app/src/main/res/drawable/ic_launcher_background.xml (171 lines, 5606 bytes)
+- app/src/main/res/drawable/ic_launcher_foreground.xml (17 lines, 544 bytes)
+- app/src/main/res/layout/widget_accepted_orders.xml (131 lines, 4451 bytes)
+- app/src/main/res/layout/widget_gate_radar.xml (61 lines, 2132 bytes)
+- app/src/main/res/layout/widget_shift_telemetry.xml (70 lines, 2382 bytes)
+- app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml (6 lines, 260 bytes)
+- app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml (6 lines, 260 bytes)
+- app/src/main/res/values/colors.xml (11 lines, 379 bytes)
+- app/src/main/res/values/strings.xml (7 lines, 450 bytes)
+- app/src/main/res/values/themes.xml (5 lines, 155 bytes)
+- app/src/main/res/xml/accessibility_service_config.xml (10 lines, 633 bytes)
+- app/src/main/res/xml/backup_rules.xml (6 lines, 204 bytes)
+- app/src/main/res/xml/dashpilot_accepted_widget_info.xml (15 lines, 572 bytes)
+- app/src/main/res/xml/dashpilot_gate_widget_info.xml (15 lines, 566 bytes)
+- app/src/main/res/xml/dashpilot_telemetry_widget_info.xml (15 lines, 572 bytes)
+- app/src/main/res/xml/data_extraction_rules.xml (12 lines, 428 bytes)
+- app/src/main/res/xml/file_paths.xml (10 lines, 197 bytes)
+- app/src/main/res/xml/widget_accepted_orders_info.xml (15 lines, 572 bytes)
+- app/src/main/res/xml/widget_gate_radar_info.xml (15 lines, 566 bytes)
+- app/src/main/res/xml/widget_shift_telemetry_info.xml (15 lines, 572 bytes)
+- app/src/test/java/com/dashpilotauto/app/DashPilotEngineTest.kt (84 lines, 3344 bytes)
+  Symbols: pickupScreenDetectsCustomerAndItems, screenContextClassifierSeparatesPickupFromOffer, filterEngineRespectsDisabledMinPayoutAndArShield, geoGateRadiusDetectsNearbyGateWithin150m, DashPilotEngineTest, texts, ctx, msg, pickupAnalysis, offer, profile, res, proj, arRes, d
+  Refs: ArProjection, DecisionAction, FilterEngine, FilterProfile, GeoGateManager, IndependentFeatureToggles, OfferLeg, ParsedOffer, ScreenContextClassifier, ScreenContextType, StorePickupScreenDetector
+- app/src/test/java/com/dashpilotauto/app/ExampleUnitTest.kt (17 lines, 345 bytes)
+  Symbols: addition_isCorrect, ExampleUnitTest
+- scripts/active_off_badge_bubble_autoclick_v3205.sh (937 lines, 41504 bytes)
+- scripts/add_humanized_gesture_policy.sh (94 lines, 2754 bytes)
+- scripts/all_in_one_chat_fix_v32241.sh (141 lines, 6474 bytes)
+- scripts/all_in_one_full_v32233.sh (286 lines, 11422 bytes)
+- scripts/all_in_one_modular_fix_v32240.sh (273 lines, 13122 bytes)
+- scripts/all_in_one_phases_v32233.sh (195 lines, 7626 bytes)
+- scripts/all_in_one_rate_metrics_v32235.sh (169 lines, 6365 bytes)
+- scripts/all_in_one_v32231.sh (168 lines, 6354 bytes)
+- scripts/all_in_one_v32234.sh (326 lines, 12764 bytes)
+- scripts/apply_all_and_auto_fix_v32230.sh (150 lines, 5853 bytes)
+- scripts/apply_all_in_one_v3222.sh (292 lines, 14535 bytes)
+- scripts/apply_auto_install_and_progress_v32217.sh (342 lines, 14552 bytes)
+- scripts/apply_v0315_full_fixes.sh (550 lines, 25099 bytes)
+- scripts/apply_v3214_complete.sh (421 lines, 21908 bytes)
+- scripts/audit_ui_menu_bubble_blockers.sh (53 lines, 2037 bytes)
+- scripts/auto_daily_from_accepted_weekly_from_daily_v3206.sh (179 lines, 7419 bytes)
+- scripts/autoclick_fix_v281.sh (167 lines, 7296 bytes)
+- scripts/autoclick_precision_manual_touch_v3193.sh (1019 lines, 46650 bytes)
+- scripts/backup_v3217_and_build_v3218.sh (101 lines, 4247 bytes)
+- scripts/banner_bubble_v350.sh (1230 lines, 55737 bytes)
+- scripts/bubble_neon_verdict_v3191.sh (710 lines, 32406 bytes)
+- scripts/bubble_tab_and_hud_v3190.sh (1021 lines, 48045 bytes)
+- scripts/build_and_publish_release.sh (120 lines, 4310 bytes)
+- scripts/build_and_release_v0316.sh (1051 lines, 44899 bytes)
+- scripts/build_complete_dashpilot_v0313.sh (770 lines, 33526 bytes)
+- scripts/build_ios27_journal_and_updater.sh (1393 lines, 60169 bytes)
+- scripts/classic_fix_v302.sh (280 lines, 17777 bytes)
+- scripts/classic_restore_v300.sh (310 lines, 18961 bytes)
+- scripts/clean_dashpilot_screen_v3103.sh (622 lines, 30553 bytes)
+- scripts/clean_history_tab_v3209.sh (1080 lines, 52714 bytes)
+- scripts/clean_policy_and_compile.sh (99 lines, 3522 bytes)
+- scripts/connect_v3231_to_v32319_stable.sh (87 lines, 3465 bytes)
+- scripts/diagnose_bubble_no_changes.sh (28 lines, 1413 bytes)
+- scripts/dynamic_message_vars_v3150.sh (499 lines, 22881 bytes)
+- scripts/end_dash_safe_v380.sh (794 lines, 35422 bytes)
+- scripts/file01_manifest_gradle_v32355.sh (43 lines, 1611 bytes)
+- scripts/file02_main_activity_v32355.sh (39 lines, 1310 bytes)
+- scripts/file03_app_prefs_v32355.sh (43 lines, 1623 bytes)
+- scripts/file04_dashpilot_screen_v32355.sh (45 lines, 1673 bytes)
+- scripts/file05_bubble_tab_section_v32355.sh (46 lines, 1698 bytes)
+- scripts/file06_floating_bubble_service_build_install_v32355.sh (151 lines, 6146 bytes)
+- scripts/finish_v0310_release.sh (139 lines, 5510 bytes)
+- scripts/finish_v046_green.sh (165 lines, 5995 bytes)
+- scripts/finish_v047_build_and_release.sh (152 lines, 5687 bytes)
+- scripts/finish_v061_build_and_release.sh (244 lines, 9176 bytes)
+- scripts/finish_v069_fix_selected_tab.sh (139 lines, 5207 bytes)
+- scripts/finish_v073_fix_line280.sh (152 lines, 5780 bytes)
+- scripts/finish_v074_fix_exact_text_lines.sh (171 lines, 6247 bytes)
+- scripts/finish_v074_fix_text_param.sh (201 lines, 7057 bytes)
+- scripts/finish_v075_repair_changelog_scope.sh (153 lines, 5401 bytes)
+- scripts/finish_v076_exact_fix.sh (199 lines, 8127 bytes)
+- scripts/finish_v076_find_and_fix_real_overload.sh (204 lines, 7540 bytes)
+- scripts/finish_v076_overloads_and_tabs.sh (176 lines, 6696 bytes)
+- scripts/finish_v079_fix_composable_context.sh (270 lines, 10194 bytes)
+- scripts/finish_v079_fix_context.sh (142 lines, 5206 bytes)
+- scripts/finish_v086_fix_composable_and_gates.sh (273 lines, 10697 bytes)
+- scripts/fix_all_collisions_bubble_toggles_and_updates_v3212.sh (577 lines, 31486 bytes)
+- scripts/fix_and_release_v091.sh (280 lines, 10820 bytes)
+- scripts/fix_auto_messages_v32010.sh (275 lines, 12615 bytes)
+- scripts/fix_bubble_braces_v3225.sh (140 lines, 6509 bytes)
+- scripts/fix_bubble_context_and_updates_coroutines_v3211.sh (123 lines, 6195 bytes)
+- scripts/fix_bubble_service_v341.sh (340 lines, 14624 bytes)
+- scripts/fix_bubble_service_v342.sh (342 lines, 14825 bytes)
+- scripts/fix_bubble_service_v343.sh (346 lines, 14658 bytes)
+- scripts/fix_bubble_var_and_release_0312.sh (116 lines, 4177 bytes)
+- scripts/fix_bubble_wrapper_v32253.sh (93 lines, 3134 bytes)
+- scripts/fix_buildconfig_and_syntax.sh (135 lines, 4311 bytes)
+- scripts/fix_clean_update.sh (419 lines, 16427 bytes)
+- scripts/fix_col_string_v32226.sh (44 lines, 1728 bytes)
+- scripts/fix_compile_v32220.sh (365 lines, 17118 bytes)
+- scripts/fix_customer_models_v3131.sh (61 lines, 2404 bytes)
+- scripts/fix_customer_models_v3132.sh (215 lines, 8320 bytes)
+- scripts/fix_customer_name_current_ver.sh (83 lines, 3364 bytes)
+- scripts/fix_customer_store_detection_and_templates_v32014.sh (272 lines, 12105 bytes)
+- scripts/fix_dialog_textfield_contrast_v3203.sh (926 lines, 44661 bytes)
+- scripts/fix_exact_balance_and_release_0310.sh (131 lines, 4358 bytes)
+- scripts/fix_exact_lines_v32225.sh (74 lines, 3426 bytes)
+- scripts/fix_expanded_panel_class_v3227.sh (108 lines, 4633 bytes)
+- scripts/fix_expanded_panel_conflicts_v3228.sh (117 lines, 4819 bytes)
+- scripts/fix_expanded_panel_ref_v3226.sh (116 lines, 4886 bytes)
+- scripts/fix_expanded_panel_scope_v32210.sh (112 lines, 4572 bytes)
+- scripts/fix_extra_braces_and_release_0310.sh (111 lines, 3815 bytes)
+- scripts/fix_goals_dialog_scope_v3208.sh (119 lines, 5079 bytes)
+- scripts/fix_history_build_v3198.sh (603 lines, 26977 bytes)
+- scripts/fix_history_copy_vars_v3223.sh (88 lines, 3844 bytes)
+- scripts/fix_imports_and_release_0311.sh (100 lines, 3319 bytes)
+- scripts/fix_indications_autoclick_v3196.sh (310 lines, 13454 bytes)
+- scripts/fix_ios27_dialog_imports_and_release_0313.sh (88 lines, 2916 bytes)
+- scripts/fix_ios27_overloads_and_release_0311.sh (99 lines, 3383 bytes)
+- scripts/fix_isautodirections_v3213.sh (83 lines, 3470 bytes)
+- scripts/fix_kotlin_regex_current_ver.sh (79 lines, 3349 bytes)
+- scripts/fix_kotlin_regex_escapes_v105.sh (56 lines, 2234 bytes)
+- scripts/fix_line239_exact_v3164.sh (70 lines, 2761 bytes)
+- scripts/fix_line239_v3163.sh (62 lines, 2493 bytes)
+- scripts/fix_line617_and_publish_v32226.sh (46 lines, 2045 bytes)
+- scripts/fix_orden_para_customer_name.sh (84 lines, 3512 bytes)
+- scripts/fix_order_history_clean_v3200.sh (599 lines, 26411 bytes)
+- scripts/fix_order_history_record_v3199.sh (588 lines, 26304 bytes)
+- scripts/fix_ota_autoinstall_cleanup_and_release_0314.sh (1478 lines, 62560 bytes)
+- scripts/fix_qmt_and_customer_setters_v32015.sh (177 lines, 7205 bytes)
+- scripts/fix_regex_escape_v3151.sh (62 lines, 2483 bytes)
+- scripts/fix_screen_1248_v32228.sh (59 lines, 2266 bytes)
+- scripts/fix_service_gesture_syntax.sh (94 lines, 3168 bytes)
+- scripts/fix_service_webview_autoclick_v105.sh (169 lines, 7967 bytes)
+- scripts/fix_sim_crash_and_reject_v370.sh (554 lines, 26651 bytes)
+- scripts/fix_simulator_autoclick_v104.sh (249 lines, 8949 bytes)
+- scripts/fix_store_composable_call_v32213.sh (95 lines, 3984 bytes)
+- scripts/fix_store_ref_to_expanded_panel_v32211.sh (97 lines, 4031 bytes)
+- scripts/fix_store_to_expanded_panel_v32212.sh (105 lines, 4410 bytes)
+- scripts/fix_syntax_v3102.sh (65 lines, 2509 bytes)
+- scripts/fix_system_bars_insets_v3192.sh (98 lines, 3411 bytes)
+- scripts/fix_tab_enum_v3216.sh (108 lines, 4403 bytes)
+- scripts/fix_tab_state_and_release_0310.sh (129 lines, 4529 bytes)
+- scripts/fix_theme_nullability_v3172.sh (91 lines, 3731 bytes)
+- scripts/fix_theme_scope_v3161.sh (190 lines, 7866 bytes)
+- scripts/fix_themes_call_v3162.sh (64 lines, 2492 bytes)
+- scripts/fix_themes_messages_args_v3165.sh (88 lines, 3517 bytes)
+- scripts/fix_top_level_and_expanded_panel_v3229.sh (123 lines, 4868 bytes)
+- scripts/fix_trap_penalty_v3101.sh (57 lines, 2211 bytes)
+- scripts/fix_ui_and_update.sh (153 lines, 5345 bytes)
+- scripts/fix_uitheme_scope_v3171.sh (150 lines, 5221 bytes)
+- scripts/fix_unresolved_tab_consts_v3217.sh (92 lines, 3976 bytes)
+- scripts/fix_updates_clean_v32219.sh (372 lines, 17057 bytes)
+- scripts/fix_updates_clean_v32224.sh (224 lines, 10343 bytes)
+- scripts/fix_updates_direct_v32222.sh (198 lines, 9143 bytes)
+- scripts/fix_updates_v32221.sh (203 lines, 9627 bytes)
+- scripts/fix_updates_version_and_publish_v32216.sh (188 lines, 7328 bytes)
+- scripts/fix_v0312_compile.sh (114 lines, 4203 bytes)
+- scripts/fix_v042_import_and_release.sh (135 lines, 5066 bytes)
+- scripts/fix_v046_and_release.sh (370 lines, 14666 bytes)
+- scripts/fix_v3214_scope_v3215.sh (95 lines, 3823 bytes)
+- scripts/fix_v32217_compile_v32218.sh (103 lines, 4796 bytes)
+- scripts/fix_v32222_compile_v32223.sh (71 lines, 2978 bytes)
+- scripts/fix_v32227_clean_patch.sh (127 lines, 6328 bytes)
+- scripts/fix_v32341_clean_strokecap.sh (229 lines, 9127 bytes)
+- scripts/fix_v32341_strokecap_build_install.sh (61 lines, 2404 bytes)
+- scripts/fix_when_branch.sh (98 lines, 2898 bytes)
+- scripts/fix_when_exact.sh (107 lines, 3329 bytes)
+- scripts/fix_when_messagestage_v32012.sh (106 lines, 4612 bytes)
+- scripts/force_exact_html_simulator_v103.sh (1044 lines, 44279 bytes)
+- scripts/force_redesign_v121.sh (246 lines, 10169 bytes)
+- scripts/force_redesign_v122_fix.sh (218 lines, 9120 bytes)
+- scripts/force_release_v095_master_build.sh (259 lines, 11655 bytes)
+- scripts/force_scanner_autoclick_v106.sh (173 lines, 7026 bytes)
+- scripts/force_theme_everywhere_v3170.sh (854 lines, 40388 bytes)
+- scripts/force_v059_batch_hunter_ui_and_tour.sh (686 lines, 29152 bytes)
+- scripts/full_v0311_overhaul.sh (995 lines, 42704 bytes)
+- scripts/grid_3x3_home_menu_v3180.sh (866 lines, 41962 bytes)
+- scripts/history_earnings_customer_and_route_v3197.sh (694 lines, 30496 bytes)
+- scripts/history_save_tabs_daily_weekly_v3202.sh (1164 lines, 54833 bytes)
+- scripts/implement_full_suite_v3210.sh (1098 lines, 57425 bytes)
+- scripts/inapp_dd_routes_v3100.sh (919 lines, 42280 bytes)
+- scripts/indicaciones_bubble_history_v3110.sh (1987 lines, 93758 bytes)
+- scripts/integrate_flex_features_v048.sh (338 lines, 13120 bytes)
+- scripts/locate_bubble_files.sh (24 lines, 1367 bytes)
+- scripts/lock_updater_green_build_0315.sh (690 lines, 28853 bytes)
+- scripts/manual_nav_v230.sh (304 lines, 16039 bytes)
+- scripts/master_circle_stop_start_v3204.sh (215 lines, 8249 bytes)
+- scripts/master_flow_v320.sh (298 lines, 14152 bytes)
+- scripts/master_link_v310.sh (374 lines, 22560 bytes)
+- scripts/master_reset_v200.sh (444 lines, 20030 bytes)
+- scripts/messages_and_tabs_v3140.sh (3147 lines, 149290 bytes)
+- scripts/monitored_packages_dashersimpro_v3194.sh (332 lines, 15002 bytes)
+- scripts/native_simulator_v280.sh (470 lines, 24929 bytes)
+- scripts/neural_bridge_v270.sh (245 lines, 11081 bytes)
+- scripts/nuclear_automation_v210.sh (338 lines, 16866 bytes)
+- scripts/nuclear_fix_v101.sh (204 lines, 10074 bytes)
+- scripts/nuclear_force_v100.sh (219 lines, 10518 bytes)
+- scripts/nuclear_restore_and_design_v123.sh (327 lines, 14760 bytes)
+- scripts/nuclear_restore_v124_fix.sh (189 lines, 8493 bytes)
+- scripts/optimize_bubble_sim_tabs_v360.sh (1562 lines, 74724 bytes)
+- scripts/packages_tab_dynamic_routing_v3195.sh (370 lines, 16610 bytes)
+- scripts/persist_stage_dedupe_v32013.sh (192 lines, 7688 bytes)
+- scripts/phase1_permissions_and_commands_v3230.sh (304 lines, 14999 bytes)
+- scripts/phase2_3_voice_history_themes_v3231.sh (367 lines, 17009 bytes)
+- scripts/polish_bubble_borders_and_plus_tile_v3224.sh (202 lines, 10341 bytes)
+- scripts/publish_v040_guaranteed.sh (142 lines, 5022 bytes)
+- scripts/publish_v086_only.sh (73 lines, 2741 bytes)
+- scripts/push_existing_apk_green.sh (103 lines, 3778 bytes)
+- scripts/release_next.sh (98 lines, 3145 bytes)
+- scripts/release_v0312_ios27_sidebar_and_fixes.sh (673 lines, 29011 bytes)
+- scripts/release_v041_full.sh (177 lines, 6550 bytes)
+- scripts/release_v042_popup_and_push.sh (767 lines, 31760 bytes)
+- scripts/release_v043_complete.sh (199 lines, 7591 bytes)
+- scripts/release_v044_unrestricted_battery_and_push.sh (575 lines, 22584 bytes)
+- scripts/release_v045_now.sh (172 lines, 6243 bytes)
+- scripts/release_v046_voice_commands_and_clean_inicio.sh (1222 lines, 52975 bytes)
+- scripts/release_v047_voice_bubble_and_3themes.sh (1678 lines, 78458 bytes)
+- scripts/release_v049_silent_mic_timer_presets_and_sim.sh (1294 lines, 59268 bytes)
+- scripts/release_v050_playstore_changelog_and_sim_lab.sh (1223 lines, 56863 bytes)
+- scripts/release_v051_compact_filters_and_real_map_voice_sim.sh (579 lines, 26373 bytes)
+- scripts/release_v052_sim_fixes_and_open_duration_param.sh (651 lines, 29924 bytes)
+- scripts/release_v054_adjustable_sim_disappear_timer.sh (831 lines, 37777 bytes)
+- scripts/release_v055_voice_only_controls.sh (647 lines, 31144 bytes)
+- scripts/release_v056_flex_to_doordash_adapter.sh (488 lines, 20026 bytes)
+- scripts/release_v057_batch_hunter_features_for_doordash.sh (452 lines, 18119 bytes)
+- scripts/release_v058_batch_hunter_recientes_tags_and_custom_filters.sh (482 lines, 20159 bytes)
+- scripts/release_v061_move_keyword_grid_to_filters_and_free_home_bubble.sh (657 lines, 26596 bytes)
+- scripts/release_v062_remove_varios_filtros_and_redesign_bubble_ui.sh (246 lines, 9762 bytes)
+- scripts/release_v063_fix_two_step_reject_accept_and_separate_miles_time_toggles.sh (361 lines, 14958 bytes)
+- scripts/release_v064_unified_params_two_step_reject_and_dd_hardening.sh (441 lines, 19305 bytes)
+- scripts/release_v065_remove_blocking_route_params_card.sh (260 lines, 10368 bytes)
+- scripts/release_v066_vibrant_pop_flat_ui_overhaul.sh (494 lines, 19068 bytes)
+- scripts/release_v067_unified_clean_pop_flat_all_tabs.sh (200 lines, 7777 bytes)
+- scripts/release_v068_full_project_clean_restructure.sh (215 lines, 8528 bytes)
+- scripts/release_v069_all_screens_and_icon_menu.sh (358 lines, 14081 bytes)
+- scripts/release_v070_clean_navigation_filters_and_2step_reject.sh (234 lines, 8968 bytes)
+- scripts/release_v072_all_in_one_automation_and_bubble.sh (253 lines, 10586 bytes)
+- scripts/release_v073_full_cleanup_bubble_and_dd_sim_card.sh (505 lines, 20850 bytes)
+- scripts/release_v074_remove_journal_changelog_and_apply_bubble_ui.sh (205 lines, 8149 bytes)
+- scripts/release_v075_remove_journal_update_history.sh (207 lines, 7972 bytes)
+- scripts/release_v076_fix_shifted_tabs_from_diario.sh (187 lines, 7311 bytes)
+- scripts/release_v077_recognition_execution_filters_and_bubble_sim.sh (201 lines, 8290 bytes)
+- scripts/release_v079_gates_edit_delete_and_full_sync.sh (303 lines, 11294 bytes)
+- scripts/release_v080_optimize_auto_accept_and_reject.sh (299 lines, 10865 bytes)
+- scripts/release_v081_gates_alignment_and_bulk_delete.sh (451 lines, 16501 bytes)
+- scripts/release_v082_wire_accessibility_click_and_gesture.sh (361 lines, 13150 bytes)
+- scripts/release_v086_four_blocks_redesign_widgets_bubble.sh (551 lines, 20518 bytes)
+- scripts/release_v091_replace_dd_sim_with_web_simulator.sh (975 lines, 42295 bytes)
+- scripts/render_updates_tile_in_launcher_v3219.sh (318 lines, 16246 bytes)
+- scripts/repair_and_force_v096.sh (263 lines, 11559 bytes)
+- scripts/repair_changelog_and_release_0310.sh (118 lines, 4207 bytes)
+- scripts/repair_screen_and_release_v046.sh (258 lines, 9773 bytes)
+- scripts/restore_bubble_live_offer_state_v3201.sh (73 lines, 2771 bytes)
+- scripts/restore_clean_bubble_v32214.sh (98 lines, 4763 bytes)
+- scripts/restore_v065_base_and_release_v071.sh (180 lines, 6866 bytes)
+- scripts/revert_to_v3231.sh (55 lines, 1850 bytes)
+- scripts/run_v0314_clean.sh (72 lines, 2256 bytes)
+- scripts/run_v045_green.sh (160 lines, 5863 bytes)
+- scripts/run_v105_clean.sh (156 lines, 7960 bytes)
+- scripts/setup_ota_github_v32215.sh (179 lines, 6976 bytes)
+- scripts/stacks_filter_and_history_goals_v3207.sh (343 lines, 19236 bytes)
+- scripts/stage_dedup_state_machine_v32011.sh (220 lines, 9368 bytes)
+- scripts/step10_four_bubble_layouts_v32255.sh (667 lines, 32462 bytes)
+- scripts/step11_transparent_and_live_bubble_v32256.sh (135 lines, 6166 bytes)
+- scripts/step12_fix_bubble_buttons_v32257.sh (159 lines, 7266 bytes)
+- scripts/step13_connect_all_bubble_commands_v32258.sh (885 lines, 47517 bytes)
+- scripts/step14_bubble_pro_minibar_and_optimization_v32259.sh (426 lines, 21345 bytes)
+- scripts/step15_fix_bubble_drag_v32260.sh (135 lines, 5458 bytes)
+- scripts/step16_scrollable_organized_menu_v3232.sh (203 lines, 7717 bytes)
+- scripts/step17_backhandler_search_menu_v3233.sh (284 lines, 11627 bytes)
+- scripts/step18_exclusive_voice_autoclick_v3234.sh (151 lines, 7057 bytes)
+- scripts/step19_voice_tts_confirmation_v3235.sh (133 lines, 7035 bytes)
+- scripts/step1_dead_time_monitor_v32245.sh (260 lines, 10229 bytes)
+- scripts/step20_voice_tts_test_button_v3236.sh (65 lines, 2856 bytes)
+- scripts/step21_voice_phase1_v3237.sh (148 lines, 7082 bytes)
+- scripts/step22_bubble_minimized_phase2_v3238.sh (96 lines, 3820 bytes)
+- scripts/step23_bubble_expanded_phase3_v3239.sh (142 lines, 7556 bytes)
+- scripts/step24_red_asterisk_new_features_v32310.sh (155 lines, 7030 bytes)
+- scripts/step25_red_asterisk_inside_tabs_v32311.sh (134 lines, 7040 bytes)
+- scripts/step26_voice_read_resume_phase1_v32312.sh (127 lines, 7106 bytes)
+- scripts/step27_voice_only_mode_and_tab_controls_v32313.sh (214 lines, 12453 bytes)
+- scripts/step28_gate_crud_and_voice_anticollision_v32314.sh (327 lines, 17026 bytes)
+- scripts/step29_structured_bubble_panel_v32315.sh (127 lines, 6503 bytes)
+- scripts/step2_voice_commands_v32246.sh (337 lines, 12670 bytes)
+- scripts/step30_messages_tab_controls_v32316.sh (93 lines, 4734 bytes)
+- scripts/step31_daily_goal_shift_profile_v32317.sh (153 lines, 8240 bytes)
+- scripts/step32_cold_zone_tts_and_test_v32318.sh (146 lines, 6951 bytes)
+- scripts/step33_evidence_quick_tags_v32319.sh (135 lines, 6719 bytes)
+- scripts/step34_widget_sync_and_refresh_v32320.sh (79 lines, 3802 bytes)
+- scripts/step3_delivery_evidence_v32247.sh (384 lines, 14457 bytes)
+- scripts/step4_module_tabs_v32248.sh (446 lines, 18091 bytes)
+- scripts/step55_v32341_circle_bubble_tts_10m_ring.sh (261 lines, 10442 bytes)
+- scripts/step56_v32341_full_wire_build_install.sh (156 lines, 6569 bytes)
+- scripts/step57_v32341_real_execution_wire.sh (107 lines, 4785 bytes)
+- scripts/step58_v32341_fix_scope_and_render.sh (111 lines, 5212 bytes)
+- scripts/step59_v32341_fix_bubbleofferstate.sh (110 lines, 5563 bytes)
+- scripts/step5_connect_modules_and_icons_v32249.sh (588 lines, 25561 bytes)
+- scripts/step60_v32341_clean_replace.sh (97 lines, 4459 bytes)
+- scripts/step61_v32342_bump_and_wire_all.sh (142 lines, 6917 bytes)
+- scripts/step62_v32343_reorganize_safe_autoclick.sh (144 lines, 6440 bytes)
+- scripts/step63_v32343_scroll_boxes_and_bubble_ui.sh (144 lines, 6249 bytes)
+- scripts/step64_v32343_fix_items_indexed.sh (120 lines, 4524 bytes)
+- scripts/step65_v32343_restore_and_build.sh (114 lines, 4497 bytes)
+- scripts/step66_v32343_activate_visible_ui.sh (113 lines, 4744 bytes)
+- scripts/step67_v32344_bump_build_publish_install.sh (82 lines, 3195 bytes)
+- scripts/step68_v32345_clean_menu_bubble_tts_install.sh (91 lines, 3722 bytes)
+- scripts/step69_v32346_fix_ver_name_and_install.sh (91 lines, 3677 bytes)
+- scripts/step6_ensure_visible_modules_v32250.sh (473 lines, 19556 bytes)
+- scripts/step70_v32347_circle_bubble_10m_verdict_install.sh (169 lines, 7571 bytes)
+- scripts/step72_v32349_clean_bubble_build_install.sh (169 lines, 7362 bytes)
+- scripts/step73_v32350_fix_eta_minutes_and_install.sh (95 lines, 3924 bytes)
+- scripts/step74_v32351_pure_circular_bubble_install.sh (150 lines, 6524 bytes)
+- scripts/step75_v32352_clean_circular_bubble_install.sh (159 lines, 6875 bytes)
+- scripts/step76_v32353_pure_circle_service_install.sh (150 lines, 6115 bytes)
+- scripts/step77_v32354_exact_brace_circle_bubble_install.sh (175 lines, 7311 bytes)
+- scripts/step78_v32356_unblock_bubble_and_menu_install.sh (157 lines, 6417 bytes)
+- scripts/step79_v32357_fix_mult_and_install.sh (96 lines, 3865 bytes)
+- scripts/step7_grid_module_tiles_v32251.sh (466 lines, 22170 bytes)
+- scripts/step80_v32358_fix_exact_math_and_install.sh (85 lines, 3455 bytes)
+- scripts/step81_v32359_3s_verdict_and_expanded_panel_install.sh (196 lines, 8169 bytes)
+- scripts/step82_v32360_redesign_expanded_bubble_panel_install.sh (376 lines, 19147 bytes)
+- scripts/step83_v32361_fix_panel_signatures_and_install.sh (115 lines, 5130 bytes)
+- scripts/step84_v32362_fix_bubble_panel_compile_install.sh (123 lines, 5399 bytes)
+- scripts/step85_v32363_clean_panel_and_install.sh (470 lines, 23225 bytes)
+- scripts/step86_v32364_final_panel_fix_and_install.sh (113 lines, 4539 bytes)
+- scripts/step87_v32365_drag_and_first3_stages_install.sh (142 lines, 6012 bytes)
+- scripts/step88_full_project_audit_cleanup_and_fix_v32366.sh (261 lines, 10902 bytes)
+- scripts/step89_v32366_fix_drag_gesture_and_install.sh (109 lines, 4737 bytes)
+- scripts/step8_native_enum_tiles_v32252.sh (437 lines, 18955 bytes)
+- scripts/step90_v32366_clean_bubble_pill_brace0.sh (199 lines, 8140 bytes)
+- scripts/step91_v32367_fix_compile_and_install.sh (184 lines, 7519 bytes)
+- scripts/step92_v32367_working_drag_panel_and_install.sh (525 lines, 26169 bytes)
+- scripts/step93_v32368_clean_tabs_themes_and_bubble_size.sh (510 lines, 24952 bytes)
+- scripts/step94_v32369_safe_ui_cleanup_and_install.sh (504 lines, 24904 bytes)
+- scripts/step95_v32369_balanced_ui_cleanup_and_install.sh (502 lines, 24780 bytes)
+- scripts/step96_v32369_fix_math_and_install.sh (493 lines, 24321 bytes)
+- scripts/step97_v32370_fix_whitespace_math_and_install.sh (84 lines, 3352 bytes)
+- scripts/step9_bubble_design_models_v32253.sh (209 lines, 8046 bytes)
+- scripts/structured_automation_v240.sh (438 lines, 22372 bytes)
+- scripts/sync_release.sh (60 lines, 1978 bytes)
+- scripts/tactile_injection_v250.sh (180 lines, 7988 bytes)
+- scripts/themes_tab_and_bubble_anims_v3160.sh (484 lines, 23087 bytes)
+- scripts/ultimate_automation_v260.sh (463 lines, 23253 bytes)
+- scripts/ultimate_force_v102.sh (228 lines, 10863 bytes)
+- scripts/unify_filters_bubble_history_v330.sh (1250 lines, 54224 bytes)
+- scripts/universal_autoclick_v220.sh (259 lines, 11456 bytes)
+- scripts/update_inicio_and_permissions_tab.sh (634 lines, 24769 bytes)
+- scripts/update_inicio_ios_actions_and_release.sh (326 lines, 12360 bytes)
+- scripts/update_popup_and_publish_v32227.sh (327 lines, 14383 bytes)
+- scripts/updates_and_plus_icon_tile_v3221.sh (252 lines, 10899 bytes)
+- scripts/upgrade_bubble_inputs_sim_v340.sh (1959 lines, 91209 bytes)
+- scripts/upgrade_driver_suite_and_release.sh (629 lines, 25973 bytes)
+- scripts/upload_apk_to_github.sh (106 lines, 4314 bytes)
+- scripts/users_crm_suite_v3130.sh (2704 lines, 128284 bytes)
+- scripts/verify_release.sh (51 lines, 1899 bytes)
+- scripts/verify_v32214_audit.sh (75 lines, 2865 bytes)
+- scripts/wire_humanized_policy_to_service.sh (84 lines, 3097 bytes)
+- scripts/wire_updates_into_appmenutab_v3220.sh (336 lines, 15648 bytes)

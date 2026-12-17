@@ -76,6 +76,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                         checked = bFeatures.voiceCommandsEnabled,
                         onCheckedChange = { v ->
                             VoiceCommandEngine.updateBubbleFeatures(context, bFeatures.copy(voiceCommandsEnabled = v))
+                            AppPrefs.notifyBubbleConfigChanged()
                         }
                     )
                 }
@@ -89,6 +90,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                         checked = silentMic,
                         onCheckedChange = { v ->
                             VoiceCommandEngine.setSilentMicEnabled(context, v)
+                            AppPrefs.notifyBubbleConfigChanged()
                         }
                     )
                 }
@@ -152,31 +154,31 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     cmdSaveSnap = it; AppPrefs.setBubbleCmdSaveSnapEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Comando: Escanear pantalla ahora", cmdScanNow, uiTheme) {
-                    cmdScanNow = it; AppPrefs.setBubbleCmdScanNowEnabled(context, it)
+                    cmdScanNow = it; AppPrefs.setBubbleCmdScanNowEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Barra diminuta alrededor de la burbuja", miniBarOn, uiTheme) {
-                    miniBarOn = it; AppPrefs.setBubbleMiniBarEnabled(context, it)
+                    miniBarOn = it; AppPrefs.setBubbleMiniBarEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón X para quitar burbuja de pantalla", closeBtnOn, uiTheme) {
-                    closeBtnOn = it; AppPrefs.setBubbleCloseBtnEnabled(context, it)
+                    closeBtnOn = it; AppPrefs.setBubbleCloseBtnEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Pausa rápida 5 min", cmdPause5m, uiTheme) {
-                    cmdPause5m = it; AppPrefs.setBubbleCmdPause5mEnabled(context, it)
+                    cmdPause5m = it; AppPrefs.setBubbleCmdPause5mEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Registrar +$15 Gas", cmdGas15, uiTheme) {
-                    cmdGas15 = it; AppPrefs.setBubbleCmdGas15Enabled(context, it)
+                    cmdGas15 = it; AppPrefs.setBubbleCmdGas15Enabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Comandos de Voz (Mic)", cmdVoice, uiTheme) {
-                    cmdVoice = it; AppPrefs.setBubbleCmdVoiceEnabled(context, it)
+                    cmdVoice = it; AppPrefs.setBubbleCmdVoiceEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Reiniciar Zona Fría", cmdColdZone, uiTheme) {
-                    cmdColdZone = it; AppPrefs.setBubbleCmdColdZoneEnabled(context, it)
+                    cmdColdZone = it; AppPrefs.setBubbleCmdColdZoneEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Copiar Todo", cmdCopyAll, uiTheme) {
-                    cmdCopyAll = it; AppPrefs.setBubbleCmdCopyAllEnabled(context, it)
+                    cmdCopyAll = it; AppPrefs.setBubbleCmdCopyAllEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
                 BubbleIndividualSwitch("Botón: Abrir App principal", cmdOpenApp, uiTheme) {
-                    cmdOpenApp = it; AppPrefs.setBubbleCmdOpenAppEnabled(context, it)
+                    cmdOpenApp = it; AppPrefs.setBubbleCmdOpenAppEnabled(context, it); AppPrefs.notifyBubbleConfigChanged()
                 }
             }
         }
@@ -195,7 +197,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { AppPrefs.setBubbleExpandEffect(context, effect) }
+                            .clickable {
+                                AppPrefs.setBubbleExpandEffect(context, effect)
+                                AppPrefs.notifyBubbleConfigChanged()
+                            }
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -206,7 +211,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                         }
                         RadioButton(
                             selected = active,
-                            onClick = { AppPrefs.setBubbleExpandEffect(context, effect) }
+                            onClick = {
+                                AppPrefs.setBubbleExpandEffect(context, effect)
+                                AppPrefs.notifyBubbleConfigChanged()
+                            }
                         )
                     }
                 }
@@ -342,7 +350,10 @@ fun TenMinRingColorSelectorCard() {
                         border = if (isSelected) BorderStroke(2.5.dp, Color.White) else null,
                         modifier = Modifier
                             .size(34.dp)
-                            .clickable { AppPrefs.setTenMinRingColorHex(ctx, hex) }
+                            .clickable {
+                                AppPrefs.setTenMinRingColorHex(ctx, hex)
+                                AppPrefs.notifyBubbleConfigChanged()
+                            }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (isSelected) {
