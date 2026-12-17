@@ -490,7 +490,7 @@ object DashPilotAdvancedStore {
                     latestVersionName = json.optString("versionName", "3.23.72"),
                     latestVersionCode = json.optInt("versionCode", 32372),
                     apkUrl = json.optString("apkUrl", ""),
-                    changelog = json.optString("changelog", "Versión v3.23.72: estabilización de voz, acumulado, mensajes y verificación.")
+                    changelog = json.optString("changelog", "Versión v3.24.1: estabilización de voz, acumulado, mensajes y verificación.")
                 )
             )
         } catch (e: Exception) {

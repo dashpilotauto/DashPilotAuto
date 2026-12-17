@@ -195,7 +195,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.23.76")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.1")
             .setContentText("Acceso rápido • Control de autoclick, lista negra y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -1677,20 +1677,20 @@ fun UnTimeCircleTenMinBubble(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size((bubbleSizeDp + 10).dp)
+                .size((bubbleSizeDp + 16).dp)
                 .clickable { onToggleExpand() }
         ) {
             if (miniBarEnabled) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.fillMaxSize().padding(2.dp)) {
                     drawCircle(
-                        color = Color(0x38FFFFFF),
-                        style = Stroke(width = 2.2.dp.toPx())
+                        color = ringColor.copy(alpha = 0.35f),
+                        style = Stroke(width = 3.6.dp.toPx())
                     )
                     if (tenMinActive) {
                         drawArc(
@@ -1699,7 +1699,7 @@ fun UnTimeCircleTenMinBubble(
                             sweepAngle = 360f * progress,
                             useCenter = false,
                             style = Stroke(
-                                width = 3.dp.toPx(),
+                                width = 5.2.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                         )
@@ -1711,7 +1711,7 @@ fun UnTimeCircleTenMinBubble(
                 shape = CircleShape,
                 color = Color(0xF5090E1A),
                 border = BorderStroke(
-                    width = 1.8.dp,
+                    width = 2.dp,
                     color = when {
                         verdictSymbol != null && verdictIsAccept -> Color(0xFF22C55E)
                         verdictSymbol != null && !verdictIsAccept -> Color(0xFFEF4444)
@@ -1772,20 +1772,26 @@ fun UnTimeCircleTenMinBubble(
         val mins = tenMinRemainingSec / 60
         val secs = tenMinRemainingSec % 60
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(14.dp),
             color = if (tenMinActive) ringColor else Color(0xFF0F172A),
-            border = BorderStroke(1.dp, ringColor),
-            modifier = Modifier.clickable { onToggleTenMin() }
+            border = BorderStroke(1.5.dp, ringColor),
+            modifier = Modifier
+                .defaultMinSize(minWidth = 74.dp, minHeight = 30.dp)
+                .clickable { onToggleTenMin() }
         ) {
-            Text(
-                text = if (tenMinActive) String.format(Locale.US, "10m %d:%02d", mins, secs) else "10 min",
-                color = if (tenMinActive) Color(0xFF071019) else ringColor,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = if (tenMinActive) String.format(Locale.US, "10m %d:%02d", mins, secs) else "10 min",
+                    color = if (tenMinActive) Color(0xFF071019) else ringColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
