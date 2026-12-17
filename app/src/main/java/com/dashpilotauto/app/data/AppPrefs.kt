@@ -194,6 +194,21 @@ object AppPrefs {
     private val _bubbleExpandedWidthDpFlow = MutableStateFlow(320)
     val bubbleExpandedWidthDpFlow: StateFlow<Int> = _bubbleExpandedWidthDpFlow.asStateFlow()
 
+    private val _bubbleAcceptSoundEnabledFlow = MutableStateFlow(true)
+    val bubbleAcceptSoundEnabledFlow: StateFlow<Boolean> = _bubbleAcceptSoundEnabledFlow.asStateFlow()
+    private val _bubbleRejectSoundEnabledFlow = MutableStateFlow(true)
+    val bubbleRejectSoundEnabledFlow: StateFlow<Boolean> = _bubbleRejectSoundEnabledFlow.asStateFlow()
+    private val _bubbleAcceptSoundStyleFlow = MutableStateFlow(0)
+    val bubbleAcceptSoundStyleFlow: StateFlow<Int> = _bubbleAcceptSoundStyleFlow.asStateFlow()
+    private val _bubbleRejectSoundStyleFlow = MutableStateFlow(0)
+    val bubbleRejectSoundStyleFlow: StateFlow<Int> = _bubbleRejectSoundStyleFlow.asStateFlow()
+    private val _bubbleTenMinAlarmEnabledFlow = MutableStateFlow(true)
+    val bubbleTenMinAlarmEnabledFlow: StateFlow<Boolean> = _bubbleTenMinAlarmEnabledFlow.asStateFlow()
+    private val _bubbleTenMinLoopForeverFlow = MutableStateFlow(true)
+    val bubbleTenMinLoopForeverFlow: StateFlow<Boolean> = _bubbleTenMinLoopForeverFlow.asStateFlow()
+    private val _bubbleTenMinRepeatIntervalSecFlow = MutableStateFlow(4)
+    val bubbleTenMinRepeatIntervalSecFlow: StateFlow<Int> = _bubbleTenMinRepeatIntervalSecFlow.asStateFlow()
+
     var bubbleConfigVersion by mutableIntStateOf(0)
     var bubbleThemeIndex by mutableIntStateOf(0)
     var customAccentColorHex by mutableStateOf(0xFF00E5FF)
@@ -261,6 +276,93 @@ object AppPrefs {
         _bubbleCardScaleFlow.value = prefs.getFloat("bubble_card_scale", 1.0f).coerceIn(0.80f, 1.35f)
         _bubbleFontScaleFlow.value = prefs.getFloat("bubble_font_scale", 1.0f).coerceIn(0.80f, 1.35f)
         _bubbleExpandedWidthDpFlow.value = prefs.getInt("bubble_expanded_width_dp", 320).coerceIn(280, 380)
+        _bubbleAcceptSoundEnabledFlow.value = prefs.getBoolean("bubble_accept_sound_on", true)
+        _bubbleRejectSoundEnabledFlow.value = prefs.getBoolean("bubble_reject_sound_on", true)
+        _bubbleAcceptSoundStyleFlow.value = prefs.getInt("bubble_accept_sound_style", 0).coerceIn(0, 2)
+        _bubbleRejectSoundStyleFlow.value = prefs.getInt("bubble_reject_sound_style", 0).coerceIn(0, 2)
+        _bubbleTenMinAlarmEnabledFlow.value = prefs.getBoolean("bubble_ten_min_alarm_on", true)
+        _bubbleTenMinLoopForeverFlow.value = prefs.getBoolean("bubble_ten_min_loop_forever", true)
+        _bubbleTenMinRepeatIntervalSecFlow.value = prefs.getInt("bubble_ten_min_repeat_sec", 4).coerceIn(2, 15)
+    }
+
+    fun isBubbleAcceptSoundEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_accept_sound_on", true)
+    }
+
+    fun setBubbleAcceptSoundEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_accept_sound_on", enabled).apply()
+        _bubbleAcceptSoundEnabledFlow.value = enabled
+    }
+
+    fun isBubbleRejectSoundEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_reject_sound_on", true)
+    }
+
+    fun setBubbleRejectSoundEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_reject_sound_on", enabled).apply()
+        _bubbleRejectSoundEnabledFlow.value = enabled
+    }
+
+    fun getBubbleAcceptSoundStyle(context: Context): Int {
+        init(context)
+        return prefs.getInt("bubble_accept_sound_style", 0).coerceIn(0, 2)
+    }
+
+    fun setBubbleAcceptSoundStyle(context: Context, style: Int) {
+        init(context)
+        val safe = style.coerceIn(0, 2)
+        prefs.edit().putInt("bubble_accept_sound_style", safe).apply()
+        _bubbleAcceptSoundStyleFlow.value = safe
+    }
+
+    fun getBubbleRejectSoundStyle(context: Context): Int {
+        init(context)
+        return prefs.getInt("bubble_reject_sound_style", 0).coerceIn(0, 2)
+    }
+
+    fun setBubbleRejectSoundStyle(context: Context, style: Int) {
+        init(context)
+        val safe = style.coerceIn(0, 2)
+        prefs.edit().putInt("bubble_reject_sound_style", safe).apply()
+        _bubbleRejectSoundStyleFlow.value = safe
+    }
+
+    fun isBubbleTenMinAlarmEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_ten_min_alarm_on", true)
+    }
+
+    fun setBubbleTenMinAlarmEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_ten_min_alarm_on", enabled).apply()
+        _bubbleTenMinAlarmEnabledFlow.value = enabled
+    }
+
+    fun isBubbleTenMinLoopForever(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_ten_min_loop_forever", true)
+    }
+
+    fun setBubbleTenMinLoopForever(context: Context, loopForever: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_ten_min_loop_forever", loopForever).apply()
+        _bubbleTenMinLoopForeverFlow.value = loopForever
+    }
+
+    fun getBubbleTenMinRepeatIntervalSec(context: Context): Int {
+        init(context)
+        return prefs.getInt("bubble_ten_min_repeat_sec", 4).coerceIn(2, 15)
+    }
+
+    fun setBubbleTenMinRepeatIntervalSec(context: Context, seconds: Int) {
+        init(context)
+        val safe = seconds.coerceIn(2, 15)
+        prefs.edit().putInt("bubble_ten_min_repeat_sec", safe).apply()
+        _bubbleTenMinRepeatIntervalSecFlow.value = safe
     }
 
     fun isBubbleQuickControlsExpanded(context: Context): Boolean {

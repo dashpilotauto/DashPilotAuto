@@ -9,6 +9,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -94,6 +96,62 @@ private fun scaledSp(baseSp: Float, fontScale: Float): TextUnit =
 
 private fun scaledDp(baseDp: Float, scale: Float): Dp =
     (baseDp * scale.coerceIn(0.80f, 1.35f)).dp
+
+private fun playAutoclickDecisionSound(isAccept: Boolean, style: Int) {
+    val handler = Handler(Looper.getMainLooper())
+    try {
+        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        if (isAccept) {
+            when (style) {
+                1 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+                    handler.postDelayed({ runCatching { tg.release() } }, 260)
+                }
+                2 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_ACK, 120)
+                    handler.postDelayed({ runCatching { tg.release() } }, 180)
+                }
+                else -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                    handler.postDelayed({
+                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
+                    }, 130)
+                    handler.postDelayed({ runCatching { tg.release() } }, 340)
+                }
+            }
+        } else {
+            when (style) {
+                1 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 140)
+                    handler.postDelayed({
+                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_NACK, 140) }
+                    }, 180)
+                    handler.postDelayed({ runCatching { tg.release() } }, 380)
+                }
+                2 -> {
+                    tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
+                    handler.postDelayed({ runCatching { tg.release() } }, 220)
+                }
+                else -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 200)
+                    handler.postDelayed({ runCatching { tg.release() } }, 260)
+                }
+            }
+        }
+    } catch (_: Exception) {}
+}
+
+private fun playTenMinExpiredTone() {
+    val handler = Handler(Looper.getMainLooper())
+    try {
+        val tg = ToneGenerator(AudioManager.STREAM_ALARM, 90)
+        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 180)
+        handler.postDelayed({
+            runCatching { tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180) }
+        }, 220)
+        handler.postDelayed({ runCatching { tg.release() } }, 460)
+    } catch (_: Exception) {}
+}
 
 @Composable
 fun BubbleThemeWrapper(
@@ -224,7 +282,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.2")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.4")
             .setContentText("Acceso rápido • Control de autoclick, lista negra y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -342,12 +400,21 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val fontScale by AppPrefs.bubbleFontScaleFlow.collectAsState()
                 val expandedWidthDp by AppPrefs.bubbleExpandedWidthDpFlow.collectAsState()
 
+                val acceptSoundEnabled by AppPrefs.bubbleAcceptSoundEnabledFlow.collectAsState()
+                val rejectSoundEnabled by AppPrefs.bubbleRejectSoundEnabledFlow.collectAsState()
+                val acceptSoundStyle by AppPrefs.bubbleAcceptSoundStyleFlow.collectAsState()
+                val rejectSoundStyle by AppPrefs.bubbleRejectSoundStyleFlow.collectAsState()
+                val tenMinAlarmEnabled by AppPrefs.bubbleTenMinAlarmEnabledFlow.collectAsState()
+                val tenMinLoopForever by AppPrefs.bubbleTenMinLoopForeverFlow.collectAsState()
+                val tenMinRepeatSec by AppPrefs.bubbleTenMinRepeatIntervalSecFlow.collectAsState()
+
                 var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
                 var isDraggingBubble by remember { mutableStateOf(false) }
                 var nearDiscardZone by remember { mutableStateOf(false) }
                 var pause5mRemainingSec by remember { mutableIntStateOf(0) }
                 var lastAutoExpandedOfferKey by remember { mutableStateOf("") }
                 var lastSpokenOfferKey by remember { mutableStateOf("") }
+                var lastSoundedDecisionKey by remember { mutableStateOf("") }
                 var expandedAutoCloseNonce by remember { mutableIntStateOf(0) }
 
                 val collapseOptions = remember { listOf(5, 10, 15, 20, 35, 50, -1) }
@@ -432,6 +499,38 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     bubbleState.minutes.toDouble() / bubbleState.miles
                 } else {
                     0.0
+                }
+
+                LaunchedEffect(
+                    bubbleState.verdict,
+                    bubbleState.payout,
+                    bubbleState.merchant,
+                    holderUi.acceptedCount,
+                    holderUi.declinedCount,
+                    autoReadVoiceOn,
+                    acceptSoundEnabled,
+                    rejectSoundEnabled,
+                    acceptSoundStyle,
+                    rejectSoundStyle
+                ) {
+                    val isAcc = bubbleState.verdict.contains("ACEPTAD", true)
+                    val isRej = bubbleState.verdict.contains("RECHAZAD", true)
+                    if (!isAcc && !isRej) {
+                        lastSoundedDecisionKey = ""
+                        return@LaunchedEffect
+                    }
+                    val tag = if (isAcc) "ACCEPT" else "REJECT"
+                    val decisionKey = "$tag|${bubbleState.payout}|${bubbleState.merchant}|${holderUi.acceptedCount}|${holderUi.declinedCount}"
+                    if (decisionKey != lastSoundedDecisionKey) {
+                        lastSoundedDecisionKey = decisionKey
+                        if (!autoReadVoiceOn) {
+                            if (isAcc && acceptSoundEnabled) {
+                                playAutoclickDecisionSound(isAccept = true, style = acceptSoundStyle)
+                            } else if (isRej && rejectSoundEnabled) {
+                                playAutoclickDecisionSound(isAccept = false, style = rejectSoundStyle)
+                            }
+                        }
+                    }
                 }
 
                 LaunchedEffect(
@@ -543,6 +642,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     cardScale = cardScale,
                     fontScale = fontScale,
                     quickControlsExpanded = quickControlsExpanded,
+                    tenMinAlarmEnabled = tenMinAlarmEnabled,
+                    tenMinLoopForever = tenMinLoopForever,
+                    tenMinRepeatSec = tenMinRepeatSec,
                     acceptedCount = acceptedTodayCount,
                     acceptedSum = acceptedTodaySum,
                     rejectedCount = rejectedTodayCount,
@@ -815,6 +917,9 @@ private fun CompactActionBubbleOverlay(
     cardScale: Float = 1.0f,
     fontScale: Float = 1.0f,
     quickControlsExpanded: Boolean = true,
+    tenMinAlarmEnabled: Boolean = true,
+    tenMinLoopForever: Boolean = true,
+    tenMinRepeatSec: Int = 4,
     acceptedCount: Int,
     acceptedSum: Double,
     rejectedCount: Int,
@@ -932,6 +1037,8 @@ private fun CompactActionBubbleOverlay(
     val bubblePill: @Composable () -> Unit = {
         var tenMinActive by remember { mutableStateOf(false) }
         var tenMinSec by remember { mutableIntStateOf(600) }
+        var tenMinExpiredAlerting by remember { mutableStateOf(false) }
+
         LaunchedEffect(tenMinActive) {
             while (tenMinActive && tenMinSec > 0) {
                 delay(1000L)
@@ -942,11 +1049,24 @@ private fun CompactActionBubbleOverlay(
             }
             if (tenMinActive && tenMinSec <= 0) {
                 tenMinActive = false
-                tenMinSec = 600
+                tenMinSec = 0
                 if (AppPrefs.isAutoReadVoiceEnabled(bubbleCtx)) {
                     DashPilotStateHolder.speak("Tiempo de 10 minutos completado")
                 }
+                if (tenMinAlarmEnabled) {
+                    tenMinExpiredAlerting = true
+                }
             }
+        }
+
+        LaunchedEffect(tenMinExpiredAlerting, tenMinAlarmEnabled, tenMinLoopForever, tenMinRepeatSec) {
+            if (!tenMinExpiredAlerting || !tenMinAlarmEnabled) return@LaunchedEffect
+            val waitMs = (tenMinRepeatSec.coerceIn(2, 15)) * 1000L
+            do {
+                playTenMinExpiredTone()
+                if (!tenMinLoopForever) break
+                delay(waitMs)
+            } while (tenMinExpiredAlerting)
         }
 
         val currentDecisionTag = when {
@@ -991,21 +1111,30 @@ private fun CompactActionBubbleOverlay(
             verdictIsAccept = timedVerdictAccept,
             tenMinActive = tenMinActive,
             tenMinRemainingSec = tenMinSec,
+            tenMinExpiredAlerting = tenMinExpiredAlerting,
             ringColorHex = ringColorHex,
             bubbleSizeDp = bubbleSizeDp.coerceIn(48, 92),
             miniBarEnabled = miniBarEnabled,
             showCloseBadge = closeBtnEnabled && !state.expanded,
             onToggleExpand = { onToggleExpand() },
             onToggleTenMin = {
-                if (tenMinActive) {
+                if (tenMinExpiredAlerting) {
+                    tenMinExpiredAlerting = false
+                    tenMinActive = false
+                    tenMinSec = 600
+                } else if (tenMinActive) {
                     tenMinActive = false
                     tenMinSec = 600
                 } else {
+                    tenMinExpiredAlerting = false
                     tenMinSec = 600
                     tenMinActive = true
                 }
             },
-            onCloseBubble = { onDisableBubble() },
+            onCloseBubble = {
+                tenMinExpiredAlerting = false
+                onDisableBubble()
+            },
             modifier = dragModifier
         )
     }
@@ -1890,6 +2019,7 @@ fun UnTimeCircleTenMinBubble(
     verdictIsAccept: Boolean,
     tenMinActive: Boolean,
     tenMinRemainingSec: Int,
+    tenMinExpiredAlerting: Boolean = false,
     ringColorHex: Long,
     bubbleSizeDp: Int,
     miniBarEnabled: Boolean = true,
@@ -1942,6 +2072,7 @@ fun UnTimeCircleTenMinBubble(
                     color = when {
                         verdictSymbol != null && verdictIsAccept -> Color(0xFF22C55E)
                         verdictSymbol != null && !verdictIsAccept -> Color(0xFFEF4444)
+                        tenMinExpiredAlerting -> Color(0xFFEF4444)
                         tenMinActive -> ringColor
                         else -> Color(0xFF38BDF8)
                     }
@@ -1998,10 +2129,27 @@ fun UnTimeCircleTenMinBubble(
 
         val mins = tenMinRemainingSec / 60
         val secs = tenMinRemainingSec % 60
+        val btnBg = when {
+            tenMinExpiredAlerting -> Color(0xFFDC2626)
+            tenMinActive -> ringColor
+            else -> Color(0xFF0F172A)
+        }
+        val btnBorder = if (tenMinExpiredAlerting) Color.White else ringColor
+        val btnText = when {
+            tenMinExpiredAlerting -> "10m FIN ✕"
+            tenMinActive -> String.format(Locale.US, "10m %d:%02d", mins, secs)
+            else -> "10 min"
+        }
+        val btnTextColor = when {
+            tenMinExpiredAlerting -> Color.White
+            tenMinActive -> Color(0xFF071019)
+            else -> ringColor
+        }
+
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = if (tenMinActive) ringColor else Color(0xFF0F172A),
-            border = BorderStroke(1.5.dp, ringColor),
+            color = btnBg,
+            border = BorderStroke(1.5.dp, btnBorder),
             modifier = Modifier
                 .defaultMinSize(minWidth = 74.dp, minHeight = 30.dp)
                 .clickable { onToggleTenMin() }
@@ -2011,8 +2159,8 @@ fun UnTimeCircleTenMinBubble(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = if (tenMinActive) String.format(Locale.US, "10m %d:%02d", mins, secs) else "10 min",
-                    color = if (tenMinActive) Color(0xFF071019) else ringColor,
+                    text = btnText,
+                    color = btnTextColor,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,

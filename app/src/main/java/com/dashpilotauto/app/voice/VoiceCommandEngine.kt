@@ -141,7 +141,7 @@ object VoiceCommandEngine {
     private val _commandSignalPulse = MutableStateFlow(false)
     val commandSignalPulse: StateFlow<Boolean> = _commandSignalPulse
 
-    private val _lastSignalBanner = MutableStateFlow("Listo • v3.24.2")
+    private val _lastSignalBanner = MutableStateFlow("Listo • v3.24.4")
     val lastSignalBanner: StateFlow<String> = _lastSignalBanner
 
     private val _lastTranscript = MutableStateFlow("")

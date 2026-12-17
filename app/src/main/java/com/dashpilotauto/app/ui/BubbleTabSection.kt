@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.ui
 
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +30,62 @@ import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.voice.VoiceCommandEngine
 import java.util.Locale
 
+private fun previewBubbleTone(isAccept: Boolean, style: Int) {
+    val handler = Handler(Looper.getMainLooper())
+    try {
+        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        if (isAccept) {
+            when (style) {
+                1 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+                    handler.postDelayed({ runCatching { tg.release() } }, 260)
+                }
+                2 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_ACK, 120)
+                    handler.postDelayed({ runCatching { tg.release() } }, 180)
+                }
+                else -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+                    handler.postDelayed({
+                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
+                    }, 130)
+                    handler.postDelayed({ runCatching { tg.release() } }, 340)
+                }
+            }
+        } else {
+            when (style) {
+                1 -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 140)
+                    handler.postDelayed({
+                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_NACK, 140) }
+                    }, 180)
+                    handler.postDelayed({ runCatching { tg.release() } }, 380)
+                }
+                2 -> {
+                    tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
+                    handler.postDelayed({ runCatching { tg.release() } }, 220)
+                }
+                else -> {
+                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 200)
+                    handler.postDelayed({ runCatching { tg.release() } }, 260)
+                }
+            }
+        }
+    } catch (_: Exception) {}
+}
+
+private fun previewTenMinTone() {
+    val handler = Handler(Looper.getMainLooper())
+    try {
+        val tg = ToneGenerator(AudioManager.STREAM_ALARM, 90)
+        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 180)
+        handler.postDelayed({
+            runCatching { tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180) }
+        }, 220)
+        handler.postDelayed({ runCatching { tg.release() } }, 460)
+    } catch (_: Exception) {}
+}
+
 @Composable
 fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val context = LocalContext.current
@@ -39,6 +100,14 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val cardScale by AppPrefs.bubbleCardScaleFlow.collectAsState()
     val fontScale by AppPrefs.bubbleFontScaleFlow.collectAsState()
     val expandedWidthDp by AppPrefs.bubbleExpandedWidthDpFlow.collectAsState()
+
+    val acceptSoundEnabled by AppPrefs.bubbleAcceptSoundEnabledFlow.collectAsState()
+    val rejectSoundEnabled by AppPrefs.bubbleRejectSoundEnabledFlow.collectAsState()
+    val acceptSoundStyle by AppPrefs.bubbleAcceptSoundStyleFlow.collectAsState()
+    val rejectSoundStyle by AppPrefs.bubbleRejectSoundStyleFlow.collectAsState()
+    val tenMinAlarmEnabled by AppPrefs.bubbleTenMinAlarmEnabledFlow.collectAsState()
+    val tenMinLoopForever by AppPrefs.bubbleTenMinLoopForeverFlow.collectAsState()
+    val tenMinRepeatSec by AppPrefs.bubbleTenMinRepeatIntervalSecFlow.collectAsState()
 
     var showTime by remember { mutableStateOf(AppPrefs.isBubbleShowTimeEnabled(context)) }
     var showDpm by remember { mutableStateOf(AppPrefs.isBubbleShowDpmEnabled(context)) }
@@ -58,6 +127,17 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     var cmdColdZone by remember { mutableStateOf(AppPrefs.isBubbleCmdColdZoneEnabled(context)) }
     var cmdCopyAll by remember { mutableStateOf(AppPrefs.isBubbleCmdCopyAllEnabled(context)) }
     var cmdOpenApp by remember { mutableStateOf(AppPrefs.isBubbleCmdOpenAppEnabled(context)) }
+
+    val acceptStyles = listOf(
+        0 to "Doble ascendente",
+        1 to "Campana suave",
+        2 to "Pulso rápido"
+    )
+    val rejectStyles = listOf(
+        0 to "Grave descendente",
+        1 to "Doble grave",
+        2 to "Alerta corta"
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
@@ -101,6 +181,190 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                             AppPrefs.notifyBubbleConfigChanged()
                         }
                     )
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = uiTheme.primaryAccent)
+                    Text(
+                        text = "Sonidos de Autoclick y 10 Minutos",
+                        color = uiTheme.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp
+                    )
+                }
+                Text(
+                    text = "Los sonidos de aceptada y rechazada suenan al ejecutar el autoclick solo cuando AutoVoz está apagado para no interferir.",
+                    color = uiTheme.textSecondary,
+                    fontSize = 11.sp
+                )
+
+                BubbleIndividualSwitch(
+                    label = "Sonido al ACEPTAR (solo con AutoVoz apagado)",
+                    checked = acceptSoundEnabled,
+                    theme = uiTheme
+                ) { next ->
+                    AppPrefs.setBubbleAcceptSoundEnabled(context, next)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    acceptStyles.forEach { (styleId, styleLabel) ->
+                        val active = acceptSoundStyle == styleId
+                        Surface(
+                            onClick = {
+                                AppPrefs.setBubbleAcceptSoundStyle(context, styleId)
+                                AppPrefs.notifyBubbleConfigChanged()
+                                previewBubbleTone(isAccept = true, style = styleId)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) Color(0xFF14532D) else uiTheme.elevatedSurface,
+                            border = BorderStroke(1.dp, if (active) Color(0xFF22C55E) else uiTheme.borderColor),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
+                                Text(
+                                    text = styleLabel,
+                                    color = if (active) Color(0xFF86EFAC) else uiTheme.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { previewBubbleTone(isAccept = true, style = acceptSoundStyle) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = uiTheme.primaryAccent,
+                        modifier = Modifier.clickable { previewBubbleTone(isAccept = true, style = acceptSoundStyle) }
+                    ) {
+                        Text(
+                            text = "Probar ✓",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+
+                BubbleIndividualSwitch(
+                    label = "Sonido al RECHAZAR (solo con AutoVoz apagado)",
+                    checked = rejectSoundEnabled,
+                    theme = uiTheme
+                ) { next ->
+                    AppPrefs.setBubbleRejectSoundEnabled(context, next)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rejectStyles.forEach { (styleId, styleLabel) ->
+                        val active = rejectSoundStyle == styleId
+                        Surface(
+                            onClick = {
+                                AppPrefs.setBubbleRejectSoundStyle(context, styleId)
+                                AppPrefs.notifyBubbleConfigChanged()
+                                previewBubbleTone(isAccept = false, style = styleId)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) Color(0xFF7F1D1D) else uiTheme.elevatedSurface,
+                            border = BorderStroke(1.dp, if (active) Color(0xFFEF4444) else uiTheme.borderColor),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
+                                Text(
+                                    text = styleLabel,
+                                    color = if (active) Color(0xFFFCA5A5) else uiTheme.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { previewBubbleTone(isAccept = false, style = rejectSoundStyle) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = uiTheme.primaryAccent,
+                        modifier = Modifier.clickable { previewBubbleTone(isAccept = false, style = rejectSoundStyle) }
+                    ) {
+                        Text(
+                            text = "Probar ✕",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = uiTheme.borderColor.copy(alpha = 0.4f))
+
+                BubbleIndividualSwitch(
+                    label = "Sonido al terminar los 10 minutos",
+                    checked = tenMinAlarmEnabled,
+                    theme = uiTheme
+                ) { next ->
+                    AppPrefs.setBubbleTenMinAlarmEnabled(context, next)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+
+                BubbleIndividualSwitch(
+                    label = "Repetir sonido para siempre al terminar 10m",
+                    checked = tenMinLoopForever,
+                    theme = uiTheme
+                ) { next ->
+                    AppPrefs.setBubbleTenMinLoopForever(context, next)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+
+                BubbleScaleAdjusterRow(
+                    label = "Repetir aviso de 10 min cada",
+                    valueText = "${tenMinRepeatSec}s",
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleTenMinRepeatIntervalSec(context, tenMinRepeatSec - 1)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleTenMinRepeatIntervalSec(context, tenMinRepeatSec + 1)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+
+                Surface(
+                    onClick = { previewTenMinTone() },
+                    shape = RoundedCornerShape(10.dp),
+                    color = uiTheme.elevatedSurface,
+                    border = BorderStroke(1.dp, uiTheme.secondaryAccent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            text = "Probar sonido de fin de 10 minutos",
+                            color = uiTheme.secondaryAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
