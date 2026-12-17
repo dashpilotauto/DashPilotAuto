@@ -35,7 +35,7 @@ object VoiceCommandController {
         private set
 
     @Volatile
-    var lastStatusMessage: String = "Listo • v3.24.1"
+    var lastStatusMessage: String = "Listo • v3.24.2"
         private set
 
     @Volatile

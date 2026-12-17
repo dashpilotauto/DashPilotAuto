@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,7 @@ import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.voice.VoiceCommandEngine
+import java.util.Locale
 
 @Composable
 fun BubbleTabSection(theme: AppThemeStyle? = null) {
@@ -31,6 +33,12 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
     val bFeatures by VoiceCommandEngine.bubbleFeatures.collectAsState()
     val silentMic by VoiceCommandEngine.silentMicEnabled.collectAsState()
+
+    val quickControlsExpanded by AppPrefs.bubbleQuickControlsExpandedFlow.collectAsState()
+    val buttonScale by AppPrefs.bubbleButtonScaleFlow.collectAsState()
+    val cardScale by AppPrefs.bubbleCardScaleFlow.collectAsState()
+    val fontScale by AppPrefs.bubbleFontScaleFlow.collectAsState()
+    val expandedWidthDp by AppPrefs.bubbleExpandedWidthDpFlow.collectAsState()
 
     var showTime by remember { mutableStateOf(AppPrefs.isBubbleShowTimeEnabled(context)) }
     var showDpm by remember { mutableStateOf(AppPrefs.isBubbleShowDpmEnabled(context)) }
@@ -94,6 +102,109 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                         }
                     )
                 }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.FormatSize, contentDescription = null, tint = uiTheme.primaryAccent)
+                        Text(
+                            text = "Tamaños y Bloque Rápido",
+                            color = uiTheme.textPrimary,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 15.sp
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            AppPrefs.setBubbleButtonScale(context, 1.0f)
+                            AppPrefs.setBubbleCardScale(context, 1.0f)
+                            AppPrefs.setBubbleFontScale(context, 1.0f)
+                            AppPrefs.setBubbleExpandedWidthDp(context, 320)
+                            AppPrefs.setBubbleQuickControlsExpanded(context, true)
+                            AppPrefs.notifyBubbleConfigChanged()
+                        }
+                    ) {
+                        Text("Restablecer", color = uiTheme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                BubbleIndividualSwitch(
+                    label = "Mostrar 4 controles (Tiempo, AutoVoz, Pausar, Lista Negra)",
+                    checked = quickControlsExpanded,
+                    theme = uiTheme
+                ) { nextExp ->
+                    AppPrefs.setBubbleQuickControlsExpanded(context, nextExp)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+
+                BubbleScaleAdjusterRow(
+                    label = "Tamaño de botones del panel",
+                    valueText = String.format(Locale.US, "%.2fx", buttonScale),
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleButtonScale(context, buttonScale - 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleButtonScale(context, buttonScale + 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+
+                BubbleScaleAdjusterRow(
+                    label = "Tamaño de tarjetas del panel",
+                    valueText = String.format(Locale.US, "%.2fx", cardScale),
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleCardScale(context, cardScale - 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleCardScale(context, cardScale + 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+
+                BubbleScaleAdjusterRow(
+                    label = "Tamaño de letras (opciones y panel)",
+                    valueText = String.format(Locale.US, "%.2fx", fontScale),
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleFontScale(context, fontScale - 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleFontScale(context, fontScale + 0.05f)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+
+                BubbleScaleAdjusterRow(
+                    label = "Ancho del panel extendido",
+                    valueText = "${expandedWidthDp}dp",
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleExpandedWidthDp(context, expandedWidthDp - 15)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleExpandedWidthDp(context, expandedWidthDp + 15)
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
             }
         }
 
@@ -217,6 +328,54 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BubbleScaleAdjusterRow(
+    label: String,
+    valueText: String,
+    theme: AppThemeStyle,
+    onStepDown: () -> Unit,
+    onStepUp: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(label, color = theme.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(valueText, color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = theme.elevatedSurface,
+                border = BorderStroke(1.dp, theme.borderColor),
+                modifier = Modifier
+                    .size(34.dp)
+                    .clickable { onStepDown() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("−", color = theme.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = theme.primaryAccent,
+                border = BorderStroke(1.dp, theme.secondaryAccent),
+                modifier = Modifier
+                    .size(34.dp)
+                    .clickable { onStepUp() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("+", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 }
             }
         }

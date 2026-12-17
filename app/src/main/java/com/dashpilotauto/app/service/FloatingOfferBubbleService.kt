@@ -57,6 +57,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -87,8 +89,18 @@ import kotlin.math.abs
 
 enum class BubbleDesign { GLASSMORPHISM, NEUMORPHISM, NEON_CYBERPUNK, MATERIAL_YOU }
 
+private fun scaledSp(baseSp: Float, fontScale: Float): TextUnit =
+    (baseSp * fontScale.coerceIn(0.80f, 1.35f)).sp
+
+private fun scaledDp(baseDp: Float, scale: Float): Dp =
+    (baseDp * scale.coerceIn(0.80f, 1.35f)).dp
+
 @Composable
-fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
+fun BubbleThemeWrapper(
+    theme: BubbleDesign,
+    panelWidthDp: Int = 320,
+    content: @Composable () -> Unit
+) {
     val bgColor = when (theme) {
         BubbleDesign.GLASSMORPHISM -> Color(0xD90B1220)
         BubbleDesign.NEUMORPHISM -> Color(0xFFE2E8F0)
@@ -110,7 +122,9 @@ fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.5.dp, borderColor),
         shadowElevation = shadowElev,
-        modifier = Modifier.width(320.dp).heightIn(max = 480.dp)
+        modifier = Modifier
+            .width(panelWidthDp.coerceIn(280, 380).dp)
+            .heightIn(max = 520.dp)
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Box(modifier = Modifier.padding(12.dp)) { content() }
@@ -119,7 +133,13 @@ fun BubbleThemeWrapper(theme: BubbleDesign, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun BubbleActionButton(text: String, theme: BubbleDesign, onClick: () -> Unit) {
+fun BubbleActionButton(
+    text: String,
+    theme: BubbleDesign,
+    buttonScale: Float = 1.0f,
+    fontScale: Float = 1.0f,
+    onClick: () -> Unit
+) {
     val btnColor = when (theme) {
         BubbleDesign.NEON_CYBERPUNK -> Color(0xFF0F172A)
         BubbleDesign.NEUMORPHISM -> Color(0xFFCBD5E1)
@@ -136,10 +156,19 @@ fun BubbleActionButton(text: String, theme: BubbleDesign, onClick: () -> Unit) {
         colors = ButtonDefaults.buttonColors(containerColor = btnColor, contentColor = LocalContentColor.current),
         border = border,
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.height(34.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        modifier = Modifier.height(scaledDp(34f, buttonScale)),
+        contentPadding = PaddingValues(
+            horizontal = scaledDp(10f, buttonScale),
+            vertical = scaledDp(2f, buttonScale)
+        )
     ) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(
+            text = text,
+            fontSize = scaledSp(11f, fontScale),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -195,7 +224,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.1")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.2")
             .setContentText("Acceso rápido • Control de autoclick, lista negra y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -306,6 +335,12 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val currentEffect by AppPrefs.bubbleEffectFlow.collectAsState()
                 val ringHex by AppPrefs.tenMinRingColorHex.collectAsState()
                 val isVoiceListening by VoiceCommandEngine.isListening.collectAsState()
+
+                val quickControlsExpanded by AppPrefs.bubbleQuickControlsExpandedFlow.collectAsState()
+                val buttonScale by AppPrefs.bubbleButtonScaleFlow.collectAsState()
+                val cardScale by AppPrefs.bubbleCardScaleFlow.collectAsState()
+                val fontScale by AppPrefs.bubbleFontScaleFlow.collectAsState()
+                val expandedWidthDp by AppPrefs.bubbleExpandedWidthDpFlow.collectAsState()
 
                 var autoMsgOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) }
                 var isDraggingBubble by remember { mutableStateOf(false) }
@@ -503,6 +538,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     pause5mRemainingSec = pause5mRemainingSec,
                     autoCollapseSeconds = autoCollapseSeconds,
                     bubbleSizeDp = holderUi.bubbleSizeDp,
+                    panelWidthDp = expandedWidthDp,
+                    buttonScale = buttonScale,
+                    cardScale = cardScale,
+                    fontScale = fontScale,
+                    quickControlsExpanded = quickControlsExpanded,
                     acceptedCount = acceptedTodayCount,
                     acceptedSum = acceptedTodaySum,
                     rejectedCount = rejectedTodayCount,
@@ -563,6 +603,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         } else {
                             snapBubbleToEdge()
                         }
+                    },
+                    onToggleQuickControlsExpanded = { nextExp ->
+                        AppPrefs.setBubbleQuickControlsExpanded(applicationContext, nextExp)
                     },
                     onCycleCollapseSeconds = {
                         collapseOptionIdx = (collapseOptionIdx + 1) % collapseOptions.size
@@ -767,6 +810,11 @@ private fun CompactActionBubbleOverlay(
     pause5mRemainingSec: Int,
     autoCollapseSeconds: Int,
     bubbleSizeDp: Int,
+    panelWidthDp: Int = 320,
+    buttonScale: Float = 1.0f,
+    cardScale: Float = 1.0f,
+    fontScale: Float = 1.0f,
+    quickControlsExpanded: Boolean = true,
     acceptedCount: Int,
     acceptedSum: Double,
     rejectedCount: Int,
@@ -805,6 +853,7 @@ private fun CompactActionBubbleOverlay(
     onDragStart: () -> Unit,
     onDragMove: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
+    onToggleQuickControlsExpanded: (Boolean) -> Unit = {},
     onCycleCollapseSeconds: () -> Unit,
     onToggleAutoclick: (Boolean) -> Unit,
     onToggleRainNightMode: () -> Unit,
@@ -978,7 +1027,7 @@ private fun CompactActionBubbleOverlay(
             enter = enterAnim,
             exit = exitAnim
         ) {
-            BubbleThemeWrapper(theme = activeDesign) {
+            BubbleThemeWrapper(theme = activeDesign, panelWidthDp = panelWidthDp) {
                 val panelRingColor = Color(ringColorHex)
                 val ringPalette = listOf(
                     0xFFFBBF24L,
@@ -1019,11 +1068,11 @@ private fun CompactActionBubbleOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(scaledDp(8f, cardScale))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(scaledDp(6f, cardScale)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Card(
@@ -1033,27 +1082,30 @@ private fun CompactActionBubbleOverlay(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = scaledDp(8f, cardScale),
+                                    vertical = scaledDp(8f, cardScale)
+                                ),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = "ACEPTADAS",
                                     color = neonGreen,
-                                    fontSize = 9.sp,
+                                    fontSize = scaledSp(9f, fontScale),
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "$" + String.format(Locale.US, "%.2f", acceptedSum),
                                     color = if (isLightDesign) Color(0xFF14532D) else Color(0xFF86EFAC),
-                                    fontSize = 13.5.sp,
+                                    fontSize = scaledSp(13.5f, fontScale),
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "$acceptedCount órd.",
                                     color = neonGreen,
-                                    fontSize = 10.5.sp,
+                                    fontSize = scaledSp(10.5f, fontScale),
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -1067,27 +1119,30 @@ private fun CompactActionBubbleOverlay(
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = scaledDp(8f, cardScale),
+                                    vertical = scaledDp(8f, cardScale)
+                                ),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = "RECHAZADAS",
                                     color = neonRed,
-                                    fontSize = 9.sp,
+                                    fontSize = scaledSp(9f, fontScale),
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "$" + String.format(Locale.US, "%.2f", rejectedSum),
                                     color = if (isLightDesign) Color(0xFF7F1D1D) else Color(0xFFFCA5A5),
-                                    fontSize = 13.5.sp,
+                                    fontSize = scaledSp(13.5f, fontScale),
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "$rejectedCount órd.",
                                     color = neonRed,
-                                    fontSize = 10.5.sp,
+                                    fontSize = scaledSp(10.5f, fontScale),
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -1100,20 +1155,23 @@ private fun CompactActionBubbleOverlay(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(
+                                    horizontal = scaledDp(8f, cardScale),
+                                    vertical = scaledDp(8f, cardScale)
+                                ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = "AR100",
                                     color = arColor,
-                                    fontSize = 9.5.sp,
+                                    fontSize = scaledSp(9.5f, fontScale),
                                     fontWeight = FontWeight.Black
                                 )
                                 Text(
                                     text = "$ar100Percent%",
                                     color = arColor,
-                                    fontSize = 14.sp,
+                                    fontSize = scaledSp(14f, fontScale),
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
@@ -1140,7 +1198,10 @@ private fun CompactActionBubbleOverlay(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(
+                                    horizontal = scaledDp(10f, cardScale),
+                                    vertical = scaledDp(8f, cardScale)
+                                ),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1151,7 +1212,7 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = storeTitleText,
                                     color = Color.White,
-                                    fontSize = 15.sp,
+                                    fontSize = scaledSp(15f, fontScale),
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1164,7 +1225,7 @@ private fun CompactActionBubbleOverlay(
                                         "Perfil: $activeProfileName"
                                     },
                                     color = Color(0xFF7DD3FC),
-                                    fontSize = 11.sp,
+                                    fontSize = scaledSp(11f, fontScale),
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1180,11 +1241,14 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = priceBadgeText,
                                     color = Color.White,
-                                    fontSize = 17.sp,
+                                    fontSize = scaledSp(17f, fontScale),
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = scaledDp(10f, buttonScale),
+                                        vertical = scaledDp(6f, buttonScale)
+                                    )
                                 )
                             }
 
@@ -1194,20 +1258,24 @@ private fun CompactActionBubbleOverlay(
                                 Surface(
                                     color = boxBg,
                                     shape = CircleShape,
-                                    modifier = Modifier.size(26.dp).clickable { onMinimize() }
+                                    modifier = Modifier
+                                        .size(scaledDp(26f, buttonScale))
+                                        .clickable { onMinimize() }
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text("−", fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                        Text("−", fontSize = scaledSp(14f, fontScale), fontWeight = FontWeight.Black)
                                     }
                                 }
                                 if (closeBtnEnabled) {
                                     Surface(
                                         color = Color(0xFF7F1D1D),
                                         shape = CircleShape,
-                                        modifier = Modifier.size(26.dp).clickable { onDisableBubble() }
+                                        modifier = Modifier
+                                            .size(scaledDp(26f, buttonScale))
+                                            .clickable { onDisableBubble() }
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text("✕", color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                            Text("✕", color = Color(0xFFFCA5A5), fontSize = scaledSp(12f, fontScale), fontWeight = FontWeight.Black)
                                         }
                                     }
                                 }
@@ -1228,11 +1296,11 @@ private fun CompactActionBubbleOverlay(
                             shape = RoundedCornerShape(11.dp),
                             modifier = Modifier.weight(1f).clickable { bubbleTab = 0 }
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = scaledDp(6f, buttonScale))) {
                                 Text(
                                     "Oferta",
                                     color = if (bubbleTab == 0) Color.White else LocalContentColor.current,
-                                    fontSize = 12.sp,
+                                    fontSize = scaledSp(12f, fontScale),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1243,11 +1311,11 @@ private fun CompactActionBubbleOverlay(
                                 shape = RoundedCornerShape(11.dp),
                                 modifier = Modifier.weight(1f).clickable { bubbleTab = 1 }
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = scaledDp(6f, buttonScale))) {
                                     Text(
                                         "Mensajes",
                                         color = if (bubbleTab == 1) Color.White else LocalContentColor.current,
-                                        fontSize = 12.sp,
+                                        fontSize = scaledSp(12f, fontScale),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -1261,6 +1329,9 @@ private fun CompactActionBubbleOverlay(
                             templates = templates,
                             autoMsgOn = autoMessagesEnabled,
                             dynVarsOn = dynamicVarsEnabled,
+                            buttonScale = buttonScale,
+                            cardScale = cardScale,
+                            fontScale = fontScale,
                             onToggleAutoMsg = onToggleAutoMessages,
                             onToggleDynVars = onToggleDynamicVars,
                             onSendQuickTemplate = onSendQuickMessage
@@ -1273,7 +1344,10 @@ private fun CompactActionBubbleOverlay(
                                 .fillMaxWidth()
                                 .border(1.dp, boxBorder, RoundedCornerShape(16.dp))
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(
+                                modifier = Modifier.padding(scaledDp(10f, cardScale)),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1283,7 +1357,7 @@ private fun CompactActionBubbleOverlay(
                                         Text(
                                             text = if (dpm > 0.0) "$" + String.format(Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
                                             color = dpmColor,
-                                            fontSize = 12.sp,
+                                            fontSize = scaledSp(12f, fontScale),
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -1291,7 +1365,7 @@ private fun CompactActionBubbleOverlay(
                                         Text(
                                             text = if (mpm > 0.0) String.format(Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
                                             color = mpmColor,
-                                            fontSize = 12.sp,
+                                            fontSize = scaledSp(12f, fontScale),
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -1305,7 +1379,7 @@ private fun CompactActionBubbleOverlay(
                                     Text(
                                         text = autoStatusLabel,
                                         color = if (autoclickActive) neonGreen else neonRed,
-                                        fontSize = 11.sp,
+                                        fontSize = scaledSp(11f, fontScale),
                                         fontWeight = FontWeight.Black
                                     )
                                 }
@@ -1314,7 +1388,7 @@ private fun CompactActionBubbleOverlay(
                                     Text(
                                         text = "Cliente: $customerDisplay",
                                         color = if (isLightDesign) Color(0xFF0369A1) else Color(0xFF7DD3FC),
-                                        fontSize = 11.sp,
+                                        fontSize = scaledSp(11f, fontScale),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1324,7 +1398,7 @@ private fun CompactActionBubbleOverlay(
                                     Text(
                                         text = state.address,
                                         color = subTextColor,
-                                        fontSize = 11.sp,
+                                        fontSize = scaledSp(11f, fontScale),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1333,7 +1407,7 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = "Motivo: $reasonText",
                                     color = if (isLightDesign) Color(0xFF334155) else Color(0xFFE2E8F0),
-                                    fontSize = 10.5.sp,
+                                    fontSize = scaledSp(10.5f, fontScale),
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -1349,11 +1423,17 @@ private fun CompactActionBubbleOverlay(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth().clickable { onCopyGateOrNote() }
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(
+                                        vertical = scaledDp(8f, buttonScale),
+                                        horizontal = scaledDp(10f, buttonScale)
+                                    )
+                                ) {
                                     Text(
                                         text = gateBtnLabel,
                                         color = if (isLightDesign) Color(0xFF065F46) else Color(0xFF6EE7B7),
-                                        fontSize = 11.5.sp,
+                                        fontSize = scaledSp(11.5f, fontScale),
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1362,103 +1442,194 @@ private fun CompactActionBubbleOverlay(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            color = boxBg,
+                            border = BorderStroke(1.dp, boxBorder),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleQuickControlsExpanded(!quickControlsExpanded) }
                         ) {
-                            val collapseLabel = if (autoCollapseSeconds > 0) {
-                                "Ocultar en: ${autoCollapseSeconds}s ↻"
-                            } else {
-                                "Ocultar: Desactivado ↻"
-                            }
-                            Surface(
-                                color = if (autoCollapseSeconds > 0) Color(0xFF1E3A8A) else Color(0xFF334155),
-                                border = BorderStroke(1.dp, if (autoCollapseSeconds > 0) Color(0xFF38BDF8) else Color(0xFF94A3B8)),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).clickable { onCycleCollapseSeconds() }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = scaledDp(10f, cardScale),
+                                        vertical = scaledDp(6f, buttonScale)
+                                    ),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp)) {
-                                    Text(
-                                        text = collapseLabel,
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
-                                    )
+                                Text(
+                                    text = "4 Controles (Tiempo · AutoVoz · Pausar · Lista Negra)",
+                                    color = LocalContentColor.current,
+                                    fontSize = scaledSp(10.5f, fontScale),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                )
+                                Text(
+                                    text = if (quickControlsExpanded) "Ocultar ▲" else "Mostrar ▼",
+                                    color = Color(0xFF38BDF8),
+                                    fontSize = scaledSp(10.5f, fontScale),
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = quickControlsExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(scaledDp(6f, cardScale))) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val collapseLabel = if (autoCollapseSeconds > 0) {
+                                        "Ocultar en: ${autoCollapseSeconds}s ↻"
+                                    } else {
+                                        "Ocultar: Desactivado ↻"
+                                    }
+                                    Surface(
+                                        color = if (autoCollapseSeconds > 0) Color(0xFF1E3A8A) else Color(0xFF334155),
+                                        border = BorderStroke(1.dp, if (autoCollapseSeconds > 0) Color(0xFF38BDF8) else Color(0xFF94A3B8)),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onCycleCollapseSeconds() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(
+                                                vertical = scaledDp(8f, buttonScale),
+                                                horizontal = scaledDp(8f, buttonScale)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = collapseLabel,
+                                                color = Color.White,
+                                                fontSize = scaledSp(11f, fontScale),
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = if (autoReadVoiceEnabled) Color(0x2622C55E) else boxBg,
+                                        border = BorderStroke(1.dp, if (autoReadVoiceEnabled) neonGreen else boxBorder),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.clickable { onToggleAutoReadVoice(!autoReadVoiceEnabled) }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(
+                                                horizontal = scaledDp(10f, buttonScale),
+                                                vertical = scaledDp(8f, buttonScale)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = if (autoReadVoiceEnabled) "AutoVoz: ON" else "AutoVoz: OFF",
+                                                color = if (autoReadVoiceEnabled) neonGreen else subTextColor,
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                            Surface(
-                                color = if (autoReadVoiceEnabled) Color(0x2622C55E) else boxBg,
-                                border = BorderStroke(1.dp, if (autoReadVoiceEnabled) neonGreen else boxBorder),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.clickable { onToggleAutoReadVoice(!autoReadVoiceEnabled) }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                    Text(
-                                        text = if (autoReadVoiceEnabled) "AutoVoz: ON" else "AutoVoz: OFF",
-                                        color = if (autoReadVoiceEnabled) neonGreen else subTextColor,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        color = if (autoclickActive) Color(0xFF14532D) else Color(0xFF450A0A),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onToggleAutoclick(!autoclickActive) }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(8f, buttonScale))
+                                        ) {
+                                            Text(
+                                                text = if (autoclickActive) "Pausar" else "Activar",
+                                                color = Color.White,
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = if (rainNightModeActive) Color(0xFF7F1D1D) else boxBg,
+                                        border = BorderStroke(1.dp, if (rainNightModeActive) neonRed else boxBorder),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onToggleRainNightMode() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(
+                                                vertical = scaledDp(8f, buttonScale),
+                                                horizontal = scaledDp(4f, buttonScale)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = if (rainNightModeActive) "Lista Negra ✓" else "Lista Negra",
+                                                color = if (rainNightModeActive) Color(0xFFFCA5A5) else LocalContentColor.current,
+                                                fontSize = scaledSp(10f, fontScale),
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Surface(
-                                color = if (autoclickActive) Color(0xFF14532D) else Color(0xFF450A0A),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).clickable { onToggleAutoclick(!autoclickActive) }
+                        if (cmdScanNow || cmdSaveSnap) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                    Text(
-                                        text = if (autoclickActive) "Pausar" else "Activar",
-                                        color = Color.White,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            if (cmdScanNow) {
-                                Surface(
-                                    color = Color(0xFF172554),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).clickable { onForceScan() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                        Text("Escanear", color = Color(0xFF93C5FD), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                if (cmdScanNow) {
+                                    Surface(
+                                        color = Color(0xFF172554),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onForceScan() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(8f, buttonScale))
+                                        ) {
+                                            Text(
+                                                "Escanear",
+                                                color = Color(0xFF93C5FD),
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            if (cmdSaveSnap) {
-                                Surface(
-                                    color = Color(0xFF064E3B),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).clickable { onSaveSnapshot() }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                        Text("Guardar", color = Color(0xFF6EE7B7), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                if (cmdSaveSnap) {
+                                    Surface(
+                                        color = Color(0xFF064E3B),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onSaveSnapshot() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(8f, buttonScale))
+                                        ) {
+                                            Text(
+                                                "Guardar",
+                                                color = Color(0xFF6EE7B7),
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
-                                }
-                            }
-                            Surface(
-                                color = if (rainNightModeActive) Color(0xFF7F1D1D) else boxBg,
-                                border = BorderStroke(1.dp, if (rainNightModeActive) neonRed else boxBorder),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).clickable { onToggleRainNightMode() }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
-                                    Text(
-                                        text = if (rainNightModeActive) "Lista Negra ✓" else "Lista Negra",
-                                        color = if (rainNightModeActive) Color(0xFFFCA5A5) else LocalContentColor.current,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
                                 }
                             }
                         }
@@ -1466,7 +1637,10 @@ private fun CompactActionBubbleOverlay(
                         val extraRow1 = listOfNotNull(
                             if (cmdPause5m) Triple("Pausa 5m", Color(0xFF78350F)) { onPause5m() } else null,
                             if (cmdGas15) Triple("+$15 Gas", Color(0xFF312E81)) { onAddGas15() } else null,
-                            if (cmdVoice) Triple(if (isVoiceListening) "Mic ON" else "Mic Voz", if (isVoiceListening) Color(0xFF065F46) else Color(0xFF1E293B)) { onToggleVoiceMic() } else null
+                            if (cmdVoice) Triple(
+                                if (isVoiceListening) "Mic ON" else "Mic Voz",
+                                if (isVoiceListening) Color(0xFF065F46) else Color(0xFF1E293B)
+                            ) { onToggleVoiceMic() } else null
                         )
                         if (extraRow1.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1476,8 +1650,17 @@ private fun CompactActionBubbleOverlay(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f).clickable { act() }
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
-                                            Text(lbl, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(7f, buttonScale))
+                                        ) {
+                                            Text(
+                                                lbl,
+                                                color = Color.White,
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
                                 }
@@ -1498,8 +1681,17 @@ private fun CompactActionBubbleOverlay(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f).clickable { act() }
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 7.dp)) {
-                                            Text(lbl, color = if (cBg == boxBg) LocalContentColor.current else Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(7f, buttonScale))
+                                        ) {
+                                            Text(
+                                                lbl,
+                                                color = if (cBg == boxBg) LocalContentColor.current else Color.White,
+                                                fontSize = scaledSp(10.5f, fontScale),
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
                                 }
@@ -1514,17 +1706,27 @@ private fun CompactActionBubbleOverlay(
                                 .border(1.dp, boxBorder, RoundedCornerShape(14.dp))
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = scaledDp(10f, cardScale),
+                                        vertical = scaledDp(7f, cardScale)
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Anillo 10m", color = panelRingColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Anillo 10m",
+                                    color = panelRingColor,
+                                    fontSize = scaledSp(11f, fontScale),
+                                    fontWeight = FontWeight.Bold
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     ringPalette.forEach { hexItem ->
                                         val activeSw = ringColorHex == hexItem
                                         Box(
                                             modifier = Modifier
-                                                .size(if (activeSw) 20.dp else 16.dp)
+                                                .size(scaledDp(if (activeSw) 20f else 16f, buttonScale))
                                                 .clip(CircleShape)
                                                 .background(Color(hexItem))
                                                 .border(
@@ -1585,6 +1787,9 @@ private fun BubbleMessagesTabPanel(
     templates: List<QuickMessageTemplate>,
     autoMsgOn: Boolean,
     dynVarsOn: Boolean,
+    buttonScale: Float = 1.0f,
+    cardScale: Float = 1.0f,
+    fontScale: Float = 1.0f,
     onToggleAutoMsg: (Boolean) -> Unit,
     onToggleDynVars: (Boolean) -> Unit,
     onSendQuickTemplate: (QuickMessageTemplate) -> Unit
@@ -1592,7 +1797,7 @@ private fun BubbleMessagesTabPanel(
     val textColor = if (isLightSurface) Color(0xFF0F172A) else Color.White
     val cardBg = if (isLightSurface) Color(0xFFCBD5E1) else Color(0x440F172A)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(scaledDp(8f, cardScale)), modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Surface(
                 onClick = { onToggleAutoMsg(!autoMsgOn) },
@@ -1601,11 +1806,17 @@ private fun BubbleMessagesTabPanel(
                 border = BorderStroke(1.dp, if (autoMsgOn) Color(0xFF22C55E) else Color(0xFFEF4444)),
                 modifier = Modifier.weight(1f)
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(
+                        vertical = scaledDp(6f, buttonScale),
+                        horizontal = scaledDp(4f, buttonScale)
+                    )
+                ) {
                     Text(
                         if (autoMsgOn) "AutoMsg: ON" else "AutoMsg: OFF",
                         color = if (autoMsgOn) Color(0xFF15803D) else Color(0xFFEF4444),
-                        fontSize = 11.sp,
+                        fontSize = scaledSp(11f, fontScale),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1617,11 +1828,17 @@ private fun BubbleMessagesTabPanel(
                 border = BorderStroke(1.dp, if (dynVarsOn) Color(0xFF38BDF8) else Color(0xFF64748B)),
                 modifier = Modifier.weight(1f)
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(
+                        vertical = scaledDp(6f, buttonScale),
+                        horizontal = scaledDp(4f, buttonScale)
+                    )
+                ) {
                     Text(
                         if (dynVarsOn) "Vars: ON" else "Vars: OFF",
                         color = if (dynVarsOn) Color(0xFF0284C7) else textColor,
-                        fontSize = 11.sp,
+                        fontSize = scaledSp(11f, fontScale),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1629,7 +1846,7 @@ private fun BubbleMessagesTabPanel(
         }
 
         if (templates.isEmpty()) {
-            Text("Sin plantillas guardadas", color = textColor.copy(alpha = 0.75f), fontSize = 12.sp)
+            Text("Sin plantillas guardadas", color = textColor.copy(alpha = 0.75f), fontSize = scaledSp(12f, fontScale))
         } else {
             templates.filter { it.enabled }.take(4).forEach { tpl ->
                 Surface(
@@ -1639,15 +1856,25 @@ private fun BubbleMessagesTabPanel(
                     border = BorderStroke(1.dp, Color(0x5538BDF8)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = scaledDp(10f, cardScale),
+                            vertical = scaledDp(7f, cardScale)
+                        )
+                    ) {
                         Text(
                             tpl.title.ifBlank { "Mensaje rápido" },
                             color = if (isLightSurface) Color(0xFF0369A1) else Color(0xFF38BDF8),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            fontSize = scaledSp(12f, fontScale),
                             maxLines = 1
                         )
-                        Text(tpl.body, color = textColor.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 1)
+                        Text(
+                            tpl.body,
+                            color = textColor.copy(alpha = 0.88f),
+                            fontSize = scaledSp(11f, fontScale),
+                            maxLines = 1
+                        )
                     }
                 }
             }

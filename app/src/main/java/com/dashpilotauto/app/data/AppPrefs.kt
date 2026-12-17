@@ -183,6 +183,17 @@ object AppPrefs {
     private val _autoReadVoiceFlow = MutableStateFlow(false)
     val autoReadVoiceFlow: StateFlow<Boolean> = _autoReadVoiceFlow.asStateFlow()
 
+    private val _bubbleQuickControlsExpandedFlow = MutableStateFlow(true)
+    val bubbleQuickControlsExpandedFlow: StateFlow<Boolean> = _bubbleQuickControlsExpandedFlow.asStateFlow()
+    private val _bubbleButtonScaleFlow = MutableStateFlow(1.0f)
+    val bubbleButtonScaleFlow: StateFlow<Float> = _bubbleButtonScaleFlow.asStateFlow()
+    private val _bubbleCardScaleFlow = MutableStateFlow(1.0f)
+    val bubbleCardScaleFlow: StateFlow<Float> = _bubbleCardScaleFlow.asStateFlow()
+    private val _bubbleFontScaleFlow = MutableStateFlow(1.0f)
+    val bubbleFontScaleFlow: StateFlow<Float> = _bubbleFontScaleFlow.asStateFlow()
+    private val _bubbleExpandedWidthDpFlow = MutableStateFlow(320)
+    val bubbleExpandedWidthDpFlow: StateFlow<Int> = _bubbleExpandedWidthDpFlow.asStateFlow()
+
     var bubbleConfigVersion by mutableIntStateOf(0)
     var bubbleThemeIndex by mutableIntStateOf(0)
     var customAccentColorHex by mutableStateOf(0xFF00E5FF)
@@ -245,6 +256,70 @@ object AppPrefs {
         _seenTabsFlow.value = prefs.getString("seen_tabs_csv", "")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         _tenMinRingColorHex.value = prefs.getLong("ten_min_ring_color_hex", 0xFFFBBF24L)
         _autoReadVoiceFlow.value = prefs.getBoolean("bubble_auto_read_voice", false)
+        _bubbleQuickControlsExpandedFlow.value = prefs.getBoolean("bubble_quick_controls_expanded", true)
+        _bubbleButtonScaleFlow.value = prefs.getFloat("bubble_button_scale", 1.0f).coerceIn(0.80f, 1.35f)
+        _bubbleCardScaleFlow.value = prefs.getFloat("bubble_card_scale", 1.0f).coerceIn(0.80f, 1.35f)
+        _bubbleFontScaleFlow.value = prefs.getFloat("bubble_font_scale", 1.0f).coerceIn(0.80f, 1.35f)
+        _bubbleExpandedWidthDpFlow.value = prefs.getInt("bubble_expanded_width_dp", 320).coerceIn(280, 380)
+    }
+
+    fun isBubbleQuickControlsExpanded(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_quick_controls_expanded", true)
+    }
+
+    fun setBubbleQuickControlsExpanded(context: Context, expanded: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_quick_controls_expanded", expanded).apply()
+        _bubbleQuickControlsExpandedFlow.value = expanded
+    }
+
+    fun getBubbleButtonScale(context: Context): Float {
+        init(context)
+        return prefs.getFloat("bubble_button_scale", 1.0f).coerceIn(0.80f, 1.35f)
+    }
+
+    fun setBubbleButtonScale(context: Context, scale: Float) {
+        init(context)
+        val safe = scale.coerceIn(0.80f, 1.35f)
+        prefs.edit().putFloat("bubble_button_scale", safe).apply()
+        _bubbleButtonScaleFlow.value = safe
+    }
+
+    fun getBubbleCardScale(context: Context): Float {
+        init(context)
+        return prefs.getFloat("bubble_card_scale", 1.0f).coerceIn(0.80f, 1.35f)
+    }
+
+    fun setBubbleCardScale(context: Context, scale: Float) {
+        init(context)
+        val safe = scale.coerceIn(0.80f, 1.35f)
+        prefs.edit().putFloat("bubble_card_scale", safe).apply()
+        _bubbleCardScaleFlow.value = safe
+    }
+
+    fun getBubbleFontScale(context: Context): Float {
+        init(context)
+        return prefs.getFloat("bubble_font_scale", 1.0f).coerceIn(0.80f, 1.35f)
+    }
+
+    fun setBubbleFontScale(context: Context, scale: Float) {
+        init(context)
+        val safe = scale.coerceIn(0.80f, 1.35f)
+        prefs.edit().putFloat("bubble_font_scale", safe).apply()
+        _bubbleFontScaleFlow.value = safe
+    }
+
+    fun getBubbleExpandedWidthDp(context: Context): Int {
+        init(context)
+        return prefs.getInt("bubble_expanded_width_dp", 320).coerceIn(280, 380)
+    }
+
+    fun setBubbleExpandedWidthDp(context: Context, widthDp: Int) {
+        init(context)
+        val safe = widthDp.coerceIn(280, 380)
+        prefs.edit().putInt("bubble_expanded_width_dp", safe).apply()
+        _bubbleExpandedWidthDpFlow.value = safe
     }
 
     private fun dayStartMs(ms: Long): Long {
