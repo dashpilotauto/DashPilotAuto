@@ -74,7 +74,7 @@ fun MessagesTabSection(theme: AppThemeStyle? = null) {
         AppPrefs.setMsgBeforeDeliveryDelay(context, d3)
 
         if (showToast) {
-            Toast.makeText(context, "Mensajes y tiempos guardados (v3.24.4)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Mensajes y tiempos guardados (v3.24.5)", Toast.LENGTH_SHORT).show()
         }
     }
 

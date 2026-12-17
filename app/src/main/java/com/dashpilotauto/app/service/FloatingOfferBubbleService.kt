@@ -50,13 +50,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -282,7 +285,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.4")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.5")
             .setContentText("Acceso rápido • Control de autoclick, lista negra y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -1107,6 +1110,7 @@ private fun CompactActionBubbleOverlay(
         UnTimeCircleTenMinBubble(
             payoutText = payoutStr,
             metricsText = metricsStr,
+            hasActiveOffer = state.hasOffer && state.payout > 0.0,
             verdictSymbol = timedVerdictSymbol,
             verdictIsAccept = timedVerdictAccept,
             tenMinActive = tenMinActive,
@@ -2015,6 +2019,7 @@ private fun BubbleMessagesTabPanel(
 fun UnTimeCircleTenMinBubble(
     payoutText: String,
     metricsText: String,
+    hasActiveOffer: Boolean = false,
     verdictSymbol: String?,
     verdictIsAccept: Boolean,
     tenMinActive: Boolean,
@@ -2031,6 +2036,39 @@ fun UnTimeCircleTenMinBubble(
 ) {
     val ringColor = Color(ringColorHex)
     val progress = if (tenMinActive) (tenMinRemainingSec.toFloat() / 600f).coerceIn(0f, 1f) else 0f
+
+    val priceBounceTransition = rememberInfiniteTransition(label = "bubblePriceBounce")
+    val priceBounceScale by priceBounceTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (hasActiveOffer && verdictSymbol == null) 1.15f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "priceBounceScale"
+    )
+
+    val metricsColorTransition = rememberInfiniteTransition(label = "bubbleMetricsColor")
+    val metricsColorShift by metricsColorTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "metricsColorShift"
+    )
+    val metricsVibrantColor = if (hasActiveOffer) {
+        if (metricsColorShift < 0.5f) Color(0xFF38BDF8) else Color(0xFFFDE047)
+    } else {
+        if (metricsColorShift < 0.5f) Color(0xFF7DD3FC) else Color(0xFF6EE7B7)
+    }
+
+    val priceVibrantColor = if (hasActiveOffer) {
+        Color(0xFF86EFAC)
+    } else {
+        Color(0xFFFDE047)
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2094,16 +2132,32 @@ fun UnTimeCircleTenMinBubble(
                     } else {
                         Text(
                             text = payoutText,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
+                            color = priceVibrantColor,
+                            style = TextStyle(
+                                fontSize = if (hasActiveOffer) 13.5.sp else 12.sp,
+                                fontWeight = FontWeight.Black,
+                                shadow = Shadow(
+                                    color = if (hasActiveOffer) Color(0xFF16A34A) else Color(0xFF0284C7),
+                                    offset = Offset(0f, 1.5f),
+                                    blurRadius = 6f
+                                )
+                            ),
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            modifier = Modifier.scale(priceBounceScale)
                         )
                         Text(
                             text = metricsText,
-                            color = Color(0xFF94A3B8),
-                            fontSize = 8.5.sp,
+                            color = metricsVibrantColor,
+                            style = TextStyle(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                shadow = Shadow(
+                                    color = Color(0xAA000000),
+                                    offset = Offset(0f, 1f),
+                                    blurRadius = 4f
+                                )
+                            ),
                             maxLines = 1,
                             softWrap = false
                         )
