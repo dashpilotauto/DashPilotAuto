@@ -23,6 +23,7 @@ import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.engine.AutoAcceptRejectOptimizer
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import com.dashpilotauto.app.util.DashPilotVoiceCopilot
+import com.dashpilotauto.app.voice.VoiceCommandEngine
 import java.util.Locale
 
 var lastIndicacionesClick = 0L
@@ -70,6 +71,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var lastDirectionsClickMs: Long = 0L
     @Volatile private var queuedStageToSend: MessageStage? = null
 
+    private fun isVoiceOrChatBusy(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Boolean {
+        val voiceListening = runCatching { VoiceCommandEngine.isListening.value }.getOrDefault(false)
+        val recentChatDispatch = (nowElapsedMs - lastMessageDispatchMs) < 1200L
+        return voiceListening || recentChatDispatch
+    }
+
     private val scanRunnable = object : Runnable {
         override fun run() {
             val manualTrigger = AppPrefs.manualScanTrigger.value
@@ -78,7 +85,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 AutoAcceptRejectOptimizer.resetOfferCycle()
             }
             val now = SystemClock.elapsedRealtime()
-            if (!isActionLocked && (now - lastManualTouchSeenMs) > 350L) {
+            if (!isActionLocked && !isVoiceOrChatBusy(now) && (now - lastManualTouchSeenMs) > 350L) {
                 try {
                     evaluateScreen(rootInActiveWindow)
                 } catch (_: Exception) {}
@@ -226,7 +233,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (!isActionLocked && (SystemClock.elapsedRealtime() - lastManualTouchSeenMs) > 250L) {
+        val now = SystemClock.elapsedRealtime()
+        if (!isActionLocked && !isVoiceOrChatBusy(now) && (now - lastManualTouchSeenMs) > 250L) {
             try {
                 evaluateScreen(rootInActiveWindow)
             } catch (_: Exception) {}
@@ -359,9 +367,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     line.length in 2..48 &&
                     !line.startsWith("Apt", ignoreCase = true) &&
                     !line.startsWith("Nombre del edificio", ignoreCase = true) &&
-                    !line.startsWith("DP") &&
-                    !line.startsWith("ANTES") &&
-                    !line.startsWith("DESPUES")
+                    !line.startsWith("DP", ignoreCase = true) &&
+                    !line.startsWith("ANTES", ignoreCase = true) &&
+                    !line.startsWith("DESPUES", ignoreCase = true)
         } ?: ""
 
         return merchantCandidate to addressCandidate
@@ -1255,11 +1263,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val dpm = payout / miles
         val minPerMile = if (minutes > 0) minutes.toDouble() / miles else 0.0
         val perStop = payout / stops.coerceAtLeast(1)
-        val isBlacklisted = AppPrefs.isAddressBlacklisted(applicationContext, "$merchant $address") &&
+        val storeBlacklisted = AppPrefs.isStoreBlacklisted(applicationContext, merchant)
+        val addressBlacklisted = AppPrefs.isAddressBlacklisted(applicationContext, "$merchant $address") &&
                 AppPrefs.isAutoRejectBlacklistEnabled(applicationContext)
+        val isBlacklisted = storeBlacklisted || addressBlacklisted
 
         val failures = ArrayList<String>()
-        if (isBlacklisted) failures.add("Cliente/dirección en Lista Negra")
+        if (storeBlacklisted) failures.add("Tienda en Lista Negra ($merchant)")
+        else if (addressBlacklisted) failures.add("Cliente/dirección en Lista Negra")
         if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
             val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
             if (payout < minP) failures.add("Pago $${"%.2f".format(payout)} < $${"%.2f".format(minP)}")
@@ -1305,10 +1316,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val shouldAccept = failures.isEmpty() || highRateOverride
         val aptBadge = if (aptFlag && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
-        val metricsTag = "$${"%.2f".format(dpm)}/mi • ${"%.1f".format(minPerMile)}m/mi$aptBadge"
+        val stackTag = if (stops >= 2) " • Stack ($stops p)" else ""
+        val metricsTag = "$${"%.2f".format(dpm)}/mi • ${"%.1f".format(minPerMile)}m/mi$stackTag$aptBadge"
         val reasonText = when {
             failures.isEmpty() -> "Cumple filtros ($metricsTag)"
-            highRateOverride -> "Compensación por $/mi ($metricsTag)"
+            highRateOverride -> "Rescate por $/mi ($metricsTag)"
             else -> "$metricsTag • ${failures.joinToString(" • ")}"
         }
 

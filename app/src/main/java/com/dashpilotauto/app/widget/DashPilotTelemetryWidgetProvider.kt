@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.dashpilotauto.app.MainActivity
 import com.dashpilotauto.app.R
+import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.UiDesignStyle
 import java.util.Locale
@@ -18,6 +19,7 @@ import java.util.Locale
 class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         appWidgetIds.forEach { id ->
             renderWidget(context, appWidgetManager, id)
@@ -31,12 +33,14 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         renderWidget(context, appWidgetManager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         when (intent.action) {
             ACTION_TEL_WIDGET_PROFILE -> {
@@ -49,7 +53,7 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
             ACTION_TEL_WIDGET_TOGGLE -> {
                 DashPilotStateHolder.toggleKillSwitchPause()
                 val pausedNow = DashPilotStateHolder.state.value.isPausedByKillSwitch
-                com.dashpilotauto.app.data.AppPrefs.setBotPaused(context, pausedNow)
+                AppPrefs.setBotPaused(context, pausedNow)
             }
         }
         val mgr = AppWidgetManager.getInstance(context)
@@ -105,8 +109,8 @@ class DashPilotTelemetryWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(
                 R.id.tel_widget_stats,
                 "Aceptadas: ${ui.dailyAutoAcceptedCount} • Rechazadas: ${ui.dailyDeclinedCount}\n" +
-                    "Millas: ${String.format(Locale.US, "%.1f", ui.totalAcceptedMiles)} mi • " +
-                    "Neto: $${String.format(Locale.US, "%.2f", ui.estimatedDailyNetProfit)}"
+                        "Millas: ${String.format(Locale.US, "%.1f", ui.totalAcceptedMiles)} mi • " +
+                        "Neto: $${String.format(Locale.US, "%.2f", ui.estimatedDailyNetProfit)}"
             )
             views.setTextViewText(R.id.tel_widget_profile_btn, ui.activeProfile.name)
             views.setTextViewText(

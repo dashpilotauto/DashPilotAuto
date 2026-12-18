@@ -13,8 +13,10 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.dashpilotauto.app.MainActivity
 import com.dashpilotauto.app.R
+import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.UiDesignStyle
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,6 +28,7 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         appWidgetIds.forEach { id ->
             val opts = appWidgetManager.getAppWidgetOptions(id)
@@ -40,17 +43,25 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         renderWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         when (intent.action) {
             ACTION_WIDGET_PAUSE -> {
                 DashPilotStateHolder.toggleKillSwitchPause()
-                Toast.makeText(context, "Estado del piloto actualizado", Toast.LENGTH_SHORT).show()
+                val pausedNow = DashPilotStateHolder.state.value.isPausedByKillSwitch
+                AppPrefs.setBotPaused(context, pausedNow)
+                Toast.makeText(
+                    context,
+                    if (pausedNow) "Piloto pausado desde widget" else "Piloto activo desde widget",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             ACTION_WIDGET_RAIN -> {
                 DashPilotStateHolder.toggleRainNightMode()
@@ -58,9 +69,12 @@ class DashPilotAcceptedWidgetProvider : AppWidgetProvider() {
             }
             ACTION_WIDGET_GATE -> {
                 val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                    ?: DashPilotAdvancedStore.getAllSavedGatePins(context).firstOrNull()?.pinCode
                 if (!topCode.isNullOrBlank() && topCode != "N/A") {
                     DashPilotStateHolder.copyGateCodeToClipboard(context, topCode)
-                    DashPilotStateHolder.speak("Portón $topCode copiado")
+                    if (!AppPrefs.bubbleSilentAllFlow.value && AppPrefs.isAutoReadVoiceEnabled(context)) {
+                        DashPilotStateHolder.speak("Portón $topCode copiado")
+                    }
                     Toast.makeText(context, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(context, "Sin código de portón guardado", Toast.LENGTH_SHORT).show()

@@ -1,5 +1,8 @@
 package com.dashpilotauto.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,10 +27,10 @@ import com.dashpilotauto.app.data.DailyExpenseEntry
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.data.WeeklyEarningsEntry
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.text.SimpleDateFormat
 
 private enum class HistoryTabFilterMode(val label: String) {
     ACEPTADAS("Aceptadas"),
@@ -380,13 +383,16 @@ fun HistoryTabSection(theme: AppThemeStyle) {
         val netRealEarnings = remember(totalAcceptedEarnings, totalExpensesAndWear, netClearedOffset) {
             (totalAcceptedEarnings - totalExpensesAndWear - netClearedOffset).coerceAtLeast(0.0)
         }
+        val irsEstimatedDeduction = remember(totalAcceptedMiles) {
+            totalAcceptedMiles * 0.70
+        }
         val hotspotSlots = remember(historyList) { DashPilotAdvancedStore.computeHourlyHotspotSummary(historyList) }
         val rejectRanking = remember(historyList) { DashPilotAdvancedStore.computeMerchantRejectRanking(historyList) }
 
         fun executeClearExpenses() {
             AppPrefs.clearManualExpensesAndWear(context)
             runCatching {
-                val prefs = context.getSharedPreferences("dashpilot_advanced_store", android.content.Context.MODE_PRIVATE)
+                val prefs = context.getSharedPreferences("dashpilot_advanced_store", Context.MODE_PRIVATE)
                 prefs.edit().remove("route_expenses_json").apply()
             }
             expensesRefresh++
@@ -433,11 +439,12 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                                 val minsSum = acceptedList.sumOf { it.minutes }
                                 val dpmVal = if (milesSum > 0.0) grossSum / milesSum else 0.0
                                 val dphVal = if (minsSum > 0) (grossSum / (minsSum / 60.0)) else 0.0
-                                val report = "Bruto (${acceptedList.size}): $${"%.2f".format(Locale.US, grossSum)} | Neto: $${"%.2f".format(Locale.US, netRealEarnings)} | Gastos: $${"%.2f".format(Locale.US, totalExpensesAndWear)} | $/mi: ${"%.2f".format(Locale.US, dpmVal)} | $/h: ${"%.2f".format(Locale.US, dphVal)}"
-                                try {
-                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Reporte", report))
-                                } catch (_: Exception) {}
+                                val irsVal = milesSum * 0.70
+                                val report = "Bruto (${acceptedList.size}): $${"%.2f".format(Locale.US, grossSum)} | Neto: $${"%.2f".format(Locale.US, netRealEarnings)} | Gastos: $${"%.2f".format(Locale.US, totalExpensesAndWear)} | IRS est.: $${"%.2f".format(Locale.US, irsVal)} | $/mi: ${"%.2f".format(Locale.US, dpmVal)} | $/h: ${"%.2f".format(Locale.US, dphVal)}"
+                                runCatching {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Reporte", report))
+                                }
                             },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
@@ -445,6 +452,13 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                         }
                     }
                 }
+
+                Text(
+                    text = "Deducción IRS estimada (${String.format(Locale.US, "%.1f", totalAcceptedMiles)} mi): $${String.format(Locale.US, "%.2f", irsEstimatedDeduction)}",
+                    color = Color(0xFFFBBF24),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(color = theme.elevatedSurface, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {

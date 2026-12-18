@@ -24,8 +24,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -82,7 +84,6 @@ import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.data.BubbleLiveOfferState
-import com.dashpilotauto.app.data.DailyEarningsEntry
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.data.QuickMessageTemplate
 import com.dashpilotauto.app.overlay.BubbleEnhancements
@@ -100,60 +101,98 @@ private fun scaledSp(baseSp: Float, fontScale: Float): TextUnit =
 private fun scaledDp(baseDp: Float, scale: Float): Dp =
     (baseDp * scale.coerceIn(0.80f, 1.35f)).dp
 
-private fun playAutoclickDecisionSound(isAccept: Boolean, style: Int) {
-    val handler = Handler(Looper.getMainLooper())
-    try {
-        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-        if (isAccept) {
-            when (style) {
-                1 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
-                    handler.postDelayed({ runCatching { tg.release() } }, 260)
-                }
-                2 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_ACK, 120)
-                    handler.postDelayed({ runCatching { tg.release() } }, 180)
-                }
-                else -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                    handler.postDelayed({
-                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
-                    }, 130)
-                    handler.postDelayed({ runCatching { tg.release() } }, 340)
-                }
-            }
-        } else {
-            when (style) {
-                1 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 140)
-                    handler.postDelayed({
-                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_NACK, 140) }
-                    }, 180)
-                    handler.postDelayed({ runCatching { tg.release() } }, 380)
-                }
-                2 -> {
-                    tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
-                    handler.postDelayed({ runCatching { tg.release() } }, 220)
-                }
-                else -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 200)
-                    handler.postDelayed({ runCatching { tg.release() } }, 260)
-                }
-            }
+private val bubbleAudioHandler = Handler(Looper.getMainLooper())
+private var activeBubbleToneGenerator: ToneGenerator? = null
+
+private fun playBubbleToneSequence(streamType: Int, volume: Int, steps: List<Pair<Int, Long>>) {
+    bubbleAudioHandler.removeCallbacksAndMessages(null)
+    runCatching { activeBubbleToneGenerator?.release() }
+    val tg = runCatching { ToneGenerator(streamType, volume) }.getOrNull() ?: return
+    activeBubbleToneGenerator = tg
+    var elapsed = 0L
+    steps.forEachIndexed { idx, (tone, durationMs) ->
+        bubbleAudioHandler.postDelayed({
+            runCatching { tg.startTone(tone, durationMs.toInt()) }
+        }, elapsed)
+        elapsed += durationMs + 45L
+        if (idx == steps.lastIndex) {
+            bubbleAudioHandler.postDelayed({
+                runCatching { tg.release() }
+                if (activeBubbleToneGenerator === tg) activeBubbleToneGenerator = null
+            }, elapsed + 90L)
         }
-    } catch (_: Exception) {}
+    }
+}
+
+private fun playAutoclickDecisionSound(isAccept: Boolean, style: Int) {
+    if (isAccept) {
+        when (style) {
+            1 -> playBubbleToneSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_BEEP2 to 180L))
+            2 -> playBubbleToneSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_ACK to 120L))
+            else -> playBubbleToneSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_PROP_BEEP to 110L, ToneGenerator.TONE_PROP_ACK to 150L)
+            )
+        }
+    } else {
+        when (style) {
+            1 -> playBubbleToneSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_PROP_NACK to 140L, ToneGenerator.TONE_PROP_NACK to 140L)
+            )
+            2 -> playBubbleToneSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD to 160L)
+            )
+            else -> playBubbleToneSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_NACK to 200L))
+        }
+    }
 }
 
 private fun playTenMinExpiredTone() {
-    val handler = Handler(Looper.getMainLooper())
-    try {
-        val tg = ToneGenerator(AudioManager.STREAM_ALARM, 90)
-        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 180)
-        handler.postDelayed({
-            runCatching { tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180) }
-        }, 220)
-        handler.postDelayed({ runCatching { tg.release() } }, 460)
-    } catch (_: Exception) {}
+    playBubbleToneSequence(
+        AudioManager.STREAM_ALARM,
+        90,
+        listOf(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD to 180L, ToneGenerator.TONE_PROP_BEEP2 to 180L)
+    )
+}
+
+private fun resolveTriggerRuleBadge(
+    reasonText: String,
+    verdict: String,
+    isBlacklisted: Boolean,
+    dpm: Double,
+    mpm: Double,
+    minDpmThreshold: Double
+): Triple<String, Color, Color> {
+    val low = reasonText.lowercase(Locale.US)
+    return when {
+        isBlacklisted || low.contains("lista negra") || low.contains("blacklisted") ->
+            Triple("LISTA NEGRA", Color(0xFFFCA5A5), Color(0xFF7F1D1D))
+        low.contains("rescate") || low.contains("rescue") || low.contains("high value") ->
+            Triple("RESCATE", Color(0xFFFDE047), Color(0xFF78350F))
+        low.contains("stack") || low.contains("parada") || low.contains("bundle") ->
+            Triple("STACK", Color(0xFF93C5FD), Color(0xFF1E3A8A))
+        low.contains("min/mi") || low.contains("mpm") || low.contains("lento") || mpm > 6.0 ->
+            Triple("MIN/MI ALTO", Color(0xFFFDBA74), Color(0xFF7C2D12))
+        low.contains("ar") || low.contains("racha") ->
+            Triple("AR SHIELD", Color(0xFFC4B5FD), Color(0xFF4C1D95))
+        verdict.contains("ACEPTAD", true) || (dpm > 0.0 && dpm >= minDpmThreshold) ->
+            Triple("$/MI OK", Color(0xFF86EFAC), Color(0xFF14532D))
+        verdict.contains("RECHAZAD", true) ->
+            Triple("FILTRO", Color(0xFFFCA5A5), Color(0xFF450A0A))
+        else ->
+            Triple("RADAR", Color(0xFF7DD3FC), Color(0xFF0F172A))
+    }
+}
+
+private fun nextCollapsePreset(current: Int): Int {
+    val presets = listOf(5, 10, 15, 20, 35, 50, -1)
+    val idx = presets.indexOf(current)
+    return presets[(if (idx >= 0) idx + 1 else 0) % presets.size]
 }
 
 @Composable
@@ -286,7 +325,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
         val notification = builder
             .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.5")
-            .setContentText("Acceso rápido • Control de autoclick, lista negra y mensajes")
+            .setContentText("Acceso rápido • Reglas, lista negra, voz y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
         startForeground(4041, notification)
@@ -386,6 +425,10 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val appHistory by AppPrefs.historyRecords.collectAsState()
                 val blacklistedStores by AppPrefs.blacklistedStoresFlow.collectAsState()
                 val autoReadVoiceOn by AppPrefs.autoReadVoiceFlow.collectAsState()
+                val silentAll by AppPrefs.bubbleSilentAllFlow.collectAsState()
+                val compactIdleMode by AppPrefs.bubbleCompactIdleModeFlow.collectAsState()
+                val collapseOfferSec by AppPrefs.bubbleCollapseOfferSecFlow.collectAsState()
+                val collapseIdleSec by AppPrefs.bubbleCollapseIdleSecFlow.collectAsState()
                 val passthrough by AppPrefs.bubbleTouchPassthrough.collectAsState()
                 val botPaused by AppPrefs.botPausedFlow.collectAsState()
                 val templates by AppPrefs.messageTemplates.collectAsState()
@@ -419,10 +462,11 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 var lastSpokenOfferKey by remember { mutableStateOf("") }
                 var lastSoundedDecisionKey by remember { mutableStateOf("") }
                 var expandedAutoCloseNonce by remember { mutableIntStateOf(0) }
+                var undoBlacklistStoreName by remember { mutableStateOf<String?>(null) }
 
-                val collapseOptions = remember { listOf(5, 10, 15, 20, 35, 50, -1) }
-                var collapseOptionIdx by remember { mutableIntStateOf(2) }
-                val autoCollapseSeconds = collapseOptions[collapseOptionIdx]
+                val hasActiveOffer = bubbleState.hasOffer && bubbleState.payout > 0.0
+                val effectiveVoiceOn = autoReadVoiceOn && !silentAll
+                val activeCollapseSec = if (hasActiveOffer) collapseOfferSec else collapseIdleSec
 
                 val bubbleCfgVer = AppPrefs.bubbleConfigVersion
                 val designIdx = AppPrefs.bubbleThemeIndex
@@ -431,6 +475,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val showMpm = remember(bubbleCfgVer) { AppPrefs.isBubbleShowMpmEnabled(applicationContext) }
                 val showCustomer = remember(bubbleCfgVer) { AppPrefs.isBubbleShowCustomerEnabled(applicationContext) }
                 val cmdQuickMsg = remember(bubbleCfgVer) { AppPrefs.isBubbleCmdQuickMsgEnabled(applicationContext) }
+                val cmdAccept = remember(bubbleCfgVer) { AppPrefs.isBubbleCmdAcceptEnabled(applicationContext) }
+                val cmdReject = remember(bubbleCfgVer) { AppPrefs.isBubbleCmdRejectEnabled(applicationContext) }
                 val cmdSaveSnap = remember(bubbleCfgVer) { AppPrefs.isBubbleCmdSaveSnapEnabled(applicationContext) }
                 val cmdScanNow = remember(bubbleCfgVer) { AppPrefs.isBubbleCmdScanNowEnabled(applicationContext) }
                 val miniBarOn = remember(bubbleCfgVer) { AppPrefs.isBubbleMiniBarEnabled(applicationContext) }
@@ -453,8 +499,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     }
                 }
 
+                LaunchedEffect(undoBlacklistStoreName) {
+                    if (undoBlacklistStoreName != null) {
+                        delay(7000L)
+                        undoBlacklistStoreName = null
+                    }
+                }
+
                 LaunchedEffect(bubbleState.hasOffer, bubbleState.payout, bubbleState.merchant) {
-                    val offerKey = if (bubbleState.hasOffer && bubbleState.payout > 0.0) {
+                    val offerKey = if (hasActiveOffer) {
                         "${bubbleState.payout}|${bubbleState.merchant}|${bubbleState.address}|${bubbleState.miles}|${bubbleState.minutes}"
                     } else {
                         ""
@@ -462,7 +515,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     if (offerKey.isNotEmpty() && offerKey != lastAutoExpandedOfferKey) {
                         lastAutoExpandedOfferKey = offerKey
                         AppPrefs.setBubbleExpanded(true)
-                        if (autoCollapseSeconds > 0) {
+                        if (collapseOfferSec > 0) {
                             expandedAutoCloseNonce += 1
                         }
                     } else if (offerKey.isEmpty()) {
@@ -470,9 +523,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     }
                 }
 
-                LaunchedEffect(bubbleState.expanded, expandedAutoCloseNonce, autoCollapseSeconds) {
-                    if (bubbleState.expanded && expandedAutoCloseNonce > 0 && autoCollapseSeconds > 0) {
-                        delay(autoCollapseSeconds * 1000L)
+                LaunchedEffect(bubbleState.expanded, expandedAutoCloseNonce, activeCollapseSec) {
+                    if (bubbleState.expanded && expandedAutoCloseNonce > 0 && activeCollapseSec > 0) {
+                        delay(activeCollapseSec * 1000L)
                         AppPrefs.setBubbleExpanded(false)
                     }
                 }
@@ -487,7 +540,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         pause5mRemainingSec -= 1
                         if (pause5mRemainingSec == 0) {
                             AppPrefs.setBotPaused(applicationContext, false)
-                            if (autoReadVoiceOn) {
+                            if (effectiveVoiceOn) {
                                 DashPilotStateHolder.speak("Pausa de 5 minutos terminada, piloto activo")
                             }
                             mainHandler.post {
@@ -510,7 +563,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     bubbleState.merchant,
                     holderUi.acceptedCount,
                     holderUi.declinedCount,
-                    autoReadVoiceOn,
+                    effectiveVoiceOn,
+                    silentAll,
                     acceptSoundEnabled,
                     rejectSoundEnabled,
                     acceptSoundStyle,
@@ -526,7 +580,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     val decisionKey = "$tag|${bubbleState.payout}|${bubbleState.merchant}|${holderUi.acceptedCount}|${holderUi.declinedCount}"
                     if (decisionKey != lastSoundedDecisionKey) {
                         lastSoundedDecisionKey = decisionKey
-                        if (!autoReadVoiceOn) {
+                        if (!silentAll && !effectiveVoiceOn) {
                             if (isAcc && acceptSoundEnabled) {
                                 playAutoclickDecisionSound(isAccept = true, style = acceptSoundStyle)
                             } else if (isRej && rejectSoundEnabled) {
@@ -542,14 +596,14 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     bubbleState.miles,
                     bubbleState.minutes,
                     bubbleState.merchant,
-                    autoReadVoiceOn
+                    effectiveVoiceOn
                 ) {
-                    if (!autoReadVoiceOn) {
+                    if (!effectiveVoiceOn) {
                         lastSpokenOfferKey = ""
                         DashPilotStateHolder.stopSpeaking()
                         return@LaunchedEffect
                     }
-                    val offerKey = if (bubbleState.hasOffer && bubbleState.payout > 0.0) {
+                    val offerKey = if (hasActiveOffer) {
                         "${bubbleState.payout}|${bubbleState.miles}|${bubbleState.minutes}|${bubbleState.merchant}"
                     } else {
                         ""
@@ -638,14 +692,18 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     expandEffect = currentEffect,
                     autoclickActive = !botPaused && pause5mRemainingSec == 0,
                     pause5mRemainingSec = pause5mRemainingSec,
-                    autoCollapseSeconds = autoCollapseSeconds,
+                    autoCollapseSeconds = activeCollapseSec,
+                    collapseContextLabel = if (hasActiveOffer) "Oferta" else "Espera",
+                    compactIdleMode = compactIdleMode,
+                    silentAll = silentAll,
+                    undoBlacklistStoreName = undoBlacklistStoreName,
                     bubbleSizeDp = holderUi.bubbleSizeDp,
                     panelWidthDp = expandedWidthDp,
                     buttonScale = buttonScale,
                     cardScale = cardScale,
                     fontScale = fontScale,
                     quickControlsExpanded = quickControlsExpanded,
-                    tenMinAlarmEnabled = tenMinAlarmEnabled,
+                    tenMinAlarmEnabled = tenMinAlarmEnabled && !silentAll,
                     tenMinLoopForever = tenMinLoopForever,
                     tenMinRepeatSec = tenMinRepeatSec,
                     acceptedCount = acceptedTodayCount,
@@ -659,7 +717,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     topGateCode = topGateCode,
                     activeProfileName = holderUi.activeProfile.name,
                     isVoiceListening = isVoiceListening,
-                    autoReadVoiceEnabled = autoReadVoiceOn,
+                    autoReadVoiceEnabled = effectiveVoiceOn,
                     templates = templates,
                     autoMessagesEnabled = autoMsgOn,
                     dynamicVarsEnabled = dynVarsOn,
@@ -671,6 +729,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     showMpm = showMpm,
                     showCustomer = showCustomer,
                     cmdQuickMsg = cmdQuickMsg,
+                    cmdAccept = cmdAccept,
+                    cmdReject = cmdReject,
                     cmdSaveSnap = cmdSaveSnap,
                     cmdScanNow = cmdScanNow,
                     miniBarEnabled = miniBarOn,
@@ -713,8 +773,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         AppPrefs.setBubbleQuickControlsExpanded(applicationContext, nextExp)
                     },
                     onCycleCollapseSeconds = {
-                        collapseOptionIdx = (collapseOptionIdx + 1) % collapseOptions.size
-                        val nextVal = collapseOptions[collapseOptionIdx]
+                        val nextVal = nextCollapsePreset(activeCollapseSec)
+                        if (hasActiveOffer) {
+                            AppPrefs.setBubbleCollapseOfferSec(applicationContext, nextVal)
+                        } else {
+                            AppPrefs.setBubbleCollapseIdleSec(applicationContext, nextVal)
+                        }
+                        AppPrefs.notifyBubbleConfigChanged()
                         if (bubbleState.expanded && nextVal > 0) {
                             expandedAutoCloseNonce += 1
                         }
@@ -722,6 +787,26 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onToggleAutoclick = { activeNow ->
                         if (activeNow) pause5mRemainingSec = 0
                         AppPrefs.setBotPaused(applicationContext, !activeNow)
+                    },
+                    onManualAcceptOffer = {
+                        AppPrefs.queueManualBubbleAction("ACCEPT")
+                        AppPrefs.requestImmediateScan()
+                        if (effectiveVoiceOn) {
+                            DashPilotStateHolder.speak("Aceptando orden manualmente")
+                        }
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Comando: Aceptar orden", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onManualRejectOffer = {
+                        AppPrefs.queueManualBubbleAction("REJECT")
+                        AppPrefs.requestImmediateScan()
+                        if (effectiveVoiceOn) {
+                            DashPilotStateHolder.speak("Rechazando orden manualmente")
+                        }
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Comando: Rechazar orden", Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onToggleRainNightMode = {
                         if (currentStoreCandidate.isNotBlank()) {
@@ -732,7 +817,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                                 storeName = currentStoreCandidate,
                                 reason = "Agregada desde panel de burbuja"
                             )
-                            if (autoReadVoiceOn) {
+                            undoBlacklistStoreName = currentStoreCandidate
+                            if (effectiveVoiceOn) {
                                 DashPilotStateHolder.speak("$currentStoreCandidate agregada a lista negra")
                             }
                             mainHandler.post {
@@ -752,10 +838,27 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                             }
                         }
                     },
+                    onUndoBlacklistStore = { storeToUndo ->
+                        AppPrefs.removeBlacklistEntry(applicationContext, storeToUndo)
+                        blacklistedStores
+                            .filter { it.storeName.equals(storeToUndo, ignoreCase = true) }
+                            .forEach { AppPrefs.deleteBlacklistedStore(applicationContext, it.id) }
+                        undoBlacklistStoreName = null
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "Quitada de Lista Negra: $storeToUndo", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onToggleSilentAll = { nextSilent ->
+                        AppPrefs.setBubbleSilentAll(applicationContext, nextSilent)
+                        if (nextSilent) {
+                            DashPilotStateHolder.stopSpeaking()
+                        }
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
                     onPause5m = {
                         pause5mRemainingSec = 300
                         AppPrefs.setBotPaused(applicationContext, true)
-                        if (autoReadVoiceOn) {
+                        if (effectiveVoiceOn) {
                             DashPilotStateHolder.speak("Piloto pausado por 5 minutos")
                         }
                         mainHandler.post {
@@ -763,20 +866,12 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         }
                     },
                     onAddGas15 = {
-                        AppPrefs.addDailyEarnings(
-                            applicationContext,
-                            DailyEarningsEntry(
-                                dateLabel = "Hoy",
-                                totalAmount = -15.0,
-                                ordersCount = 0,
-                                note = "Gasolina +$15 desde burbuja"
-                            )
-                        )
-                        if (autoReadVoiceOn) {
+                        AppPrefs.addDailyExpenseGas15(applicationContext)
+                        if (effectiveVoiceOn) {
                             DashPilotStateHolder.speak("Registrados 15 dólares de gasolina")
                         }
                         mainHandler.post {
-                            Toast.makeText(applicationContext, "Registrado -$15.00 gasolina", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(applicationContext, "Registrado +$15.00 gasto gasolina", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onToggleVoiceMic = {
@@ -788,6 +883,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     },
                     onToggleAutoReadVoice = { next ->
                         AppPrefs.setAutoReadVoiceEnabled(applicationContext, next)
+                        if (next && silentAll) {
+                            AppPrefs.setBubbleSilentAll(applicationContext, false)
+                        }
                         lastSpokenOfferKey = ""
                         if (!next) {
                             DashPilotStateHolder.stopSpeaking()
@@ -803,7 +901,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         val targetText = topGateCode ?: bubbleState.address.takeIf { it.isNotBlank() && it != "Sin dirección" } ?: ""
                         if (targetText.isNotBlank()) {
                             copyText(targetText)
-                            if (autoReadVoiceOn) {
+                            if (effectiveVoiceOn) {
                                 DashPilotStateHolder.speak("Copiado $targetText")
                             }
                             mainHandler.post {
@@ -821,7 +919,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                             append("$/mi: $${String.format(Locale.US, "%.2f", dpmNow)}")
                         }
                         copyText(fullInfo)
-                        if (autoReadVoiceOn) {
+                        if (effectiveVoiceOn) {
                             DashPilotStateHolder.speak("Datos de la orden copiados")
                         }
                         mainHandler.post {
@@ -830,7 +928,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     },
                     onResetColdZone = {
                         AppPrefs.requestImmediateScan()
-                        if (autoReadVoiceOn) {
+                        if (effectiveVoiceOn) {
                             DashPilotStateHolder.speak("Zona fría reiniciada")
                         }
                         mainHandler.post {
@@ -858,7 +956,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onToggleExpand = {
                         val nextExp = !bubbleState.expanded
                         AppPrefs.setBubbleExpanded(nextExp)
-                        if (nextExp && autoCollapseSeconds > 0) expandedAutoCloseNonce += 1
+                        if (nextExp && activeCollapseSec > 0) expandedAutoCloseNonce += 1
                     },
                     onMinimize = { AppPrefs.setBubbleExpanded(false) },
                     onForceScan = {
@@ -895,6 +993,9 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onDestroy() {
+        bubbleAudioHandler.removeCallbacksAndMessages(null)
+        runCatching { activeBubbleToneGenerator?.release() }
+        activeBubbleToneGenerator = null
         mainHandler.removeCallbacksAndMessages(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
@@ -914,6 +1015,10 @@ private fun CompactActionBubbleOverlay(
     autoclickActive: Boolean,
     pause5mRemainingSec: Int,
     autoCollapseSeconds: Int,
+    collapseContextLabel: String = "Oferta",
+    compactIdleMode: Boolean = false,
+    silentAll: Boolean = false,
+    undoBlacklistStoreName: String? = null,
     bubbleSizeDp: Int,
     panelWidthDp: Int = 320,
     buttonScale: Float = 1.0f,
@@ -946,6 +1051,8 @@ private fun CompactActionBubbleOverlay(
     showMpm: Boolean,
     showCustomer: Boolean,
     cmdQuickMsg: Boolean,
+    cmdAccept: Boolean = true,
+    cmdReject: Boolean = true,
     cmdSaveSnap: Boolean,
     cmdScanNow: Boolean,
     miniBarEnabled: Boolean,
@@ -964,7 +1071,11 @@ private fun CompactActionBubbleOverlay(
     onToggleQuickControlsExpanded: (Boolean) -> Unit = {},
     onCycleCollapseSeconds: () -> Unit,
     onToggleAutoclick: (Boolean) -> Unit,
+    onManualAcceptOffer: () -> Unit = {},
+    onManualRejectOffer: () -> Unit = {},
     onToggleRainNightMode: () -> Unit,
+    onUndoBlacklistStore: (String) -> Unit = {},
+    onToggleSilentAll: (Boolean) -> Unit = {},
     onPause5m: () -> Unit,
     onAddGas15: () -> Unit,
     onToggleVoiceMic: () -> Unit,
@@ -985,6 +1096,7 @@ private fun CompactActionBubbleOverlay(
 ) {
     var bubbleTab by remember { mutableIntStateOf(0) }
 
+    val hasActiveOffer = state.hasOffer && state.payout > 0.0
     val isAcceptedDecision = state.verdict.contains("ACEPTAD", true)
     val isRejectedDecision = state.verdict.contains("RECHAZAD", true)
 
@@ -1017,6 +1129,55 @@ private fun CompactActionBubbleOverlay(
     val reasonText = state.statusSummary.takeIf { it.isNotBlank() && it != "Esperando lectura de pantalla..." }
         ?: BubbleEnhancements.decisionReason
 
+    val (ruleBadgeText, ruleBadgeTextColor, ruleBadgeBg) = remember(
+        reasonText,
+        state.verdict,
+        rainNightModeActive,
+        dpm,
+        mpm,
+        minDpmThreshold
+    ) {
+        resolveTriggerRuleBadge(reasonText, state.verdict, rainNightModeActive, dpm, mpm, minDpmThreshold)
+    }
+
+    val verdictBarColor by animateColorAsState(
+        targetValue = when {
+            rainNightModeActive -> neonRed
+            isAcceptedDecision -> neonGreen
+            isRejectedDecision -> neonRed
+            hasActiveOffer -> Color(0xFF38BDF8)
+            else -> Color(0xFF334155)
+        },
+        label = "verdictBarColor"
+    )
+
+    val acceptedPop by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+        label = "acceptedPop"
+    )
+    var acceptedPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(acceptedCount) {
+        acceptedPulse = true
+        delay(180L)
+        acceptedPulse = false
+    }
+    val acceptedScale by animateFloatAsState(
+        targetValue = if (acceptedPulse) 1.12f else acceptedPop,
+        label = "acceptedScale"
+    )
+
+    var rejectedPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(rejectedCount) {
+        rejectedPulse = true
+        delay(180L)
+        rejectedPulse = false
+    }
+    val rejectedScale by animateFloatAsState(
+        targetValue = if (rejectedPulse) 1.12f else 1f,
+        label = "rejectedScale"
+    )
+
     val activeDesign = when (designIndex) {
         1 -> BubbleDesign.NEUMORPHISM
         2 -> BubbleDesign.NEON_CYBERPUNK
@@ -1046,14 +1207,14 @@ private fun CompactActionBubbleOverlay(
             while (tenMinActive && tenMinSec > 0) {
                 delay(1000L)
                 tenMinSec -= 1
-                if ((tenMinSec == 60 || tenMinSec == 15) && AppPrefs.isAutoReadVoiceEnabled(bubbleCtx)) {
+                if ((tenMinSec == 60 || tenMinSec == 15) && autoReadVoiceEnabled) {
                     DashPilotStateHolder.speak("Quedan ${tenMinSec} segundos en el temporizador de 10 minutos")
                 }
             }
             if (tenMinActive && tenMinSec <= 0) {
                 tenMinActive = false
                 tenMinSec = 0
-                if (AppPrefs.isAutoReadVoiceEnabled(bubbleCtx)) {
+                if (autoReadVoiceEnabled) {
                     DashPilotStateHolder.speak("Tiempo de 10 minutos completado")
                 }
                 if (tenMinAlarmEnabled) {
@@ -1093,7 +1254,7 @@ private fun CompactActionBubbleOverlay(
             }
         }
 
-        val payoutStr = if (state.hasOffer && state.payout > 0.0) {
+        val payoutStr = if (hasActiveOffer) {
             "$" + String.format(Locale.US, "%.2f", state.payout)
         } else {
             "DP"
@@ -1110,7 +1271,7 @@ private fun CompactActionBubbleOverlay(
         UnTimeCircleTenMinBubble(
             payoutText = payoutStr,
             metricsText = metricsStr,
-            hasActiveOffer = state.hasOffer && state.payout > 0.0,
+            hasActiveOffer = hasActiveOffer,
             verdictSymbol = timedVerdictSymbol,
             verdictIsAccept = timedVerdictAccept,
             tenMinActive = tenMinActive,
@@ -1185,7 +1346,7 @@ private fun CompactActionBubbleOverlay(
                 val pulseTransition = rememberInfiniteTransition(label = "offerPulse")
                 val priceScale by pulseTransition.animateFloat(
                     initialValue = 1f,
-                    targetValue = if (state.hasOffer && state.payout > 0.0) 1.07f else 1f,
+                    targetValue = if (hasActiveOffer) 1.07f else 1f,
                     animationSpec = infiniteRepeatable(
                         animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
                         repeatMode = RepeatMode.Reverse
@@ -1193,7 +1354,7 @@ private fun CompactActionBubbleOverlay(
                     label = "priceScale"
                 )
                 val animatedPriceBg by animateColorAsState(
-                    targetValue = if (state.hasOffer && state.payout > 0.0) Color(0xFF16A34A) else Color(0xFF1E3A8A),
+                    targetValue = if (hasActiveOffer) Color(0xFF16A34A) else Color(0xFF1E3A8A),
                     label = "priceBg"
                 )
 
@@ -1212,7 +1373,7 @@ private fun CompactActionBubbleOverlay(
                             colors = CardDefaults.cardColors(containerColor = Color(0x2E22C55E)),
                             border = BorderStroke(1.5.dp, neonGreen),
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).scale(acceptedScale)
                         ) {
                             Column(
                                 modifier = Modifier.padding(
@@ -1231,8 +1392,11 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = "$" + String.format(Locale.US, "%.2f", acceptedSum),
                                     color = if (isLightDesign) Color(0xFF14532D) else Color(0xFF86EFAC),
-                                    fontSize = scaledSp(13.5f, fontScale),
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = TextStyle(
+                                        fontSize = scaledSp(13.5f, fontScale),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     maxLines = 1
                                 )
                                 Text(
@@ -1249,7 +1413,7 @@ private fun CompactActionBubbleOverlay(
                             colors = CardDefaults.cardColors(containerColor = Color(0x2EEF4444)),
                             border = BorderStroke(1.5.dp, neonRed),
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).scale(rejectedScale)
                         ) {
                             Column(
                                 modifier = Modifier.padding(
@@ -1268,8 +1432,11 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = "$" + String.format(Locale.US, "%.2f", rejectedSum),
                                     color = if (isLightDesign) Color(0xFF7F1D1D) else Color(0xFFFCA5A5),
-                                    fontSize = scaledSp(13.5f, fontScale),
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = TextStyle(
+                                        fontSize = scaledSp(13.5f, fontScale),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     maxLines = 1
                                 )
                                 Text(
@@ -1304,8 +1471,11 @@ private fun CompactActionBubbleOverlay(
                                 Text(
                                     text = "$ar100Percent%",
                                     color = arColor,
-                                    fontSize = scaledSp(14f, fontScale),
-                                    fontWeight = FontWeight.ExtraBold
+                                    style = TextStyle(
+                                        fontSize = scaledSp(14f, fontScale),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFeatureSettings = "tnum"
+                                    )
                                 )
                             }
                         }
@@ -1328,91 +1498,102 @@ private fun CompactActionBubbleOverlay(
                             )
                             .border(1.5.dp, Color(0xFF38BDF8), RoundedCornerShape(16.dp))
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = scaledDp(10f, cardScale),
-                                    vertical = scaledDp(8f, cardScale)
-                                ),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = scaledDp(10f, cardScale),
+                                        vertical = scaledDp(8f, cardScale)
+                                    ),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = storeTitleText,
-                                    color = Color.White,
-                                    fontSize = scaledSp(15f, fontScale),
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (state.miles > 0.0) {
-                                        String.format(Locale.US, "%.1f mi", state.miles) +
-                                                if (state.minutes > 0) " • ${state.minutes} min" else ""
-                                    } else {
-                                        "Perfil: $activeProfileName"
-                                    },
-                                    color = Color(0xFF7DD3FC),
-                                    fontSize = scaledSp(11f, fontScale),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = animatedPriceBg,
-                                border = BorderStroke(1.5.dp, Color(0xFFFDE047)),
-                                modifier = Modifier.scale(priceScale)
-                            ) {
-                                Text(
-                                    text = priceBadgeText,
-                                    color = Color.White,
-                                    fontSize = scaledSp(17f, fontScale),
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(
-                                        horizontal = scaledDp(10f, buttonScale),
-                                        vertical = scaledDp(6f, buttonScale)
-                                    )
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(6.dp))
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    color = boxBg,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .size(scaledDp(26f, buttonScale))
-                                        .clickable { onMinimize() }
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text("−", fontSize = scaledSp(14f, fontScale), fontWeight = FontWeight.Black)
-                                    }
+                                    Text(
+                                        text = storeTitleText,
+                                        color = Color.White,
+                                        fontSize = scaledSp(15f, fontScale),
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (state.miles > 0.0) {
+                                            String.format(Locale.US, "%.1f mi", state.miles) +
+                                                    if (state.minutes > 0) " • ${state.minutes} min" else ""
+                                        } else {
+                                            "Perfil: $activeProfileName"
+                                        },
+                                        color = Color(0xFF7DD3FC),
+                                        fontSize = scaledSp(11f, fontScale),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                if (closeBtnEnabled) {
+
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = animatedPriceBg,
+                                    border = BorderStroke(1.5.dp, Color(0xFFFDE047)),
+                                    modifier = Modifier.scale(priceScale)
+                                ) {
+                                    Text(
+                                        text = priceBadgeText,
+                                        color = Color.White,
+                                        style = TextStyle(
+                                            fontSize = scaledSp(17f, fontScale),
+                                            fontWeight = FontWeight.Black,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(
+                                            horizontal = scaledDp(10f, buttonScale),
+                                            vertical = scaledDp(6f, buttonScale)
+                                        )
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(6.dp))
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Surface(
-                                        color = Color(0xFF7F1D1D),
+                                        color = boxBg,
                                         shape = CircleShape,
                                         modifier = Modifier
                                             .size(scaledDp(26f, buttonScale))
-                                            .clickable { onDisableBubble() }
+                                            .clickable { onMinimize() }
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text("✕", color = Color(0xFFFCA5A5), fontSize = scaledSp(12f, fontScale), fontWeight = FontWeight.Black)
+                                            Text("−", fontSize = scaledSp(14f, fontScale), fontWeight = FontWeight.Black)
+                                        }
+                                    }
+                                    if (closeBtnEnabled) {
+                                        Surface(
+                                            color = Color(0xFF7F1D1D),
+                                            shape = CircleShape,
+                                            modifier = Modifier
+                                                .size(scaledDp(26f, buttonScale))
+                                                .clickable { onDisableBubble() }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text("✕", color = Color(0xFFFCA5A5), fontSize = scaledSp(12f, fontScale), fontWeight = FontWeight.Black)
+                                            }
                                         }
                                     }
                                 }
                             }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .background(verdictBarColor)
+                            )
                         }
                     }
 
@@ -1486,21 +1667,42 @@ private fun CompactActionBubbleOverlay(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (showDpm) {
-                                        Text(
-                                            text = if (dpm > 0.0) "$" + String.format(Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
-                                            color = dpmColor,
-                                            fontSize = scaledSp(12f, fontScale),
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    }
-                                    if (showMpm) {
-                                        Text(
-                                            text = if (mpm > 0.0) String.format(Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
-                                            color = mpmColor,
-                                            fontSize = scaledSp(12f, fontScale),
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            color = ruleBadgeBg,
+                                            shape = RoundedCornerShape(6.dp),
+                                            border = BorderStroke(1.dp, ruleBadgeTextColor.copy(alpha = 0.65f))
+                                        ) {
+                                            Text(
+                                                text = ruleBadgeText,
+                                                color = ruleBadgeTextColor,
+                                                fontSize = scaledSp(9.5f, fontScale),
+                                                fontWeight = FontWeight.Black,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        if (showDpm) {
+                                            Text(
+                                                text = if (dpm > 0.0) "$" + String.format(Locale.US, "%.2f/mi", dpm) else "$0.00/mi",
+                                                color = dpmColor,
+                                                style = TextStyle(
+                                                    fontSize = scaledSp(11.5f, fontScale),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontFeatureSettings = "tnum"
+                                                )
+                                            )
+                                        }
+                                        if (showMpm) {
+                                            Text(
+                                                text = if (mpm > 0.0) String.format(Locale.US, "%.1fm/mi", mpm) else "0.0m/mi",
+                                                color = mpmColor,
+                                                style = TextStyle(
+                                                    fontSize = scaledSp(11.5f, fontScale),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontFeatureSettings = "tnum"
+                                                )
+                                            )
+                                        }
                                     }
                                     val autoStatusLabel = if (pause5mRemainingSec > 0) {
                                         "PAUSA ${pause5mRemainingSec / 60}:${String.format(Locale.US, "%02d", pause5mRemainingSec % 60)}"
@@ -1512,7 +1714,7 @@ private fun CompactActionBubbleOverlay(
                                     Text(
                                         text = autoStatusLabel,
                                         color = if (autoclickActive) neonGreen else neonRed,
-                                        fontSize = scaledSp(11f, fontScale),
+                                        fontSize = scaledSp(10.5f, fontScale),
                                         fontWeight = FontWeight.Black
                                     )
                                 }
@@ -1545,6 +1747,88 @@ private fun CompactActionBubbleOverlay(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+
+                        if (hasActiveOffer && (cmdAccept || cmdReject)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (cmdAccept) {
+                                    Surface(
+                                        color = Color(0xFF14532D),
+                                        border = BorderStroke(1.5.dp, neonGreen),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onManualAcceptOffer() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(8f, buttonScale))
+                                        ) {
+                                            Text(
+                                                "✓ Aceptar",
+                                                color = Color(0xFF86EFAC),
+                                                fontSize = scaledSp(11.5f, fontScale),
+                                                fontWeight = FontWeight.Black,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                if (cmdReject) {
+                                    Surface(
+                                        color = Color(0xFF7F1D1D),
+                                        border = BorderStroke(1.5.dp, neonRed),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f).clickable { onManualRejectOffer() }
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = scaledDp(8f, buttonScale))
+                                        ) {
+                                            Text(
+                                                "✕ Rechazar",
+                                                color = Color(0xFFFCA5A5),
+                                                fontSize = scaledSp(11.5f, fontScale),
+                                                fontWeight = FontWeight.Black,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (undoBlacklistStoreName != null) {
+                            Surface(
+                                color = Color(0xFF450A0A),
+                                border = BorderStroke(1.dp, neonRed),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Bloqueada: $undoBlacklistStoreName",
+                                        color = Color(0xFFFCA5A5),
+                                        fontSize = scaledSp(10.5f, fontScale),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                    )
+                                    Text(
+                                        text = "DESHACER",
+                                        color = Color(0xFFFDE047),
+                                        fontSize = scaledSp(10.5f, fontScale),
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.clickable { onUndoBlacklistStore(undoBlacklistStoreName) }
+                                    )
+                                }
                             }
                         }
 
@@ -1625,9 +1909,9 @@ private fun CompactActionBubbleOverlay(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val collapseLabel = if (autoCollapseSeconds > 0) {
-                                        "Ocultar en: ${autoCollapseSeconds}s ↻"
+                                        "Ocultar ($collapseContextLabel): ${autoCollapseSeconds}s ↻"
                                     } else {
-                                        "Ocultar: Desactivado ↻"
+                                        "Ocultar ($collapseContextLabel): Nunca ↻"
                                     }
                                     Surface(
                                         color = if (autoCollapseSeconds > 0) Color(0xFF1E3A8A) else Color(0xFF334155),
@@ -1645,7 +1929,7 @@ private fun CompactActionBubbleOverlay(
                                             Text(
                                                 text = collapseLabel,
                                                 color = Color.White,
-                                                fontSize = scaledSp(11f, fontScale),
+                                                fontSize = scaledSp(10.5f, fontScale),
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1
                                             )
@@ -1721,7 +2005,9 @@ private fun CompactActionBubbleOverlay(
                             }
                         }
 
-                        if (cmdScanNow || cmdSaveSnap) {
+                        val showSecondarySections = hasActiveOffer || !compactIdleMode
+
+                        if (showSecondarySections && (cmdScanNow || cmdSaveSnap)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1775,7 +2061,7 @@ private fun CompactActionBubbleOverlay(
                                 if (isVoiceListening) Color(0xFF065F46) else Color(0xFF1E293B)
                             ) { onToggleVoiceMic() } else null
                         )
-                        if (extraRow1.isNotEmpty()) {
+                        if (showSecondarySections && extraRow1.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 extraRow1.forEach { (lbl, cBg, act) ->
                                     Surface(
@@ -1805,7 +2091,7 @@ private fun CompactActionBubbleOverlay(
                             if (cmdColdZone) Triple("Zona Fría", boxBg) { onResetColdZone() } else null,
                             if (cmdOpenApp) Triple("Abrir App", Color(0xFF0F766E)) { onOpenMainApp() } else null
                         )
-                        if (extraRow2.isNotEmpty()) {
+                        if (showSecondarySections && extraRow2.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 extraRow2.forEach { (lbl, cBg, act) ->
                                     Surface(
@@ -1832,43 +2118,64 @@ private fun CompactActionBubbleOverlay(
                         }
 
                         Surface(
-                            color = boxBg,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, boxBorder, RoundedCornerShape(14.dp))
+                            color = if (silentAll) Color(0xFF450A0A) else boxBg,
+                            border = BorderStroke(1.dp, if (silentAll) neonRed else boxBorder),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onToggleSilentAll(!silentAll) }
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = scaledDp(10f, cardScale),
-                                        vertical = scaledDp(7f, cardScale)
-                                    ),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = scaledDp(7f, buttonScale))
                             ) {
                                 Text(
-                                    "Anillo 10m",
-                                    color = panelRingColor,
-                                    fontSize = scaledSp(11f, fontScale),
+                                    text = if (silentAll) "Silencio Total: ON (Toca para restaurar)" else "Silencio Total: OFF",
+                                    color = if (silentAll) Color(0xFFFCA5A5) else subTextColor,
+                                    fontSize = scaledSp(10.5f, fontScale),
                                     fontWeight = FontWeight.Bold
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ringPalette.forEach { hexItem ->
-                                        val activeSw = ringColorHex == hexItem
-                                        Box(
-                                            modifier = Modifier
-                                                .size(scaledDp(if (activeSw) 20f else 16f, buttonScale))
-                                                .clip(CircleShape)
-                                                .background(Color(hexItem))
-                                                .border(
-                                                    width = if (activeSw) 2.dp else 1.dp,
-                                                    color = if (activeSw) LocalContentColor.current else Color(0x66888888),
-                                                    shape = CircleShape
-                                                )
-                                                .clickable { onChangeRingColor(hexItem) }
-                                        )
+                            }
+                        }
+
+                        if (showSecondarySections) {
+                            Surface(
+                                color = boxBg,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, boxBorder, RoundedCornerShape(14.dp))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = scaledDp(10f, cardScale),
+                                            vertical = scaledDp(7f, cardScale)
+                                        ),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Anillo 10m",
+                                        color = panelRingColor,
+                                        fontSize = scaledSp(11f, fontScale),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        ringPalette.forEach { hexItem ->
+                                            val activeSw = ringColorHex == hexItem
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(scaledDp(if (activeSw) 20f else 16f, buttonScale))
+                                                    .clip(CircleShape)
+                                                    .background(Color(hexItem))
+                                                    .border(
+                                                        width = if (activeSw) 2.dp else 1.dp,
+                                                        color = if (activeSw) LocalContentColor.current else Color(0x66888888),
+                                                        shape = CircleShape
+                                                    )
+                                                    .clickable { onChangeRingColor(hexItem) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2136,6 +2443,7 @@ fun UnTimeCircleTenMinBubble(
                             style = TextStyle(
                                 fontSize = if (hasActiveOffer) 13.5.sp else 12.sp,
                                 fontWeight = FontWeight.Black,
+                                fontFeatureSettings = "tnum",
                                 shadow = Shadow(
                                     color = if (hasActiveOffer) Color(0xFF16A34A) else Color(0xFF0284C7),
                                     offset = Offset(0f, 1.5f),
@@ -2152,6 +2460,7 @@ fun UnTimeCircleTenMinBubble(
                             style = TextStyle(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum",
                                 shadow = Shadow(
                                     color = Color(0xAA000000),
                                     offset = Offset(0f, 1f),
@@ -2215,8 +2524,11 @@ fun UnTimeCircleTenMinBubble(
                 Text(
                     text = btnText,
                     color = btnTextColor,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Black,
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFeatureSettings = "tnum"
+                    ),
                     maxLines = 1,
                     softWrap = false
                 )

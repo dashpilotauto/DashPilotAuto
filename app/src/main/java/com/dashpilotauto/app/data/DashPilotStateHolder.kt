@@ -470,6 +470,10 @@ object DashPilotStateHolder {
 
     fun speak(message: String) {
         val current = _state.value
+        if (AppPrefs.bubbleSilentAllFlow.value) {
+            tts?.stop()
+            return
+        }
         val autoVoiceOn = appContext?.let { AppPrefs.isAutoReadVoiceEnabled(it) } ?: AppPrefs.autoReadVoiceFlow.value
         if (!autoVoiceOn || !current.toggles.voiceAlertsEnabled || !current.activeProfile.voiceAlertsEnabled || !ttsReady) {
             tts?.stop()

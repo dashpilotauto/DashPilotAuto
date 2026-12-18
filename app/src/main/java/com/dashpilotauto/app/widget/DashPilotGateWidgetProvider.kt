@@ -12,12 +12,15 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.dashpilotauto.app.MainActivity
 import com.dashpilotauto.app.R
+import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.UiDesignStyle
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
 
 class DashPilotGateWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         appWidgetIds.forEach { id ->
             renderWidget(context, appWidgetManager, id)
@@ -31,18 +34,23 @@ class DashPilotGateWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         renderWidget(context, appWidgetManager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        AppPrefs.init(context)
         DashPilotStateHolder.initContext(context)
         if (intent.action == ACTION_GATE_WIDGET_COPY) {
             val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                ?: DashPilotAdvancedStore.getAllSavedGatePins(context).firstOrNull()?.pinCode
             if (!topCode.isNullOrBlank() && topCode != "N/A") {
                 DashPilotStateHolder.copyGateCodeToClipboard(context, topCode)
-                DashPilotStateHolder.speak("Portón $topCode copiado")
+                if (!AppPrefs.bubbleSilentAllFlow.value && AppPrefs.isAutoReadVoiceEnabled(context)) {
+                    DashPilotStateHolder.speak("Portón $topCode copiado")
+                }
                 Toast.makeText(context, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
             }
         }
@@ -75,6 +83,7 @@ class DashPilotGateWidgetProvider : AppWidgetProvider() {
             val isIos = ui.theme.widgetDesignStyle == UiDesignStyle.IPHONE_IOS
             val isLight = ui.theme.isLightMode
             val topGate = ui.gateRecords.firstOrNull()
+            val fallbackPin = DashPilotAdvancedStore.getAllSavedGatePins(context).firstOrNull()
 
             val views = RemoteViews(context.packageName, R.layout.widget_gate_radar)
             views.setInt(
@@ -99,8 +108,14 @@ class DashPilotGateWidgetProvider : AppWidgetProvider() {
                 R.id.gate_widget_header,
                 if (isIos) "PORTONES • iOS" else "PORTONES • ONE UI 9"
             )
-            views.setTextViewText(R.id.gate_widget_code, topGate?.gateCode ?: "Sin código")
-            views.setTextViewText(R.id.gate_widget_address, topGate?.address ?: "Toca para abrir DashPilot")
+            views.setTextViewText(
+                R.id.gate_widget_code,
+                topGate?.gateCode ?: fallbackPin?.pinCode ?: "Sin código"
+            )
+            views.setTextViewText(
+                R.id.gate_widget_address,
+                topGate?.address ?: fallbackPin?.displayAddress ?: "Toca para abrir DashPilot"
+            )
 
             val openPi = PendingIntent.getActivity(
                 context,

@@ -13,3 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+_audit_dumps/
+release_out/
+# Volcados y reportes locales de escaneo
+project_context_full.txt
+project_dump.txt
+project_index.txt
+archivos_editados_contexto.txt
+repo_index_*.txt
+repo_code_full_*.txt
+repo_recent_diff_*.txt

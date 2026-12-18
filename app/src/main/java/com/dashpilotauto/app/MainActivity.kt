@@ -12,8 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.service.FloatingOfferBubbleService
 import com.dashpilotauto.app.ui.DashPilotScreen
+import com.dashpilotauto.app.update.AppUpdateManager
+import com.dashpilotauto.app.update.UpdateAvailablePopupDialog
 
 class MainActivity : ComponentActivity() {
 
@@ -22,9 +25,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppPrefs.init(applicationContext)
+        AppPrefs.rolloverDailyExpensesIfNewDay(applicationContext)
+        DashPilotStateHolder.initContext(applicationContext)
+        AppUpdateManager.startBackgroundMonitor(applicationContext)
+
         setContent {
             val _tick = resumeCheckTick
             MaterialTheme {
+                UpdateAvailablePopupDialog()
                 DashPilotScreen(
                     onOpenAccessibilitySettings = {
                         try {
@@ -64,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AppPrefs.init(applicationContext)
+        AppPrefs.rolloverDailyExpensesIfNewDay(applicationContext)
         if (!Settings.canDrawOverlays(this) && AppPrefs.isBubbleEnabled(applicationContext)) {
             AppPrefs.setBubbleEnabled(applicationContext, false)
         }

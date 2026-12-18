@@ -95,8 +95,14 @@ object VoiceCommandEngine {
             .sumOf { it.payout }
     }
 
+    fun resetSpeechDeduplication() {
+        lastHandledAction = null
+        lastHandledTimeMs = 0L
+    }
+
     fun speakConfirmation(context: Context, messageEs: String, messageEn: String = messageEs) {
         if (!AppPrefs.voiceTtsConfirmationEnabled) return
+        if (AppPrefs.bubbleSilentAllFlow.value) return
         val isEn = AppPrefs.voiceLocaleTag.startsWith("en", ignoreCase = true)
         val phrase = if (isEn) messageEn else messageEs
         val locale = if (isEn) Locale.US else Locale("es", "US")
@@ -327,6 +333,7 @@ object VoiceCommandEngine {
 
     fun speakIfEnabled(context: Context? = null, text: String) {
         if (!_voiceFeedbackEnabled.value) return
+        if (AppPrefs.bubbleSilentAllFlow.value) return
         mainHandler.post {
             if (tts == null && context != null) {
                 tts = TextToSpeech(context.applicationContext) { status ->

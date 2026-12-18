@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,6 +36,7 @@ import com.dashpilotauto.app.data.BubbleLiveOfferState
 import com.dashpilotauto.app.util.ApkReleaseInfo
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import com.dashpilotauto.app.util.DashPilotVoiceCopilot
+import java.util.Locale
 
 private enum class AppMenuTab(
     val title: String,
@@ -221,6 +226,89 @@ private fun Editable3x3MenuGrid(
 }
 
 @Composable
+private fun NetTelemetryBridgeCard(
+    theme: AppThemeStyle,
+    acceptedSum: Double,
+    expensesSum: Double,
+    totalMiles: Double,
+    onOpenPortones: () -> Unit
+) {
+    val context = LocalContext.current
+    val trueNet = (acceptedSum - expensesSum).coerceAtLeast(0.0)
+    val irsEst = totalMiles * 0.70
+    val latestPin = remember(context) {
+        DashPilotAdvancedStore.getAllSavedGatePins(context).firstOrNull()
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Telemetría Neta Estimada",
+                    color = Color(0xFF38BDF8),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = "$${String.format(Locale.US, "%.2f", trueNet)}",
+                    color = Color(0xFF4ADE80),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp
+                )
+            }
+            Text(
+                text = "Gastos/Gas: -$${String.format(Locale.US, "%.2f", expensesSum)} • Millas: ${String.format(Locale.US, "%.1f", totalMiles)} mi • IRS est.: $${String.format(Locale.US, "%.2f", irsEst)}",
+                color = theme.textSecondary,
+                fontSize = 11.sp
+            )
+            if (latestPin != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(theme.elevatedSurface)
+                        .clickable {
+                            runCatching {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("PIN", latestPin.pinCode))
+                            }
+                            Toast.makeText(context, "PIN ${latestPin.pinCode} copiado", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Último portón: ${latestPin.displayAddress} (${latestPin.pinCode})",
+                        color = theme.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "Bóveda →",
+                        color = theme.secondaryAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onOpenPortones() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DashPilotScreen(
     onOpenAccessibilitySettings: () -> Unit,
     onToggleBubbleService: (Boolean) -> Unit
@@ -238,13 +326,16 @@ fun DashPilotScreen(
     val bubbleState by AppPrefs.bubbleState.collectAsState()
     val savedSnapshots by AppPrefs.savedBubbleSnapshots.collectAsState()
     val historyList by AppPrefs.historyRecords.collectAsState()
+    val manualExpenses by AppPrefs.manualExpensesAndWearFlow.collectAsState()
     val theme by AppPrefs.themeStyleFlow.collectAsState()
     val masterActive by AppPrefs.masterAppActiveFlow.collectAsState()
 
-    val acceptedSum = remember(historyList) { historyList.filter { it.accepted }.sumOf { it.payout } }
+    val acceptedRecords = remember(historyList) { historyList.filter { it.accepted } }
+    val acceptedSum = remember(acceptedRecords) { acceptedRecords.sumOf { it.payout } }
     val rejectedSum = remember(historyList) { historyList.filter { !it.accepted }.sumOf { it.payout } }
-    val acceptedCount = remember(historyList) { historyList.count { it.accepted } }
+    val acceptedCount = acceptedRecords.size
     val rejectedCount = remember(historyList) { historyList.count { !it.accepted } }
+    val totalMiles = remember(acceptedRecords) { acceptedRecords.sumOf { it.miles } }
 
     val currentSelection = activeTab
     if (currentSelection == null) {
@@ -393,6 +484,16 @@ fun DashPilotScreen(
                         rejectedSum = rejectedSum,
                         acceptedCount = acceptedCount,
                         rejectedCount = rejectedCount
+                    )
+                }
+
+                item {
+                    NetTelemetryBridgeCard(
+                        theme = theme,
+                        acceptedSum = acceptedSum,
+                        expensesSum = manualExpenses,
+                        totalMiles = totalMiles,
+                        onOpenPortones = { activeTab = AppMenuTab.PORTONES }
                     )
                 }
 
@@ -1325,8 +1426,8 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().clickable {
                             try {
-                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                cm.setPrimaryClip(android.content.ClipData.newPlainText("PIN", item.pinCode))
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("PIN", item.pinCode))
                             } catch (_: Exception) {}
                             DashPilotVoiceCopilot.speak(context, "Código ${item.pinCode} copiado")
                         }
@@ -1521,9 +1622,9 @@ private fun VozTabSection(theme: AppThemeStyle) {
                     onClick = {
                         if (AppPrefs.voiceCommandsEnabled) {
                             com.dashpilotauto.app.service.VoiceCommandController.startListening(context, localeTag)
-                            android.widget.Toast.makeText(context, "Escuchando comando de voz...", android.widget.Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Escuchando comando de voz...", Toast.LENGTH_SHORT).show()
                         } else {
-                            android.widget.Toast.makeText(context, "Activa primero los comandos de voz", android.widget.Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Activa primero los comandos de voz", Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1538,7 +1639,7 @@ private fun VozTabSection(theme: AppThemeStyle) {
                 Button(
                     onClick = {
                         com.dashpilotauto.app.service.VoiceCommandController.stopListening()
-                        android.widget.Toast.makeText(context, "Micrófono detenido", android.widget.Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Micrófono detenido", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF334155),

@@ -2,6 +2,7 @@ package com.dashpilotauto.app.update
 
 import android.Manifest
 import android.app.DownloadManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -271,7 +272,7 @@ object AppUpdateManager {
                 )
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()

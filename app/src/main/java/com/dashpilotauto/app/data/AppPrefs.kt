@@ -183,6 +183,18 @@ object AppPrefs {
     private val _autoReadVoiceFlow = MutableStateFlow(false)
     val autoReadVoiceFlow: StateFlow<Boolean> = _autoReadVoiceFlow.asStateFlow()
 
+    private val _bubbleSilentAllFlow = MutableStateFlow(false)
+    val bubbleSilentAllFlow: StateFlow<Boolean> = _bubbleSilentAllFlow.asStateFlow()
+
+    private val _bubbleCompactIdleModeFlow = MutableStateFlow(false)
+    val bubbleCompactIdleModeFlow: StateFlow<Boolean> = _bubbleCompactIdleModeFlow.asStateFlow()
+
+    private val _bubbleCollapseOfferSecFlow = MutableStateFlow(15)
+    val bubbleCollapseOfferSecFlow: StateFlow<Int> = _bubbleCollapseOfferSecFlow.asStateFlow()
+
+    private val _bubbleCollapseIdleSecFlow = MutableStateFlow(10)
+    val bubbleCollapseIdleSecFlow: StateFlow<Int> = _bubbleCollapseIdleSecFlow.asStateFlow()
+
     private val _bubbleQuickControlsExpandedFlow = MutableStateFlow(true)
     val bubbleQuickControlsExpandedFlow: StateFlow<Boolean> = _bubbleQuickControlsExpandedFlow.asStateFlow()
     private val _bubbleButtonScaleFlow = MutableStateFlow(1.0f)
@@ -247,6 +259,9 @@ object AppPrefs {
     private var sentStagesOrderId: String = ""
     private val sentStagesSet = mutableSetOf<String>()
 
+    private fun sanitizeCollapseSec(sec: Int): Int =
+        if (sec in listOf(5, 10, 15, 20, 35, 50, -1)) sec else 15
+
     fun init(context: Context) {
         if (!::prefs.isInitialized) prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _bubbleEnabledFlow.value = prefs.getBoolean("bubble_enabled", false)
@@ -271,6 +286,10 @@ object AppPrefs {
         _seenTabsFlow.value = prefs.getString("seen_tabs_csv", "")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         _tenMinRingColorHex.value = prefs.getLong("ten_min_ring_color_hex", 0xFFFBBF24L)
         _autoReadVoiceFlow.value = prefs.getBoolean("bubble_auto_read_voice", false)
+        _bubbleSilentAllFlow.value = prefs.getBoolean("bubble_silent_all", false)
+        _bubbleCompactIdleModeFlow.value = prefs.getBoolean("bubble_compact_idle_mode", false)
+        _bubbleCollapseOfferSecFlow.value = sanitizeCollapseSec(prefs.getInt("bubble_collapse_offer_sec", 15))
+        _bubbleCollapseIdleSecFlow.value = sanitizeCollapseSec(prefs.getInt("bubble_collapse_idle_sec", 10))
         _bubbleQuickControlsExpandedFlow.value = prefs.getBoolean("bubble_quick_controls_expanded", true)
         _bubbleButtonScaleFlow.value = prefs.getFloat("bubble_button_scale", 1.0f).coerceIn(0.80f, 1.35f)
         _bubbleCardScaleFlow.value = prefs.getFloat("bubble_card_scale", 1.0f).coerceIn(0.80f, 1.35f)
@@ -283,6 +302,52 @@ object AppPrefs {
         _bubbleTenMinAlarmEnabledFlow.value = prefs.getBoolean("bubble_ten_min_alarm_on", true)
         _bubbleTenMinLoopForeverFlow.value = prefs.getBoolean("bubble_ten_min_loop_forever", true)
         _bubbleTenMinRepeatIntervalSecFlow.value = prefs.getInt("bubble_ten_min_repeat_sec", 4).coerceIn(2, 15)
+    }
+
+    fun isBubbleSilentAll(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_silent_all", false)
+    }
+
+    fun setBubbleSilentAll(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_silent_all", enabled).apply()
+        _bubbleSilentAllFlow.value = enabled
+    }
+
+    fun isBubbleCompactIdleMode(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("bubble_compact_idle_mode", false)
+    }
+
+    fun setBubbleCompactIdleMode(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("bubble_compact_idle_mode", enabled).apply()
+        _bubbleCompactIdleModeFlow.value = enabled
+    }
+
+    fun getBubbleCollapseOfferSec(context: Context): Int {
+        init(context)
+        return sanitizeCollapseSec(prefs.getInt("bubble_collapse_offer_sec", 15))
+    }
+
+    fun setBubbleCollapseOfferSec(context: Context, seconds: Int) {
+        init(context)
+        val safe = sanitizeCollapseSec(seconds)
+        prefs.edit().putInt("bubble_collapse_offer_sec", safe).apply()
+        _bubbleCollapseOfferSecFlow.value = safe
+    }
+
+    fun getBubbleCollapseIdleSec(context: Context): Int {
+        init(context)
+        return sanitizeCollapseSec(prefs.getInt("bubble_collapse_idle_sec", 10))
+    }
+
+    fun setBubbleCollapseIdleSec(context: Context, seconds: Int) {
+        init(context)
+        val safe = sanitizeCollapseSec(seconds)
+        prefs.edit().putInt("bubble_collapse_idle_sec", safe).apply()
+        _bubbleCollapseIdleSecFlow.value = safe
     }
 
     fun isBubbleAcceptSoundEnabled(context: Context): Boolean {
@@ -468,6 +533,23 @@ object AppPrefs {
         init(context)
         val current = getManualExpensesAndWear(context)
         setManualExpensesAndWear(context, (current + deltaValue).coerceAtLeast(0.0))
+    }
+
+    fun addDailyExpenseGas15(context: Context) {
+        init(context)
+        addManualExpensesAndWear(context, 15.0)
+        val todayMs = dayStartMs(System.currentTimeMillis())
+        val currentTotal = getManualExpensesAndWear(context)
+        addOrUpdateDailyExpense(
+            context,
+            DailyExpenseEntry(
+                id = todayMs,
+                dateMillis = todayMs,
+                dateLabel = defaultDateLabelForMs(todayMs),
+                totalAmount = currentTotal,
+                note = "Gasolina +$15 desde burbuja"
+            )
+        )
     }
 
     fun clearManualExpensesAndWear(context: Context) {

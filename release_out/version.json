@@ -1,6 +1,8 @@
 {
-  "versionCode": 40,
-  "versionName": "0.4.0",
-  "apkUrl": "https://github.com/elgoldomarquez/DashPilotAuto/releases/download/v0.4.0/DashPilotAuto-v0.4.0.apk",
-  "changelog": "v0.4.0 Command Center: Inicio limpio sin botones redundantes, Ganancia Neta Real, Deduccion Fiscal IRS, Modo Boomerang, Boveda de Portones GPS, Contacto WhatsApp directo y Licencia Pro."
+  "versionName": "3.24.6",
+  "versionCode": 32460,
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.24.6/DashPilotAuto-v3.24.6.apk",
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.24.6/DashPilotAuto-v3.24.6.apk",
+  "releaseNotes": "v3.24.6: Conexión de acciones manuales en burbuja, AutoVoz persistente, semáforo anti-colisión, telemetría neta/IRS, widgets sincronizados y cierre OTA.",
+  "changelog": "v3.24.6: Conexión de acciones manuales en burbuja, AutoVoz persistente, semáforo anti-colisión, telemetría neta/IRS, widgets sincronizados y cierre OTA."
 }

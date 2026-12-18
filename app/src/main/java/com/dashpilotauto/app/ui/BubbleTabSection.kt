@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.*
@@ -30,60 +31,77 @@ import com.dashpilotauto.app.data.BubbleExpandEffect
 import com.dashpilotauto.app.voice.VoiceCommandEngine
 import java.util.Locale
 
-private fun previewBubbleTone(isAccept: Boolean, style: Int) {
-    val handler = Handler(Looper.getMainLooper())
-    try {
-        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-        if (isAccept) {
-            when (style) {
-                1 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
-                    handler.postDelayed({ runCatching { tg.release() } }, 260)
-                }
-                2 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_ACK, 120)
-                    handler.postDelayed({ runCatching { tg.release() } }, 180)
-                }
-                else -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-                    handler.postDelayed({
-                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
-                    }, 130)
-                    handler.postDelayed({ runCatching { tg.release() } }, 340)
-                }
-            }
-        } else {
-            when (style) {
-                1 -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 140)
-                    handler.postDelayed({
-                        runCatching { tg.startTone(ToneGenerator.TONE_PROP_NACK, 140) }
-                    }, 180)
-                    handler.postDelayed({ runCatching { tg.release() } }, 380)
-                }
-                2 -> {
-                    tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160)
-                    handler.postDelayed({ runCatching { tg.release() } }, 220)
-                }
-                else -> {
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 200)
-                    handler.postDelayed({ runCatching { tg.release() } }, 260)
-                }
-            }
+private val previewHandler = Handler(Looper.getMainLooper())
+private var activePreviewGenerator: ToneGenerator? = null
+
+private fun playPreviewSequence(streamType: Int, volume: Int, steps: List<Pair<Int, Long>>) {
+    previewHandler.removeCallbacksAndMessages(null)
+    runCatching { activePreviewGenerator?.release() }
+    val tg = runCatching { ToneGenerator(streamType, volume) }.getOrNull() ?: return
+    activePreviewGenerator = tg
+    var elapsed = 0L
+    steps.forEachIndexed { idx, (tone, durationMs) ->
+        previewHandler.postDelayed({
+            runCatching { tg.startTone(tone, durationMs.toInt()) }
+        }, elapsed)
+        elapsed += durationMs + 45L
+        if (idx == steps.lastIndex) {
+            previewHandler.postDelayed({
+                runCatching { tg.release() }
+                if (activePreviewGenerator === tg) activePreviewGenerator = null
+            }, elapsed + 90L)
         }
-    } catch (_: Exception) {}
+    }
+}
+
+private fun previewBubbleTone(isAccept: Boolean, style: Int) {
+    if (isAccept) {
+        when (style) {
+            1 -> playPreviewSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_BEEP2 to 180L))
+            2 -> playPreviewSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_ACK to 120L))
+            else -> playPreviewSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_PROP_BEEP to 110L, ToneGenerator.TONE_PROP_ACK to 150L)
+            )
+        }
+    } else {
+        when (style) {
+            1 -> playPreviewSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_PROP_NACK to 140L, ToneGenerator.TONE_PROP_NACK to 140L)
+            )
+            2 -> playPreviewSequence(
+                AudioManager.STREAM_NOTIFICATION,
+                85,
+                listOf(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD to 160L)
+            )
+            else -> playPreviewSequence(AudioManager.STREAM_NOTIFICATION, 85, listOf(ToneGenerator.TONE_PROP_NACK to 200L))
+        }
+    }
 }
 
 private fun previewTenMinTone() {
-    val handler = Handler(Looper.getMainLooper())
-    try {
-        val tg = ToneGenerator(AudioManager.STREAM_ALARM, 90)
-        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 180)
-        handler.postDelayed({
-            runCatching { tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180) }
-        }, 220)
-        handler.postDelayed({ runCatching { tg.release() } }, 460)
-    } catch (_: Exception) {}
+    playPreviewSequence(
+        AudioManager.STREAM_ALARM,
+        90,
+        listOf(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD to 180L, ToneGenerator.TONE_PROP_BEEP2 to 180L)
+    )
+}
+
+private fun formatCollapseLabel(sec: Int): String = if (sec < 0) "Nunca" else "${sec}s"
+
+private fun nextCollapsePreset(current: Int): Int {
+    val presets = listOf(5, 10, 15, 20, 35, 50, -1)
+    val idx = presets.indexOf(current)
+    return presets[(if (idx >= 0) idx + 1 else 0) % presets.size]
+}
+
+private fun prevCollapsePreset(current: Int): Int {
+    val presets = listOf(5, 10, 15, 20, 35, 50, -1)
+    val idx = presets.indexOf(current)
+    return presets[(if (idx >= 0) idx - 1 + presets.size else 0) % presets.size]
 }
 
 @Composable
@@ -94,6 +112,11 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
     val bFeatures by VoiceCommandEngine.bubbleFeatures.collectAsState()
     val silentMic by VoiceCommandEngine.silentMicEnabled.collectAsState()
+
+    val silentAll by AppPrefs.bubbleSilentAllFlow.collectAsState()
+    val compactIdleMode by AppPrefs.bubbleCompactIdleModeFlow.collectAsState()
+    val collapseOfferSec by AppPrefs.bubbleCollapseOfferSecFlow.collectAsState()
+    val collapseIdleSec by AppPrefs.bubbleCollapseIdleSecFlow.collectAsState()
 
     val quickControlsExpanded by AppPrefs.bubbleQuickControlsExpandedFlow.collectAsState()
     val buttonScale by AppPrefs.bubbleButtonScaleFlow.collectAsState()
@@ -149,7 +172,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Controles Rápidos de Voz en Burbuja",
+                    text = "Controles Rápidos de Voz y Silencio",
                     color = uiTheme.primaryAccent,
                     fontWeight = FontWeight.Black,
                     fontSize = 13.sp
@@ -181,6 +204,68 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                             AppPrefs.notifyBubbleConfigChanged()
                         }
                     )
+                }
+                BubbleIndividualSwitch(
+                    label = "Silencio total (apaga AutoVoz y tonos en burbuja)",
+                    checked = silentAll,
+                    theme = uiTheme
+                ) { v ->
+                    AppPrefs.setBubbleSilentAll(context, v)
+                    AppPrefs.notifyBubbleConfigChanged()
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = uiTheme.cardSurface),
+            shape = RoundedCornerShape(uiTheme.cardCornerDp.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, uiTheme.borderColor, RoundedCornerShape(uiTheme.cardCornerDp.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = uiTheme.secondaryAccent)
+                    Text(
+                        text = "Auto-Ocultado por Contexto y Modo 1 Mano",
+                        color = uiTheme.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp
+                    )
+                }
+                BubbleScaleAdjusterRow(
+                    label = "Auto-ocultar con OFERTA activa",
+                    valueText = formatCollapseLabel(collapseOfferSec),
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleCollapseOfferSec(context, prevCollapsePreset(collapseOfferSec))
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleCollapseOfferSec(context, nextCollapsePreset(collapseOfferSec))
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+                BubbleScaleAdjusterRow(
+                    label = "Auto-ocultar en ESPERA (sin oferta)",
+                    valueText = formatCollapseLabel(collapseIdleSec),
+                    theme = uiTheme,
+                    onStepDown = {
+                        AppPrefs.setBubbleCollapseIdleSec(context, prevCollapsePreset(collapseIdleSec))
+                        AppPrefs.notifyBubbleConfigChanged()
+                    },
+                    onStepUp = {
+                        AppPrefs.setBubbleCollapseIdleSec(context, nextCollapsePreset(collapseIdleSec))
+                        AppPrefs.notifyBubbleConfigChanged()
+                    }
+                )
+                BubbleIndividualSwitch(
+                    label = "Modo compacto en espera (oculta extras sin oferta)",
+                    checked = compactIdleMode,
+                    theme = uiTheme
+                ) { v ->
+                    AppPrefs.setBubbleCompactIdleMode(context, v)
+                    AppPrefs.notifyBubbleConfigChanged()
                 }
             }
         }
@@ -249,8 +334,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     Surface(
                         onClick = { previewBubbleTone(isAccept = true, style = acceptSoundStyle) },
                         shape = RoundedCornerShape(10.dp),
-                        color = uiTheme.primaryAccent,
-                        modifier = Modifier.clickable { previewBubbleTone(isAccept = true, style = acceptSoundStyle) }
+                        color = uiTheme.primaryAccent
                     ) {
                         Text(
                             text = "Probar ✓",
@@ -303,8 +387,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                     Surface(
                         onClick = { previewBubbleTone(isAccept = false, style = rejectSoundStyle) },
                         shape = RoundedCornerShape(10.dp),
-                        color = uiTheme.primaryAccent,
-                        modifier = Modifier.clickable { previewBubbleTone(isAccept = false, style = rejectSoundStyle) }
+                        color = uiTheme.primaryAccent
                     ) {
                         Text(
                             text = "Probar ✕",
@@ -398,6 +481,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                             AppPrefs.setBubbleFontScale(context, 1.0f)
                             AppPrefs.setBubbleExpandedWidthDp(context, 320)
                             AppPrefs.setBubbleQuickControlsExpanded(context, true)
+                            AppPrefs.setBubbleCollapseOfferSec(context, 15)
+                            AppPrefs.setBubbleCollapseIdleSec(context, 10)
+                            AppPrefs.setBubbleCompactIdleMode(context, false)
+                            AppPrefs.setBubbleSilentAll(context, false)
                             AppPrefs.notifyBubbleConfigChanged()
                         }
                     ) {
