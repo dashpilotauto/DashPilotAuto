@@ -324,7 +324,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.5")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.6")
             .setContentText("Acceso rápido • Reglas, lista negra, voz y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
