@@ -1,144 +1,133 @@
+import json
 import os
 import re
-import json
-from datetime import datetime
+from pathlib import Path
 
-ROOT = os.path.abspath(".")
-VERSION = "v3.24.6"
+ROOT = Path(".").resolve()
+VERSION = "v3.24.7"
 
 EXCLUDE_DIRS = {
-    ".git", ".gradle", ".idea", "build", "captures",
-    ".DS_Store", "__pycache__", "node_modules"
+    ".git",
+    ".gradle",
+    ".idea",
+    "build",
+    "release_out",
+    "_audit_dumps",
+    "__pycache__",
+    ".kotlin",
+}
+
+EXCLUDE_FILES = {
+    "scan_project.py",
+    "project_index_v3.24.7.json",
+    "project_dump_v3.24.7.txt",
+    "src_only_v3.24.6.txt",
+    "project_index_v3.24.6.json",
+    "project_dump_v3.24.6.txt",
 }
 
 INCLUDE_EXTS = {
-    ".kt", ".kts", ".xml", ".json", ".md", ".py", ".sh", ".gradle"
+    ".kt",
+    ".kts",
+    ".java",
+    ".xml",
+    ".json",
+    ".toml",
+    ".md",
+    ".py",
+    ".properties",
 }
 
-MAX_FILE_BYTES = 300_000
+SYMBOL_RE = re.compile(
+    r"^\s*(?:@Composable\s+|private\s+|internal\s+|public\s+|data\s+|sealed\s+|enum\s+|abstract\s+|suspend\s+)*"
+    r"(?:class|object|interface|fun)\s+([A-Za-z0-9_]+)"
+)
 
-SYMBOL_PATTERNS = [
-    ("package", re.compile(r"^\s*package\s+([\w.]+)")),
-    ("composable", re.compile(r"^\s*(?:@Composable\s+)?(?:suspend\s+)?fun\s+([A-Za-z0-9_]+)")),
-    ("class_or_obj", re.compile(r"^\s*(?:abstract\s+|sealed\s+|open\s+|data\s+|inner\s+)?(?:class|object|interface)\s+([A-Za-z0-9_]+)")),
-]
+def should_skip_dir(rel_parts: tuple[str, ...]) -> bool:
+    return any(part in EXCLUDE_DIRS for part in rel_parts)
 
-def should_skip_dir(name: str) -> bool:
-    return name in EXCLUDE_DIRS or name.startswith(".cxx")
+def should_include_file(path: Path, rel_path: Path) -> bool:
+    if path.name in EXCLUDE_FILES:
+        return False
+    # Excluir scripts shell de release y dumps previos
+    if rel_path.parts and rel_path.parts[0] == "scripts" and path.suffix == ".sh":
+        return False
+    if path.name.startswith("src_only_") and path.suffix == ".txt":
+        return False
+    if path.name.startswith("project_dump_") and path.suffix == ".txt":
+        return False
+    if path.name.startswith("project_index_") and path.suffix == ".json":
+        return False
+    return path.suffix.lower() in INCLUDE_EXTS
 
-def iter_files(root: str):
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not should_skip_dir(d))
-        for fname in sorted(filenames):
-            if fname == "scan_project.py" or fname.startswith("project_dump_") or fname.startswith("project_index_"):
+def main() -> None:
+    files_data = []
+    dump_lines = [
+        f"# DASHPILOTAUTO {VERSION} FULL PROJECT DUMP",
+        f"# ROOT: {ROOT}",
+        "",
+    ]
+
+    for current_root, dirs, filenames in os.walk(ROOT):
+        current_path = Path(current_root)
+        rel_dir = current_path.relative_to(ROOT)
+
+        dirs[:] = sorted(
+            d for d in dirs if not should_skip_dir(rel_dir.parts + (d,))
+        )
+
+        for filename in sorted(filenames):
+            full_path = current_path / filename
+            rel_path = full_path.relative_to(ROOT)
+
+            if should_skip_dir(rel_path.parts[:-1]):
                 continue
-            ext = os.path.splitext(fname)[1].lower()
-            if ext in INCLUDE_EXTS or fname in {"AndroidManifest.xml", "proguard-rules.pro"}:
-                full = os.path.join(dirpath, fname)
-                rel = os.path.relpath(full, root)
-                yield full, rel
-
-def extract_symbols(text: str):
-    pkg = None
-    composables_or_funs = []
-    types = []
-    services = []
-
-    for line in text.splitlines():
-        m_pkg = SYMBOL_PATTERNS[0][1].match(line)
-        if m_pkg and not pkg:
-            pkg = m_pkg.group(1)
-
-        m_type = SYMBOL_PATTERNS[2][1].match(line)
-        if m_type:
-            t_name = m_type.group(1)
-            types.append(t_name)
-            if "Service" in t_name or "Receiver" in t_name or "Activity" in t_name:
-                services.append(t_name)
-
-        m_fun = SYMBOL_PATTERNS[1][1].match(line)
-        if m_fun:
-            f_name = m_fun.group(1)
-            if f_name not in composables_or_funs:
-                composables_or_funs.append(f_name)
-
-    return {
-        "package": pkg,
-        "types": types[:40],
-        "services_or_activities": services[:20],
-        "functions": composables_or_funs[:80],
-    }
-
-def main():
-    index_data = {
-        "project": "DashPilotAuto",
-        "version": VERSION,
-        "generated_at": datetime.now().isoformat(),
-        "root": ROOT,
-        "files": [],
-    }
-
-    dump_path = os.path.join(ROOT, f"project_dump_{VERSION}.txt")
-    index_path = os.path.join(ROOT, f"project_index_{VERSION}.json")
-
-    total_files = 0
-    total_lines = 0
-
-    with open(dump_path, "w", encoding="utf-8", errors="replace") as dump_f:
-        dump_f.write(f"PROJECT: DashPilotAuto | VERSION: {VERSION} | GENERATED: {index_data['generated_at']}\n")
-        dump_f.write("=" * 90 + "\n\n")
-
-        for full, rel in iter_files(ROOT):
-            size = os.path.getsize(full)
-            if size > MAX_FILE_BYTES:
-                index_data["files"].append({
-                    "path": rel,
-                    "bytes": size,
-                    "skipped_content": True,
-                })
+            if not should_include_file(full_path, rel_path):
                 continue
 
-            with open(full, "r", encoding="utf-8", errors="replace") as f:
-                content = f.read()
+            try:
+                content = full_path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                content = full_path.read_text(encoding="latin-1", errors="replace")
 
             lines = content.splitlines()
-            line_count = len(lines)
-            total_files += 1
-            total_lines += line_count
+            symbols = []
+            for idx, line in enumerate(lines, start=1):
+                match = SYMBOL_RE.match(line)
+                if match:
+                    symbols.append({"name": match.group(1), "line": idx})
 
-            symbols = extract_symbols(content)
-            entry = {
-                "path": rel,
-                "bytes": size,
-                "lines": line_count,
-                **symbols,
-            }
-            index_data["files"].append(entry)
+            rel_str = rel_path.as_posix()
+            files_data.append(
+                {
+                    "path": rel_str,
+                    "bytes": full_path.stat().st_size,
+                    "lines": len(lines),
+                    "symbols": symbols,
+                }
+            )
 
-            dump_f.write(f"FILE: {rel} ({line_count} lines, {size} bytes)\n")
-            if symbols["package"]:
-                dump_f.write(f"PACKAGE: {symbols['package']}\n")
-            if symbols["types"]:
-                dump_f.write(f"TYPES: {', '.join(symbols['types'])}\n")
-            if symbols["functions"]:
-                dump_f.write(f"FUNCTIONS: {', '.join(symbols['functions'])}\n")
-            dump_f.write("-" * 90 + "\n")
-            dump_f.write(content)
-            if not content.endswith("\n"):
-                dump_f.write("\n")
-            dump_f.write("\n" + "=" * 90 + "\n\n")
+            dump_lines.append("=" * 80)
+            dump_lines.append(f"FILE: {rel_str} | LINES: {len(lines)}")
+            dump_lines.append("=" * 80)
+            dump_lines.extend(lines)
+            dump_lines.append("")
 
-    index_data["summary"] = {
-        "total_files": total_files,
-        "total_lines": total_lines,
+    index_path = ROOT / f"project_index_{VERSION}.json"
+    dump_path = ROOT / f"project_dump_{VERSION}.txt"
+
+    index_payload = {
+        "version": VERSION,
+        "file_count": len(files_data),
+        "total_lines": sum(item["lines"] for item in files_data),
+        "files": files_data,
     }
 
-    with open(index_path, "w", encoding="utf-8") as idx_f:
-        json.dump(index_data, idx_f, indent=2, ensure_ascii=False)
+    index_path.write_text(json.dumps(index_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    dump_path.write_text("\n".join(dump_lines), encoding="utf-8")
 
-    print(f"Listo: {total_files} archivos, {total_lines} líneas.")
-    print(f"Índice: {index_path}")
-    print(f"Volcado: {dump_path}")
+    print(f"Listo: {index_path.name} ({len(files_data)} archivos)")
+    print(f"Listo: {dump_path.name} ({sum(item['lines'] for item in files_data)} líneas)")
 
 if __name__ == "__main__":
     main()

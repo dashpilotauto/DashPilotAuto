@@ -24,7 +24,8 @@ draw_bar() {
   local bar_todo=""
   for ((i=0; i<filled; i++)); do bar_done="${bar_done}#"; done
   for ((i=0; i<empty; i++)); do bar_todo="${bar_todo}-"; done
-  printf "${GREEN}[%s%s] %3d%%${RESET} ${DIM_GREEN}%s${RESET}" "$bar_done" "$bar_todo" "$pct" "$label"
+  printf "
+${GREEN}[%s%s] %3d%%${RESET} ${DIM_GREEN}%s${RESET}" "$bar_done" "$bar_todo" "$pct" "$label"
 }
 
 echo -e "${GREEN}====================================================================${RESET}"
@@ -99,8 +100,8 @@ cat <<EOFJSON> version.json
 {
   "versionName": "${VERSION_NAME}",
   "versionCode": ${VERSION_CODE},
-  "downloadUrl": "[https://github.com/dashpilotauto/DashPilotAuto/releases/download/$](https://github.com/dashpilotauto/DashPilotAuto/releases/download/$){TAG}/${APK_NAME}",
-  "apkUrl": "[https://github.com/dashpilotauto/DashPilotAuto/releases/download/$](https://github.com/dashpilotauto/DashPilotAuto/releases/download/$){TAG}/${APK_NAME}",
+  "downloadUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/${TAG}/${APK_NAME}",
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/${TAG}/${APK_NAME}",
   "releaseNotes": "${TAG}: Arbitraje de toque manual, exclusión geométrica de burbuja, temporizador de autoaceptar con cancelación, parser espacial y máquina de etapas de mensajes por orden.",
   "changelog": "${TAG}: Arbitraje de toque manual, exclusión geométrica de burbuja, temporizador de autoaceptar con cancelación, parser espacial y máquina de etapas de mensajes por orden."
 }

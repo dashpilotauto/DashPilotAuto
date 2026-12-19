@@ -3,14 +3,23 @@ package com.dashpilotauto.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,39 +31,217 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.dashpilotauto.app.BuildConfig
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleLiveOfferState
+import com.dashpilotauto.app.service.VoiceCommandController
 import com.dashpilotauto.app.util.ApkReleaseInfo
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper
 import com.dashpilotauto.app.util.DashPilotVoiceCopilot
+import com.dashpilotauto.app.voice.AutomationDecisionMode
+import com.dashpilotauto.app.voice.VoiceCommandEngine
 import java.util.Locale
 
 private enum class AppMenuTab(
     val title: String,
     val shortLabel: String,
-    val icon: ImageVector
+    val subtitle: String,
+    val icon: ImageVector,
+    val accent: Color
 ) {
-    INICIO("Inicio", "Inicio", Icons.Rounded.Home),
-    FILTROS_AR("Filtros y AR", "Filtros", Icons.Rounded.Tune),
-    TIENDA("Tienda", "Tienda", Icons.Rounded.Storefront),
-    MENSAJES("Mensajes", "Mensajes", Icons.Rounded.ChatBubble),
-    HISTORIAL("Historial", "Historial", Icons.Rounded.History),
-    USUARIOS("Usuarios", "Usuarios", Icons.Rounded.People),
-    BURBUJA("Burbuja", "Burbuja", Icons.Rounded.BubbleChart),
-    PAQUETES("Paquetes", "Paquetes", Icons.Rounded.Apps),
-    TEMAS("Temas", "Temas", Icons.Rounded.Palette),
-    UPDATES("Updates", "Updates", Icons.Rounded.SystemUpdate),
-    PORTONES("Portones", "Portones", Icons.Rounded.Key),
-    VOZ("Voz", "Voz", Icons.Rounded.Mic)
+    INICIO("Inicio", "Inicio", "Estado maestro, burbuja y permisos", Icons.Rounded.Home, Color(0xFF22C55E)),
+    FILTROS_AR("Filtros y AR", "Filtros", "$/mi, $/h, stacks, capas y delays", Icons.Rounded.Tune, Color(0xFF38BDF8)),
+    TIENDA("Tienda", "Tienda", "Lista negra y bloqueo automático", Icons.Rounded.Storefront, Color(0xFFEF4444)),
+    MENSAJES("Mensajes", "Mensajes", "Etapas automáticas y textos rápidos", Icons.Rounded.ChatBubble, Color(0xFF60A5FA)),
+    HISTORIAL("Historial", "Historial", "Ganancias, metas, gastos y analítica", Icons.Rounded.History, Color(0xFF4ADE80)),
+    USUARIOS("Usuarios", "Usuarios", "Clientes, viviendas y códigos", Icons.Rounded.People, Color(0xFF818CF8)),
+    BURBUJA("Burbuja", "Burbuja", "HUD, escalas, tonos y 10 min", Icons.Rounded.BubbleChart, Color(0xFF00E5FF)),
+    PAQUETES("Paquetes", "Paquetes", "DoorDash, simuladores y extras", Icons.Rounded.Apps, Color(0xFFF59E0B)),
+    TEMAS("Temas", "Temas", "Paletas y despliegue de burbuja", Icons.Rounded.Palette, Color(0xFFC084FC)),
+    UPDATES("Updates", "Updates", "Descarga e instalación APK", Icons.Rounded.SystemUpdate, Color(0xFF34D399)),
+    PORTONES("Portones", "Portones", "Bóveda de PINs y tiendas", Icons.Rounded.Key, Color(0xFFFACC15)),
+    VOZ("Voz", "Voz", "Comandos manos libres y TTS", Icons.Rounded.Mic, Color(0xFF10B981))
+}
+
+private enum class MenuLayoutMode { NOKIA_GRID_3X3, NOKIA_LIST_CLASSIC }
+
+@Composable
+private fun NokiaSignalBars(active: Boolean, barColor: Color) {
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.height(14.dp)
+    ) {
+        listOf(5.dp, 8.dp, 11.dp, 14.dp).forEachIndexed { idx, h ->
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(h)
+                    .background(
+                        color = if (active || idx < 2) barColor else barColor.copy(alpha = 0.28f),
+                        shape = RoundedCornerShape(1.dp)
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun NokiaSoftkeysBar(
+    leftLabel: String,
+    centerLabel: String,
+    rightLabel: String,
+    accent: Color,
+    bgColor: Color,
+    textColor: Color,
+    onLeft: () -> Unit,
+    onCenter: () -> Unit,
+    onRight: () -> Unit
+) {
+    Surface(
+        color = bgColor,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = leftLabel,
+                color = textColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onLeft() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+            Surface(
+                color = accent.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, accent),
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.clickable { onCenter() }
+            ) {
+                Text(
+                    text = centerLabel,
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+            Text(
+                text = rightLabel,
+                color = textColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onRight() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionBlockCard(
+    theme: AppThemeStyle,
+    title: String,
+    accent: Color = theme.primaryAccent,
+    icon: ImageVector? = null,
+    badgeText: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+        shape = RoundedCornerShape(theme.cardCornerDp.dp),
+        border = BorderStroke(theme.borderWidthDp.dp, accent.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            accent.copy(alpha = 0.08f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accent.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Text(
+                        text = title,
+                        color = theme.textPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!badgeText.isNullOrBlank()) {
+                    Surface(
+                        color = accent.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = accent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = theme.borderColor.copy(alpha = 0.45f))
+            content()
+        }
+    }
 }
 
 @Composable
@@ -65,7 +252,7 @@ private fun Editable3x3MenuGrid(
 ) {
     val context = LocalContext.current
     var tiles by remember { mutableStateOf(DashPilotAdvancedStore.getCustomGridTiles(context)) }
-    var editingGrid by remember { mutableStateOf(true) }
+    var editingGrid by remember { mutableStateOf(false) }
     var newTileName by remember { mutableStateOf("") }
     var newTileTab by remember { mutableStateOf("TIENDA") }
     var newTileIcon by remember { mutableStateOf("store") }
@@ -107,20 +294,31 @@ private fun Editable3x3MenuGrid(
         else -> Icons.Rounded.Tune
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SectionBlockCard(
+        theme = theme,
+        title = "Accesos Rápidos 3×3",
+        accent = theme.secondaryAccent,
+        icon = Icons.Rounded.GridView,
+        badgeText = "${tiles.size} tiles"
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Menú 3x3 (Incluye Tienda y Updates)", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Text(
+                text = "Personaliza atajos sin perder ninguna pestaña",
+                color = theme.textSecondary,
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f)
+            )
             TextButton(
                 onClick = { editingGrid = !editingGrid },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = theme.primaryAccent)
                 Spacer(Modifier.width(4.dp))
-                Text(if (editingGrid) "Listo" else "Ajustar / Agregar cuadro", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (editingGrid) "Listo" else "Editar 3×3", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -135,11 +333,14 @@ private fun Editable3x3MenuGrid(
                         val target = resolveTab(tile.tabKey)
                         val active = selectedTab == target
                         Surface(
-                            color = if (active) theme.primaryAccent else theme.cardSurface,
+                            color = if (active) target.accent.copy(alpha = 0.25f) else theme.elevatedSurface,
                             shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                if (active) 1.6.dp else 1.dp,
+                                if (active) target.accent else theme.borderColor
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .border(1.dp, if (active) theme.secondaryAccent else theme.borderColor, RoundedCornerShape(14.dp))
                                 .clickable { onSelectTab(target) }
                         ) {
                             Column(
@@ -147,8 +348,8 @@ private fun Editable3x3MenuGrid(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(resolveIcon(tile.iconKey), contentDescription = tile.label, tint = Color.White, modifier = Modifier.size(20.dp))
-                                Text(tile.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Icon(resolveIcon(tile.iconKey), contentDescription = tile.label, tint = if (active) target.accent else theme.textPrimary, modifier = Modifier.size(20.dp))
+                                Text(tile.label, color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     } else {
@@ -159,13 +360,14 @@ private fun Editable3x3MenuGrid(
         }
 
         if (editingGrid) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            Surface(
+                color = theme.elevatedSurface,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
+                border = BorderStroke(1.dp, theme.borderColor),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Agregar o ajustar cuadro en 3x3", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Agregar o ajustar cuadro en 3×3", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = newTileName,
                         onValueChange = { newTileName = it },
@@ -179,8 +381,8 @@ private fun Editable3x3MenuGrid(
                                 onClick = { newTileTab = k },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(2.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileTab == k) theme.primaryAccent else theme.elevatedSurface)
-                            ) { Text(lbl, fontSize = 10.sp, color = Color.White) }
+                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileTab == k) theme.primaryAccent else theme.cardSurface)
+                            ) { Text(lbl, fontSize = 10.sp, color = theme.textPrimary) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -189,8 +391,8 @@ private fun Editable3x3MenuGrid(
                                 onClick = { newTileIcon = ic },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(2.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileIcon == ic) Color(0xFF16A34A) else theme.elevatedSurface)
-                            ) { Text(lbl, fontSize = 9.sp, color = Color.White) }
+                                colors = ButtonDefaults.buttonColors(containerColor = if (newTileIcon == ic) Color(0xFF16A34A) else theme.cardSurface)
+                            ) { Text(lbl, fontSize = 9.sp, color = theme.textPrimary) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,7 +419,7 @@ private fun Editable3x3MenuGrid(
                                 DashPilotAdvancedStore.saveCustomGridTiles(context, emptyList())
                                 tiles = DashPilotAdvancedStore.getCustomGridTiles(context)
                             }
-                        ) { Text("Restaurar 3x3", fontSize = 11.sp, color = theme.textSecondary) }
+                        ) { Text("Restaurar", fontSize = 11.sp, color = theme.textSecondary) }
                     }
                 }
             }
@@ -240,69 +442,49 @@ private fun NetTelemetryBridgeCard(
         DashPilotAdvancedStore.getAllSavedGatePins(context).firstOrNull()
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
+    SectionBlockCard(
+        theme = theme,
+        title = "Telemetría Neta Estimada",
+        accent = Color(0xFF38BDF8),
+        icon = Icons.Rounded.Insights,
+        badgeText = "$${String.format(Locale.US, "%.2f", trueNet)}"
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Gastos/Gas: -$${String.format(Locale.US, "%.2f", expensesSum)} • Millas: ${String.format(Locale.US, "%.1f", totalMiles)} mi • IRS est.: $${String.format(Locale.US, "%.2f", irsEst)}",
+            color = theme.textSecondary,
+            fontSize = 11.sp
+        )
+        if (latestPin != null) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(theme.elevatedSurface)
+                    .clickable {
+                        runCatching {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("PIN", latestPin.pinCode))
+                        }
+                        Toast.makeText(context, "PIN ${latestPin.pinCode} copiado", Toast.LENGTH_SHORT).show()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Telemetría Neta Estimada",
-                    color = Color(0xFF38BDF8),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp
+                    text = "Último portón: ${latestPin.displayAddress} (${latestPin.pinCode})",
+                    color = theme.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "$${String.format(Locale.US, "%.2f", trueNet)}",
-                    color = Color(0xFF4ADE80),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp
+                    text = "Bóveda →",
+                    color = theme.secondaryAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onOpenPortones() }
                 )
-            }
-            Text(
-                text = "Gastos/Gas: -$${String.format(Locale.US, "%.2f", expensesSum)} • Millas: ${String.format(Locale.US, "%.1f", totalMiles)} mi • IRS est.: $${String.format(Locale.US, "%.2f", irsEst)}",
-                color = theme.textSecondary,
-                fontSize = 11.sp
-            )
-            if (latestPin != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(theme.elevatedSurface)
-                        .clickable {
-                            runCatching {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("PIN", latestPin.pinCode))
-                            }
-                            Toast.makeText(context, "PIN ${latestPin.pinCode} copiado", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Último portón: ${latestPin.displayAddress} (${latestPin.pinCode})",
-                        color = theme.textPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "Bóveda →",
-                        color = theme.secondaryAccent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onOpenPortones() }
-                    )
-                }
             }
         }
     }
@@ -316,9 +498,11 @@ fun DashPilotScreen(
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         AppPrefs.init(context)
+        TabVisibilityManager.init(context)
     }
 
     var activeTab by remember { mutableStateOf<AppMenuTab?>(null) }
+    var menuLayoutMode by remember { mutableStateOf(MenuLayoutMode.NOKIA_GRID_3X3) }
     BackHandler(enabled = activeTab != null) { activeTab = null }
 
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
@@ -329,6 +513,7 @@ fun DashPilotScreen(
     val manualExpenses by AppPrefs.manualExpensesAndWearFlow.collectAsState()
     val theme by AppPrefs.themeStyleFlow.collectAsState()
     val masterActive by AppPrefs.masterAppActiveFlow.collectAsState()
+    val hiddenTabs by TabVisibilityManager.hiddenTabs.collectAsState()
 
     val acceptedRecords = remember(historyList) { historyList.filter { it.accepted } }
     val acceptedSum = remember(acceptedRecords) { acceptedRecords.sumOf { it.payout } }
@@ -342,174 +527,174 @@ fun DashPilotScreen(
         ScrollableOrganizedMenu(
             theme = theme,
             tabs = AppMenuTab.entries,
+            hiddenTabs = hiddenTabs,
+            layoutMode = menuLayoutMode,
+            onToggleLayoutMode = {
+                menuLayoutMode = if (menuLayoutMode == MenuLayoutMode.NOKIA_GRID_3X3) {
+                    MenuLayoutMode.NOKIA_LIST_CLASSIC
+                } else {
+                    MenuLayoutMode.NOKIA_GRID_3X3
+                }
+            },
+            masterActive = masterActive,
+            bubbleEnabled = bubbleEnabled,
+            botPaused = botPaused,
+            acceptedSum = acceptedSum,
+            acceptedCount = acceptedCount,
             onSelectTab = { chosen -> activeTab = chosen }
         )
         return
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.background)
             .statusBarsPadding()
-            .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        item {
+        // Barra superior estilo Nokia dentro de pestañas
+        Card(
+            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.2.dp, currentSelection.accent.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    onClick = { activeTab = null },
-                    shape = RoundedCornerShape(12.dp),
-                    color = theme.elevatedSurface,
-                    border = BorderStroke(1.dp, theme.borderColor)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Volver al Menú",
-                            tint = theme.primaryAccent,
-                            modifier = Modifier.size(16.dp)
+                    NokiaSignalBars(
+                        active = masterActive,
+                        barColor = if (masterActive) Color(0xFF4ADE80) else Color(0xFFF87171)
+                    )
+                    Icon(currentSelection.icon, contentDescription = null, tint = currentSelection.accent, modifier = Modifier.size(18.dp))
+                    Column {
+                        Text(
+                            text = currentSelection.title.uppercase(),
+                            color = theme.textPrimary,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Menú",
-                            color = theme.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            text = "v3.24.7 (${BuildConfig.VERSION_NAME})",
+                            color = theme.textSecondary,
+                            fontSize = 10.sp
                         )
                     }
                 }
-                Text(
-                    text = currentSelection.title,
-                    color = theme.textSecondary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
-                )
+
+                Surface(
+                    color = if (masterActive) Color(0xFF14532D) else Color(0xFF7F1D1D),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, if (masterActive) Color(0xFF22C55E) else Color(0xFFEF4444))
+                ) {
+                    Text(
+                        text = if (masterActive) "ON" else "OFF",
+                        color = if (masterActive) Color(0xFF4ADE80) else Color(0xFFFCA5A5),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
 
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Selector horizontal compacto de pestañas
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(AppMenuTab.entries) { tab ->
+                val selected = tab == currentSelection
+                Surface(
+                    onClick = { activeTab = tab },
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (selected) tab.accent.copy(alpha = 0.24f) else theme.cardSurface,
+                    border = BorderStroke(1.dp, if (selected) tab.accent else theme.borderColor)
                 ) {
                     Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(
-                            imageVector = currentSelection.icon,
-                            contentDescription = currentSelection.title,
-                            tint = theme.primaryAccent,
-                            modifier = Modifier.size(22.dp)
+                        Icon(tab.icon, contentDescription = null, tint = if (selected) tab.accent else theme.textSecondary, modifier = Modifier.size(14.dp))
+                        Text(
+                            text = tab.shortLabel,
+                            color = if (selected) Color.White else theme.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            maxLines = 1
                         )
-                        Column {
-                            Text(
-                                text = currentSelection.title,
-                                color = theme.textPrimary,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 17.sp
-                            )
-                            Text(
-                                text = "DashPilotAuto • v3.24.7 (${BuildConfig.VERSION_NAME})",
-                                color = theme.textSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = { activeTab = null },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = theme.primaryAccent,
-                            contentColor = theme.textPrimary
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Home,
-                            contentDescription = "Volver al menú",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Casa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        when (currentSelection) {
-            AppMenuTab.INICIO -> {
-                item {
-                    CenteredMasterCircleSwitch(
-                        theme = theme,
-                        isActive = masterActive,
-                        onToggleMaster = { nextActive ->
-                            AppPrefs.setMasterAppActive(context, nextActive)
-                            if (!nextActive) {
-                                onToggleBubbleService(false)
-                            } else if (bubbleEnabled) {
-                                onToggleBubbleService(true)
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (currentSelection) {
+                AppMenuTab.INICIO -> {
+                    item {
+                        CenteredMasterCircleSwitch(
+                            theme = theme,
+                            isActive = masterActive,
+                            onToggleMaster = { nextActive ->
+                                AppPrefs.setMasterAppActive(context, nextActive)
+                                if (!nextActive) {
+                                    onToggleBubbleService(false)
+                                } else if (bubbleEnabled) {
+                                    onToggleBubbleService(true)
+                                }
                             }
-                        }
-                    )
-                }
+                        )
+                    }
 
-                item {
-                    SummaryTotalsBanner(
-                        theme = theme,
-                        acceptedSum = acceptedSum,
-                        rejectedSum = rejectedSum,
-                        acceptedCount = acceptedCount,
-                        rejectedCount = rejectedCount
-                    )
-                }
+                    item {
+                        SummaryTotalsBanner(
+                            theme = theme,
+                            acceptedSum = acceptedSum,
+                            rejectedSum = rejectedSum,
+                            acceptedCount = acceptedCount,
+                            rejectedCount = rejectedCount
+                        )
+                    }
 
-                item {
-                    NetTelemetryBridgeCard(
-                        theme = theme,
-                        acceptedSum = acceptedSum,
-                        expensesSum = manualExpenses,
-                        totalMiles = totalMiles,
-                        onOpenPortones = { activeTab = AppMenuTab.PORTONES }
-                    )
-                }
+                    item {
+                        NetTelemetryBridgeCard(
+                            theme = theme,
+                            acceptedSum = acceptedSum,
+                            expensesSum = manualExpenses,
+                            totalMiles = totalMiles,
+                            onOpenPortones = { activeTab = AppMenuTab.PORTONES }
+                        )
+                    }
 
-                item { RequiredPermissionsSetupCard(theme) }
+                    item { RequiredPermissionsSetupCard(theme) }
 
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Control Principal", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 15.sp)
-
+                    item {
+                        SectionBlockCard(
+                            theme = theme,
+                            title = "Control Principal",
+                            accent = theme.primaryAccent,
+                            icon = Icons.Rounded.Tune,
+                            badgeText = if (botPaused) "PAUSADO" else "MOTOR ON"
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -523,10 +708,10 @@ fun DashPilotScreen(
                                         fontSize = 11.sp
                                     )
                                 }
-                                Switch(
+                                ThemedSwitch(
                                     checked = bubbleEnabled,
                                     onCheckedChange = { enabled -> onToggleBubbleService(enabled) },
-                                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
+                                    theme = theme
                                 )
                             }
 
@@ -543,10 +728,10 @@ fun DashPilotScreen(
                                         fontSize = 11.sp
                                     )
                                 }
-                                Switch(
+                                ThemedSwitch(
                                     checked = botPaused,
                                     onCheckedChange = { paused -> AppPrefs.setBotPaused(context, paused) },
-                                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFD97706))
+                                    theme = theme
                                 )
                             }
 
@@ -560,63 +745,52 @@ fun DashPilotScreen(
                             }
                         }
                     }
+
+                    item {
+                        Editable3x3MenuGrid(
+                            theme = theme,
+                            selectedTab = currentSelection,
+                            onSelectTab = { activeTab = it }
+                        )
+                    }
+
+                    item {
+                        SavedBubbleReadsCard(
+                            theme = theme,
+                            currentState = bubbleState,
+                            snapshots = savedSnapshots,
+                            onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
+                            onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
+                        )
+                    }
                 }
 
-                item {
-                    SavedBubbleReadsCard(
-                        theme = theme,
-                        currentState = bubbleState,
-                        snapshots = savedSnapshots,
-                        onSaveSnapshot = { AppPrefs.saveCurrentBubbleSnapshot(context) },
-                        onClearSnapshots = { AppPrefs.clearSavedBubbleSnapshots(context) }
-                    )
-                }
-            }
-
-            AppMenuTab.FILTROS_AR -> {
-                item { FiltersAndArTypedSection(theme) }
-            }
-
-            AppMenuTab.TIENDA -> {
-                item { StoreBlacklistTabScreen(theme) }
-            }
-
-            AppMenuTab.MENSAJES -> {
-                item { MessagesTabSection(theme) }
-            }
-
-            AppMenuTab.USUARIOS -> {
-                item { CustomersTabSection() }
-            }
-
-            AppMenuTab.BURBUJA -> {
-                item { BubbleTabSection(theme) }
-            }
-
-            AppMenuTab.PAQUETES -> {
-                item { PackagesTabSection(theme, onOpenAccessibilitySettings) }
-            }
-
-            AppMenuTab.TEMAS -> {
-                item { ThemesTabSection(theme) }
-            }
-
-            AppMenuTab.HISTORIAL -> {
-                item { HistoryTabSection(theme) }
-            }
-
-            AppMenuTab.UPDATES -> {
-                item { UpdatesTabSection(theme) }
-            }
-
-            AppMenuTab.PORTONES -> {
-                item { PortonesTabSection(theme) }
-            }
-
-            AppMenuTab.VOZ -> {
-                item { VozTabSection(theme) }
+                AppMenuTab.FILTROS_AR -> item { FiltersAndArTypedSection(theme) }
+                AppMenuTab.TIENDA -> item { StoreBlacklistTabScreen(theme) }
+                AppMenuTab.MENSAJES -> item { MessagesTabSection(theme) }
+                AppMenuTab.USUARIOS -> item { CustomersTabSection() }
+                AppMenuTab.BURBUJA -> item { BubbleTabSection(theme) }
+                AppMenuTab.PAQUETES -> item { PackagesTabSection(theme, onOpenAccessibilitySettings) }
+                AppMenuTab.TEMAS -> item { ThemesTabSection(theme) }
+                AppMenuTab.HISTORIAL -> item { HistoryTabSection(theme) }
+                AppMenuTab.UPDATES -> item { UpdatesTabSection(theme) }
+                AppMenuTab.PORTONES -> item { PortonesTabSection(theme) }
+                AppMenuTab.VOZ -> item { VozTabSection(theme) }
             }
         }
+
+        // Barra inferior Softkeys estilo Nokia dentro de pestañas
+        NokiaSoftkeysBar(
+            leftLabel = "Menú",
+            centerLabel = "Inicio",
+            rightLabel = "Atrás",
+            accent = currentSelection.accent,
+            bgColor = theme.cardSurface,
+            textColor = theme.textPrimary,
+            onLeft = { activeTab = null },
+            onCenter = { activeTab = AppMenuTab.INICIO },
+            onRight = { activeTab = null }
+        )
     }
 }
 
@@ -628,47 +802,43 @@ private fun SavedBubbleReadsCard(
     onSaveSnapshot: () -> Unit,
     onClearSnapshots: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
+    SectionBlockCard(
+        theme = theme,
+        title = "Lecturas Guardadas en App",
+        accent = Color(0xFF4ADE80),
+        icon = Icons.Rounded.Bookmarks,
+        badgeText = "${snapshots.size}"
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Lecturas Guardadas en App (${snapshots.size})", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onSaveSnapshot) {
-                        Text("Guardar lectura", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (snapshots.isNotEmpty()) {
-                        TextButton(onClick = onClearSnapshots) {
-                            Text("Limpiar", color = Color(0xFFF87171), fontSize = 12.sp)
-                        }
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onSaveSnapshot) {
+                Text("Guardar lectura", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            if (snapshots.isNotEmpty()) {
+                TextButton(onClick = onClearSnapshots) {
+                    Text("Limpiar", color = Color(0xFFF87171), fontSize = 12.sp)
                 }
             }
+        }
 
-            if (currentState.hasOffer && currentState.payout > 0.0) {
-                Text(
-                    text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
-                    color = theme.textSecondary,
-                    fontSize = 12.sp
-                )
-            } else {
-                Text("Sin oferta activa en lectura.", color = theme.textSecondary, fontSize = 12.sp)
-            }
+        if (currentState.hasOffer && currentState.payout > 0.0) {
+            Text(
+                text = "Última: ${currentState.merchant} • $${"%.2f".format(currentState.payout)} • ${"%.1f".format(currentState.miles)} mi • ${currentState.minutes} min (${currentState.verdict})",
+                color = theme.textSecondary,
+                fontSize = 12.sp
+            )
+        } else {
+            Text("Sin oferta activa en lectura.", color = theme.textSecondary, fontSize = 12.sp)
+        }
 
-            snapshots.take(4).forEach { snap ->
-                Text(
-                    text = "• ${snap.merchant} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
-                    color = theme.textSecondary,
-                    fontSize = 11.sp
-                )
-            }
+        snapshots.take(4).forEach { snap ->
+            Text(
+                text = "• ${snap.merchant} | $${"%.2f".format(snap.payout)} | ${"%.1f".format(snap.miles)} mi | ${snap.minutes}m [${snap.verdict}]",
+                color = theme.textSecondary,
+                fontSize = 11.sp
+            )
         }
     }
 }
@@ -676,50 +846,48 @@ private fun SavedBubbleReadsCard(
 @Composable
 private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
     val ctxFilters = LocalContext.current
-    val modeFilters = com.dashpilotauto.app.voice.VoiceCommandEngine.decisionMode.collectAsState().value
-    val hapticOn = com.dashpilotauto.app.voice.VoiceCommandEngine.hapticFeedbackEnabled.collectAsState().value
+    val modeFilters = VoiceCommandEngine.decisionMode.collectAsState().value
+    val hapticOn = VoiceCommandEngine.hapticFeedbackEnabled.collectAsState().value
     val context = LocalContext.current
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(16.dp))
+    SectionBlockCard(
+        theme = theme,
+        title = "Control Voz vs. Autoclick Automático",
+        accent = theme.primaryAccent,
+        icon = Icons.Rounded.RecordVoiceOver,
+        badgeText = if (modeFilters == AutomationDecisionMode.VOICE_COMMANDS) "SOLO VOZ" else "AUTO"
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Control Voz vs. Autoclick Automático", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 13.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Solo comandos de voz (sin clic automático)", color = theme.textPrimary, fontSize = 12.sp)
-                ThemedSwitch(
-                    checked = modeFilters == com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS,
-                    onCheckedChange = { onlyVoice ->
-                        com.dashpilotauto.app.voice.VoiceCommandEngine.setDecisionMode(
-                            ctxFilters,
-                            if (onlyVoice) com.dashpilotauto.app.voice.AutomationDecisionMode.VOICE_COMMANDS
-                            else com.dashpilotauto.app.voice.AutomationDecisionMode.FILTERS
-                        )
-                    },
-                    theme = theme
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Vibración al ejecutar comando de voz", color = theme.textPrimary, fontSize = 12.sp)
-                ThemedSwitch(
-                    checked = hapticOn,
-                    onCheckedChange = { v -> com.dashpilotauto.app.voice.VoiceCommandEngine.setHapticFeedbackEnabled(ctxFilters, v) },
-                    theme = theme
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Solo comandos de voz (sin clic automático)", color = theme.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            ThemedSwitch(
+                checked = modeFilters == AutomationDecisionMode.VOICE_COMMANDS,
+                onCheckedChange = { onlyVoice ->
+                    VoiceCommandEngine.setDecisionMode(
+                        ctxFilters,
+                        if (onlyVoice) AutomationDecisionMode.VOICE_COMMANDS
+                        else AutomationDecisionMode.FILTERS
+                    )
+                },
+                theme = theme
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Vibración al ejecutar comando de voz", color = theme.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            ThemedSwitch(
+                checked = hapticOn,
+                onCheckedChange = { v -> VoiceCommandEngine.setHapticFeedbackEnabled(ctxFilters, v) },
+                theme = theme
+            )
         }
     }
-    Spacer(modifier = Modifier.height(8.dp))
 
     var autoAccept by remember { mutableStateOf(AppPrefs.isAutoAcceptEnabled(context)) }
     var autoReject1 by remember { mutableStateOf(AppPrefs.isAutoRejectStep1Enabled(context)) }
@@ -814,95 +982,38 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("1. Acciones y Tiempos de Ejecución", color = theme.primaryAccent, fontWeight = FontWeight.Black, fontSize = 15.sp)
+        SectionBlockCard(theme, "1. Acciones y Tiempos de Ejecución", theme.primaryAccent, Icons.Rounded.Bolt) {
+            ToggleOnlyRow(theme, "Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) { autoAccept = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) { autoReject1 = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) { autoReject2 = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) { pauseWhenSearchingOn = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Cerrar pop-ups molestos", dismissPopups, theme.primaryAccent) { dismissPopups = it; applyTypedConfig() }
 
-                ToggleOnlyRow(theme, "Auto-Aceptar orden", autoAccept, Color(0xFF16A34A)) {
-                    autoAccept = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Auto-Rechazar (Capa 1)", autoReject1, Color(0xFFDC2626)) {
-                    autoReject1 = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Confirmar rechazo (Capa 2)", autoReject2, Color(0xFFDC2626)) {
-                    autoReject2 = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Liberar toques en 'Buscando ofertas.'", pauseWhenSearchingOn, Color(0xFF16A34A)) {
-                    pauseWhenSearchingOn = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Cerrar pop-ups molestos", dismissPopups, theme.primaryAccent) {
-                    dismissPopups = it; applyTypedConfig()
-                }
-
-                TypedFilterRow(theme, "Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
-                    onValueChange = { step1DelayText = it },
-                    onToggle = { step1DelayOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
-                    onValueChange = { step2DelayText = it },
-                    onToggle = { step2DelayOn = it; applyTypedConfig() }
-                )
-            }
+            TypedFilterRow(theme, "Espera Capa 1 (seg)", step1DelayText, step1DelayOn, KeyboardType.Number,
+                onValueChange = { step1DelayText = it }, onToggle = { step1DelayOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Espera Capa 2 (seg)", step2DelayText, step2DelayOn, KeyboardType.Number,
+                onValueChange = { step2DelayText = it }, onToggle = { step2DelayOn = it; applyTypedConfig() })
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2. Ruta Interna en DoorDash ('Indicaciones')", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
-
-                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, theme.primaryAccent) {
-                    storeIndicationsOn = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, theme.primaryAccent) {
-                    pickupIndicationsOn = it; applyTypedConfig()
-                }
-                ToggleOnlyRow(theme, "Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) {
-                    aptFlagOn = it; applyTypedConfig()
-                }
-                TypedFilterRow(theme, "Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
-                    onValueChange = { routeDelayText = it },
-                    onToggle = { routeDelayOn = it; applyTypedConfig() }
-                )
-            }
+        SectionBlockCard(theme, "2. Ruta Interna en DoorDash ('Indicaciones')", Color(0xFF4ADE80), Icons.Rounded.Navigation) {
+            ToggleOnlyRow(theme, "Pulsar 'Indicaciones' hacia la tienda", storeIndicationsOn, theme.primaryAccent) { storeIndicationsOn = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Pulsar 'Indicaciones' al recoger orden", pickupIndicationsOn, theme.primaryAccent) { pickupIndicationsOn = it; applyTypedConfig() }
+            ToggleOnlyRow(theme, "Marcar entrega en Apto / Edificio", aptFlagOn, Color(0xFFFBBF24)) { aptFlagOn = it; applyTypedConfig() }
+            TypedFilterRow(theme, "Espera antes de 'Indicaciones' (seg)", routeDelayText, routeDelayOn, KeyboardType.Number,
+                onValueChange = { routeDelayText = it }, onToggle = { routeDelayOn = it; applyTypedConfig() })
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2B. Stacks (+, 2 o 3 Paradas) y Ritmo", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                ToggleOnlyRow(theme, "Filtro inteligente de Stacks (+ / múltiples paradas)", stackSmartOn, Color(0xFF0284C7)) {
-                    stackSmartOn = it; applyTypedConfig()
-                }
-                TypedFilterRow(theme, "Mínimo por parada en stack ($)", stackMinPerStopText, stackSmartOn, KeyboardType.Decimal,
-                    onValueChange = { stackMinPerStopText = it },
-                    onToggle = { stackSmartOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "A partir de cuántas paradas (ej. 2 o 3)", stackMinStopsText, stackSmartOn, KeyboardType.Number,
-                    onValueChange = { stackMinStopsText = it },
-                    onToggle = { stackSmartOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Ritmo máx. stack (min/mi)", stackMaxMpmText, stackSmartOn, KeyboardType.Decimal,
-                    onValueChange = { stackMaxMpmText = it },
-                    onToggle = { stackSmartOn = it; applyTypedConfig() }
-                )
-            }
+        SectionBlockCard(theme, "2B. Stacks (+, 2 o 3 Paradas) y Ritmo", Color(0xFF38BDF8), Icons.Rounded.Layers) {
+            ToggleOnlyRow(theme, "Filtro inteligente de Stacks (+ / múltiples paradas)", stackSmartOn, Color(0xFF0284C7)) { stackSmartOn = it; applyTypedConfig() }
+            TypedFilterRow(theme, "Mínimo por parada en stack ($)", stackMinPerStopText, stackSmartOn, KeyboardType.Decimal,
+                onValueChange = { stackMinPerStopText = it }, onToggle = { stackSmartOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "A partir de cuántas paradas (ej. 2 o 3)", stackMinStopsText, stackSmartOn, KeyboardType.Number,
+                onValueChange = { stackMinStopsText = it }, onToggle = { stackSmartOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Ritmo máx. stack (min/mi)", stackMaxMpmText, stackSmartOn, KeyboardType.Decimal,
+                onValueChange = { stackMaxMpmText = it }, onToggle = { stackSmartOn = it; applyTypedConfig() })
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
+        SectionBlockCard(theme, "2C. Autoclick Pro (Sniper, Semi-Auto y Escudos)", Color(0xFF4ADE80), Icons.Rounded.Security) {
             var antiFalse by remember { mutableStateOf(DashPilotAdvancedStore.isAntiFalseTouchEnabled(context)) }
             var sniperOn by remember { mutableStateOf(DashPilotAdvancedStore.isFastSniperEnabled(context)) }
             var sniperPay by remember { mutableStateOf("%.2f".format(DashPilotAdvancedStore.getFastSniperMinPayout(context))) }
@@ -914,92 +1025,40 @@ private fun FiltersAndArTypedSection(theme: AppThemeStyle) {
             var addOnOn by remember { mutableStateOf(DashPilotAdvancedStore.isMidRouteAddOnEnabled(context)) }
             var humanJitter by remember { mutableStateOf(DashPilotAdvancedStore.isHumanJitterEnabled(context)) }
 
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2C. Autoclick Pro (Sniper, Semi-Auto y Escudos)", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 15.sp)
-                ToggleOnlyRow(theme, "Protección anti-toques en falso y espera de carga", antiFalse, Color(0xFF16A34A)) {
-                    antiFalse = it; DashPilotAdvancedStore.setAntiFalseTouchEnabled(context, it)
-                }
-                ToggleOnlyRow(theme, "Modo Solo Auto-Rechazo (Semi-Automático)", onlyRejectMode, Color(0xFFF59E0B)) {
-                    onlyRejectMode = it; DashPilotAdvancedStore.setOnlyAutoRejectMode(context, it)
-                }
-                TypedFilterRow(theme, "Acelerador Sniper (pago instantáneo $)", sniperPay, sniperOn, KeyboardType.Decimal,
-                    onValueChange = {
-                        sniperPay = it
-                        it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setFastSniperMinPayout(context, v) }
-                    },
-                    onToggle = { sniperOn = it; DashPilotAdvancedStore.setFastSniperEnabled(context, it) }
-                )
-                TypedFilterRow(theme, "Segundo vistazo antes de rechazar (seg)", doubleCheckSec, doubleCheckOn, KeyboardType.Decimal,
-                    onValueChange = {
-                        doubleCheckSec = it
-                        it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setDoubleCheckDelaySec(context, v) }
-                    },
-                    onToggle = { doubleCheckOn = it; DashPilotAdvancedStore.setDoubleCheckDelayEnabled(context, it) }
-                )
-                ToggleOnlyRow(theme, "Confirmación automática de motivo de rechazo", autoDeclineReason, Color(0xFF0284C7)) {
-                    autoDeclineReason = it; DashPilotAdvancedStore.setAutoDeclineReasonEnabled(context, it)
-                }
-                ToggleOnlyRow(theme, "Escudo dinámico de Tasa de Aceptación (AR)", dynamicArOn, Color(0xFF7C3AED)) {
-                    dynamicArOn = it; DashPilotAdvancedStore.setDynamicArFloorEnabled(context, it)
-                }
-                ToggleOnlyRow(theme, "Evaluador inteligente de Add-On en ruta", addOnOn, Color(0xFF0284C7)) {
-                    addOnOn = it; DashPilotAdvancedStore.setMidRouteAddOnEnabled(context, it)
-                }
-                ToggleOnlyRow(theme, "Retardo humanizado + anti-bucle de 8s", humanJitter, Color(0xFF16A34A)) {
-                    humanJitter = it; DashPilotAdvancedStore.setHumanJitterEnabled(context, it)
-                }
-            }
+            ToggleOnlyRow(theme, "Protección anti-toques en falso y espera de carga", antiFalse, Color(0xFF16A34A)) { antiFalse = it; DashPilotAdvancedStore.setAntiFalseTouchEnabled(context, it) }
+            ToggleOnlyRow(theme, "Modo Solo Auto-Rechazo (Semi-Automático)", onlyRejectMode, Color(0xFFF59E0B)) { onlyRejectMode = it; DashPilotAdvancedStore.setOnlyAutoRejectMode(context, it) }
+            TypedFilterRow(theme, "Acelerador Sniper (pago instantáneo $)", sniperPay, sniperOn, KeyboardType.Decimal,
+                onValueChange = { sniperPay = it; it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setFastSniperMinPayout(context, v) } },
+                onToggle = { sniperOn = it; DashPilotAdvancedStore.setFastSniperEnabled(context, it) })
+            TypedFilterRow(theme, "Segundo vistazo antes de rechazar (seg)", doubleCheckSec, doubleCheckOn, KeyboardType.Decimal,
+                onValueChange = { doubleCheckSec = it; it.replace(",", ".").toFloatOrNull()?.let { v -> DashPilotAdvancedStore.setDoubleCheckDelaySec(context, v) } },
+                onToggle = { doubleCheckOn = it; DashPilotAdvancedStore.setDoubleCheckDelayEnabled(context, it) })
+            ToggleOnlyRow(theme, "Confirmación automática de motivo de rechazo", autoDeclineReason, Color(0xFF0284C7)) { autoDeclineReason = it; DashPilotAdvancedStore.setAutoDeclineReasonEnabled(context, it) }
+            ToggleOnlyRow(theme, "Escudo dinámico de Tasa de Aceptación (AR)", dynamicArOn, Color(0xFF7C3AED)) { dynamicArOn = it; DashPilotAdvancedStore.setDynamicArFloorEnabled(context, it) }
+            ToggleOnlyRow(theme, "Evaluador inteligente de Add-On en ruta", addOnOn, Color(0xFF0284C7)) { addOnOn = it; DashPilotAdvancedStore.setMidRouteAddOnEnabled(context, it) }
+            ToggleOnlyRow(theme, "Retardo humanizado + anti-bucle de 8s", humanJitter, Color(0xFF16A34A)) { humanJitter = it; DashPilotAdvancedStore.setHumanJitterEnabled(context, it) }
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("3. Filtros y AR (Valores Escritos)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
+        SectionBlockCard(theme, "3. Filtros y AR (Valores Escritos)", Color(0xFFFBBF24), Icons.Rounded.FilterAlt) {
+            TypedFilterRow(theme, "Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal, onValueChange = { minPayoutText = it }, onToggle = { minPayoutOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal, onValueChange = { minDpmText = it }, onToggle = { minDpmOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal, onValueChange = { maxMilesText = it }, onToggle = { maxMilesOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number, onValueChange = { maxTimeText = it }, onToggle = { maxTimeOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal, onValueChange = { maxMpmText = it }, onToggle = { maxMpmOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal, onValueChange = { minPerStopText = it }, onToggle = { minPerStopOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal, onValueChange = { highRateOverrideText = it }, onToggle = { highRateOverrideOn = it; applyTypedConfig() })
+            TypedFilterRow(theme, "AR mínimo (%)", minArText, minArOn, KeyboardType.Number, onValueChange = { minArText = it }, onToggle = { minArOn = it; applyTypedConfig() })
 
-                TypedFilterRow(theme, "Pago mínimo ($)", minPayoutText, minPayoutOn, KeyboardType.Decimal,
-                    onValueChange = { minPayoutText = it },
-                    onToggle = { minPayoutOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Mínimo $/milla", minDpmText, minDpmOn, KeyboardType.Decimal,
-                    onValueChange = { minDpmText = it },
-                    onToggle = { minDpmOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Millas máximas (mi)", maxMilesText, maxMilesOn, KeyboardType.Decimal,
-                    onValueChange = { maxMilesText = it },
-                    onToggle = { maxMilesOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Tiempo máximo (min)", maxTimeText, maxTimeOn, KeyboardType.Number,
-                    onValueChange = { maxTimeText = it },
-                    onToggle = { maxTimeOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Cuello botella (min/mi max)", maxMpmText, maxMpmOn, KeyboardType.Decimal,
-                    onValueChange = { maxMpmText = it },
-                    onToggle = { maxMpmOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Mínimo por parada ($)", minPerStopText, minPerStopOn, KeyboardType.Decimal,
-                    onValueChange = { minPerStopText = it },
-                    onToggle = { minPerStopOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "Compensar si $/mi >= ", highRateOverrideText, highRateOverrideOn, KeyboardType.Decimal,
-                    onValueChange = { highRateOverrideText = it },
-                    onToggle = { highRateOverrideOn = it; applyTypedConfig() }
-                )
-                TypedFilterRow(theme, "AR mínimo (%)", minArText, minArOn, KeyboardType.Number,
-                    onValueChange = { minArText = it },
-                    onToggle = { minArOn = it; applyTypedConfig() }
-                )
-
-                Button(
-                    onClick = { applyTypedConfig() },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
-                ) {
-                    Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = theme.textPrimary)
-                }
+            Button(
+                onClick = {
+                    applyTypedConfig()
+                    Toast.makeText(context, "Configuración guardada y aplicada", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+            ) {
+                Text("Guardar y aplicar configuración", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = theme.textPrimary)
             }
         }
     }
@@ -1014,16 +1073,23 @@ private fun ToggleOnlyRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(theme.elevatedSurface.copy(alpha = 0.55f))
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = theme.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = activeColor)
+        Text(
+            label,
+            color = theme.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
         )
+        ThemedSwitch(checked = checked, onCheckedChange = onCheckedChange, theme = theme)
     }
 }
 
@@ -1060,11 +1126,7 @@ private fun TypedFilterRow(
             ),
             modifier = Modifier.weight(1f)
         )
-        Switch(
-            checked = enabled,
-            onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF16A34A))
-        )
+        ThemedSwitch(checked = enabled, onCheckedChange = onToggle, theme = theme)
     }
 }
 
@@ -1084,55 +1146,23 @@ private fun SummaryTotalsBanner(
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF052E16)),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .border(1.5.dp, Color(0xFF22C55E), RoundedCornerShape(18.dp))
+                modifier = Modifier.weight(1f).border(1.5.dp, Color(0xFF22C55E), RoundedCornerShape(18.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "ACUMULADO ($acceptedCount)",
-                        color = Color(0xFF4ADE80),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "$${"%.2f".format(acceptedSum)}",
-                        color = Color(0xFF22C55E),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "Órdenes aceptadas",
-                        color = Color(0xFF86EFAC),
-                        fontSize = 10.sp
-                    )
+                    Text("ACUMULADO ($acceptedCount)", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text("$${"%.2f".format(acceptedSum)}", color = Color(0xFF22C55E), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("Órdenes aceptadas", color = Color(0xFF86EFAC), fontSize = 10.sp)
                 }
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A)),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .border(1.5.dp, Color(0xFFEF4444), RoundedCornerShape(18.dp))
+                modifier = Modifier.weight(1f).border(1.5.dp, Color(0xFFEF4444), RoundedCornerShape(18.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "RECHAZADAS ($rejectedCount)",
-                        color = Color(0xFFF87171),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "$${"%.2f".format(rejectedSum)}",
-                        color = Color(0xFFEF4444),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "Órdenes rechazadas",
-                        color = Color(0xFFFCA5A5),
-                        fontSize = 10.sp
-                    )
+                    Text("RECHAZADAS ($rejectedCount)", color = Color(0xFFF87171), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text("$${"%.2f".format(rejectedSum)}", color = Color(0xFFEF4444), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("Órdenes rechazadas", color = Color(0xFFFCA5A5), fontSize = 10.sp)
                 }
             }
         }
@@ -1144,24 +1174,12 @@ private fun SummaryTotalsBanner(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Balance total evaluado: $${"%.2f".format(totalProcessed)}",
-                    color = theme.textPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Efectividad: $acceptanceRatePct%",
-                    color = theme.secondaryAccent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black
-                )
+                Text("Balance total evaluado: $${"%.2f".format(totalProcessed)}", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Efectividad: $acceptanceRatePct%", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Black)
             }
         }
     }
@@ -1180,9 +1198,7 @@ private fun CenteredMasterCircleSwitch(
     val labelColor = if (isActive) Color(0xFF4ADE80) else Color(0xFFF87171)
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1206,12 +1222,7 @@ private fun CenteredMasterCircleSwitch(
                     modifier = Modifier.size(32.dp)
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
-                    text = stateWord,
-                    color = labelColor,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp
-                )
+                Text(stateWord, color = labelColor, fontWeight = FontWeight.Black, fontSize = 12.sp)
             }
         }
 
@@ -1225,12 +1236,7 @@ private fun CenteredMasterCircleSwitch(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(labelColor)
-                )
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(labelColor))
                 Text(
                     text = if (isActive) "SISTEMA ACTIVO" else "SISTEMA APAGADO",
                     color = labelColor,
@@ -1250,97 +1256,69 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
     var statusText by remember { mutableStateOf("Versión instalada: v3.24.7 (${BuildConfig.VERSION_NAME})") }
     var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Actualizador APK en la App", color = Color(0xFF4ADE80), fontWeight = FontWeight.Black, fontSize = 16.sp)
-            Text(statusText, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-
-            OutlinedTextField(
-                value = manifestUrl,
-                onValueChange = {
-                    manifestUrl = it
-                    DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it)
-                },
-                label = { Text("URL de manifiesto version.json", fontSize = 11.sp, color = theme.secondaryAccent) },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = theme.textPrimary,
-                    unfocusedTextColor = theme.textPrimary,
-                    focusedBorderColor = theme.primaryAccent,
-                    unfocusedBorderColor = theme.borderColor
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Button(
-                onClick = {
-                    checking = true
-                    statusText = "Buscando nueva release..."
-                    Thread {
-                        val res = DashPilotAdvancedStore.fetchLatestReleaseSync(manifestUrl)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            checking = false
-                            res.onSuccess { info ->
-                                releaseInfo = info
-                                statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                    "Instalada: v3.24.7 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
-                                } else {
-                                    "Actualizada en v3.24.7 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
-                                }
-                            }.onFailure { err ->
-                                statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
+    SectionBlockCard(theme, "Actualizador APK en la App", Color(0xFF4ADE80), Icons.Rounded.SystemUpdate) {
+        Text(statusText, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = manifestUrl,
+            onValueChange = { manifestUrl = it; DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it) },
+            label = { Text("URL de manifiesto version.json", fontSize = 11.sp, color = theme.secondaryAccent) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = {
+                checking = true
+                statusText = "Buscando nueva release..."
+                Thread {
+                    val res = DashPilotAdvancedStore.fetchLatestReleaseSync(manifestUrl)
+                    Handler(Looper.getMainLooper()).post {
+                        checking = false
+                        res.onSuccess { info ->
+                            releaseInfo = info
+                            statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
+                                "Instalada: v3.24.7 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
+                            } else {
+                                "Actualizada en v3.24.7 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
                             }
+                        }.onFailure { err ->
+                            statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
                         }
-                    }.start()
-                },
-                enabled = !checking,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
-            ) {
-                Text(if (checking) "Comprobando..." else "Buscar Actualización", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-
-            val rel = releaseInfo
-            if (rel != null) {
-                Surface(
-                    color = theme.elevatedSurface,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Release v${rel.latestVersionName}", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                        Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (rel.apkUrl.isNotBlank()) {
-                                        DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                        statusText = "Descargando v${rel.latestVersionName} y lanzando instalador..."
-                                        com.dashpilotauto.app.util.DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                            context = context,
-                                            apkUrl = rel.apkUrl,
-                                            versionName = rel.latestVersionName,
-                                            onStatus = { msg -> statusText = msg }
-                                        )
-                                    } else {
-                                        statusText = "El manifiesto no contiene apkUrl válida."
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                            ) {
-                                Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = { releaseInfo = null },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
-                            }
+                    }
+                }.start()
+            },
+            enabled = !checking,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+        ) {
+            Text(if (checking) "Comprobando..." else "Buscar Actualización", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        val rel = releaseInfo
+        if (rel != null) {
+            Surface(color = theme.elevatedSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Release v${rel.latestVersionName}", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (rel.apkUrl.isNotBlank()) {
+                                    DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
+                                    statusText = "Descargando v${rel.latestVersionName} y lanzando instalador..."
+                                    DashPilotAutoUpdaterHelper.downloadAndInstallApk(
+                                        context = context,
+                                        apkUrl = rel.apkUrl,
+                                        versionName = rel.latestVersionName,
+                                        onStatus = { msg -> statusText = msg }
+                                    )
+                                } else {
+                                    statusText = "El manifiesto no contiene apkUrl válida."
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                        ) { Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = { releaseInfo = null }, modifier = Modifier.weight(1f)) {
+                            Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1359,135 +1337,80 @@ private fun PortonesTabSection(theme: AppThemeStyle) {
     val savedPins = remember(refreshTick) { DashPilotAdvancedStore.getAllSavedGatePins(context) }
     val blockedStores = remember(refreshTick) { DashPilotAdvancedStore.getBlockedMerchants(context).toList().sorted() }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().border(1.dp, theme.borderColor, RoundedCornerShape(18.dp))
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Bóveda de Portones / PIN y Tiendas", color = Color(0xFF38BDF8), fontWeight = FontWeight.Black, fontSize = 15.sp)
-            OutlinedTextField(
-                value = addrInput,
-                onValueChange = { addrInput = it },
-                label = { Text("Dirección o complejo (ej. 5811 Orchid Ln)", fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = pinInput,
-                onValueChange = { pinInput = it },
-                label = { Text("Código / PIN (#1144 o 4589)", fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        if (addrInput.isNotBlank() && pinInput.isNotBlank()) {
-                            val currentEdit = editingKey
-                            if (currentEdit != null) {
-                                DashPilotAdvancedStore.updateGatePin(context, currentEdit, addrInput, pinInput)
-                                editingKey = null
-                            } else {
-                                DashPilotAdvancedStore.saveGatePinForAddress(context, addrInput, pinInput)
-                            }
-                            addrInput = ""
-                            pinInput = ""
-                            refreshTick++
+    SectionBlockCard(theme, "Bóveda de Portones / PIN y Tiendas", Color(0xFF38BDF8), Icons.Rounded.Key, "${savedPins.size}") {
+        OutlinedTextField(value = addrInput, onValueChange = { addrInput = it }, label = { Text("Dirección o complejo (ej. 5811 Orchid Ln)", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = pinInput, onValueChange = { pinInput = it }, label = { Text("Código / PIN (#1144 o 4589)", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (addrInput.isNotBlank() && pinInput.isNotBlank()) {
+                        val currentEdit = editingKey
+                        if (currentEdit != null) {
+                            DashPilotAdvancedStore.updateGatePin(context, currentEdit, addrInput, pinInput)
+                            editingKey = null
+                        } else {
+                            DashPilotAdvancedStore.saveGatePinForAddress(context, addrInput, pinInput)
                         }
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                        addrInput = ""; pinInput = ""; refreshTick++
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+            ) {
+                Text(if (editingKey != null) "Actualizar Código" else "Guardar PIN / Código", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+            if (editingKey != null) {
+                TextButton(onClick = { editingKey = null; addrInput = ""; pinInput = "" }) {
+                    Text("Cancelar", color = Color(0xFFF87171), fontSize = 11.sp)
+                }
+            }
+        }
+        if (savedPins.isEmpty()) {
+            Text("Aún no hay códigos guardados.", color = theme.textSecondary, fontSize = 12.sp)
+        } else {
+            savedPins.forEach { item ->
+                Surface(
+                    color = theme.elevatedSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        runCatching {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("PIN", item.pinCode))
+                        }
+                        DashPilotVoiceCopilot.speak(context, "Código ${item.pinCode} copiado")
+                    }
                 ) {
-                    Text(
-                        if (editingKey != null) "Actualizar Código" else "Guardar PIN / Código",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-                if (editingKey != null) {
-                    TextButton(onClick = {
-                        editingKey = null
-                        addrInput = ""
-                        pinInput = ""
-                    }) {
-                        Text("Cancelar", color = Color(0xFFF87171), fontSize = 11.sp)
-                    }
-                }
-            }
-
-            if (savedPins.isEmpty()) {
-                Text("Aún no hay códigos guardados.", color = theme.textSecondary, fontSize = 12.sp)
-            } else {
-                savedPins.forEach { item ->
-                    Surface(
-                        color = theme.elevatedSurface,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            try {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("PIN", item.pinCode))
-                            } catch (_: Exception) {}
-                            DashPilotVoiceCopilot.speak(context, "Código ${item.pinCode} copiado")
-                        }
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.displayAddress, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Toca tarjeta para copiar PIN", color = theme.textSecondary, fontSize = 10.sp)
-                                }
-                                Text(item.pinCode, color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.displayAddress, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Toca tarjeta para copiar PIN", color = theme.textSecondary, fontSize = 10.sp)
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                TextButton(onClick = {
-                                    editingKey = item.addressKey
-                                    addrInput = item.displayAddress
-                                    pinInput = item.pinCode
-                                }) {
-                                    Text("Editar", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                                TextButton(onClick = {
-                                    if (editingKey == item.addressKey) {
-                                        editingKey = null
-                                        addrInput = ""
-                                        pinInput = ""
-                                    }
-                                    DashPilotAdvancedStore.deleteGatePinByKey(context, item.addressKey)
-                                    refreshTick++
-                                }) {
-                                    Text("Eliminar", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
+                            Text(item.pinCode, color = Color(0xFF4ADE80), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { editingKey = item.addressKey; addrInput = item.displayAddress; pinInput = item.pinCode }) {
+                                Text("Editar", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = {
+                                if (editingKey == item.addressKey) { editingKey = null; addrInput = ""; pinInput = "" }
+                                DashPilotAdvancedStore.deleteGatePinByKey(context, item.addressKey)
+                                refreshTick++
+                            }) {
+                                Text("Eliminar", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
-
-            if (blockedStores.isNotEmpty()) {
-                Text("Tiendas bloqueadas (${blockedStores.size}):", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                blockedStores.forEach { st ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(st, color = theme.textPrimary, fontSize = 12.sp)
-                        TextButton(onClick = {
-                            DashPilotAdvancedStore.toggleBlockedMerchant(context, st)
-                            refreshTick++
-                        }) {
-                            Text("Desbloquear", color = theme.secondaryAccent, fontSize = 11.sp)
-                        }
+        }
+        if (blockedStores.isNotEmpty()) {
+            Text("Tiendas bloqueadas (${blockedStores.size}):", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            blockedStores.forEach { st ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(st, color = theme.textPrimary, fontSize = 12.sp)
+                    TextButton(onClick = { DashPilotAdvancedStore.toggleBlockedMerchant(context, st); refreshTick++ }) {
+                        Text("Desbloquear", color = theme.secondaryAccent, fontSize = 11.sp)
                     }
                 }
             }
@@ -1500,156 +1423,88 @@ private fun VozTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
     val enabled = AppPrefs.voiceCommandsEnabled
     val localeTag = AppPrefs.voiceLocaleTag
-    val lastText = com.dashpilotauto.app.service.VoiceCommandController.lastRecognizedText
-    val lastCmd = com.dashpilotauto.app.service.VoiceCommandController.lastTriggeredCommand
+    val lastText = VoiceCommandController.lastRecognizedText
+    val lastCmd = VoiceCommandController.lastTriggeredCommand
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111C2E)),
-        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Comandos de Voz Manos Libres",
-                        color = Color(0xFF10B981),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Aceptar • Rechazar • Llegada • Pausar",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = {
-                        AppPrefs.voiceCommandsEnabled = it
-                        if (!it) com.dashpilotauto.app.service.VoiceCommandController.stopListening()
-                    }
-                )
+    SectionBlockCard(theme, "Comandos de Voz Manos Libres", Color(0xFF10B981), Icons.Rounded.Mic, if (enabled) "ACTIVO" else "OFF") {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Escucha de voz manos libres", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Aceptar • Rechazar • Llegada • Pausar", color = theme.textSecondary, fontSize = 11.sp)
             }
+            ThemedSwitch(
+                checked = enabled,
+                onCheckedChange = {
+                    AppPrefs.voiceCommandsEnabled = it
+                    if (!it) VoiceCommandController.stopListening()
+                },
+                theme = theme
+            )
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Activar / desactivar comandos individuales", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(6.dp))
-            listOf(
-                Triple("Voz: Aceptar oferta", AppPrefs.voiceCmdAcceptEnabled) { v: Boolean -> AppPrefs.voiceCmdAcceptEnabled = v },
-                Triple("Voz: Rechazar oferta", AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> AppPrefs.voiceCmdRejectEnabled = v },
-                Triple("Voz: Enviar llegada", AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> AppPrefs.voiceCmdArrivalEnabled = v },
-                Triple("Voz: Pausar autoclick", AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> AppPrefs.voiceCmdPauseEnabled = v },
-                Triple("Voz: Escanear pantalla", AppPrefs.voiceCmdScanEnabled) { v: Boolean -> AppPrefs.voiceCmdScanEnabled = v },
-                Triple("Confirmación auditiva (TTS)", AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> AppPrefs.voiceTtsConfirmationEnabled = v },
-                Triple("Voz: Leer oferta (TTS)", AppPrefs.voiceCmdReadOfferEnabled) { v: Boolean -> AppPrefs.voiceCmdReadOfferEnabled = v },
-                Triple("Voz: Reanudar autoclick", AppPrefs.voiceCmdResumeEnabled) { v: Boolean -> AppPrefs.voiceCmdResumeEnabled = v }
-            ).forEach { (label, stateVal, onChange) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(label, color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                    ThemedSwitch(checked = stateVal, onCheckedChange = onChange, theme = theme)
-                }
+        listOf(
+            Triple("Voz: Aceptar oferta", AppPrefs.voiceCmdAcceptEnabled) { v: Boolean -> AppPrefs.voiceCmdAcceptEnabled = v },
+            Triple("Voz: Rechazar oferta", AppPrefs.voiceCmdRejectEnabled) { v: Boolean -> AppPrefs.voiceCmdRejectEnabled = v },
+            Triple("Voz: Enviar llegada", AppPrefs.voiceCmdArrivalEnabled) { v: Boolean -> AppPrefs.voiceCmdArrivalEnabled = v },
+            Triple("Voz: Pausar autoclick", AppPrefs.voiceCmdPauseEnabled) { v: Boolean -> AppPrefs.voiceCmdPauseEnabled = v },
+            Triple("Voz: Escanear pantalla", AppPrefs.voiceCmdScanEnabled) { v: Boolean -> AppPrefs.voiceCmdScanEnabled = v },
+            Triple("Confirmación auditiva (TTS)", AppPrefs.voiceTtsConfirmationEnabled) { v: Boolean -> AppPrefs.voiceTtsConfirmationEnabled = v },
+            Triple("Voz: Leer oferta (TTS)", AppPrefs.voiceCmdReadOfferEnabled) { v: Boolean -> AppPrefs.voiceCmdReadOfferEnabled = v },
+            Triple("Voz: Reanudar autoclick", AppPrefs.voiceCmdResumeEnabled) { v: Boolean -> AppPrefs.voiceCmdResumeEnabled = v }
+        ).forEach { (label, stateVal, onChange) ->
+            ToggleOnlyRow(theme, label, stateVal, Color(0xFF10B981), onChange)
+        }
+
+        Button(
+            onClick = {
+                val prevTts = AppPrefs.voiceTtsConfirmationEnabled
+                AppPrefs.voiceTtsConfirmationEnabled = true
+                VoiceCommandEngine.speakConfirmation(context, "Prueba de voz activa en DashPilotAuto", "Voice confirmation test active in DashPilotAuto")
+                if (!prevTts) AppPrefs.voiceTtsConfirmationEnabled = false
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+
+        Text("Idioma de reconocimiento", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("es-US" to "Español", "en-US" to "English").forEach { (tag, label) ->
+                val selected = localeTag == tag
+                Button(
+                    onClick = { AppPrefs.voiceLocaleTag = tag },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) Color(0xFF10B981) else theme.elevatedSurface,
+                        contentColor = if (selected) Color(0xFF0F172A) else theme.textPrimary
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        Text("Último audio: ${lastText.ifBlank { "Ninguno" }} • Acción: ${lastCmd?.name ?: "—"}", color = Color(0xFF38BDF8), fontSize = 12.sp)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    val prevTts = AppPrefs.voiceTtsConfirmationEnabled
-                    AppPrefs.voiceTtsConfirmationEnabled = true
-                    com.dashpilotauto.app.voice.VoiceCommandEngine.speakConfirmation(
-                        context = context,
-                        messageEs = "Prueba de voz activa en DashPilotAuto",
-                        messageEn = "Voice confirmation test active in DashPilotAuto"
-                    )
-                    if (!prevTts) {
-                        AppPrefs.voiceTtsConfirmationEnabled = false
+                    if (AppPrefs.voiceCommandsEnabled) {
+                        VoiceCommandController.startListening(context, localeTag)
+                        Toast.makeText(context, "Escuchando comando de voz...", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Activa primero los comandos de voz", Toast.LENGTH_SHORT).show()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = theme.primaryAccent,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Probar audio TTS", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text("Idioma de reconocimiento", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color.White),
+                modifier = Modifier.weight(1f)
+            ) { Text("Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("es-US" to "Español", "en-US" to "English").forEach { (tag: String, label: String) ->
-                    val selected = localeTag == tag
-                    Button(
-                        onClick = { AppPrefs.voiceLocaleTag = tag },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected) Color(0xFF10B981) else Color(0xFF1E293B),
-                            contentColor = if (selected) Color(0xFF0F172A) else Color.White
-                        ),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "Último audio: ${lastText.ifBlank { "Ninguno" }} • Acción: ${lastCmd?.name ?: "—"}",
-                color = Color(0xFF38BDF8),
-                fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (AppPrefs.voiceCommandsEnabled) {
-                            com.dashpilotauto.app.service.VoiceCommandController.startListening(context, localeTag)
-                            Toast.makeText(context, "Escuchando comando de voz...", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "Activa primero los comandos de voz", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF10B981),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = {
-                        com.dashpilotauto.app.service.VoiceCommandController.stopListening()
-                        Toast.makeText(context, "Micrófono detenido", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF334155),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Detener", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            Button(
+                onClick = {
+                    VoiceCommandController.stopListening()
+                    Toast.makeText(context, "Micrófono detenido", Toast.LENGTH_SHORT).show()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = theme.elevatedSurface, contentColor = theme.textPrimary),
+                modifier = Modifier.weight(1f)
+            ) { Text("Detener", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -1659,44 +1514,31 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
     val context = LocalContext.current
     var refreshTick by remember { mutableIntStateOf(0) }
 
-    val runtimePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        refreshTick++
-    }
+    val runtimePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshTick++ }
 
     val accessibilityOk = remember(refreshTick) {
-        val enabled = android.provider.Settings.Secure.getString(
-            context.contentResolver,
-            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        enabled.contains(context.packageName, ignoreCase = true)
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            .orEmpty().contains(context.packageName, ignoreCase = true)
     }
-    val overlayOk = remember(refreshTick) { android.provider.Settings.canDrawOverlays(context) }
+    val overlayOk = remember(refreshTick) { Settings.canDrawOverlays(context) }
     val micOk = remember(refreshTick) {
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.RECORD_AUDIO
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val locOk = remember(refreshTick) {
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_FINE_LOCATION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val camOk = remember(refreshTick) {
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.CAMERA
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
     }
     val notifOk = remember(refreshTick) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.POST_NOTIFICATIONS
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
         } else true
     }
 
@@ -1711,128 +1553,98 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
     val totalGranted = statusItems.count { it.second }
     val allReady = totalGranted == statusItems.size
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (allReady) Color(0xFF052E16) else Color(0xFF2A090D)
-        ),
-        border = BorderStroke(
-            1.6.dp,
-            if (allReady) Color(0xFF22C55E) else Color(0xFFEF4444)
-        ),
-        shape = RoundedCornerShape(16.dp)
+    SectionBlockCard(
+        theme = theme,
+        title = if (allReady) "Permisos Verificados" else "Verificación Pendiente",
+        accent = if (allReady) Color(0xFF22C55E) else Color(0xFFEF4444),
+        icon = Icons.Rounded.VerifiedUser,
+        badgeText = "$totalGranted/${statusItems.size}"
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (allReady) "Servicios y Permisos: Verificados" else "Verificación Pendiente (Inactivos en Rojo)",
-                        color = if (allReady) Color(0xFF4ADE80) else Color(0xFFF87171),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = "$totalGranted / ${statusItems.size} activos • Se marcan en rojo hasta activarse",
-                        color = if (allReady) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
-                        fontSize = 11.sp
-                    )
-                }
-                TextButton(onClick = { refreshTick++ }) {
-                    Text("Verificar", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { refreshTick++ }) {
+                Text("Verificar ahora", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
-
-            statusItems.chunked(3).forEach { rowItems ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rowItems.forEach { (label, active) ->
-                        val chipBg = if (active) Color(0xFF14532D) else Color(0xFF7F1D1D)
-                        val chipBorder = if (active) Color(0xFF22C55E) else Color(0xFFEF4444)
-                        val chipText = if (active) Color(0xFF86EFAC) else Color(0xFFFCA5A5)
-                        Surface(
-                            color = chipBg,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, chipBorder),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            val statusMark = if (active) "✓" else "✕"
-                            Text(
-                                text = "$statusMark $label",
-                                color = chipText,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
-                            )
-                        }
+        }
+        statusItems.chunked(3).forEach { rowItems ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowItems.forEach { (label, active) ->
+                    Surface(
+                        color = if (active) Color(0xFF14532D) else Color(0xFF7F1D1D),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (active) Color(0xFF22C55E) else Color(0xFFEF4444)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "${if (active) "✓" else "✕"} $label",
+                            color = if (active) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                        )
                     }
                 }
             }
-
-            if (!allReady) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!accessibilityOk) {
-                        Button(
-                            onClick = {
-                                context.startActivity(
-                                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFDC2626),
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Activar Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                    }
-                    if (!overlayOk) {
-                        Button(
-                            onClick = {
-                                context.startActivity(
-                                    android.content.Intent(
-                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        android.net.Uri.parse("package:${context.packageName}")
-                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFDC2626),
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Activar Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                    }
-                }
-
-                if (!micOk || !locOk || !camOk || !notifOk) {
+        }
+        if (!allReady) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!accessibilityOk) {
                     Button(
                         onClick = {
-                            val req = buildList {
-                                if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
-                                if (!locOk) add(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                                if (!camOk) add(android.Manifest.permission.CAMERA)
-                                if (!notifOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                                    add(android.Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }.toTypedArray()
-                            if (req.isNotEmpty()) runtimePermLauncher.launch(req)
+                            context.startActivity(
+                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFDC2626),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Activar Permisos Pendientes (Micrófono, GPS, Cámara, Notif.)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Accesibilidad", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+                if (!overlayOk) {
+                    Button(
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Burbuja", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            if (!micOk || !locOk || !camOk || !notifOk) {
+                Button(
+                    onClick = {
+                        val req = buildList {
+                            if (!micOk) add(android.Manifest.permission.RECORD_AUDIO)
+                            if (!locOk) add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                            if (!camOk) add(android.Manifest.permission.CAMERA)
+                            if (!notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                add(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }.toTypedArray()
+                        if (req.isNotEmpty()) runtimePermLauncher.launch(req)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Activar Permisos Pendientes", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
+            if (!camOk) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Abrir Ajustes de App para Cámara", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFCA5A5))
                 }
             }
         }
@@ -1843,48 +1655,300 @@ private fun RequiredPermissionsSetupCard(theme: AppThemeStyle) {
 private fun ScrollableOrganizedMenu(
     theme: AppThemeStyle,
     tabs: List<AppMenuTab>,
+    hiddenTabs: Set<String>,
+    layoutMode: MenuLayoutMode,
+    onToggleLayoutMode: () -> Unit,
+    masterActive: Boolean,
+    bubbleEnabled: Boolean,
+    botPaused: Boolean,
+    acceptedSum: Double,
+    acceptedCount: Int,
     onSelectTab: (AppMenuTab) -> Unit
 ) {
-    LazyColumn(
+    val visibleTabs = remember(tabs, hiddenTabs) {
+        tabs.filter { tab ->
+            tab == AppMenuTab.INICIO || !hiddenTabs.any {
+                it.equals(tab.title, ignoreCase = true) || it.equals(tab.shortLabel, ignoreCase = true)
+            }
+        }
+    }
+    var focusedIndex by remember(visibleTabs.size) { mutableIntStateOf(0) }
+    val focusedTab = visibleTabs.getOrElse(focusedIndex) { AppMenuTab.INICIO }
+
+    val nokiaGreen = if (masterActive) Color(0xFF4ADE80) else Color(0xFFF87171)
+    val nokiaBg = theme.background
+    val nokiaSurface = theme.cardSurface
+    val nokiaBorder = theme.borderColor
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.background)
+            .background(nokiaBg)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item {
-            Text(
-                text = "DashPilotAuto • Menú v3.24.7",
-                color = theme.textPrimary,
-                fontWeight = FontWeight.Black,
-                fontSize = 20.sp
-            )
+        Surface(
+            color = nokiaSurface,
+            border = BorderStroke(1.dp, nokiaBorder),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    NokiaSignalBars(active = masterActive, barColor = nokiaGreen)
+                    Text(
+                        text = if (masterActive) "ON" else "OFF",
+                        color = nokiaGreen,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+
+                Text(
+                    text = "MENÚ • ${focusedIndex + 1}/${visibleTabs.size}",
+                    color = theme.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+
+                Text(
+                    text = "$${"%.2f".format(acceptedSum)}",
+                    color = Color(0xFF4ADE80),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
         }
-        items(tabs.chunked(2)) { pair ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { tab ->
-                    Card(
-                        onClick = { onSelectTab(tab) },
-                        shape = RoundedCornerShape(theme.cardCornerDp.dp),
-                        colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
-                        border = BorderStroke(theme.borderWidthDp.dp, theme.borderColor),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+
+        Surface(
+            color = nokiaSurface,
+            border = BorderStroke(1.5.dp, focusedTab.accent.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${focusedIndex + 1}. ${focusedTab.title.uppercase()}",
+                        color = focusedTab.accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = focusedTab.subtitle,
+                        color = theme.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = "B:${if (bubbleEnabled) "ON" else "OFF"} • ${if (botPaused) "PAUSA" else "RUN"}",
+                    color = theme.textSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (layoutMode == MenuLayoutMode.NOKIA_GRID_3X3) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(visibleTabs.chunked(3)) { rowTabs ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(tab.icon, contentDescription = tab.title, tint = theme.primaryAccent, modifier = Modifier.size(22.dp))
-                            Text(tab.title, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            for (col in 0 until 3) {
+                                val tab = rowTabs.getOrNull(col)
+                                if (tab != null) {
+                                    val idx = visibleTabs.indexOf(tab)
+                                    val isFocused = idx == focusedIndex
+                                    Surface(
+                                        onClick = {
+                                            if (isFocused) onSelectTab(tab)
+                                            else focusedIndex = idx
+                                        },
+                                        color = if (isFocused) tab.accent.copy(alpha = 0.22f) else nokiaSurface,
+                                        border = BorderStroke(
+                                            if (isFocused) 2.dp else 1.dp,
+                                            if (isFocused) tab.accent else nokiaBorder
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(0.95f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                color = if (isFocused) tab.accent else theme.textSecondary,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black,
+                                                modifier = Modifier.align(Alignment.End)
+                                            )
+                                            Icon(
+                                                imageVector = tab.icon,
+                                                contentDescription = tab.title,
+                                                tint = if (isFocused) tab.accent else theme.textPrimary,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(
+                                                text = tab.shortLabel,
+                                                color = if (isFocused) Color.White else theme.textPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
-                if (pair.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        color = nokiaSurface,
+                        border = BorderStroke(2.dp, focusedTab.accent),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onSelectTab(focusedTab) }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "OPCIÓN ${focusedIndex + 1} DE ${visibleTabs.size}",
+                                color = theme.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .background(focusedTab.accent.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                                    .border(1.5.dp, focusedTab.accent, RoundedCornerShape(14.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = focusedTab.icon,
+                                    contentDescription = focusedTab.title,
+                                    tint = focusedTab.accent,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = focusedTab.title.uppercase(),
+                                color = theme.textPrimary,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = focusedTab.subtitle,
+                                color = theme.textSecondary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(Modifier.height(20.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        focusedIndex = if (focusedIndex > 0) focusedIndex - 1 else visibleTabs.lastIndex
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("▲ Anterior", color = theme.textPrimary, fontSize = 12.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        focusedIndex = if (focusedIndex < visibleTabs.lastIndex) focusedIndex + 1 else 0
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Siguiente ▼", color = theme.textPrimary, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(6.dp)
+                            .fillMaxHeight()
+                            .background(theme.elevatedSurface, RoundedCornerShape(3.dp))
+                    ) {
+                        val stepFraction = if (visibleTabs.size <= 1) 1f else 1f / visibleTabs.size.toFloat()
+                        val offsetFraction = if (visibleTabs.size <= 1) 0f else focusedIndex.toFloat() / visibleTabs.size.toFloat()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight(stepFraction.coerceIn(0.12f, 1f))
+                                .align(Alignment.TopCenter)
+                                .offset(y = (offsetFraction * 320).dp)
+                                .background(focusedTab.accent, RoundedCornerShape(3.dp))
+                        )
+                    }
                 }
             }
         }
+
+        NokiaSoftkeysBar(
+            leftLabel = "Selec.",
+            centerLabel = if (layoutMode == MenuLayoutMode.NOKIA_GRID_3X3) "Vista 1×1" else "Vista 3×3",
+            rightLabel = "Abrir",
+            accent = focusedTab.accent,
+            bgColor = nokiaSurface,
+            textColor = theme.textPrimary,
+            onLeft = {
+                focusedIndex = (focusedIndex + 1) % visibleTabs.size
+            },
+            onCenter = onToggleLayoutMode,
+            onRight = { onSelectTab(focusedTab) }
+        )
     }
 }

@@ -23,3 +23,7 @@ archivos_editados_contexto.txt
 repo_index_*.txt
 repo_code_full_*.txt
 repo_recent_diff_*.txt
+# Local scan dumps and release artifacts
+project_index_*.json
+project_dump_*.txt
+critical_4_*.txt
