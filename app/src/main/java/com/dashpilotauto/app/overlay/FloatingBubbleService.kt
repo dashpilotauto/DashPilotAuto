@@ -1,7 +1,5 @@
 package com.dashpilotauto.app.overlay
 
-import com.dashpilotauto.app.overlay.BubbleEnhancements
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,6 +25,7 @@ import androidx.core.app.NotificationCompat
 import com.dashpilotauto.app.R
 import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.engine.BubbleVerdictState
+import com.dashpilotauto.app.service.BubbleExclusionZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,7 +64,6 @@ class FloatingBubbleService : Service() {
         observeState()
     }
 
-    // Soporta toggle mostrar/ocultar desde botón de Inicio
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_TOGGLE_PILOT -> DashPilotStateHolder.toggleKillSwitchPause()
@@ -85,8 +83,19 @@ class FloatingBubbleService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        BubbleExclusionZone.clear()
         overlayRoot?.let { runCatching { windowManager.removeView(it) } }
         dismissTargetView?.let { runCatching { windowManager.removeView(it) } }
+    }
+
+    private fun publishExclusionZone() {
+        val lp = params ?: return
+        val root = overlayRoot ?: return
+        if (root.visibility != View.VISIBLE) return
+        val padPx = dpToPx(20)
+        val w = if (root.width > 0) root.width else dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
+        val h = if (root.height > 0) root.height else dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
+        BubbleExclusionZone.update(lp.x, lp.y, lp.x + w, lp.y + h, padPx)
     }
 
     private fun actionPendingIntent(actionName: String, reqCode: Int): PendingIntent {
@@ -372,6 +381,7 @@ class FloatingBubbleService : Service() {
                     layoutParams.x = (initialX + dx).coerceAtLeast(0)
                     layoutParams.y = (initialY + dy).coerceAtLeast(0)
                     windowManager.updateViewLayout(rootContainer, layoutParams)
+                    publishExclusionZone()
                     true
                 }
 
@@ -380,11 +390,12 @@ class FloatingBubbleService : Service() {
                     val screenHeight = resources.displayMetrics.heightPixels
                     val screenWidth = resources.displayMetrics.widthPixels
                     val nearBottomCenter = event.rawY > (screenHeight * 0.78f) &&
-                        abs(event.rawX - screenWidth / 2f) < 180f
+                            abs(event.rawX - screenWidth / 2f) < 180f
 
                     if (moved && nearBottomCenter) {
                         DashPilotStateHolder.setBubbleVisible(false)
                         rootContainer.visibility = View.GONE
+                        BubbleExclusionZone.clear()
                     } else if (!moved) {
                         val stateNow = DashPilotStateHolder.state.value
                         val topCode = stateNow.gateRecords.firstOrNull()?.gateCode
@@ -397,6 +408,7 @@ class FloatingBubbleService : Service() {
                             DashPilotStateHolder.toggleKillSwitchPause()
                         }
                     }
+                    publishExclusionZone()
                     true
                 }
 
@@ -417,6 +429,7 @@ class FloatingBubbleService : Service() {
         simAutoButton = simAutoBtn
         profileButton = profBtn
         params = layoutParams
+        publishExclusionZone()
     }
 
     private fun observeState() {
@@ -522,6 +535,7 @@ class FloatingBubbleService : Service() {
                 profileButton?.text = "Perfil: ${ui.activeProfile.name}"
 
                 windowManager.updateViewLayout(rootContainer, lp)
+                publishExclusionZone()
             }
         }
     }

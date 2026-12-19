@@ -324,7 +324,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.6")
+            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.7")
             .setContentText("Acceso rápido • Reglas, lista negra, voz y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -351,6 +351,15 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         }
     }
 
+    private fun publishExclusionZone(expanded: Boolean) {
+        val lp = bubbleLayoutParams ?: return
+        val v = bubbleView ?: return
+        val padPx = (20 * resources.displayMetrics.density).toInt()
+        val w = if (v.width > 0) v.width else if (expanded) (360 * resources.displayMetrics.density).toInt() else (104 * resources.displayMetrics.density).toInt()
+        val h = if (v.height > 0) v.height else if (expanded) (460 * resources.displayMetrics.density).toInt() else (136 * resources.displayMetrics.density).toInt()
+        BubbleExclusionZone.update(lp.x, lp.y, lp.x + w, lp.y + h, padPx)
+    }
+
     private fun forceOverlayRefresh(passthrough: Boolean) {
         if (lastPassthroughApplied == passthrough) return
         lastPassthroughApplied = passthrough
@@ -367,6 +376,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         try {
             view.invalidate()
             windowManager?.updateViewLayout(view, params)
+            publishExclusionZone(AppPrefs.bubbleState.value.expanded)
         } catch (_: Exception) {}
     }
 
@@ -379,6 +389,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         params.y = (params.y + dy.toInt()).coerceIn(32, (maxH - 180).coerceAtLeast(64))
         try {
             windowManager?.updateViewLayout(view, params)
+            publishExclusionZone(AppPrefs.bubbleState.value.expanded)
         } catch (_: Exception) {}
     }
 
@@ -390,6 +401,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         params.x = if (centerX < screenWidth / 2) 12 else (screenWidth - view.width - 12).coerceAtLeast(12)
         try {
             windowManager?.updateViewLayout(view, params)
+            publishExclusionZone(AppPrefs.bubbleState.value.expanded)
         } catch (_: Exception) {}
     }
 
@@ -524,6 +536,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 }
 
                 LaunchedEffect(bubbleState.expanded, expandedAutoCloseNonce, activeCollapseSec) {
+                    publishExclusionZone(bubbleState.expanded)
                     if (bubbleState.expanded && expandedAutoCloseNonce > 0 && activeCollapseSec > 0) {
                         delay(activeCollapseSec * 1000L)
                         AppPrefs.setBubbleExpanded(false)
@@ -764,6 +777,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         if (shouldHide) {
                             AppPrefs.setBubbleEnabled(applicationContext, false)
                             DashPilotStateHolder.setBubbleVisible(false)
+                            BubbleExclusionZone.clear()
                             stopSelf()
                         } else {
                             snapBubbleToEdge()
@@ -956,9 +970,13 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onToggleExpand = {
                         val nextExp = !bubbleState.expanded
                         AppPrefs.setBubbleExpanded(nextExp)
+                        publishExclusionZone(nextExp)
                         if (nextExp && activeCollapseSec > 0) expandedAutoCloseNonce += 1
                     },
-                    onMinimize = { AppPrefs.setBubbleExpanded(false) },
+                    onMinimize = {
+                        AppPrefs.setBubbleExpanded(false)
+                        publishExclusionZone(false)
+                    },
                     onForceScan = {
                         AppPrefs.requestImmediateScan()
                         mainHandler.post {
@@ -977,6 +995,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     onDisableBubble = {
                         AppPrefs.setBubbleEnabled(applicationContext, false)
                         DashPilotStateHolder.setBubbleVisible(false)
+                        BubbleExclusionZone.clear()
                         stopSelf()
                     }
                 )
@@ -986,6 +1005,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         bubbleView = view
         try {
             windowManager?.addView(view, params)
+            publishExclusionZone(false)
         } catch (_: Exception) {
             AppPrefs.setBubbleEnabled(applicationContext, false)
             stopSelf()
@@ -993,6 +1013,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onDestroy() {
+        BubbleExclusionZone.clear()
         bubbleAudioHandler.removeCallbacksAndMessages(null)
         runCatching { activeBubbleToneGenerator?.release() }
         activeBubbleToneGenerator = null

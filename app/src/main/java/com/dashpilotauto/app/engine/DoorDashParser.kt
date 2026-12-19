@@ -1,11 +1,14 @@
 package com.dashpilotauto.app.engine
 
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Locale
 import java.util.UUID
 
 object DoorDashParser {
 
     private val currencyRegex = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""")
+    private val clockTimeRegex = Regex("""\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)?\b""", RegexOption.IGNORE_CASE)
     private val milesRegex = Regex("""(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b""", RegexOption.IGNORE_CASE)
     private val minutesRegex = Regex("""(\d+)\s*(?:min|mins?|minutes?)\b""", RegexOption.IGNORE_CASE)
     private val stopsRegex = Regex("""(\d+)\s*(?:paradas?|stops?)\b""", RegexOption.IGNORE_CASE)
@@ -18,9 +21,88 @@ object DoorDashParser {
         RegexOption.IGNORE_CASE
     )
 
+    data class SpatialTextNode(
+        val text: String,
+        val rect: Rect
+    )
+
+    fun collectSpatialTexts(root: AccessibilityNodeInfo?): List<String> {
+        if (root == null) return emptyList()
+        val nodes = ArrayList<SpatialTextNode>(96)
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            try {
+                val visible = current.isVisibleToUser
+                val raw = (current.text?.toString() ?: current.contentDescription?.toString()).orEmpty().trim()
+                if (visible && raw.isNotEmpty()) {
+                    val r = Rect()
+                    current.getBoundsInScreen(r)
+                    if (!r.isEmpty) {
+                        nodes.add(SpatialTextNode(raw, r))
+                    }
+                }
+                val count = current.childCount
+                for (i in 0 until count) {
+                    current.getChild(i)?.let { queue.add(it) }
+                }
+            } catch (_: Exception) {}
+        }
+        if (nodes.isEmpty()) return emptyList()
+
+        val sorted = nodes.sortedWith(compareBy<SpatialTextNode> { it.rect.top / 36 }.thenBy { it.rect.left })
+        val merged = ArrayList<String>(sorted.size)
+        var lastBottom = Int.MIN_VALUE
+        val currentRow = ArrayList<String>()
+
+        for (item in sorted) {
+            if (lastBottom == Int.MIN_VALUE || kotlin.math.abs(item.rect.centerY() - lastBottom) <= 42) {
+                if (currentRow.none { it.equals(item.text, ignoreCase = true) }) {
+                    currentRow.add(item.text)
+                }
+                lastBottom = if (lastBottom == Int.MIN_VALUE) item.rect.centerY() else (lastBottom + item.rect.centerY()) / 2
+            } else {
+                merged.add(currentRow.joinToString(" "))
+                currentRow.clear()
+                currentRow.add(item.text)
+                lastBottom = item.rect.centerY()
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            merged.add(currentRow.joinToString(" "))
+        }
+        return merged
+    }
+
+    private fun extractPrimaryPayout(texts: List<String>, joinedSanitized: String): Double? {
+        val totalLine = texts.firstOrNull { line ->
+            val l = line.lowercase(Locale.US)
+            (l.contains("incl. propinas") || l.contains("total") || l.contains("garantizadas")) &&
+                currencyRegex.containsMatchIn(line)
+        }
+        if (totalLine != null) {
+            currencyRegex.find(totalLine)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.let {
+                if (it in 0.5..500.0) return it
+            }
+        }
+        for (line in texts) {
+            val l = line.lowercase(Locale.US)
+            if (l.startsWith("+") || l.contains("propina") || l.contains("bonus")) continue
+            val m = currencyRegex.find(line)
+            val valNum = m?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+            if (valNum != null && valNum in 0.5..500.0) return valNum
+        }
+        return currencyRegex.find(joinedSanitized)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+    }
+
     fun parseOffer(texts: List<String>): ParsedOffer? {
         if (texts.isEmpty()) return null
-        val joined = texts.joinToString(" ")
+        val sanitizedTexts = texts.map { line ->
+            clockTimeRegex.replace(line, " ").replace(Regex("""\s{2,}"""), " ").trim()
+        }.filter { it.isNotEmpty() }
+        if (sanitizedTexts.isEmpty()) return null
+
+        val joined = sanitizedTexts.joinToString(" ")
         val lower = joined.lowercase(Locale.US)
 
         if (lower.contains("confirmas que quieres rechazar") ||
@@ -32,15 +114,14 @@ object DoorDashParser {
             return null
         }
 
-        val payoutMatch = currencyRegex.find(joined)
+        val payout = extractPrimaryPayout(sanitizedTexts, joined)
         val milesMatch = milesRegex.find(joined)
         val minutesMatch = minutesRegex.find(joined)
 
-        if (payoutMatch == null && milesMatch == null && minutesMatch == null) {
+        if (payout == null && milesMatch == null && minutesMatch == null) {
             return null
         }
 
-        val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
         val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull()
         val minutes = minutesMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
         val stops = stopsRegex.find(joined)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
@@ -51,7 +132,7 @@ object DoorDashParser {
             lower.contains("bldg") ||
             lower.contains("building")
 
-        val merchant = texts.firstOrNull { line ->
+        val merchant = sanitizedTexts.firstOrNull { line ->
             val l = line.trim()
             l.length in 2..50 &&
                 !l.contains("$") &&
@@ -62,18 +143,18 @@ object DoorDashParser {
                 !l.lowercase(Locale.US).equals("rechazar", true)
         } ?: "Comercio DoorDash"
 
-        val address = texts.firstOrNull { line ->
+        val address = sanitizedTexts.firstOrNull { line ->
             val l = line.lowercase(Locale.US)
             l.contains(", tx") || l.contains("dallas") || l.contains("plano") || l.contains("richardson")
         } ?: "Dallas, TX"
 
-        val badge = texts.firstOrNull { line ->
+        val badge = sanitizedTexts.firstOrNull { line ->
             val l = line.lowercase(Locale.US)
             l.contains("platinum") || l.contains("mucha demanda") || l.contains("boost")
         }
 
         val leg = OfferLeg(merchant, payout, miles, minutes, hasApt)
-        val fpBase = "${payout ?: ""}|${miles ?: ""}|${minutes ?: ""}|$merchant|$address|$stops"
+        val fpBase = "${payout ?: ""}|${miles ?: ""}|${minutes ?: ""}|${merchant.lowercase(Locale.US)}|${address.lowercase(Locale.US)}|$stops"
         val fp = UUID.nameUUIDFromBytes(fpBase.toByteArray()).toString().take(16)
 
         return ParsedOffer(

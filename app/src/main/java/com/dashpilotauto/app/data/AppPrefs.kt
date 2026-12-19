@@ -121,6 +121,7 @@ data class WeeklyEarningsEntry(
 
 object AppPrefs {
     private const val PREFS_NAME = "dashpilot_prefs_v1"
+    private const val MAX_TRACKED_ORDER_SESSIONS = 40
     private lateinit var prefs: SharedPreferences
 
     private val _bubbleEnabledFlow = MutableStateFlow(false)
@@ -221,6 +222,17 @@ object AppPrefs {
     private val _bubbleTenMinRepeatIntervalSecFlow = MutableStateFlow(4)
     val bubbleTenMinRepeatIntervalSecFlow: StateFlow<Int> = _bubbleTenMinRepeatIntervalSecFlow.asStateFlow()
 
+    private val _autoAcceptDelaySecFlow = MutableStateFlow(0)
+    val autoAcceptDelaySecFlow: StateFlow<Int> = _autoAcceptDelaySecFlow.asStateFlow()
+    private val _offerStabilityMsFlow = MutableStateFlow(350L)
+    val offerStabilityMsFlow: StateFlow<Long> = _offerStabilityMsFlow.asStateFlow()
+    private val _autoAcceptCancelOnTouchFlow = MutableStateFlow(true)
+    val autoAcceptCancelOnTouchFlow: StateFlow<Boolean> = _autoAcceptCancelOnTouchFlow.asStateFlow()
+    private val _pendingAutoAcceptSecFlow = MutableStateFlow(0)
+    val pendingAutoAcceptSecFlow: StateFlow<Int> = _pendingAutoAcceptSecFlow.asStateFlow()
+    private val _cancelAutoAcceptSignal = MutableStateFlow(0L)
+    val cancelAutoAcceptSignal: StateFlow<Long> = _cancelAutoAcceptSignal.asStateFlow()
+
     var bubbleConfigVersion by mutableIntStateOf(0)
     var bubbleThemeIndex by mutableIntStateOf(0)
     var customAccentColorHex by mutableStateOf(0xFF00E5FF)
@@ -258,6 +270,7 @@ object AppPrefs {
 
     private var sentStagesOrderId: String = ""
     private val sentStagesSet = mutableSetOf<String>()
+    private val orderStagesMap = LinkedHashMap<String, MutableSet<String>>()
 
     private fun sanitizeCollapseSec(sec: Int): Int =
         if (sec in listOf(5, 10, 15, 20, 35, 50, -1)) sec else 15
@@ -302,6 +315,53 @@ object AppPrefs {
         _bubbleTenMinAlarmEnabledFlow.value = prefs.getBoolean("bubble_ten_min_alarm_on", true)
         _bubbleTenMinLoopForeverFlow.value = prefs.getBoolean("bubble_ten_min_loop_forever", true)
         _bubbleTenMinRepeatIntervalSecFlow.value = prefs.getInt("bubble_ten_min_repeat_sec", 4).coerceIn(2, 15)
+        _autoAcceptDelaySecFlow.value = prefs.getInt("auto_accept_delay_sec", 0).coerceIn(0, 15)
+        _offerStabilityMsFlow.value = prefs.getLong("offer_stability_ms", 350L).coerceIn(0L, 2000L)
+        _autoAcceptCancelOnTouchFlow.value = prefs.getBoolean("auto_accept_cancel_on_touch", true)
+    }
+
+    fun getAutoAcceptDelaySec(context: Context): Int {
+        init(context)
+        return prefs.getInt("auto_accept_delay_sec", 0).coerceIn(0, 15)
+    }
+
+    fun setAutoAcceptDelaySec(context: Context, seconds: Int) {
+        init(context)
+        val safe = seconds.coerceIn(0, 15)
+        prefs.edit().putInt("auto_accept_delay_sec", safe).apply()
+        _autoAcceptDelaySecFlow.value = safe
+    }
+
+    fun getOfferStabilityMs(context: Context): Long {
+        init(context)
+        return prefs.getLong("offer_stability_ms", 350L).coerceIn(0L, 2000L)
+    }
+
+    fun setOfferStabilityMs(context: Context, ms: Long) {
+        init(context)
+        val safe = ms.coerceIn(0L, 2000L)
+        prefs.edit().putLong("offer_stability_ms", safe).apply()
+        _offerStabilityMsFlow.value = safe
+    }
+
+    fun isAutoAcceptCancelOnTouchEnabled(context: Context): Boolean {
+        init(context)
+        return prefs.getBoolean("auto_accept_cancel_on_touch", true)
+    }
+
+    fun setAutoAcceptCancelOnTouchEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        prefs.edit().putBoolean("auto_accept_cancel_on_touch", enabled).apply()
+        _autoAcceptCancelOnTouchFlow.value = enabled
+    }
+
+    fun setPendingAutoAcceptCountdown(seconds: Int) {
+        _pendingAutoAcceptSecFlow.value = seconds.coerceAtLeast(0)
+    }
+
+    fun requestCancelPendingAutoAccept() {
+        _pendingAutoAcceptSecFlow.value = 0
+        _cancelAutoAcceptSignal.value = System.nanoTime()
     }
 
     fun isBubbleSilentAll(context: Context): Boolean {
@@ -763,12 +823,36 @@ object AppPrefs {
     }
     fun markStageSentForOrder(context: Context, orderId: String, stageName: String) {
         if (orderId.isBlank() || stageName.isBlank()) return
-        if (sentStagesOrderId != orderId) { sentStagesOrderId = orderId; sentStagesSet.clear() }
-        sentStagesSet.add(stageName)
+        synchronized(orderStagesMap) {
+            val set = orderStagesMap.getOrPut(orderId) { mutableSetOf() }
+            set.add(stageName)
+            while (orderStagesMap.size > MAX_TRACKED_ORDER_SESSIONS) {
+                val oldestKey = orderStagesMap.keys.firstOrNull() ?: break
+                orderStagesMap.remove(oldestKey)
+            }
+            sentStagesOrderId = orderId
+            sentStagesSet.clear()
+            sentStagesSet.addAll(set)
+        }
     }
-    fun hasStageBeenSentForOrder(orderId: String, stageName: String): Boolean = orderId.isNotBlank() && sentStagesOrderId == orderId && sentStagesSet.contains(stageName)
-    fun getSentStagesForOrder(context: Context, orderId: String): Set<String> = if (orderId.isBlank() || sentStagesOrderId != orderId) emptySet() else sentStagesSet.toSet()
-    fun clearSentStagesForOrder(context: Context) { sentStagesOrderId = ""; sentStagesSet.clear() }
+    fun hasStageBeenSentForOrder(orderId: String, stageName: String): Boolean {
+        if (orderId.isBlank() || stageName.isBlank()) return false
+        synchronized(orderStagesMap) {
+            return orderStagesMap[orderId]?.contains(stageName) == true
+        }
+    }
+    fun getSentStagesForOrder(context: Context, orderId: String): Set<String> {
+        if (orderId.isBlank()) return emptySet()
+        synchronized(orderStagesMap) {
+            return orderStagesMap[orderId]?.toSet() ?: emptySet()
+        }
+    }
+    fun clearSentStagesForOrder(context: Context) {
+        synchronized(orderStagesMap) {
+            sentStagesOrderId = ""
+            sentStagesSet.clear()
+        }
+    }
     fun setDetectedCustomerAndStore(customer: String, store: String) {
         val c = DynamicMessageResolver.sanitizeCustomerName(customer)
         val s = DynamicMessageResolver.sanitizeStoreName(store)

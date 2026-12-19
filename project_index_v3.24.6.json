@@ -1,0 +1,6829 @@
+{
+  "project": "DashPilotAuto",
+  "version": "v3.24.6",
+  "generated_at": "2026-12-18T01:33:51.109391",
+  "root": "/Users/angelinacastro/AndroidStudioProjects/DashPilotAuto",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 452,
+      "lines": 16,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "VERSION_TRACKER.md",
+      "bytes": 8467,
+      "lines": 23,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "align_v3_24_5.py",
+      "bytes": 4689,
+      "lines": 131,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "build.gradle.kts",
+      "bytes": 170,
+      "lines": 5,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "release_v3_24_6.sh",
+      "bytes": 6567,
+      "lines": 182,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "resell_backup_release_v3_24_6.sh",
+      "bytes": 6080,
+      "lines": 162,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "settings.gradle.kts",
+      "bytes": 538,
+      "lines": 24,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "version.json",
+      "bytes": 630,
+      "lines": 8,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": ".backup_v3_24_5_20261217_063136/version.json",
+      "bytes": 261,
+      "lines": 6,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": ".backup_v3_24_5_20261217_063136/app/build.gradle.kts",
+      "bytes": 1732,
+      "lines": 63,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": ".backup_v3_24_5_20261217_063136/release_out/version.json",
+      "bytes": 367,
+      "lines": 6,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "_audit_dumps/export_project.py",
+      "bytes": 2731,
+      "lines": 81,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "_audit_dumps/scan_repo_v3_24_5.py",
+      "bytes": 6495,
+      "lines": 183,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "bytes": 1732,
+      "lines": 63,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/androidTest/java/com/dashpilotauto/app/ExampleInstrumentedTest.kt",
+      "bytes": 669,
+      "lines": 24,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "ExampleInstrumentedTest"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "useAppContext"
+      ]
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "bytes": 5989,
+      "lines": 132,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/MainActivity.kt",
+      "bytes": 3406,
+      "lines": 81,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "MainActivity"
+      ],
+      "services_or_activities": [
+        "MainActivity"
+      ],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/AppPrefs.kt",
+      "bytes": 78936,
+      "lines": 1263,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "BlacklistedStoreCard",
+        "CustomerOrderEntry",
+        "CustomerRecord",
+        "DailyEarningsEntry",
+        "DailyExpenseEntry",
+        "WeeklyEarningsEntry",
+        "AppPrefs"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "toJson",
+        "fromJson",
+        "init",
+        "isBubbleSilentAll",
+        "setBubbleSilentAll",
+        "isBubbleCompactIdleMode",
+        "setBubbleCompactIdleMode",
+        "getBubbleCollapseOfferSec",
+        "setBubbleCollapseOfferSec",
+        "getBubbleCollapseIdleSec",
+        "setBubbleCollapseIdleSec",
+        "isBubbleAcceptSoundEnabled",
+        "setBubbleAcceptSoundEnabled",
+        "isBubbleRejectSoundEnabled",
+        "setBubbleRejectSoundEnabled",
+        "getBubbleAcceptSoundStyle",
+        "setBubbleAcceptSoundStyle",
+        "getBubbleRejectSoundStyle",
+        "setBubbleRejectSoundStyle",
+        "isBubbleTenMinAlarmEnabled",
+        "setBubbleTenMinAlarmEnabled",
+        "isBubbleTenMinLoopForever",
+        "setBubbleTenMinLoopForever",
+        "getBubbleTenMinRepeatIntervalSec",
+        "setBubbleTenMinRepeatIntervalSec",
+        "isBubbleQuickControlsExpanded",
+        "setBubbleQuickControlsExpanded",
+        "getBubbleButtonScale",
+        "setBubbleButtonScale",
+        "getBubbleCardScale",
+        "setBubbleCardScale",
+        "getBubbleFontScale",
+        "setBubbleFontScale",
+        "getBubbleExpandedWidthDp",
+        "setBubbleExpandedWidthDp",
+        "getManualExpensesAndWear",
+        "setManualExpensesAndWear",
+        "addManualExpensesAndWear",
+        "addDailyExpenseGas15",
+        "clearManualExpensesAndWear",
+        "addOrUpdateDailyExpense",
+        "deleteDailyExpense",
+        "rolloverDailyExpensesIfNewDay",
+        "clearNetProfitAccumulated",
+        "isAutoRejectBlacklistedStoresEnabled",
+        "setAutoRejectBlacklistedStoresEnabled",
+        "addBlacklistedStore",
+        "updateBlacklistedStore",
+        "toggleBlacklistedStoreEnabled",
+        "deleteBlacklistedStore",
+        "isStoreBlacklisted",
+        "isAutoReadVoiceEnabled",
+        "setAutoReadVoiceEnabled",
+        "getAcceptedTotalPayout",
+        "formatAcceptedTotalPayout",
+        "setTenMinRingColorHex",
+        "notifyBubbleConfigChanged",
+        "hasNewFeaturesForTab",
+        "markTabNewFeaturesSeen",
+        "markStageSentForOrder",
+        "hasStageBeenSentForOrder",
+        "getSentStagesForOrder",
+        "clearSentStagesForOrder",
+        "setDetectedCustomerAndStore",
+        "updateActiveDeliveryContext",
+        "clearActiveDeliveryContext",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isBotPaused",
+        "setBotPaused",
+        "isMasterAppActive",
+        "setMasterAppActive",
+        "setBubbleTouchPassthrough",
+        "requestImmediateScan",
+        "queueManualBubbleAction",
+        "consumeManualBubbleAction",
+        "queueBubbleManualMessage",
+        "consumePendingBubbleMessage",
+        "setBubbleExpanded",
+        "updateBubbleOffer"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/BubbleLiveOfferState.kt",
+      "bytes": 455,
+      "lines": 14,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "BubbleLiveOfferState"
+      ],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/CustomerModels.kt",
+      "bytes": 6373,
+      "lines": 166,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AccessCodeDetector",
+        "CustomerStoreOrder",
+        "CustomerProfile"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "detect",
+        "fromName",
+        "extractCode",
+        "toJson",
+        "fromJson"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/DashPilotStateHolder.kt",
+      "bytes": 48238,
+      "lines": 1166,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "DashPilotUiState",
+        "DashPilotStateHolder"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "initContext",
+        "dismissLaunchChangelog",
+        "isGestureSafetyPaused",
+        "setPhoneCallActive",
+        "setManualTypingActive",
+        "setSplitScreenActive",
+        "copyTextToClipboard",
+        "copyGateCodeToClipboard",
+        "onDriverLocationChanged",
+        "resetDailyCounters",
+        "updateScreenContext",
+        "notifyPickupDrinkOrItemsCheck",
+        "onDoorDashNewDeliveryNotification",
+        "updateTheme",
+        "generateBackupJson",
+        "importBackupJson",
+        "generateCsvReport",
+        "selectProfile",
+        "applyAutoScheduleIfEnabled",
+        "updateToggles",
+        "toggleBubbleExpanded",
+        "speak",
+        "stopSpeaking",
+        "clearHistory",
+        "toggleSimulationControlsExpanded",
+        "setSimulationScenario",
+        "setSimulationWaitSeconds",
+        "toggleSimulationPauseStoreSwitch",
+        "recordStoreArrivalMessageSent",
+        "recordOnTheWayMessageSent",
+        "simulateStorePickupScreen",
+        "sendSimulatedPickupChatMessage",
+        "startSimulationLoop",
+        "stopSimulationLoop",
+        "triggerNextSimulatedOffer",
+        "confirmSimulatedDecline",
+        "setAutoPilotEnabled",
+        "toggleKillSwitchPause",
+        "toggleRainNightMode",
+        "setBubbleVisible",
+        "setBubbleSizeDp",
+        "updateActiveProfile",
+        "autocorrectActiveProfile",
+        "recordAccepted",
+        "recordDeclined",
+        "recordArProjection",
+        "saveExtractedDeliveryIntel",
+        "addManualGateRecord",
+        "toggleGateBlacklist",
+        "toggleBubbleQuickTextsExpanded",
+        "triggerManualQuickTextCopyAndAutoPaste",
+        "consumePendingManualQuickPasteText",
+        "setSimulationAutomationEnabled",
+        "refreshWidgetsNow"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/DashPilotStorage.kt",
+      "bytes": 39346,
+      "lines": 642,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "DashPilotStorage"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "saveTheme",
+        "loadTheme",
+        "saveToggles",
+        "loadToggles",
+        "saveProfiles",
+        "loadProfiles",
+        "saveGateRecords",
+        "loadGateRecords",
+        "saveHistory",
+        "loadHistory",
+        "exportAllConfigJson",
+        "importAllConfigJson",
+        "buildCsvReport",
+        "shouldOpenChangelogOnLaunch",
+        "markChangelogSeen",
+        "defaultChangelogEntries"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/MessageModels.kt",
+      "bytes": 6760,
+      "lines": 162,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "DynamicMessageResolver",
+        "QuickMessageTemplate"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "sanitizeCustomerName",
+        "sanitizeStoreName",
+        "resolve",
+        "toJson",
+        "fromJson",
+        "defaults"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt",
+      "bytes": 1800,
+      "lines": 53,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "OrderHistoryRecord"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "toJson",
+        "fromJson"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/data/ThemeModels.kt",
+      "bytes": 3950,
+      "lines": 105,
+      "package": "com.dashpilotauto.app.data",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "fromName"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/domain/intelligence/CommandCenterEngine.kt",
+      "bytes": 3542,
+      "lines": 88,
+      "package": "com.dashpilotauto.app.domain.intelligence",
+      "types": [
+        "DailyFinancialTelemetry",
+        "GateCodeVaultItem",
+        "CommandCenterEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "evaluateSmartOffer",
+        "buildWhatsAppContactUrl",
+        "formatPercent"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/AutoAcceptRejectOptimizer.kt",
+      "bytes": 6081,
+      "lines": 143,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOne",
+        "clickRejectConfirmStepTwo"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/BatchHunterExtendedDoorDashModule.kt",
+      "bytes": 4697,
+      "lines": 115,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "CustomDoorDashFilterRule",
+        "ExtendedDoorDashSettings",
+        "BatchHunterExtendedDoorDashModule"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "updateSettings",
+        "addCustomFilter",
+        "toggleCustomFilter",
+        "removeCustomFilter"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/BatchHunterStyleDoorDashEngine.kt",
+      "bytes": 4455,
+      "lines": 102,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "BatchHunterAdaptedConfig",
+        "BatchHunterStyleDoorDashEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "update",
+        "canDispatchActionNow",
+        "evaluateDoorDashOffer"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/DoorDashParser.kt",
+      "bytes": 7219,
+      "lines": 165,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "DoorDashParser"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "parseOffer",
+        "parseArProjection",
+        "extractDeliveryIntel"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/FilterEngine.kt",
+      "bytes": 21964,
+      "lines": 475,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "FilterEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isWithinSchedule",
+        "isEndOfShiftWindow",
+        "shouldAutoEnableFarming",
+        "evaluateOffer",
+        "evaluateDeclineArGate"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/FlexToDoorDashAdapterEngine.kt",
+      "bytes": 5041,
+      "lines": 129,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "DoorDashSubFilterTier",
+        "DoorDashActivityLogEntry",
+        "FlexToDoorDashAdapterEngine"
+      ],
+      "services_or_activities": [
+        "DoorDashActivityLogEntry"
+      ],
+      "functions": [
+        "init",
+        "setUseSubFilters",
+        "setImmediateAcceptEnabled",
+        "setVisibilityMode",
+        "matchPriorityTier",
+        "logOfferActivity",
+        "clearLogs"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/GeoGateManager.kt",
+      "bytes": 1368,
+      "lines": 41,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "NearbyGateMatch",
+        "GeoGateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "distanceMeters",
+        "findNearestWithinRadius"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/HumanizedGesturePolicy.kt",
+      "bytes": 2399,
+      "lines": 81,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "HumanGesturePlan",
+        "HumanizedGesturePolicy"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "planAction"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/MockOrderSimulator.kt",
+      "bytes": 7822,
+      "lines": 159,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "MockOrderSimulator"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "generateNextOffer"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/OfferEvaluationEngine.kt",
+      "bytes": 10478,
+      "lines": 242,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "DoorDashOfferSnapshot",
+        "OfferEvaluationResult",
+        "OfferEvaluationEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "parseOfferFromScreenTexts",
+        "evaluate"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/OfferLifecycleAndOptimizationEngine.kt",
+      "bytes": 4616,
+      "lines": 105,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "ParsedOfferMetrics",
+        "OfferLifecycleAndOptimizationEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setAutoDisappearEnabled",
+        "setDisappearAfterSeconds",
+        "setVoiceIsolatedEnabled",
+        "analyzeOfferText"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/OfferModels.kt",
+      "bytes": 14399,
+      "lines": 370,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AppThemeConfig",
+        "OfferLeg",
+        "ParsedOffer",
+        "ArProjection",
+        "ExtractedDeliveryIntel",
+        "IndependentFeatureToggles",
+        "FilterProfile",
+        "GateRecord",
+        "DecisionHistoryEntry",
+        "EvaluationResult",
+        "SimulationUiState",
+        "ChangelogVersionEntry"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "autocorrectedToRecommended"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/PriorityPresetAndDelayEngine.kt",
+      "bytes": 6551,
+      "lines": 164,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "PriorityOfferRule",
+        "AutomationTuningConfig",
+        "PriorityPresetAndDelayEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "applyPreset",
+        "updateTuning",
+        "onOfferCaught",
+        "clearCatchPause",
+        "computeHumanizedAcceptWaitMs",
+        "matchesPrioritySubFilter"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/RouteIntelligenceSuite.kt",
+      "bytes": 1769,
+      "lines": 37,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "RouteIntelligenceSuite"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "getStoreSpeedProfile",
+        "dismissAnnoyingPopupIfPresent"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/RoutesTrafficClient.kt",
+      "bytes": 4776,
+      "lines": 115,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "LiveRouteTrafficResult",
+        "RoutesTrafficClient"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "estimateTrafficDelay"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/ScreenContextClassifier.kt",
+      "bytes": 2593,
+      "lines": 66,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "ScreenAnalysis",
+        "ScreenContextClassifier"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "analyze"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/engine/StorePickupScreenDetector.kt",
+      "bytes": 3631,
+      "lines": 81,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "StorePickupContext",
+        "StorePickupScreenDetector"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "detect",
+        "buildEmotionalArrivalMessage"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/licensing/LicenseGateManager.kt",
+      "bytes": 4137,
+      "lines": 94,
+      "package": "com.dashpilotauto.app.licensing",
+      "types": [
+        "LicenseGateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "getDeviceId",
+        "expectedCodeForDevice",
+        "configurePaymentInfo",
+        "verifyAndUnlock",
+        "canUseFeature"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/overlay/BubbleEnhancements.kt",
+      "bytes": 183,
+      "lines": 6,
+      "package": "com.dashpilotauto.app.overlay",
+      "types": [
+        "BubbleEnhancements"
+      ],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/overlay/FloatingBubbleService.kt",
+      "bytes": 22505,
+      "lines": 538,
+      "package": "com.dashpilotauto.app.overlay",
+      "types": [
+        "FloatingBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/DashPilotAccessibilityService.kt",
+      "bytes": 71645,
+      "lines": 1526,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/DashPilotNotificationListener.kt",
+      "bytes": 2767,
+      "lines": 76,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DashPilotNotificationListener"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isNewDeliveryNotification",
+        "launchDoorDashApp"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/DeadTimeMonitor.kt",
+      "bytes": 2850,
+      "lines": 78,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DeadTimeMonitor"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "recordOfferActivity",
+        "resetStreak",
+        "elapsedMinutes",
+        "checkAndNotifyColdZone"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/DeliveryEvidenceManager.kt",
+      "bytes": 7139,
+      "lines": 191,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "EvidenceRecord",
+        "DeliveryEvidenceManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "resolveBestGpsText",
+        "stampAndSaveEvidence"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt",
+      "bytes": 125699,
+      "lines": 2538,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": [
+        "BubbleThemeWrapper",
+        "BubbleActionButton",
+        "UnTimeCircleTenMinBubble"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/service/VoiceCommandController.kt",
+      "bytes": 12232,
+      "lines": 299,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "VoiceCommandController"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "parseCommand",
+        "executeTranscript",
+        "startListening",
+        "stopListening"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/theme/DesignSystemThemeEngine.kt",
+      "bytes": 9051,
+      "lines": 202,
+      "package": "com.dashpilotauto.app.theme",
+      "types": [
+        "ResolvedDesignTokens",
+        "DesignSystemThemeEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "selectSystem",
+        "setLiquidGlassTint",
+        "rememberTokens"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/AdvancedDoorDashSimulatorLab.kt",
+      "bytes": 31422,
+      "lines": 678,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "AdvancedDoorDashSimulatorLab",
+        "pushAudit",
+        "launchNewSimulatedOffer",
+        "executeSimulatedAccept",
+        "executeSimulatedReject"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/BatchHunterHomeLayoutAndTour.kt",
+      "bytes": 15002,
+      "lines": 368,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BatchHunterHomeStructureSection",
+        "UnifiedFiltersAndArKeywordGridSection"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/BubbleTabSection.kt",
+      "bytes": 42198,
+      "lines": 878,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BubbleTabSection",
+        "TenMinRingColorSelectorCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/ContactAndLicenseTabScreen.kt",
+      "bytes": 15694,
+      "lines": 339,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ContactTabScreen",
+        "copyToClipboard",
+        "openWhatsAppWithText"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/CustomersTabSection.kt",
+      "bytes": 29381,
+      "lines": 575,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "CustomersTabSection"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt",
+      "bytes": 92654,
+      "lines": 1890,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "resolveTab",
+        "resolveIcon",
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/DoorDashRealisticOfferCard.kt",
+      "bytes": 9475,
+      "lines": 242,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DoorDashRealisticOfferOverlayCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/DriverJournalTabScreen.kt",
+      "bytes": 27681,
+      "lines": 619,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "DailyJournalEntry",
+        "DriverJournalManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "updateDetectedCustomerName",
+        "extractCustomerName",
+        "setAutoSyncOrders",
+        "setDailyGoal",
+        "recordOrderEvent",
+        "saveDayEntry",
+        "deleteEntry",
+        "DriverJournalTabScreen"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/FlexSubFiltersAndActivityCard.kt",
+      "bytes": 7946,
+      "lines": 179,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "FlexSubFiltersAndActivityCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/GateCrudSupport.kt",
+      "bytes": 9285,
+      "lines": 260,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "GateCrudManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "editGate",
+        "deleteGate",
+        "deleteSelectedGates",
+        "deleteAllGates",
+        "GateBulkSelectionBar",
+        "GateEditDeleteActionsRow"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt",
+      "bytes": 81973,
+      "lines": 1569,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "HistoryTabSection",
+        "executeClearExpenses"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/InicioTabControlPanel.kt",
+      "bytes": 7225,
+      "lines": 166,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "InicioTabControlPanel"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/Ios27MenuComponents.kt",
+      "bytes": 1048,
+      "lines": 25,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/Ios27SettingsTheme.kt",
+      "bytes": 14442,
+      "lines": 348,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isAccessibilityServiceEnabled",
+        "areNotificationsEnabledForApp",
+        "Ios27Switch",
+        "Ios27DropdownTabSelector",
+        "Ios27LeftSidebarDrawer",
+        "HelpExampleDialog"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/IosInicioActionsDeck.kt",
+      "bytes": 4816,
+      "lines": 123,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "IosInicioActionsDeck"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/LiveNotificationTabScreen.kt",
+      "bytes": 12187,
+      "lines": 300,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "LiveStatusNotificationManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setEnabled",
+        "setShowEarnings",
+        "setShowAr",
+        "isLiveTelemetryEnabled",
+        "cancelNotification",
+        "refreshNotification",
+        "LiveNotificationTabScreen"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/MessagesTabSection.kt",
+      "bytes": 23155,
+      "lines": 464,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "MessagesTabSection",
+        "saveStageTimings",
+        "copyAndQueue"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/NativeDasherSimulator.kt",
+      "bytes": 18062,
+      "lines": 356,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "NativeDasherSimulatorTab",
+        "triggerOffer"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/PackagesTabSection.kt",
+      "bytes": 11803,
+      "lines": 256,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PackagesTabSection",
+        "savePackagesConfig"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/PresetsTimerAndSimulatorBridge.kt",
+      "bytes": 2797,
+      "lines": 70,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/SeparateMilesTimeFilterTogglesCard.kt",
+      "bytes": 3889,
+      "lines": 88,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SeparateMilesTimeFilterState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setMilesFilterEnabled",
+        "setTimeFilterEnabled",
+        "setStopsFilterEnabled",
+        "setMaxMilesLimit",
+        "setMaxMinutesLimit",
+        "setMaxStopsLimit",
+        "SeparateMilesTimeFilterTogglesCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/SingleMenuAndHeroCards.kt",
+      "bytes": 5611,
+      "lines": 167,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "SingleMenuTopBar",
+        "LiveRouteStatusHeroCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/StoreBlacklistTabScreen.kt",
+      "bytes": 12561,
+      "lines": 253,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "StoreBlacklistTabScreen"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/SystemPermissionsTabScreen.kt",
+      "bytes": 15660,
+      "lines": 396,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SystemPermissionAudit"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isBatteryOptimizationUnrestricted",
+        "requestUnrestrictedBatteryMode",
+        "auditDashPilotSystemPermissions",
+        "SystemPermissionsTabScreen",
+        "refreshAudit"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/TabVisibilityManager.kt",
+      "bytes": 1623,
+      "lines": 40,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "TabVisibilityManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "isTabVisible",
+        "setTabVisible"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/ThemedControls.kt",
+      "bytes": 2859,
+      "lines": 86,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ThemedSwitch"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/ThemesTabSection.kt",
+      "bytes": 8838,
+      "lines": 161,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ThemesTabSection"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandControlCards.kt",
+      "bytes": 862,
+      "lines": 21,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandTabScreen.kt",
+      "bytes": 24109,
+      "lines": 498,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "VoiceCommandTabScreen",
+        "DynamicBubblePreviewAndControlCard",
+        "DesignSystemSelectorCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/VoiceModeSelectorAndBubbleCard.kt",
+      "bytes": 17470,
+      "lines": 400,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "VoiceModeSelectorAndBubbleCard",
+        "SimulatorVoiceTestCard"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/WebStyleDasherSimulator.kt",
+      "bytes": 1875,
+      "lines": 50,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/command/CommandCenterHomeScreen.kt",
+      "bytes": 26222,
+      "lines": 491,
+      "package": "com.dashpilotauto.app.ui.command",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "CommandCenterHomeScreen",
+        "ContactAndMonetizationScreen"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/theme/Color.kt",
+      "bytes": 364,
+      "lines": 11,
+      "package": "com.dashpilotauto.app.ui.theme",
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/theme/Theme.kt",
+      "bytes": 514,
+      "lines": 14,
+      "package": "com.dashpilotauto.app.ui.theme",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DashPilotTheme"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/ui/theme/Type.kt",
+      "bytes": 990,
+      "lines": 34,
+      "package": "com.dashpilotauto.app.ui.theme",
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/update/AppUpdateManager.kt",
+      "bytes": 26369,
+      "lines": 609,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "requestOpenUpdateTab",
+        "consumeOpenUpdateTab",
+        "dismissPopupDialog",
+        "startBackgroundMonitor",
+        "cleanupDownloadedApks",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "showSystemNotification",
+        "skipUpdate",
+        "downloadAndInstall",
+        "onDownloadCompleted",
+        "UpdateAvailablePopupDialog",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/update/UpdateDownloadReceiver.kt",
+      "bytes": 912,
+      "lines": 24,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "UpdateDownloadReceiver"
+      ],
+      "services_or_activities": [
+        "UpdateDownloadReceiver"
+      ],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/util/DashPilotAdvancedSuite.kt",
+      "bytes": 31629,
+      "lines": 684,
+      "package": "com.dashpilotauto.app.util",
+      "types": [
+        "RouteExpenseEntry",
+        "SavedGatePin",
+        "SpecialDeliveryFlags",
+        "ApkReleaseInfo",
+        "DashPilotVoiceCopilot",
+        "DashPilotAdvancedStore",
+        "CustomGridTile",
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "speak",
+        "speakAcceptedOfferWithAccumulated",
+        "shutdown",
+        "isAutoDirectionsEnabled",
+        "setAutoDirectionsEnabled",
+        "isAntiFalseTouchEnabled",
+        "setAntiFalseTouchEnabled",
+        "isFastSniperEnabled",
+        "setFastSniperEnabled",
+        "getFastSniperMinPayout",
+        "setFastSniperMinPayout",
+        "getFastSniperMinDpm",
+        "setFastSniperMinDpm",
+        "isDoubleCheckDelayEnabled",
+        "setDoubleCheckDelayEnabled",
+        "getDoubleCheckDelaySec",
+        "setDoubleCheckDelaySec",
+        "isAutoDeclineReasonEnabled",
+        "setAutoDeclineReasonEnabled",
+        "isOnlyAutoRejectMode",
+        "setOnlyAutoRejectMode",
+        "isDynamicArFloorEnabled",
+        "setDynamicArFloorEnabled",
+        "getCurrentArPercent",
+        "setCurrentArPercent",
+        "getCriticalArThreshold",
+        "setCriticalArThreshold",
+        "isMidRouteAddOnEnabled",
+        "setMidRouteAddOnEnabled",
+        "getAddOnMaxExtraMiles",
+        "setAddOnMaxExtraMiles",
+        "isHumanJitterEnabled",
+        "setHumanJitterEnabled",
+        "isVoiceTtsEnabled",
+        "setVoiceTtsEnabled",
+        "isStoreWaitTimerEnabled",
+        "setStoreWaitTimerEnabled",
+        "getStoreWaitMinutes",
+        "setStoreWaitMinutes",
+        "isAppSwitchCooldownEnabled",
+        "setAppSwitchCooldownEnabled",
+        "getAppSwitchCooldownSec",
+        "setAppSwitchCooldownSec",
+        "isAutoStopOnGoalEnabled",
+        "setAutoStopOnGoalEnabled",
+        "isNightGlareGuardEnabled",
+        "setNightGlareGuardEnabled",
+        "isAutoDockBubbleEnabled",
+        "setAutoDockBubbleEnabled",
+        "isEdgeSnapSafeZoneEnabled",
+        "setEdgeSnapSafeZoneEnabled",
+        "isThermalBatteryGuardEnabled",
+        "setThermalBatteryGuardEnabled",
+        "getVehicleCostPerMile",
+        "setVehicleCostPerMile",
+        "getUiLayoutPreset",
+        "setUiLayoutPreset",
+        "getVisualSkinPreset",
+        "setVisualSkinPreset",
+        "isBubblePinButtonEnabled",
+        "setBubblePinButtonEnabled",
+        "isBubbleSnoozeButtonEnabled",
+        "setBubbleSnoozeButtonEnabled",
+        "isBubbleExpenseButtonEnabled",
+        "setBubbleExpenseButtonEnabled",
+        "isBubbleSwipeGesturesEnabled",
+        "setBubbleSwipeGesturesEnabled",
+        "isBubbleStageLedsEnabled",
+        "setBubbleStageLedsEnabled",
+        "isBubbleSmartPayoutTintEnabled",
+        "setBubbleSmartPayoutTintEnabled",
+        "getBubbleSnoozeUntilMs",
+        "setBubbleSnoozeUntilMs",
+        "isBubbleSnoozedNow",
+        "saveGatePinForAddress",
+        "deleteGatePinByKey",
+        "updateGatePin",
+        "getLastDetectedPin",
+        "findGatePinForAddress"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/voice/VoiceCommandEngine.kt",
+      "bytes": 35810,
+      "lines": 760,
+      "package": "com.dashpilotauto.app.voice",
+      "types": [
+        "BubbleFeatureSelection",
+        "VoiceExecutionEvent",
+        "VoiceCommandEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "getAcceptedAccumulatedTotal",
+        "resetSpeechDeduplication",
+        "speakConfirmation",
+        "init",
+        "setOfferWindowSeconds",
+        "setExpireBehavior",
+        "setSilentMicEnabled",
+        "updateBubbleFeatures",
+        "setDecisionMode",
+        "setVoiceFeedbackEnabled",
+        "setHapticFeedbackEnabled",
+        "hasMicrophonePermission",
+        "speakIfEnabled",
+        "startListening",
+        "stopListening",
+        "classifyIntent",
+        "resolveEditedQuickText",
+        "processSpokenCommand"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/widget/DashPilotAcceptedWidgetProvider.kt",
+      "bytes": 10409,
+      "lines": 231,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "DashPilotAcceptedWidgetProvider"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "triggerGlobalUpdate",
+        "renderWidget",
+        "broadcastPi"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/widget/DashPilotGateWidgetProvider.kt",
+      "bytes": 5896,
+      "lines": 139,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "DashPilotGateWidgetProvider"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "triggerGlobalUpdate",
+        "renderWidget"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/widget/DashPilotTelemetryWidgetProvider.kt",
+      "bytes": 6329,
+      "lines": 148,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "DashPilotTelemetryWidgetProvider"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "triggerGlobalUpdate",
+        "renderWidget"
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/dashpilotauto/app/widget/WidgetEnhancementManager.kt",
+      "bytes": 3948,
+      "lines": 103,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "WidgetEnhancementManager",
+        "DailyGoalMetrics"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "computeDailyMetrics",
+        "acceptanceRateAlertText",
+        "copyLatestGateCodeFromWidget"
+      ]
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_dashpilot_logo.xml",
+      "bytes": 540,
+      "lines": 16,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+      "bytes": 5606,
+      "lines": 170,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "bytes": 544,
+      "lines": 16,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/layout/widget_accepted_orders.xml",
+      "bytes": 4451,
+      "lines": 130,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/layout/widget_gate_radar.xml",
+      "bytes": 2132,
+      "lines": 60,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/layout/widget_shift_telemetry.xml",
+      "bytes": 2382,
+      "lines": 69,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "bytes": 260,
+      "lines": 5,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "bytes": 260,
+      "lines": 5,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/values/colors.xml",
+      "bytes": 379,
+      "lines": 10,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "bytes": 450,
+      "lines": 6,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/values/themes.xml",
+      "bytes": 155,
+      "lines": 4,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/accessibility_service_config.xml",
+      "bytes": 633,
+      "lines": 9,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/backup_rules.xml",
+      "bytes": 204,
+      "lines": 5,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/dashpilot_accepted_widget_info.xml",
+      "bytes": 572,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/dashpilot_gate_widget_info.xml",
+      "bytes": 566,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/dashpilot_telemetry_widget_info.xml",
+      "bytes": 572,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/data_extraction_rules.xml",
+      "bytes": 428,
+      "lines": 11,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/file_paths.xml",
+      "bytes": 197,
+      "lines": 9,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/widget_accepted_orders_info.xml",
+      "bytes": 572,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/widget_gate_radar_info.xml",
+      "bytes": 566,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/main/res/xml/widget_shift_telemetry_info.xml",
+      "bytes": 572,
+      "lines": 14,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "app/src/test/java/com/dashpilotauto/app/DashPilotEngineTest.kt",
+      "bytes": 3344,
+      "lines": 83,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "DashPilotEngineTest"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "pickupScreenDetectsCustomerAndItems",
+        "screenContextClassifierSeparatesPickupFromOffer",
+        "filterEngineRespectsDisabledMinPayoutAndArShield",
+        "geoGateRadiusDetectsNearbyGateWithin150m"
+      ]
+    },
+    {
+      "path": "app/src/test/java/com/dashpilotauto/app/ExampleUnitTest.kt",
+      "bytes": 345,
+      "lines": 17,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "ExampleUnitTest"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "addition_isCorrect"
+      ]
+    },
+    {
+      "path": "release_out/version.json",
+      "bytes": 630,
+      "lines": 8,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/active_off_badge_bubble_autoclick_v3205.sh",
+      "bytes": 41504,
+      "lines": 936,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/add_humanized_gesture_policy.sh",
+      "bytes": 2754,
+      "lines": 93,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "HumanGesturePlan",
+        "HumanizedGesturePolicy"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "planAction"
+      ]
+    },
+    {
+      "path": "scripts/all_in_one_chat_fix_v32241.sh",
+      "bytes": 6474,
+      "lines": 140,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/all_in_one_full_v32233.sh",
+      "bytes": 11422,
+      "lines": 285,
+      "package": null,
+      "types": [
+        "StopContext",
+        "PhaseCommandState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/all_in_one_modular_fix_v32240.sh",
+      "bytes": 13122,
+      "lines": 272,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BubbleThemeWrapper",
+        "BubbleActionButton"
+      ]
+    },
+    {
+      "path": "scripts/all_in_one_phases_v32233.sh",
+      "bytes": 7626,
+      "lines": 194,
+      "package": null,
+      "types": [
+        "PhaseCommandState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/all_in_one_rate_metrics_v32235.sh",
+      "bytes": 6365,
+      "lines": 168,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/all_in_one_v32231.sh",
+      "bytes": 6354,
+      "lines": 167,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isValidName"
+      ]
+    },
+    {
+      "path": "scripts/all_in_one_v32234.sh",
+      "bytes": 12764,
+      "lines": 325,
+      "package": null,
+      "types": [
+        "StopContextRecord",
+        "PhaseCommandState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/apply_all_and_auto_fix_v32230.sh",
+      "bytes": 5853,
+      "lines": 149,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/apply_all_in_one_v3222.sh",
+      "bytes": 14535,
+      "lines": 291,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/apply_auto_install_and_progress_v32217.sh",
+      "bytes": 14552,
+      "lines": 341,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/apply_v0315_full_fixes.sh",
+      "bytes": 25099,
+      "lines": 549,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "cancelNotification",
+        "ContactTabScreen",
+        "copyToClipboard",
+        "openWhatsAppWithText"
+      ]
+    },
+    {
+      "path": "scripts/apply_v3214_complete.sh",
+      "bytes": 21908,
+      "lines": 420,
+      "package": null,
+      "types": [
+        "CustomGridTile"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "getCustomGridTiles",
+        "saveCustomGridTiles",
+        "isBubbleInlineSettingsEnabled",
+        "setBubbleInlineSettingsEnabled",
+        "isBubbleAutoDockEnabled",
+        "setBubbleAutoDockEnabled",
+        "resolveTab",
+        "resolveIcon"
+      ]
+    },
+    {
+      "path": "scripts/audit_ui_menu_bubble_blockers.sh",
+      "bytes": 2037,
+      "lines": 52,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/auto_daily_from_accepted_weekly_from_daily_v3206.sh",
+      "bytes": 7419,
+      "lines": 178,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/autoclick_fix_v281.sh",
+      "bytes": 7296,
+      "lines": 166,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/autoclick_precision_manual_touch_v3193.sh",
+      "bytes": 46650,
+      "lines": 1018,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/backup_v3217_and_build_v3218.sh",
+      "bytes": 4247,
+      "lines": 100,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/banner_bubble_v350.sh",
+      "bytes": 55737,
+      "lines": 1229,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "FloatingOfferBubbleService",
+        "MainActivity"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService",
+        "MainActivity"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isTrapPenaltyEnabled",
+        "setTrapPenaltyEnabled",
+        "getTrapPenaltyAmount",
+        "setTrapPenaltyAmount",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots",
+        "clearSavedBubbleSnapshots",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory",
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/bubble_neon_verdict_v3191.sh",
+      "bytes": 32406,
+      "lines": 709,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/bubble_tab_and_hud_v3190.sh",
+      "bytes": 48045,
+      "lines": 1020,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": [
+        "dispatchManualBubbleAction",
+        "consumeManualBubbleAction",
+        "isBubbleShowTimeEnabled",
+        "setBubbleShowTimeEnabled",
+        "isBubbleShowDpmEnabled",
+        "setBubbleShowDpmEnabled",
+        "isBubbleShowMpmEnabled",
+        "setBubbleShowMpmEnabled",
+        "isBubbleShowCustomerEnabled",
+        "setBubbleShowCustomerEnabled",
+        "isBubbleCmdQuickMsgEnabled",
+        "setBubbleCmdQuickMsgEnabled",
+        "isBubbleCmdAcceptEnabled",
+        "setBubbleCmdAcceptEnabled",
+        "isBubbleCmdRejectEnabled",
+        "setBubbleCmdRejectEnabled",
+        "isBubbleCmdSaveSnapEnabled",
+        "setBubbleCmdSaveSnapEnabled",
+        "isBubbleCmdScanNowEnabled",
+        "setBubbleCmdScanNowEnabled",
+        "BubbleTabSection"
+      ]
+    },
+    {
+      "path": "scripts/build_and_publish_release.sh",
+      "bytes": 4310,
+      "lines": 119,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/build_and_release_v0316.sh",
+      "bytes": 44899,
+      "lines": 1050,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "DoorDashOfferSnapshot",
+        "OfferEvaluationResult",
+        "OfferEvaluationEngine",
+        "LicenseGateManager",
+        "UpdateDownloadReceiver",
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [
+        "UpdateDownloadReceiver"
+      ],
+      "functions": [
+        "parseOfferFromScreenTexts",
+        "evaluate",
+        "init",
+        "getDeviceId",
+        "expectedCodeForDevice",
+        "configurePaymentInfo",
+        "verifyAndUnlock",
+        "canUseFeature",
+        "requestOpenUpdateTab",
+        "consumeOpenUpdateTab",
+        "startBackgroundMonitor",
+        "cleanupDownloadedApks",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "showSystemNotification",
+        "skipUpdate",
+        "downloadAndInstall",
+        "onDownloadCompleted",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/build_complete_dashpilot_v0313.sh",
+      "bytes": 33526,
+      "lines": 769,
+      "package": "com.dashpilotauto.app.licensing",
+      "types": [
+        "LicenseGateManager",
+        "DoorDashOfferSnapshot",
+        "OfferEvaluationResult",
+        "OfferEvaluationEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "getDeviceId",
+        "expectedCodeForDevice",
+        "configurePaymentInfo",
+        "verifyAndUnlock",
+        "canUseFeature",
+        "evaluate",
+        "ContactTabScreen",
+        "copyToClipboard",
+        "openWhatsAppWithText",
+        "HelpExampleDialog"
+      ]
+    },
+    {
+      "path": "scripts/build_ios27_journal_and_updater.sh",
+      "bytes": 60169,
+      "lines": 1392,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "DailyJournalEntry",
+        "DriverJournalManager",
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "Ios27Switch",
+        "Ios27DropdownTabSelector",
+        "init",
+        "setAutoSyncOrders",
+        "setDailyGoal",
+        "recordOrderEvent",
+        "saveDayEntry",
+        "deleteEntry",
+        "DriverJournalTabScreen",
+        "startBackgroundMonitor",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "skipUpdate",
+        "downloadAndInstall",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/classic_fix_v302.sh",
+      "bytes": 17777,
+      "lines": 279,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "MainActivity",
+        "SimulatedOffer"
+      ],
+      "services_or_activities": [
+        "MainActivity"
+      ],
+      "functions": [
+        "NativeDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/classic_restore_v300.sh",
+      "bytes": 18961,
+      "lines": 309,
+      "package": "com.dashpilotauto.app",
+      "types": [
+        "MainActivity",
+        "SimulatedOffer"
+      ],
+      "services_or_activities": [
+        "MainActivity"
+      ],
+      "functions": [
+        "NativeDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/clean_dashpilot_screen_v3103.sh",
+      "bytes": 30553,
+      "lines": 621,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/clean_history_tab_v3209.sh",
+      "bytes": 52714,
+      "lines": 1079,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/clean_policy_and_compile.sh",
+      "bytes": 3522,
+      "lines": 98,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/connect_v3231_to_v32319_stable.sh",
+      "bytes": 3465,
+      "lines": 86,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/diagnose_bubble_no_changes.sh",
+      "bytes": 1413,
+      "lines": 27,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/dynamic_message_vars_v3150.sh",
+      "bytes": 22881,
+      "lines": 498,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "DynamicMessageResolver",
+        "QuickMessageTemplate"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "sanitizeCustomerName",
+        "sanitizeStoreName",
+        "resolve",
+        "toJson",
+        "fromJson",
+        "defaults",
+        "isDynamicVarsEnabled",
+        "setDynamicVarsEnabled",
+        "updateActiveDeliveryContext",
+        "clearActiveDeliveryContext",
+        "formatMessageForCurrentContext"
+      ]
+    },
+    {
+      "path": "scripts/end_dash_safe_v380.sh",
+      "bytes": 35422,
+      "lines": 793,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBotPaused",
+        "setBotPaused",
+        "isPauseWhenSearchingEnabled",
+        "setPauseWhenSearchingEnabled",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isTrapPenaltyEnabled",
+        "setTrapPenaltyEnabled",
+        "getTrapPenaltyAmount",
+        "setTrapPenaltyAmount",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots",
+        "clearSavedBubbleSnapshots",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory"
+      ]
+    },
+    {
+      "path": "scripts/file01_manifest_gradle_v32355.sh",
+      "bytes": 1611,
+      "lines": 42,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/file02_main_activity_v32355.sh",
+      "bytes": 1310,
+      "lines": 38,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/file03_app_prefs_v32355.sh",
+      "bytes": 1623,
+      "lines": 42,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/file04_dashpilot_screen_v32355.sh",
+      "bytes": 1673,
+      "lines": 44,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/file05_bubble_tab_section_v32355.sh",
+      "bytes": 1698,
+      "lines": 45,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/file06_floating_bubble_service_build_install_v32355.sh",
+      "bytes": 6146,
+      "lines": 150,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v0310_release.sh",
+      "bytes": 5510,
+      "lines": 138,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v046_green.sh",
+      "bytes": 5995,
+      "lines": 164,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v047_build_and_release.sh",
+      "bytes": 5687,
+      "lines": 151,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v061_build_and_release.sh",
+      "bytes": 9176,
+      "lines": 243,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "UnifiedFiltersAndArKeywordGridSection"
+      ]
+    },
+    {
+      "path": "scripts/finish_v069_fix_selected_tab.sh",
+      "bytes": 5207,
+      "lines": 138,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v073_fix_line280.sh",
+      "bytes": 5780,
+      "lines": 151,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v074_fix_exact_text_lines.sh",
+      "bytes": 6247,
+      "lines": 170,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v074_fix_text_param.sh",
+      "bytes": 7057,
+      "lines": 200,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v075_repair_changelog_scope.sh",
+      "bytes": 5401,
+      "lines": 152,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v076_exact_fix.sh",
+      "bytes": 8127,
+      "lines": 198,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v076_find_and_fix_real_overload.sh",
+      "bytes": 7540,
+      "lines": 203,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v076_overloads_and_tabs.sh",
+      "bytes": 6696,
+      "lines": 175,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v079_fix_composable_context.sh",
+      "bytes": 10194,
+      "lines": 269,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "GateCrudManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "editGate",
+        "deleteGate",
+        "GateEditDeleteActionsRow"
+      ]
+    },
+    {
+      "path": "scripts/finish_v079_fix_context.sh",
+      "bytes": 5206,
+      "lines": 141,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/finish_v086_fix_composable_and_gates.sh",
+      "bytes": 10697,
+      "lines": 272,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "WidgetEnhancementManager",
+        "DailyGoalMetrics"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "computeDailyMetrics",
+        "acceptanceRateAlertText",
+        "copyLatestGateCodeFromWidget"
+      ]
+    },
+    {
+      "path": "scripts/fix_all_collisions_bubble_toggles_and_updates_v3212.sh",
+      "bytes": 31486,
+      "lines": 576,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isBubblePinButtonEnabled",
+        "setBubblePinButtonEnabled",
+        "isBubbleSnoozeButtonEnabled",
+        "setBubbleSnoozeButtonEnabled",
+        "isBubbleExpenseButtonEnabled",
+        "setBubbleExpenseButtonEnabled",
+        "isBubbleSwipeGesturesEnabled",
+        "setBubbleSwipeGesturesEnabled",
+        "isBubbleStageLedsEnabled",
+        "setBubbleStageLedsEnabled",
+        "isBubbleSmartPayoutTintEnabled",
+        "setBubbleSmartPayoutTintEnabled"
+      ]
+    },
+    {
+      "path": "scripts/fix_and_release_v091.sh",
+      "bytes": 10820,
+      "lines": 279,
+      "package": "com.dashpilotauto.app.widget",
+      "types": [
+        "WidgetEnhancementManager",
+        "DailyGoalMetrics"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "computeDailyMetrics",
+        "acceptanceRateAlertText",
+        "copyLatestGateCodeFromWidget"
+      ]
+    },
+    {
+      "path": "scripts/fix_auto_messages_v32010.sh",
+      "bytes": 12615,
+      "lines": 274,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_braces_v3225.sh",
+      "bytes": 6509,
+      "lines": 139,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_context_and_updates_coroutines_v3211.sh",
+      "bytes": 6195,
+      "lines": 122,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_service_v341.sh",
+      "bytes": 14624,
+      "lines": 339,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_service_v342.sh",
+      "bytes": 14825,
+      "lines": 341,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_service_v343.sh",
+      "bytes": 14658,
+      "lines": 345,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_var_and_release_0312.sh",
+      "bytes": 4177,
+      "lines": 115,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_bubble_wrapper_v32253.sh",
+      "bytes": 3134,
+      "lines": 92,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_buildconfig_and_syntax.sh",
+      "bytes": 4311,
+      "lines": 134,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_clean_update.sh",
+      "bytes": 16427,
+      "lines": 418,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "getInstalledVersion",
+        "checkForUpdates",
+        "skipUpdate",
+        "downloadAndInstall",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/fix_col_string_v32226.sh",
+      "bytes": 1728,
+      "lines": 43,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_compile_v32220.sh",
+      "bytes": 17118,
+      "lines": 364,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/fix_customer_models_v3131.sh",
+      "bytes": 2404,
+      "lines": 60,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_customer_models_v3132.sh",
+      "bytes": 8320,
+      "lines": 214,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AccessCodeDetector",
+        "CustomerStoreOrder",
+        "CustomerProfile"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "detect",
+        "fromName",
+        "extractCode",
+        "toJson",
+        "fromJson"
+      ]
+    },
+    {
+      "path": "scripts/fix_customer_name_current_ver.sh",
+      "bytes": 3364,
+      "lines": 82,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_customer_store_detection_and_templates_v32014.sh",
+      "bytes": 12105,
+      "lines": 271,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ensureDefaultStageTemplates"
+      ]
+    },
+    {
+      "path": "scripts/fix_dialog_textfield_contrast_v3203.sh",
+      "bytes": 44661,
+      "lines": 925,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/fix_exact_balance_and_release_0310.sh",
+      "bytes": 4358,
+      "lines": 130,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_exact_lines_v32225.sh",
+      "bytes": 3426,
+      "lines": 73,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_expanded_panel_class_v3227.sh",
+      "bytes": 4633,
+      "lines": 107,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_expanded_panel_conflicts_v3228.sh",
+      "bytes": 4819,
+      "lines": 116,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_expanded_panel_ref_v3226.sh",
+      "bytes": 4886,
+      "lines": 115,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_expanded_panel_scope_v32210.sh",
+      "bytes": 4572,
+      "lines": 111,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_extra_braces_and_release_0310.sh",
+      "bytes": 3815,
+      "lines": 110,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_goals_dialog_scope_v3208.sh",
+      "bytes": 5079,
+      "lines": 118,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_history_build_v3198.sh",
+      "bytes": 26977,
+      "lines": 602,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "deleteHistoryRecord",
+        "enrichAcceptedOrderCustomer",
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/fix_history_copy_vars_v3223.sh",
+      "bytes": 3844,
+      "lines": 87,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_imports_and_release_0311.sh",
+      "bytes": 3319,
+      "lines": 99,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_indications_autoclick_v3196.sh",
+      "bytes": 13454,
+      "lines": 309,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_ios27_dialog_imports_and_release_0313.sh",
+      "bytes": 2916,
+      "lines": 87,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_ios27_overloads_and_release_0311.sh",
+      "bytes": 3383,
+      "lines": 98,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_isautodirections_v3213.sh",
+      "bytes": 3470,
+      "lines": 82,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_kotlin_regex_current_ver.sh",
+      "bytes": 3349,
+      "lines": 78,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/fix_kotlin_regex_escapes_v105.sh",
+      "bytes": 2234,
+      "lines": 55,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_line239_exact_v3164.sh",
+      "bytes": 2761,
+      "lines": 69,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_line239_v3163.sh",
+      "bytes": 2493,
+      "lines": 61,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_line617_and_publish_v32226.sh",
+      "bytes": 2045,
+      "lines": 45,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_orden_para_customer_name.sh",
+      "bytes": 3512,
+      "lines": 83,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isValidCandidate"
+      ]
+    },
+    {
+      "path": "scripts/fix_order_history_clean_v3200.sh",
+      "bytes": 26411,
+      "lines": 598,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "OrderHistoryRecord"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "toJson",
+        "fromJson",
+        "deleteHistoryRecord",
+        "enrichAcceptedOrderCustomer",
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/fix_order_history_record_v3199.sh",
+      "bytes": 26304,
+      "lines": 587,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "deleteHistoryRecord",
+        "enrichAcceptedOrderCustomer",
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/fix_ota_autoinstall_cleanup_and_release_0314.sh",
+      "bytes": 62560,
+      "lines": 1477,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "UpdateDownloadReceiver",
+        "RemoteUpdateInfo",
+        "AppUpdateManager",
+        "UpdateDownloadReceiver",
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [
+        "UpdateDownloadReceiver",
+        "UpdateDownloadReceiver"
+      ],
+      "functions": [
+        "requestOpenUpdateTab",
+        "consumeOpenUpdateTab",
+        "startBackgroundMonitor",
+        "cleanupDownloadedApks",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "showSystemNotification",
+        "skipUpdate",
+        "downloadAndInstall",
+        "onDownloadCompleted",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/fix_qmt_and_customer_setters_v32015.sh",
+      "bytes": 7205,
+      "lines": 176,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "setDetectedCustomerAndStore"
+      ]
+    },
+    {
+      "path": "scripts/fix_regex_escape_v3151.sh",
+      "bytes": 2483,
+      "lines": 61,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_screen_1248_v32228.sh",
+      "bytes": 2266,
+      "lines": 58,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_service_gesture_syntax.sh",
+      "bytes": 3168,
+      "lines": 93,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_service_webview_autoclick_v105.sh",
+      "bytes": 7967,
+      "lines": 168,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_sim_crash_and_reject_v370.sh",
+      "bytes": 26651,
+      "lines": 553,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "NativeDasherSimulatorTab",
+        "triggerOffer",
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOne",
+        "clickRejectConfirmStepTwo"
+      ]
+    },
+    {
+      "path": "scripts/fix_simulator_autoclick_v104.sh",
+      "bytes": 8949,
+      "lines": 248,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/fix_store_composable_call_v32213.sh",
+      "bytes": 3984,
+      "lines": 94,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_store_ref_to_expanded_panel_v32211.sh",
+      "bytes": 4031,
+      "lines": 96,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_store_to_expanded_panel_v32212.sh",
+      "bytes": 4410,
+      "lines": 104,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_syntax_v3102.sh",
+      "bytes": 2509,
+      "lines": 64,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_system_bars_insets_v3192.sh",
+      "bytes": 3411,
+      "lines": 97,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_tab_enum_v3216.sh",
+      "bytes": 4403,
+      "lines": 107,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_tab_state_and_release_0310.sh",
+      "bytes": 4529,
+      "lines": 128,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_theme_nullability_v3172.sh",
+      "bytes": 3731,
+      "lines": 90,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_theme_scope_v3161.sh",
+      "bytes": 7866,
+      "lines": 189,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_themes_call_v3162.sh",
+      "bytes": 2492,
+      "lines": 63,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_themes_messages_args_v3165.sh",
+      "bytes": 3517,
+      "lines": 87,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_top_level_and_expanded_panel_v3229.sh",
+      "bytes": 4868,
+      "lines": 122,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_trap_penalty_v3101.sh",
+      "bytes": 2211,
+      "lines": 56,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_ui_and_update.sh",
+      "bytes": 5345,
+      "lines": 152,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_uitheme_scope_v3171.sh",
+      "bytes": 5221,
+      "lines": 149,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_unresolved_tab_consts_v3217.sh",
+      "bytes": 3976,
+      "lines": 91,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_updates_clean_v32219.sh",
+      "bytes": 17057,
+      "lines": 371,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/fix_updates_clean_v32224.sh",
+      "bytes": 10343,
+      "lines": 223,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/fix_updates_direct_v32222.sh",
+      "bytes": 9143,
+      "lines": 197,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/fix_updates_v32221.sh",
+      "bytes": 9627,
+      "lines": 202,
+      "package": null,
+      "types": [
+        "DashPilotAutoUpdaterHelper"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "installApkFile",
+        "downloadAndInstallApk"
+      ]
+    },
+    {
+      "path": "scripts/fix_updates_version_and_publish_v32216.sh",
+      "bytes": 7328,
+      "lines": 187,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v0312_compile.sh",
+      "bytes": 4203,
+      "lines": 113,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v042_import_and_release.sh",
+      "bytes": 5066,
+      "lines": 134,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v046_and_release.sh",
+      "bytes": 14666,
+      "lines": 369,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "IosInicioActionsDeck"
+      ]
+    },
+    {
+      "path": "scripts/fix_v3214_scope_v3215.sh",
+      "bytes": 3823,
+      "lines": 94,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v32217_compile_v32218.sh",
+      "bytes": 4796,
+      "lines": 102,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v32222_compile_v32223.sh",
+      "bytes": 2978,
+      "lines": 70,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v32227_clean_patch.sh",
+      "bytes": 6328,
+      "lines": 126,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_v32341_clean_strokecap.sh",
+      "bytes": 9127,
+      "lines": 228,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "UnTimeCircleTenMinBubble"
+      ]
+    },
+    {
+      "path": "scripts/fix_v32341_strokecap_build_install.sh",
+      "bytes": 2404,
+      "lines": 60,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_when_branch.sh",
+      "bytes": 2898,
+      "lines": 97,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_when_exact.sh",
+      "bytes": 3329,
+      "lines": 106,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/fix_when_messagestage_v32012.sh",
+      "bytes": 4612,
+      "lines": 105,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/force_exact_html_simulator_v103.sh",
+      "bytes": 44279,
+      "lines": 1043,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/force_redesign_v121.sh",
+      "bytes": 10169,
+      "lines": 245,
+      "package": "com.dashpilotauto.app.ui.theme",
+      "types": [
+        "MainActivity"
+      ],
+      "services_or_activities": [
+        "MainActivity"
+      ],
+      "functions": [
+        "DashPilotTheme",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "PlaceholderScreen"
+      ]
+    },
+    {
+      "path": "scripts/force_redesign_v122_fix.sh",
+      "bytes": 9120,
+      "lines": 217,
+      "package": "com.dashpilotauto.app.ui.theme",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DashPilotTheme",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "PlaceholderScreen"
+      ]
+    },
+    {
+      "path": "scripts/force_release_v095_master_build.sh",
+      "bytes": 11655,
+      "lines": 258,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "BubbleEnhancements",
+        "BubbleOuterBadges",
+        "BubbleInnerDiagnosis",
+        "AutoAcceptRejectOptimizer",
+        "RouteIntelligenceSuite"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "updateLiveOfferDiagnosis",
+        "canDispatchAction",
+        "markActionDispatched",
+        "dismissAnnoyingPopups",
+        "getStoreSpeedProfile",
+        "evaluateBlindCorridor",
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/force_scanner_autoclick_v106.sh",
+      "bytes": 7026,
+      "lines": 172,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/force_theme_everywhere_v3170.sh",
+      "bytes": 40388,
+      "lines": 853,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": [
+        "fromName",
+        "ThemesTabSection"
+      ]
+    },
+    {
+      "path": "scripts/force_v059_batch_hunter_ui_and_tour.sh",
+      "bytes": 29152,
+      "lines": 685,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BatchHunterHomeStructureSection"
+      ]
+    },
+    {
+      "path": "scripts/full_v0311_overhaul.sh",
+      "bytes": 42704,
+      "lines": 994,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "DailyJournalEntry",
+        "DriverJournalManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isAccessibilityServiceEnabled",
+        "areNotificationsEnabledForApp",
+        "Ios27Switch",
+        "Ios27DropdownTabSelector",
+        "init",
+        "updateDetectedCustomerName",
+        "extractCustomerName",
+        "setAutoSyncOrders",
+        "setDailyGoal",
+        "recordOrderEvent",
+        "saveDayEntry",
+        "deleteEntry",
+        "DriverJournalTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/grid_3x3_home_menu_v3180.sh",
+      "bytes": 41962,
+      "lines": 865,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/history_earnings_customer_and_route_v3197.sh",
+      "bytes": 30496,
+      "lines": 693,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "updateHistoryRecord",
+        "deleteHistoryRecord",
+        "enrichAcceptedOrderCustomer",
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/history_save_tabs_daily_weekly_v3202.sh",
+      "bytes": 54833,
+      "lines": 1163,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "DailyEarningsEntry",
+        "WeeklyEarningsEntry"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "addDailyEarnings",
+        "updateDailyEarnings",
+        "deleteDailyEarnings",
+        "addWeeklyEarnings",
+        "updateWeeklyEarnings",
+        "deleteWeeklyEarnings",
+        "HistoryTabSection"
+      ]
+    },
+    {
+      "path": "scripts/implement_full_suite_v3210.sh",
+      "bytes": 57425,
+      "lines": 1097,
+      "package": "com.dashpilotauto.app.util",
+      "types": [
+        "RouteExpenseEntry",
+        "SavedGatePin",
+        "SpecialDeliveryFlags",
+        "ApkReleaseInfo",
+        "DashPilotVoiceCopilot",
+        "DashPilotAdvancedStore"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "speak",
+        "shutdown",
+        "isAntiFalseTouchEnabled",
+        "setAntiFalseTouchEnabled",
+        "isFastSniperEnabled",
+        "setFastSniperEnabled",
+        "getFastSniperMinPayout",
+        "setFastSniperMinPayout",
+        "getFastSniperMinDpm",
+        "setFastSniperMinDpm",
+        "isDoubleCheckDelayEnabled",
+        "setDoubleCheckDelayEnabled",
+        "getDoubleCheckDelaySec",
+        "setDoubleCheckDelaySec",
+        "isAutoDeclineReasonEnabled",
+        "setAutoDeclineReasonEnabled",
+        "isOnlyAutoRejectMode",
+        "setOnlyAutoRejectMode",
+        "isDynamicArFloorEnabled",
+        "setDynamicArFloorEnabled",
+        "getCurrentArPercent",
+        "setCurrentArPercent",
+        "getCriticalArThreshold",
+        "setCriticalArThreshold",
+        "isMidRouteAddOnEnabled",
+        "setMidRouteAddOnEnabled",
+        "getAddOnMaxExtraMiles",
+        "setAddOnMaxExtraMiles",
+        "isHumanJitterEnabled",
+        "setHumanJitterEnabled",
+        "isVoiceTtsEnabled",
+        "setVoiceTtsEnabled",
+        "isStoreWaitTimerEnabled",
+        "setStoreWaitTimerEnabled",
+        "getStoreWaitMinutes",
+        "setStoreWaitMinutes",
+        "isAppSwitchCooldownEnabled",
+        "setAppSwitchCooldownEnabled",
+        "getAppSwitchCooldownSec",
+        "setAppSwitchCooldownSec",
+        "isAutoStopOnGoalEnabled",
+        "setAutoStopOnGoalEnabled",
+        "isNightGlareGuardEnabled",
+        "setNightGlareGuardEnabled",
+        "isAutoDockBubbleEnabled",
+        "setAutoDockBubbleEnabled",
+        "isEdgeSnapSafeZoneEnabled",
+        "setEdgeSnapSafeZoneEnabled",
+        "isThermalBatteryGuardEnabled",
+        "setThermalBatteryGuardEnabled",
+        "getVehicleCostPerMile",
+        "setVehicleCostPerMile",
+        "getUiLayoutPreset",
+        "setUiLayoutPreset",
+        "getVisualSkinPreset",
+        "setVisualSkinPreset",
+        "getBubbleSnoozeUntilMs",
+        "setBubbleSnoozeUntilMs",
+        "isBubbleSnoozedNow",
+        "saveGatePinForAddress",
+        "getLastDetectedPin",
+        "findGatePinForAddress",
+        "getAllSavedGatePins",
+        "addRouteExpense",
+        "getRouteExpenses",
+        "toggleBlockedMerchant",
+        "getBlockedMerchants",
+        "isMerchantBlocked",
+        "analyzeScreenSpecialFlags",
+        "isNightHoursNow",
+        "getRecommendedScanIntervalMs",
+        "computeHourlyHotspotSummary",
+        "computeMerchantRejectRanking",
+        "getSavedUpdateManifestUrl",
+        "setSavedUpdateManifestUrl",
+        "fetchLatestReleaseSync",
+        "enqueueApkDownload",
+        "installDownloadedApk"
+      ]
+    },
+    {
+      "path": "scripts/inapp_dd_routes_v3100.sh",
+      "bytes": 42280,
+      "lines": 918,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBotPaused",
+        "setBotPaused",
+        "isPauseWhenSearchingEnabled",
+        "setPauseWhenSearchingEnabled",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isStoreDirectionsAutoEnabled",
+        "setStoreDirectionsAutoEnabled",
+        "isPickupRouteAutoEnabled",
+        "setPickupRouteAutoEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinPerStopFilterEnabled",
+        "setMinPerStopFilterEnabled",
+        "getMinPerStop",
+        "setMinPerStop",
+        "isHighRateOverrideEnabled",
+        "setHighRateOverrideEnabled",
+        "getHighRateOverrideDpm",
+        "setHighRateOverrideDpm",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots",
+        "clearSavedBubbleSnapshots",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory"
+      ]
+    },
+    {
+      "path": "scripts/indicaciones_bubble_history_v3110.sh",
+      "bytes": 93758,
+      "lines": 1986,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBotPaused",
+        "setBotPaused",
+        "isPauseWhenSearchingEnabled",
+        "setPauseWhenSearchingEnabled",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isStoreDirectionsAutoEnabled",
+        "setStoreDirectionsAutoEnabled",
+        "isPickupRouteAutoEnabled",
+        "setPickupRouteAutoEnabled",
+        "isRouteDelayEnabled",
+        "setRouteDelayEnabled",
+        "getRouteDelaySeconds",
+        "setRouteDelaySeconds",
+        "isAptFlagEnabled",
+        "setAptFlagEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinPerStopFilterEnabled",
+        "setMinPerStopFilterEnabled",
+        "getMinPerStop",
+        "setMinPerStop",
+        "isHighRateOverrideEnabled",
+        "setHighRateOverrideEnabled",
+        "getHighRateOverrideDpm",
+        "setHighRateOverrideDpm",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots",
+        "clearSavedBubbleSnapshots",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory",
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/integrate_flex_features_v048.sh",
+      "bytes": 13120,
+      "lines": 337,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "PriorityOfferRule",
+        "AutomationTuningConfig",
+        "PriorityPresetAndDelayEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "applyPreset",
+        "updateTuning",
+        "onOfferCaught",
+        "clearCatchPause",
+        "computeHumanizedAcceptWaitMs",
+        "matchesPrioritySubFilter"
+      ]
+    },
+    {
+      "path": "scripts/locate_bubble_files.sh",
+      "bytes": 1367,
+      "lines": 23,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/lock_updater_green_build_0315.sh",
+      "bytes": 28853,
+      "lines": 689,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "UpdateDownloadReceiver",
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [
+        "UpdateDownloadReceiver"
+      ],
+      "functions": [
+        "requestOpenUpdateTab",
+        "consumeOpenUpdateTab",
+        "startBackgroundMonitor",
+        "cleanupDownloadedApks",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "showSystemNotification",
+        "skipUpdate",
+        "downloadAndInstall",
+        "onDownloadCompleted",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/manual_nav_v230.sh",
+      "bytes": 16039,
+      "lines": 303,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "isAutoClickEnabled",
+        "setAutoClickEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "FilterSliderRow",
+        "PlaceholderScreen"
+      ]
+    },
+    {
+      "path": "scripts/master_circle_stop_start_v3204.sh",
+      "bytes": 8249,
+      "lines": 214,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isMasterAppActive",
+        "setMasterAppActive"
+      ]
+    },
+    {
+      "path": "scripts/master_flow_v320.sh",
+      "bytes": 14152,
+      "lines": 297,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectEnabled",
+        "setAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "getMaxTime",
+        "setMaxTime"
+      ]
+    },
+    {
+      "path": "scripts/master_link_v310.sh",
+      "bytes": 22560,
+      "lines": 373,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer",
+        "SimulatedOffer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm",
+        "NativeDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/master_reset_v200.sh",
+      "bytes": 20030,
+      "lines": 443,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer",
+        "RouteIntelligenceSuite",
+        "DashPilotAccessibilityService",
+        "MainActivity"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService",
+        "MainActivity"
+      ],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm",
+        "getStoreSpeedProfile",
+        "dismissAnnoyingPopupIfPresent",
+        "DashPilotTheme",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "PlaceholderScreen"
+      ]
+    },
+    {
+      "path": "scripts/messages_and_tabs_v3140.sh",
+      "bytes": 149290,
+      "lines": 3146,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "QuickMessageTemplate",
+        "AppPrefs",
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "toJson",
+        "fromJson",
+        "defaults",
+        "init",
+        "requestImmediateScan",
+        "queueBubbleManualMessage",
+        "consumePendingBubbleMessage",
+        "setBubbleTouchPassthrough",
+        "isBotPaused",
+        "setBotPaused",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isPauseWhenSearchingEnabled",
+        "setPauseWhenSearchingEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectBlacklistEnabled",
+        "setAutoRejectBlacklistEnabled",
+        "isStoreDirectionsAutoEnabled",
+        "setStoreDirectionsAutoEnabled",
+        "isPickupRouteAutoEnabled",
+        "setPickupRouteAutoEnabled",
+        "isRouteDelayEnabled",
+        "setRouteDelayEnabled",
+        "getRouteDelaySeconds",
+        "setRouteDelaySeconds",
+        "isAptFlagEnabled",
+        "setAptFlagEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinPerStopFilterEnabled",
+        "setMinPerStopFilterEnabled",
+        "getMinPerStop",
+        "setMinPerStop",
+        "isHighRateOverrideEnabled",
+        "setHighRateOverrideEnabled",
+        "getHighRateOverrideDpm",
+        "setHighRateOverrideDpm",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "isAutoMessagesMasterEnabled",
+        "setAutoMessagesMasterEnabled",
+        "isMsgArriveStoreEnabled",
+        "setMsgArriveStoreEnabled",
+        "getMsgArriveStoreDelay",
+        "setMsgArriveStoreDelay"
+      ]
+    },
+    {
+      "path": "scripts/monitored_packages_dashersimpro_v3194.sh",
+      "bytes": 15002,
+      "lines": 331,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isExternalPackagesEnabled",
+        "setExternalPackagesEnabled",
+        "isDasherSimProEnabled",
+        "setDasherSimProEnabled",
+        "getExtraPackages",
+        "setExtraPackages",
+        "isPackageAllowedForOffers",
+        "PackagesTabSection",
+        "savePackagesConfig"
+      ]
+    },
+    {
+      "path": "scripts/native_simulator_v280.sh",
+      "bytes": 24929,
+      "lines": 469,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SimulatedOffer",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "NativeDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/neural_bridge_v270.sh",
+      "bytes": 11081,
+      "lines": 244,
+      "package": "com.dashpilotauto.app.service",
+      "types": [
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": []
+    },
+    {
+      "path": "scripts/nuclear_automation_v210.sh",
+      "bytes": 16866,
+      "lines": 337,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "RouteIntelligenceSuite",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "isAutoClickEnabled",
+        "setAutoClickEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "FilterSliderRow",
+        "PlaceholderScreen",
+        "getStoreSpeedProfile",
+        "dismissAnnoyingPopupIfPresent"
+      ]
+    },
+    {
+      "path": "scripts/nuclear_fix_v101.sh",
+      "bytes": 10074,
+      "lines": 203,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/nuclear_force_v100.sh",
+      "bytes": 10518,
+      "lines": 218,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "RouteIntelligenceSuite",
+        "BubbleEnhancements"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab",
+        "getStoreSpeedProfile",
+        "evaluateBlindCorridor",
+        "updateLiveOfferDiagnosis"
+      ]
+    },
+    {
+      "path": "scripts/nuclear_restore_and_design_v123.sh",
+      "bytes": 14760,
+      "lines": 326,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer",
+        "RouteIntelligenceSuite",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm",
+        "getStoreSpeedProfile",
+        "dismissAnnoyingPopupIfPresent"
+      ]
+    },
+    {
+      "path": "scripts/nuclear_restore_v124_fix.sh",
+      "bytes": 8493,
+      "lines": 188,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer",
+        "RouteIntelligenceSuite"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm",
+        "getStoreSpeedProfile",
+        "dismissAnnoyingPopupIfPresent"
+      ]
+    },
+    {
+      "path": "scripts/optimize_bubble_sim_tabs_v360.sh",
+      "bytes": 74724,
+      "lines": 1561,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "FloatingOfferBubbleService"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isTrapPenaltyEnabled",
+        "setTrapPenaltyEnabled",
+        "getTrapPenaltyAmount",
+        "setTrapPenaltyAmount",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots",
+        "clearSavedBubbleSnapshots",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory",
+        "NativeDasherSimulatorTab",
+        "triggerOffer",
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/packages_tab_dynamic_routing_v3195.sh",
+      "bytes": 16610,
+      "lines": 369,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isPackageAllowedForOffers",
+        "PackagesTabSection",
+        "savePackagesConfig"
+      ]
+    },
+    {
+      "path": "scripts/persist_stage_dedupe_v32013.sh",
+      "bytes": 7688,
+      "lines": 191,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "getSentStagesForOrder",
+        "markStageSentForOrder",
+        "clearSentStagesForOrder"
+      ]
+    },
+    {
+      "path": "scripts/phase1_permissions_and_commands_v3230.sh",
+      "bytes": 14999,
+      "lines": 303,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "triggerBubbleCommand"
+      ]
+    },
+    {
+      "path": "scripts/phase2_3_voice_history_themes_v3231.sh",
+      "bytes": 17009,
+      "lines": 366,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ThemedSwitch",
+        "toJson"
+      ]
+    },
+    {
+      "path": "scripts/polish_bubble_borders_and_plus_tile_v3224.sh",
+      "bytes": 10341,
+      "lines": 201,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/publish_v040_guaranteed.sh",
+      "bytes": 5022,
+      "lines": 141,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/publish_v086_only.sh",
+      "bytes": 2741,
+      "lines": 72,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/push_existing_apk_green.sh",
+      "bytes": 3778,
+      "lines": 102,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_next.sh",
+      "bytes": 3145,
+      "lines": 97,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v0312_ios27_sidebar_and_fixes.sh",
+      "bytes": 29011,
+      "lines": 672,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "LiveStatusNotificationManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setEnabled",
+        "setShowEarnings",
+        "setShowAr",
+        "cancelNotification",
+        "refreshNotification",
+        "LiveNotificationTabScreen",
+        "Ios27LeftSidebarDrawer"
+      ]
+    },
+    {
+      "path": "scripts/release_v041_full.sh",
+      "bytes": 6550,
+      "lines": 176,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v042_popup_and_push.sh",
+      "bytes": 31760,
+      "lines": 766,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "requestOpenUpdateTab",
+        "consumeOpenUpdateTab",
+        "dismissPopupDialog",
+        "startBackgroundMonitor",
+        "cleanupDownloadedApks",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "showSystemNotification",
+        "skipUpdate",
+        "downloadAndInstall",
+        "onDownloadCompleted",
+        "UpdateAvailablePopupDialog",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/release_v043_complete.sh",
+      "bytes": 7591,
+      "lines": 198,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v044_unrestricted_battery_and_push.sh",
+      "bytes": 22584,
+      "lines": 574,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SystemPermissionAudit"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "isBatteryOptimizationUnrestricted",
+        "requestUnrestrictedBatteryMode",
+        "auditDashPilotSystemPermissions",
+        "SystemPermissionsTabScreen",
+        "refreshAudit"
+      ]
+    },
+    {
+      "path": "scripts/release_v045_now.sh",
+      "bytes": 6243,
+      "lines": 171,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v046_voice_commands_and_clean_inicio.sh",
+      "bytes": 52975,
+      "lines": 1221,
+      "package": "com.dashpilotauto.app.voice",
+      "types": [
+        "VoiceExecutionEvent",
+        "VoiceCommandEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setDecisionMode",
+        "setVoiceFeedbackEnabled",
+        "setAutoListenOnOffer",
+        "hasMicrophonePermission",
+        "speakIfEnabled",
+        "startListening",
+        "stopListening",
+        "classifyIntent",
+        "resolveEditedQuickText",
+        "processSpokenCommand",
+        "VoiceModeSelectorAndBubbleCard",
+        "SimulatorVoiceTestCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v047_voice_bubble_and_3themes.sh",
+      "bytes": 78458,
+      "lines": 1677,
+      "package": "com.dashpilotauto.app.theme",
+      "types": [
+        "ResolvedDesignTokens",
+        "DesignSystemThemeEngine",
+        "BubbleFeatureSelection",
+        "VoiceExecutionEvent",
+        "VoiceCommandEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "selectSystem",
+        "setLiquidGlassTint",
+        "rememberTokens",
+        "updateBubbleFeatures",
+        "setDecisionMode",
+        "setVoiceFeedbackEnabled",
+        "setHapticFeedbackEnabled",
+        "hasMicrophonePermission",
+        "speakIfEnabled",
+        "startListening",
+        "stopListening",
+        "classifyIntent",
+        "resolveEditedQuickText",
+        "processSpokenCommand",
+        "VoiceCommandTabScreen",
+        "DynamicBubblePreviewAndControlCard",
+        "DesignSystemSelectorCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v049_silent_mic_timer_presets_and_sim.sh",
+      "bytes": 59268,
+      "lines": 1293,
+      "package": "com.dashpilotauto.app.voice",
+      "types": [
+        "BubbleFeatureSelection",
+        "VoiceExecutionEvent",
+        "VoiceCommandEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setOfferWindowSeconds",
+        "setExpireBehavior",
+        "setSilentMicEnabled",
+        "updateBubbleFeatures",
+        "setDecisionMode",
+        "setVoiceFeedbackEnabled",
+        "setHapticFeedbackEnabled",
+        "hasMicrophonePermission",
+        "speakIfEnabled",
+        "startListening",
+        "stopListening",
+        "classifyIntent",
+        "resolveEditedQuickText",
+        "processSpokenCommand",
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v050_playstore_changelog_and_sim_lab.sh",
+      "bytes": 56863,
+      "lines": 1222,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "PlayStoreReleaseNoteItem",
+        "DashPilotPlayStoreReleaseCatalog"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "getAllReleases",
+        "PlayStoreChangeLogTabScreen",
+        "AdvancedDoorDashSimulatorLab",
+        "pushAudit",
+        "launchNewSimulatedOffer",
+        "executeSimulatedAccept",
+        "executeSimulatedReject"
+      ]
+    },
+    {
+      "path": "scripts/release_v051_compact_filters_and_real_map_voice_sim.sh",
+      "bytes": 26373,
+      "lines": 578,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v052_sim_fixes_and_open_duration_param.sh",
+      "bytes": 29924,
+      "lines": 650,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v054_adjustable_sim_disappear_timer.sh",
+      "bytes": 37777,
+      "lines": 830,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "ParsedOfferMetrics",
+        "OfferLifecycleAndOptimizationEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setAutoDisappearEnabled",
+        "setDisappearAfterSeconds",
+        "setVoiceIsolatedEnabled",
+        "analyzeOfferText",
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v055_voice_only_controls.sh",
+      "bytes": 31144,
+      "lines": 646,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PresetsAndOfferTimerControlCard",
+        "ConnectedSimulatorVoiceAndTimerCard",
+        "VoiceCommandTabScreen",
+        "DynamicBubblePreviewAndControlCard",
+        "DesignSystemSelectorCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v056_flex_to_doordash_adapter.sh",
+      "bytes": 20026,
+      "lines": 487,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "DoorDashSubFilterTier",
+        "DoorDashActivityLogEntry",
+        "FlexToDoorDashAdapterEngine"
+      ],
+      "services_or_activities": [
+        "DoorDashActivityLogEntry"
+      ],
+      "functions": [
+        "init",
+        "setUseSubFilters",
+        "setImmediateAcceptEnabled",
+        "setVisibilityMode",
+        "matchPriorityTier",
+        "logOfferActivity",
+        "clearLogs",
+        "FlexSubFiltersAndActivityCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v057_batch_hunter_features_for_doordash.sh",
+      "bytes": 18119,
+      "lines": 451,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "BatchHunterAdaptedConfig",
+        "BatchHunterStyleDoorDashEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "update",
+        "canDispatchActionNow",
+        "evaluateDoorDashOffer",
+        "BatchHunterStyleFiltersCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v058_batch_hunter_recientes_tags_and_custom_filters.sh",
+      "bytes": 20159,
+      "lines": 481,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "CustomDoorDashFilterRule",
+        "ExtendedDoorDashSettings",
+        "BatchHunterExtendedDoorDashModule"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "updateSettings",
+        "addCustomFilter",
+        "toggleCustomFilter",
+        "removeCustomFilter",
+        "BatchHunterExtendedDoorDashCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v061_move_keyword_grid_to_filters_and_free_home_bubble.sh",
+      "bytes": 26596,
+      "lines": 656,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BatchHunterHomeStructureSection",
+        "UnifiedFiltersAndArKeywordGridSection"
+      ]
+    },
+    {
+      "path": "scripts/release_v062_remove_varios_filtros_and_redesign_bubble_ui.sh",
+      "bytes": 9762,
+      "lines": 245,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "BatchHunterStyleFiltersCard",
+        "BatchHunterExtendedDoorDashCard",
+        "UnifiedFiltersAndArKeywordGridSection"
+      ]
+    },
+    {
+      "path": "scripts/release_v063_fix_two_step_reject_accept_and_separate_miles_time_toggles.sh",
+      "bytes": 14958,
+      "lines": 360,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SeparateMilesTimeFilterState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setMilesFilterEnabled",
+        "setTimeFilterEnabled",
+        "setMaxMilesLimit",
+        "setMaxMinutesLimit",
+        "SeparateMilesTimeFilterTogglesCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v064_unified_params_two_step_reject_and_dd_hardening.sh",
+      "bytes": 19305,
+      "lines": 440,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SeparateMilesTimeFilterState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setMilesFilterEnabled",
+        "setTimeFilterEnabled",
+        "setStopsFilterEnabled",
+        "setMaxMilesLimit",
+        "setMaxMinutesLimit",
+        "setMaxStopsLimit",
+        "SeparateMilesTimeFilterTogglesCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v065_remove_blocking_route_params_card.sh",
+      "bytes": 10368,
+      "lines": 259,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SeparateMilesTimeFilterState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setMilesFilterEnabled",
+        "setTimeFilterEnabled",
+        "setStopsFilterEnabled",
+        "setMaxMilesLimit",
+        "setMaxMinutesLimit",
+        "setMaxStopsLimit",
+        "SeparateMilesTimeFilterTogglesCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v066_vibrant_pop_flat_ui_overhaul.sh",
+      "bytes": 19068,
+      "lines": 493,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "PopFlatPalette"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "PopFlatSpeedBannerHeader",
+        "PopFlatCategoryStripButton",
+        "PopFlatHomeCommandDeck",
+        "PopFlatBottomQuickDock"
+      ]
+    },
+    {
+      "path": "scripts/release_v067_unified_clean_pop_flat_all_tabs.sh",
+      "bytes": 7777,
+      "lines": 199,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v068_full_project_clean_restructure.sh",
+      "bytes": 8528,
+      "lines": 214,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v069_all_screens_and_icon_menu.sh",
+      "bytes": 14081,
+      "lines": 357,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "MenuSectionIconSpec",
+        "DashPilotIconMenuCatalog"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "specForTab",
+        "AllScreensPopFlatHeader",
+        "IconLabeledConfigMenuRow"
+      ]
+    },
+    {
+      "path": "scripts/release_v070_clean_navigation_filters_and_2step_reject.sh",
+      "bytes": 8968,
+      "lines": 233,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "PopFlatHomeCommandDeck",
+        "PopFlatBottomQuickDock",
+        "AllScreensPopFlatHeader"
+      ]
+    },
+    {
+      "path": "scripts/release_v072_all_in_one_automation_and_bubble.sh",
+      "bytes": 10586,
+      "lines": 252,
+      "package": null,
+      "types": [
+        "SeparateMilesTimeFilterState"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "setMilesFilterEnabled",
+        "setTimeFilterEnabled",
+        "setStopsFilterEnabled",
+        "SeparateMilesTimeFilterTogglesCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v073_full_cleanup_bubble_and_dd_sim_card.sh",
+      "bytes": 20850,
+      "lines": 504,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "DoorDashRealisticOfferOverlayCard"
+      ]
+    },
+    {
+      "path": "scripts/release_v074_remove_journal_changelog_and_apply_bubble_ui.sh",
+      "bytes": 8149,
+      "lines": 204,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v075_remove_journal_update_history.sh",
+      "bytes": 7972,
+      "lines": 206,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v076_fix_shifted_tabs_from_diario.sh",
+      "bytes": 7311,
+      "lines": 186,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v077_recognition_execution_filters_and_bubble_sim.sh",
+      "bytes": 8290,
+      "lines": 200,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/release_v079_gates_edit_delete_and_full_sync.sh",
+      "bytes": 11294,
+      "lines": 302,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "GateCrudManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "editGate",
+        "deleteGate",
+        "GateEditDeleteActionsRow"
+      ]
+    },
+    {
+      "path": "scripts/release_v080_optimize_auto_accept_and_reject.sh",
+      "bytes": 10865,
+      "lines": 298,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findClickableNodeByLabels",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/release_v081_gates_alignment_and_bulk_delete.sh",
+      "bytes": 16501,
+      "lines": 450,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "GateCrudManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "editGate",
+        "deleteGate",
+        "deleteSelectedGates",
+        "deleteAllGates",
+        "GateBulkSelectionBar",
+        "GateEditDeleteActionsRow"
+      ]
+    },
+    {
+      "path": "scripts/release_v082_wire_accessibility_click_and_gesture.sh",
+      "bytes": 13150,
+      "lines": 360,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/release_v086_four_blocks_redesign_widgets_bubble.sh",
+      "bytes": 20518,
+      "lines": 550,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "WidgetEnhancementManager",
+        "DailyGoalMetrics",
+        "BubbleEnhancements",
+        "BubbleOuterBadges",
+        "BubbleInnerDiagnosis"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "SingleMenuTopBar",
+        "LiveRouteStatusHeroCard",
+        "computeDailyMetrics",
+        "acceptanceRateAlertText",
+        "copyLatestGateCodeFromWidget",
+        "onBubbleSingleOrDoubleTap",
+        "onBubbleLongPressCopyGate",
+        "updateLiveOfferDiagnosis"
+      ]
+    },
+    {
+      "path": "scripts/release_v091_replace_dd_sim_with_web_simulator.sh",
+      "bytes": 42295,
+      "lines": 974,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "SimulatedDasherOffer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab",
+        "appendLog",
+        "evaluateOfferAgainstFilters",
+        "launchOffer",
+        "performAccept",
+        "performRejectStep1",
+        "performRejectStep2Confirm"
+      ]
+    },
+    {
+      "path": "scripts/render_updates_tile_in_launcher_v3219.sh",
+      "bytes": 16246,
+      "lines": 317,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "iconFor"
+      ]
+    },
+    {
+      "path": "scripts/repair_and_force_v096.sh",
+      "bytes": 11559,
+      "lines": 262,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm",
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/repair_changelog_and_release_0310.sh",
+      "bytes": 4207,
+      "lines": 117,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/repair_screen_and_release_v046.sh",
+      "bytes": 9773,
+      "lines": 257,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/restore_bubble_live_offer_state_v3201.sh",
+      "bytes": 2771,
+      "lines": 72,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "BubbleLiveOfferState"
+      ],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/restore_clean_bubble_v32214.sh",
+      "bytes": 4763,
+      "lines": 97,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/restore_v065_base_and_release_v071.sh",
+      "bytes": 6866,
+      "lines": 179,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/revert_to_v3231.sh",
+      "bytes": 1850,
+      "lines": 54,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/run_v0314_clean.sh",
+      "bytes": 2256,
+      "lines": 71,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/run_v045_green.sh",
+      "bytes": 5863,
+      "lines": 159,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/run_v105_clean.sh",
+      "bytes": 7960,
+      "lines": 155,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/setup_ota_github_v32215.sh",
+      "bytes": 6976,
+      "lines": 178,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/stacks_filter_and_history_goals_v3207.sh",
+      "bytes": 19236,
+      "lines": 342,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isStackSmartFilterEnabled",
+        "setStackSmartFilterEnabled",
+        "getStackMinPerStop",
+        "setStackMinPerStop",
+        "getStackMinStopsTrigger",
+        "setStackMinStopsTrigger",
+        "getStackMaxMpm",
+        "setStackMaxMpm",
+        "getDailyEarningsGoal",
+        "setDailyEarningsGoal",
+        "getWeeklyEarningsGoal",
+        "setWeeklyEarningsGoal"
+      ]
+    },
+    {
+      "path": "scripts/stage_dedup_state_machine_v32011.sh",
+      "bytes": 9368,
+      "lines": 219,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step10_four_bubble_layouts_v32255.sh",
+      "bytes": 32462,
+      "lines": 666,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step11_transparent_and_live_bubble_v32256.sh",
+      "bytes": 6166,
+      "lines": 134,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step12_fix_bubble_buttons_v32257.sh",
+      "bytes": 7266,
+      "lines": 158,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step13_connect_all_bubble_commands_v32258.sh",
+      "bytes": 47517,
+      "lines": 884,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step14_bubble_pro_minibar_and_optimization_v32259.sh",
+      "bytes": 21345,
+      "lines": 425,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "isBubbleMiniBarEnabled",
+        "setBubbleMiniBarEnabled",
+        "isBubbleCloseBtnEnabled",
+        "setBubbleCloseBtnEnabled",
+        "isBubbleCmdPause5mEnabled",
+        "setBubbleCmdPause5mEnabled",
+        "isBubbleCmdGas15Enabled",
+        "setBubbleCmdGas15Enabled",
+        "isBubbleCmdVoiceEnabled",
+        "setBubbleCmdVoiceEnabled",
+        "isBubbleCmdColdZoneEnabled",
+        "setBubbleCmdColdZoneEnabled",
+        "isBubbleCmdCopyAllEnabled",
+        "setBubbleCmdCopyAllEnabled",
+        "isBubbleCmdOpenAppEnabled",
+        "setBubbleCmdOpenAppEnabled",
+        "notifyBubbleConfigChanged"
+      ]
+    },
+    {
+      "path": "scripts/step15_fix_bubble_drag_v32260.sh",
+      "bytes": 5458,
+      "lines": 134,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step16_scrollable_organized_menu_v3232.sh",
+      "bytes": 7717,
+      "lines": 202,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step17_backhandler_search_menu_v3233.sh",
+      "bytes": 11627,
+      "lines": 283,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step18_exclusive_voice_autoclick_v3234.sh",
+      "bytes": 7057,
+      "lines": 150,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step19_voice_tts_confirmation_v3235.sh",
+      "bytes": 7035,
+      "lines": 132,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "speakConfirmation"
+      ]
+    },
+    {
+      "path": "scripts/step1_dead_time_monitor_v32245.sh",
+      "bytes": 10229,
+      "lines": 259,
+      "package": null,
+      "types": [
+        "DeadTimeMonitor"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "recordOfferActivity",
+        "resetStreak",
+        "elapsedMinutes",
+        "checkAndNotifyColdZone"
+      ]
+    },
+    {
+      "path": "scripts/step20_voice_tts_test_button_v3236.sh",
+      "bytes": 2856,
+      "lines": 64,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step21_voice_phase1_v3237.sh",
+      "bytes": 7082,
+      "lines": 147,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "parseCommand"
+      ]
+    },
+    {
+      "path": "scripts/step22_bubble_minimized_phase2_v3238.sh",
+      "bytes": 3820,
+      "lines": 95,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step23_bubble_expanded_phase3_v3239.sh",
+      "bytes": 7556,
+      "lines": 141,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step24_red_asterisk_new_features_v32310.sh",
+      "bytes": 7030,
+      "lines": 154,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "hasNewFeaturesForTab",
+        "markTabNewFeaturesSeen"
+      ]
+    },
+    {
+      "path": "scripts/step25_red_asterisk_inside_tabs_v32311.sh",
+      "bytes": 7040,
+      "lines": 133,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step26_voice_read_resume_phase1_v32312.sh",
+      "bytes": 7106,
+      "lines": 126,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step27_voice_only_mode_and_tab_controls_v32313.sh",
+      "bytes": 12453,
+      "lines": 213,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step28_gate_crud_and_voice_anticollision_v32314.sh",
+      "bytes": 17026,
+      "lines": 326,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "updateGatePin",
+        "getLastDetectedPin"
+      ]
+    },
+    {
+      "path": "scripts/step29_structured_bubble_panel_v32315.sh",
+      "bytes": 6503,
+      "lines": 126,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step2_voice_commands_v32246.sh",
+      "bytes": 12670,
+      "lines": 336,
+      "package": null,
+      "types": [
+        "VoiceCommandController"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "parseCommand",
+        "executeTranscript",
+        "startListening",
+        "stopListening"
+      ]
+    },
+    {
+      "path": "scripts/step30_messages_tab_controls_v32316.sh",
+      "bytes": 4734,
+      "lines": 92,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step31_daily_goal_shift_profile_v32317.sh",
+      "bytes": 8240,
+      "lines": 152,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step32_cold_zone_tts_and_test_v32318.sh",
+      "bytes": 6951,
+      "lines": 145,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step33_evidence_quick_tags_v32319.sh",
+      "bytes": 6719,
+      "lines": 134,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step34_widget_sync_and_refresh_v32320.sh",
+      "bytes": 3802,
+      "lines": 78,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step3_delivery_evidence_v32247.sh",
+      "bytes": 14457,
+      "lines": 383,
+      "package": null,
+      "types": [
+        "EvidenceRecord",
+        "DeliveryEvidenceManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "resolveBestGpsText",
+        "stampAndSaveEvidence"
+      ]
+    },
+    {
+      "path": "scripts/step4_module_tabs_v32248.sh",
+      "bytes": 18091,
+      "lines": 445,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step55_v32341_circle_bubble_tts_10m_ring.sh",
+      "bytes": 10442,
+      "lines": 260,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "getTenMinRingColorHex",
+        "setTenMinRingColorHex",
+        "UnTimeCircleTenMinBubble"
+      ]
+    },
+    {
+      "path": "scripts/step56_v32341_full_wire_build_install.sh",
+      "bytes": 6569,
+      "lines": 155,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "TenMinRingColorSelectorCard"
+      ]
+    },
+    {
+      "path": "scripts/step57_v32341_real_execution_wire.sh",
+      "bytes": 4785,
+      "lines": 106,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step58_v32341_fix_scope_and_render.sh",
+      "bytes": 5212,
+      "lines": 110,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step59_v32341_fix_bubbleofferstate.sh",
+      "bytes": 5563,
+      "lines": 109,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "walk"
+      ]
+    },
+    {
+      "path": "scripts/step5_connect_modules_and_icons_v32249.sh",
+      "bytes": 25561,
+      "lines": 587,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step60_v32341_clean_replace.sh",
+      "bytes": 4459,
+      "lines": 96,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step61_v32342_bump_and_wire_all.sh",
+      "bytes": 6917,
+      "lines": 141,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step62_v32343_reorganize_safe_autoclick.sh",
+      "bytes": 6440,
+      "lines": 143,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "TenMinRingColorSelectorCard"
+      ]
+    },
+    {
+      "path": "scripts/step63_v32343_scroll_boxes_and_bubble_ui.sh",
+      "bytes": 6249,
+      "lines": 143,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ScrollableBoxMenuStrip"
+      ]
+    },
+    {
+      "path": "scripts/step64_v32343_fix_items_indexed.sh",
+      "bytes": 4524,
+      "lines": 119,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ScrollableBoxMenuStrip"
+      ]
+    },
+    {
+      "path": "scripts/step65_v32343_restore_and_build.sh",
+      "bytes": 4497,
+      "lines": 113,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "ScrollableBoxMenuStrip"
+      ]
+    },
+    {
+      "path": "scripts/step66_v32343_activate_visible_ui.sh",
+      "bytes": 4744,
+      "lines": 112,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step67_v32344_bump_build_publish_install.sh",
+      "bytes": 3195,
+      "lines": 81,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step68_v32345_clean_menu_bubble_tts_install.sh",
+      "bytes": 3722,
+      "lines": 90,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step69_v32346_fix_ver_name_and_install.sh",
+      "bytes": 3677,
+      "lines": 90,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step6_ensure_visible_modules_v32250.sh",
+      "bytes": 19556,
+      "lines": 472,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step70_v32347_circle_bubble_10m_verdict_install.sh",
+      "bytes": 7571,
+      "lines": 168,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step72_v32349_clean_bubble_build_install.sh",
+      "bytes": 7362,
+      "lines": 168,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step73_v32350_fix_eta_minutes_and_install.sh",
+      "bytes": 3924,
+      "lines": 94,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step74_v32351_pure_circular_bubble_install.sh",
+      "bytes": 6524,
+      "lines": 149,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step75_v32352_clean_circular_bubble_install.sh",
+      "bytes": 6875,
+      "lines": 158,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step76_v32353_pure_circle_service_install.sh",
+      "bytes": 6115,
+      "lines": 149,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step77_v32354_exact_brace_circle_bubble_install.sh",
+      "bytes": 7311,
+      "lines": 174,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step78_v32356_unblock_bubble_and_menu_install.sh",
+      "bytes": 6417,
+      "lines": 156,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step79_v32357_fix_mult_and_install.sh",
+      "bytes": 3865,
+      "lines": 95,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step7_grid_module_tiles_v32251.sh",
+      "bytes": 22170,
+      "lines": 465,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step80_v32358_fix_exact_math_and_install.sh",
+      "bytes": 3455,
+      "lines": 84,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step81_v32359_3s_verdict_and_expanded_panel_install.sh",
+      "bytes": 8169,
+      "lines": 195,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step82_v32360_redesign_expanded_bubble_panel_install.sh",
+      "bytes": 19147,
+      "lines": 375,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step83_v32361_fix_panel_signatures_and_install.sh",
+      "bytes": 5130,
+      "lines": 114,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step84_v32362_fix_bubble_panel_compile_install.sh",
+      "bytes": 5399,
+      "lines": 122,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step85_v32363_clean_panel_and_install.sh",
+      "bytes": 23225,
+      "lines": 469,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step86_v32364_final_panel_fix_and_install.sh",
+      "bytes": 4539,
+      "lines": 112,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step87_v32365_drag_and_first3_stages_install.sh",
+      "bytes": 6012,
+      "lines": 141,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step88_full_project_audit_cleanup_and_fix_v32366.sh",
+      "bytes": 10902,
+      "lines": 260,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step89_v32366_fix_drag_gesture_and_install.sh",
+      "bytes": 4737,
+      "lines": 108,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step8_native_enum_tiles_v32252.sh",
+      "bytes": 18955,
+      "lines": 436,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step90_v32366_clean_bubble_pill_brace0.sh",
+      "bytes": 8140,
+      "lines": 198,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step91_v32367_fix_compile_and_install.sh",
+      "bytes": 7519,
+      "lines": 183,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step92_v32367_working_drag_panel_and_install.sh",
+      "bytes": 26169,
+      "lines": 524,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step93_v32368_clean_tabs_themes_and_bubble_size.sh",
+      "bytes": 24952,
+      "lines": 509,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step94_v32369_safe_ui_cleanup_and_install.sh",
+      "bytes": 24904,
+      "lines": 503,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step95_v32369_balanced_ui_cleanup_and_install.sh",
+      "bytes": 24780,
+      "lines": 501,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step96_v32369_fix_math_and_install.sh",
+      "bytes": 24321,
+      "lines": 492,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step97_v32370_fix_whitespace_math_and_install.sh",
+      "bytes": 3352,
+      "lines": 83,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/step9_bubble_design_models_v32253.sh",
+      "bytes": 8046,
+      "lines": 208,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/structured_automation_v240.sh",
+      "bytes": 22372,
+      "lines": 437,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "AutoAcceptRejectOptimizer",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "isAutoClickEnabled",
+        "setAutoClickEnabled",
+        "isAutoNavBotEnabled",
+        "setAutoNavBotEnabled",
+        "isAutoNavManualEnabled",
+        "setAutoNavManualEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "FilterSliderRow",
+        "PlaceholderScreen",
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/sync_release.sh",
+      "bytes": 1978,
+      "lines": 59,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/tactile_injection_v250.sh",
+      "bytes": 7988,
+      "lines": 179,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/themes_tab_and_bubble_anims_v3160.sh",
+      "bytes": 23087,
+      "lines": 483,
+      "package": "com.dashpilotauto.app.data",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "fromName",
+        "getThemeStyle",
+        "setThemeStyle",
+        "getBubbleExpandEffect",
+        "setBubbleExpandEffect",
+        "ThemesTabSection"
+      ]
+    },
+    {
+      "path": "scripts/ultimate_automation_v260.sh",
+      "bytes": 23253,
+      "lines": 462,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "AutoAcceptRejectOptimizer",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectEnabled",
+        "setAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "getMaxTime",
+        "setMaxTime",
+        "DashPilotRoot",
+        "DashboardScreen",
+        "FilterSliderRow",
+        "PlaceholderScreen",
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/ultimate_force_v102.sh",
+      "bytes": 10863,
+      "lines": 227,
+      "package": "com.dashpilotauto.app.overlay",
+      "types": [
+        "BubbleEnhancements"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "WebStyleDasherSimulatorTab"
+      ]
+    },
+    {
+      "path": "scripts/unify_filters_bubble_history_v330.sh",
+      "bytes": 54224,
+      "lines": 1249,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "OrderHistoryRecord",
+        "BubbleLiveOfferState",
+        "AppPrefs",
+        "AutoAcceptRejectOptimizer",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "toJson",
+        "fromJson",
+        "init",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectEnabled",
+        "setAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "getStep2Delay",
+        "setStep2Delay",
+        "getMinPayout",
+        "setMinPayout",
+        "getMinDpm",
+        "setMinDpm",
+        "getMaxMiles",
+        "setMaxMiles",
+        "getMaxTime",
+        "setMaxTime",
+        "getMinAr",
+        "setMinAr",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory",
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOne",
+        "clickRejectConfirmStepTwo",
+        "DashPilotScreen",
+        "syncAll"
+      ]
+    },
+    {
+      "path": "scripts/universal_autoclick_v220.sh",
+      "bytes": 11456,
+      "lines": 258,
+      "package": "com.dashpilotauto.app.engine",
+      "types": [
+        "AutoAcceptRejectOptimizer",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "canDispatchAction",
+        "markActionDispatched",
+        "shouldProcessOffer",
+        "resetOfferCycle",
+        "findNodeByLabels",
+        "triggerNodeOrGesture",
+        "clickAcceptButton",
+        "clickRejectStepOneOrConfirm"
+      ]
+    },
+    {
+      "path": "scripts/update_inicio_and_permissions_tab.sh",
+      "bytes": 24769,
+      "lines": 633,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [
+        "TabVisibilityManager",
+        "SystemPermissionAudit"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "init",
+        "isTabVisible",
+        "setTabVisible",
+        "auditDashPilotSystemPermissions",
+        "SystemPermissionsTabScreen",
+        "refreshAudit",
+        "InicioTabControlPanel"
+      ]
+    },
+    {
+      "path": "scripts/update_inicio_ios_actions_and_release.sh",
+      "bytes": 12360,
+      "lines": 325,
+      "package": "com.dashpilotauto.app.ui",
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "IosInicioActionsDeck"
+      ]
+    },
+    {
+      "path": "scripts/update_popup_and_publish_v32227.sh",
+      "bytes": 14383,
+      "lines": 326,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "evaluateRelease"
+      ]
+    },
+    {
+      "path": "scripts/updates_and_plus_icon_tile_v3221.sh",
+      "bytes": 10899,
+      "lines": 251,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/upgrade_bubble_inputs_sim_v340.sh",
+      "bytes": 91209,
+      "lines": 1958,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "AppPrefs",
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService",
+        "MainActivity"
+      ],
+      "services_or_activities": [
+        "FloatingOfferBubbleService",
+        "DashPilotAccessibilityService",
+        "MainActivity"
+      ],
+      "functions": [
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isAutoNavEnabled",
+        "setAutoNavEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isTrapPenaltyEnabled",
+        "setTrapPenaltyEnabled",
+        "getTrapPenaltyAmount",
+        "setTrapPenaltyAmount",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "loadHistory",
+        "addHistoryRecord",
+        "clearHistory",
+        "NativeDasherSimulatorTab",
+        "launchOffer",
+        "DashPilotScreen",
+        "applyTypedConfig"
+      ]
+    },
+    {
+      "path": "scripts/upgrade_driver_suite_and_release.sh",
+      "bytes": 25973,
+      "lines": 628,
+      "package": "com.dashpilotauto.app.update",
+      "types": [
+        "RemoteUpdateInfo",
+        "AppUpdateManager"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "startBackgroundMonitor",
+        "getInstalledVersion",
+        "checkForUpdates",
+        "skipUpdate",
+        "downloadAndInstall",
+        "NewUpdateAlertTag",
+        "UpdateTabScreen"
+      ]
+    },
+    {
+      "path": "scripts/upload_apk_to_github.sh",
+      "bytes": 4314,
+      "lines": 105,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/users_crm_suite_v3130.sh",
+      "bytes": 128284,
+      "lines": 2703,
+      "package": "com.dashpilotauto.app.data",
+      "types": [
+        "OrderHistoryRecord",
+        "BubbleLiveOfferState",
+        "AccessCodeDetector",
+        "CustomerStoreOrder",
+        "CustomerProfile",
+        "AppPrefs",
+        "DashPilotAccessibilityService"
+      ],
+      "services_or_activities": [
+        "DashPilotAccessibilityService"
+      ],
+      "functions": [
+        "toJson",
+        "fromJson",
+        "detect",
+        "fromName",
+        "extractCode",
+        "init",
+        "requestImmediateScan",
+        "setBubbleTouchPassthrough",
+        "isBotPaused",
+        "setBotPaused",
+        "isPauseWhenSearchingEnabled",
+        "setPauseWhenSearchingEnabled",
+        "isBubbleEnabled",
+        "setBubbleEnabled",
+        "isAutoAcceptEnabled",
+        "setAutoAcceptEnabled",
+        "isAutoRejectStep1Enabled",
+        "setAutoRejectStep1Enabled",
+        "isAutoRejectStep2Enabled",
+        "setAutoRejectStep2Enabled",
+        "isAutoRejectEnabled",
+        "isAutoRejectBlacklistEnabled",
+        "setAutoRejectBlacklistEnabled",
+        "isStoreDirectionsAutoEnabled",
+        "setStoreDirectionsAutoEnabled",
+        "isPickupRouteAutoEnabled",
+        "setPickupRouteAutoEnabled",
+        "isRouteDelayEnabled",
+        "setRouteDelayEnabled",
+        "getRouteDelaySeconds",
+        "setRouteDelaySeconds",
+        "isAptFlagEnabled",
+        "setAptFlagEnabled",
+        "isDismissPopupsEnabled",
+        "setDismissPopupsEnabled",
+        "isMinPayoutFilterEnabled",
+        "setMinPayoutFilterEnabled",
+        "getMinPayout",
+        "setMinPayout",
+        "isMinDpmFilterEnabled",
+        "setMinDpmFilterEnabled",
+        "getMinDpm",
+        "setMinDpm",
+        "isMaxMilesFilterEnabled",
+        "setMaxMilesFilterEnabled",
+        "getMaxMiles",
+        "setMaxMiles",
+        "isMaxTimeFilterEnabled",
+        "setMaxTimeFilterEnabled",
+        "getMaxTime",
+        "setMaxTime",
+        "isMaxMinPerMileEnabled",
+        "setMaxMinPerMileEnabled",
+        "getMaxMinPerMile",
+        "setMaxMinPerMile",
+        "isMinPerStopFilterEnabled",
+        "setMinPerStopFilterEnabled",
+        "getMinPerStop",
+        "setMinPerStop",
+        "isHighRateOverrideEnabled",
+        "setHighRateOverrideEnabled",
+        "getHighRateOverrideDpm",
+        "setHighRateOverrideDpm",
+        "isMinArFilterEnabled",
+        "setMinArFilterEnabled",
+        "getMinAr",
+        "setMinAr",
+        "isStep1DelayEnabled",
+        "setStep1DelayEnabled",
+        "getActionDelay",
+        "setActionDelay",
+        "isStep2DelayEnabled",
+        "setStep2DelayEnabled",
+        "getStep2Delay",
+        "setStep2Delay",
+        "updateBubbleOffer",
+        "setBubbleExpanded",
+        "clearBubbleOffer",
+        "saveCurrentBubbleSnapshot",
+        "loadSavedBubbleSnapshots"
+      ]
+    },
+    {
+      "path": "scripts/verify_release.sh",
+      "bytes": 1899,
+      "lines": 50,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/verify_v32214_audit.sh",
+      "bytes": 2865,
+      "lines": 74,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/wire_humanized_policy_to_service.sh",
+      "bytes": 3097,
+      "lines": 83,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/wire_updates_into_appmenutab_v3220.sh",
+      "bytes": 15648,
+      "lines": 335,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "iconForKey"
+      ]
+    },
+    {
+      "path": "scripts/legacy_archive/deploy_v040.sh",
+      "bytes": 4488,
+      "lines": 102,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/final_build_v040.sh",
+      "bytes": 28923,
+      "lines": 560,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "CommandCenterHomeScreen",
+        "ContactAndMonetizationScreen"
+      ]
+    },
+    {
+      "path": "scripts/legacy_archive/fix_and_build_v040.sh",
+      "bytes": 2836,
+      "lines": 68,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/fix_app_prefs.sh",
+      "bytes": 1656,
+      "lines": 47,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "setAutoReadVoiceEnabled",
+        "getAcceptedTotalPayout"
+      ]
+    },
+    {
+      "path": "scripts/legacy_archive/fix_main_and_upload.sh",
+      "bytes": 5137,
+      "lines": 115,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/patch_run.sh",
+      "bytes": 1761,
+      "lines": 41,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/revisar_editados.sh",
+      "bytes": 3864,
+      "lines": 106,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/run_clean_v040.sh",
+      "bytes": 28408,
+      "lines": 549,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": [
+        "CommandCenterHomeScreen",
+        "ContactAndMonetizationScreen"
+      ]
+    },
+    {
+      "path": "scripts/legacy_archive/seal_and_release_v32373.sh",
+      "bytes": 2566,
+      "lines": 76,
+      "package": null,
+      "types": [],
+      "services_or_activities": [],
+      "functions": []
+    },
+    {
+      "path": "scripts/legacy_archive/sync_and_upload_v040.sh",
+      "bytes": 33586,
+      "lines": 670,
+      "package": null,
+      "types": [
+        "DailyFinancialTelemetry",
+        "GateCodeVaultItem",
+        "CommandCenterEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "evaluateSmartOffer",
+        "buildWhatsAppContactUrl",
+        "formatPercent",
+        "CommandCenterHomeScreen",
+        "ContactAndMonetizationScreen"
+      ]
+    },
+    {
+      "path": "scripts/legacy_archive/upgrade_v040.sh",
+      "bytes": 32970,
+      "lines": 661,
+      "package": null,
+      "types": [
+        "DailyFinancialTelemetry",
+        "GateCodeVaultItem",
+        "CommandCenterEngine"
+      ],
+      "services_or_activities": [],
+      "functions": [
+        "evaluateSmartOffer",
+        "buildWhatsAppContactUrl",
+        "formatPercent",
+        "CommandCenterHomeScreen",
+        "ContactAndMonetizationScreen"
+      ]
+    }
+  ],
+  "summary": {
+    "total_files": 460,
+    "total_lines": 140229
+  }
+}

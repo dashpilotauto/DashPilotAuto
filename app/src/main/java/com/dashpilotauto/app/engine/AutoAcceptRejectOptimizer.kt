@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import com.dashpilotauto.app.service.BubbleExclusionZone
 
 object AutoAcceptRejectOptimizer {
     @Volatile private var lastActionTimestampMs: Long = 0L
@@ -40,15 +41,21 @@ object AutoAcceptRejectOptimizer {
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
+            val visible = try { current.isVisibleToUser } catch (_: Exception) { true }
+            if (!visible) continue
             val textVal = try { current.text?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
             val descVal = try { current.contentDescription?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
-            if (targets.any { t ->
-                    textVal == t || descVal == t ||
+            val matches = targets.any { t ->
+                textVal == t || descVal == t ||
                         textVal.startsWith("$t ") || descVal.startsWith("$t ") ||
-                        (t.length >= 6 && (textVal.contains(t) || descVal.contains(t)))
+                        (t.length >= 10 && (textVal.contains(t) || descVal.contains(t)))
+            }
+            if (matches) {
+                val r = Rect()
+                try { current.getBoundsInScreen(r) } catch (_: Exception) {}
+                if (r.isEmpty || !BubbleExclusionZone.contains(r.exactCenterX(), r.exactCenterY())) {
+                    return current
                 }
-            ) {
-                return current
             }
             val count = try { current.childCount } catch (_: Exception) { 0 }
             for (i in 0 until count) {
@@ -76,6 +83,8 @@ object AutoAcceptRejectOptimizer {
 
         val cx = bestRect.exactCenterX().coerceAtLeast(1f)
         val cy = bestRect.exactCenterY().coerceAtLeast(1f)
+        if (BubbleExclusionZone.contains(cx, cy)) return false
+
         val path = Path().apply { moveTo(cx, cy) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 120L))
@@ -93,7 +102,7 @@ object AutoAcceptRejectOptimizer {
         var clickableNode: AccessibilityNodeInfo? = node
         var hops = 0
         while (clickableNode != null && hops < 6) {
-            val canClick = try { clickableNode.isClickable && clickableNode.isEnabled } catch (_: Exception) { false }
+            val canClick = try { clickableNode.isClickable && clickableNode.isEnabled && clickableNode.isVisibleToUser } catch (_: Exception) { false }
             if (canClick) {
                 val ok = try { clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
                 if (ok) {
@@ -106,7 +115,7 @@ object AutoAcceptRejectOptimizer {
             hops++
         }
 
-        val nodeEnabled = try { node.isEnabled } catch (_: Exception) { false }
+        val nodeEnabled = try { node.isEnabled && node.isVisibleToUser } catch (_: Exception) { false }
         if (nodeEnabled) {
             val ok = try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
             if (ok) {
