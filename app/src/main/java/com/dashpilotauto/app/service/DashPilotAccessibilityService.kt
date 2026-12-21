@@ -16,7 +16,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.AccessCodeDetector
 import com.dashpilotauto.app.data.AppPrefs
-import com.dashpilotauto.app.data.DashPilotStateHolder
 import com.dashpilotauto.app.data.DynamicMessageResolver
 import com.dashpilotauto.app.data.MessageStage
 import com.dashpilotauto.app.data.OrderHistoryRecord
@@ -70,11 +69,105 @@ class DashPilotAccessibilityService : AccessibilityService() {
     @Volatile private var autoClickedDirectionsForOrder: Boolean = false
     @Volatile private var lastDirectionsClickMs: Long = 0L
     @Volatile private var queuedStageToSend: MessageStage? = null
+    @Volatile private var lastDetectedArPercent: Int? = null
+    @Volatile private var lastDetectedArMs: Long = 0L
+
+    // Control estricto de una sola lectura por oferta antes del autoclick
+    @Volatile private var speechHoldUntilMs: Long = 0L
+    @Volatile private var speechHoldOfferKey: String = ""
+    @Volatile private var voiceReadStartedFingerprint: String = ""
+    @Volatile private var voiceReadCompletedFingerprint: String = ""
+    @Volatile private var pendingDecisionFingerprint: String = ""
 
     private fun isVoiceOrChatBusy(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Boolean {
         val voiceListening = runCatching { VoiceCommandEngine.isListening.value }.getOrDefault(false)
         val recentChatDispatch = (nowElapsedMs - lastMessageDispatchMs) < 1200L
-        return voiceListening || recentChatDispatch
+        return voiceListening || recentChatDispatch || DashPilotVoiceCopilot.isSpeaking
+    }
+
+    private fun estimateSpeechHoldMs(text: String): Long {
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        return (words * 320L + 900L).coerceIn(2200L, 6000L)
+    }
+
+    private fun scheduleVoiceFollowUpScan(delayMs: Long = 250L) {
+        handler.removeCallbacks(scanRunnable)
+        handler.postDelayed(scanRunnable, delayMs.coerceIn(100L, 1200L))
+    }
+
+    private fun shouldWaitForOfferVoiceRead(
+        fingerprint: String,
+        merchant: String,
+        payout: Double,
+        miles: Double,
+        minutes: Int,
+        dpm: Double
+    ): Boolean {
+        val voiceEnabled = AppPrefs.isAutoReadVoiceEnabled(applicationContext) &&
+                !AppPrefs.bubbleSilentAllFlow.value
+        if (!voiceEnabled) {
+            speechHoldUntilMs = 0L
+            speechHoldOfferKey = ""
+            voiceReadStartedFingerprint = ""
+            voiceReadCompletedFingerprint = ""
+            return false
+        }
+
+        if (voiceReadCompletedFingerprint == fingerprint && !DashPilotVoiceCopilot.isSpeaking) {
+            return false
+        }
+
+        val now = SystemClock.elapsedRealtime()
+
+        if (voiceReadStartedFingerprint == fingerprint) {
+            if (DashPilotVoiceCopilot.isSpeaking) {
+                return true
+            }
+            if (now >= speechHoldUntilMs) {
+                voiceReadCompletedFingerprint = fingerprint
+                speechHoldUntilMs = 0L
+                return false
+            }
+            return true
+        }
+
+        val storeLbl = merchant.ifBlank { AppPrefs.activeStoreName.value.ifBlank { "comercio" } }
+        val speechText = if (dpm > 0.0) {
+            String.format(
+                Locale("es", "US"),
+                "Oferta de %.2f dólares, %.1f millas, %d minutos, %.2f por milla en %s.",
+                payout, miles, minutes, dpm, storeLbl
+            )
+        } else {
+            String.format(
+                Locale("es", "US"),
+                "Oferta de %.2f dólares, %.1f millas, %d minutos en %s.",
+                payout, miles, minutes, storeLbl
+            )
+        }
+
+        val holdMs = estimateSpeechHoldMs(speechText)
+        voiceReadStartedFingerprint = fingerprint
+        speechHoldOfferKey = fingerprint
+        speechHoldUntilMs = now + holdMs
+        DashPilotVoiceCopilot.speak(applicationContext, speechText, force = true) {
+            if (voiceReadStartedFingerprint == fingerprint) {
+                voiceReadCompletedFingerprint = fingerprint
+                speechHoldUntilMs = 0L
+                scheduleVoiceFollowUpScan(120L)
+            }
+        }
+        scheduleVoiceFollowUpScan(holdMs + 200L)
+        return true
+    }
+
+    private fun resetVoiceReadState() {
+        speechHoldUntilMs = 0L
+        speechHoldOfferKey = ""
+        voiceReadStartedFingerprint = ""
+        voiceReadCompletedFingerprint = ""
+        pendingDecisionFingerprint = ""
+        DashPilotVoiceCopilot.stopSpeaking()
     }
 
     private val scanRunnable = object : Runnable {
@@ -83,6 +176,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (manualTrigger != lastManualScanSeen) {
                 lastManualScanSeen = manualTrigger
                 AutoAcceptRejectOptimizer.resetOfferCycle()
+                resetVoiceReadState()
             }
             val now = SystemClock.elapsedRealtime()
             if (!isActionLocked && !isVoiceOrChatBusy(now) && (now - lastManualTouchSeenMs) > 350L) {
@@ -98,14 +192,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun bindVoiceControllerCallbacks() {
         VoiceCommandController.hasActiveOfferDetected = pendingEval != null
         VoiceCommandController.onAcceptOffer = {
-            handler.post {
-                executeSafeManualDecision(rootInActiveWindow, "ACCEPT")
-            }
+            handler.post { executeSafeManualDecision(rootInActiveWindow, "ACCEPT") }
         }
         VoiceCommandController.onRejectOffer = {
-            handler.post {
-                executeSafeManualDecision(rootInActiveWindow, "REJECT")
-            }
+            handler.post { executeSafeManualDecision(rootInActiveWindow, "REJECT") }
         }
         VoiceCommandController.onSendArrivalMessage = {
             handler.post {
@@ -115,22 +205,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 if (rootNow != null && pkgNow.isNotBlank()) {
                     pasteAndSendInDoorDashChat(rootNow, msg, "VOICE_ARRIVAL")
                 } else {
-                    AppPrefs.queueBubbleManualMessage(
-                        AppPrefs.formatMessageForCurrentContext(applicationContext, msg)
-                    )
+                    AppPrefs.queueBubbleManualMessage(AppPrefs.formatMessageForCurrentContext(applicationContext, msg))
                 }
             }
         }
-        VoiceCommandController.onPauseAutoclick = {
-            handler.post {
-                AppPrefs.setBotPaused(applicationContext, true)
-            }
-        }
-        VoiceCommandController.onResumeAutoclick = {
-            handler.post {
-                AppPrefs.setBotPaused(applicationContext, false)
-            }
-        }
+        VoiceCommandController.onPauseAutoclick = { handler.post { AppPrefs.setBotPaused(applicationContext, true) } }
+        VoiceCommandController.onResumeAutoclick = { handler.post { AppPrefs.setBotPaused(applicationContext, false) } }
         VoiceCommandController.onScanScreen = {
             handler.post {
                 AppPrefs.requestImmediateScan()
@@ -165,20 +245,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
         isActionLocked = false
         pendingEval = null
         awaitingStoreRouteAfterAccept = false
+        resetVoiceReadState()
         clearVoiceControllerCallbacks()
         return super.onUnbind(intent)
     }
 
-    private fun executeSafeManualDecision(
-        root: AccessibilityNodeInfo?,
-        action: String
-    ): Boolean {
+    private fun executeSafeManualDecision(root: AccessibilityNodeInfo?, action: String): Boolean {
         val activeRoot = root ?: rootInActiveWindow ?: return false
         val activePkg = activeRoot.packageName?.toString().orEmpty()
         if (activePkg.isBlank()) return false
-        if (!AppPrefs.isPackageAllowedForOffers(applicationContext, activePkg, packageName)) {
-            return false
-        }
+        if (!AppPrefs.isPackageAllowedForOffers(applicationContext, activePkg, packageName)) return false
         return when (action) {
             "ACCEPT" -> {
                 isActionLocked = true
@@ -247,14 +323,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun runGestureWithoutBubbleCollision(action: () -> Boolean): Boolean {
         AppPrefs.setBubbleTouchPassthrough(true)
-        val result = try {
-            action()
-        } catch (_: Exception) {
-            false
-        }
-        handler.postDelayed({
-            AppPrefs.setBubbleTouchPassthrough(false)
-        }, 300L)
+        val result = try { action() } catch (_: Exception) { false }
+        handler.postDelayed({ AppPrefs.setBubbleTouchPassthrough(false) }, 300L)
         return result
     }
 
@@ -262,9 +332,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!AppPrefs.isDismissPopupsEnabled(applicationContext)) return false
         val labels = listOf("ahora no", "no gracias", "descartar", "not now")
         val node = AutoAcceptRejectOptimizer.findNodeByLabels(root, labels) ?: return false
-        return runGestureWithoutBubbleCollision {
-            AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)
-        }
+        return runGestureWithoutBubbleCollision { AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node) }
     }
 
     private fun collectTexts(root: AccessibilityNodeInfo?): List<String> {
@@ -276,12 +344,58 @@ class DashPilotAccessibilityService : AccessibilityService() {
             try {
                 node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list.add(it) }
                 node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list.add(it) }
-                for (i in 0 until node.childCount) {
-                    node.getChild(i)?.let { queue.add(it) }
-                }
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
             } catch (_: Exception) {}
         }
         return list
+    }
+
+    private fun extractAcceptanceRatePercent(texts: List<String>): Int? {
+        val keywords = listOf(
+            "aceptación", "aceptacion", "acceptance", "tasa de aceptación",
+            "índice de aceptación", "indice de aceptacion", "ar"
+        )
+        val inlineRegex = Regex(
+            """(?:tasa de aceptaci[oó]n|[ií]ndice de aceptaci[oó]n|acceptance rate|\bar\b)[^\d]{0,20}(\d{1,3})\s*%""",
+            RegexOption.IGNORE_CASE
+        )
+        val pctRegex = Regex("""\b(\d{1,3})\s*%""")
+
+        for (i in texts.indices) {
+            val line = texts[i].trim()
+            if (line.isBlank()) continue
+            inlineRegex.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { pct ->
+                if (pct in 0..100) return pct
+            }
+            val low = line.lowercase(Locale.ROOT)
+            if (keywords.any { kw -> if (kw == "ar") Regex("""\bar\b""").containsMatchIn(low) else low.contains(kw) }) {
+                pctRegex.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { pct ->
+                    if (pct in 0..100) return pct
+                }
+                for (offset in 1..3) {
+                    val neighbor = texts.getOrNull(i + offset)?.trim().orEmpty()
+                    val pct = pctRegex.find(neighbor)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (pct != null && pct in 0..100) return pct
+                }
+            }
+        }
+        return null
+    }
+
+    private fun syncDetectedArPercent(texts: List<String>): Int? {
+        val detected = extractAcceptanceRatePercent(texts)
+        if (detected != null) {
+            lastDetectedArPercent = detected
+            lastDetectedArMs = SystemClock.elapsedRealtime()
+            runCatching { DashPilotAdvancedStore.setCurrentArPercent(applicationContext, detected) }
+            return detected
+        }
+        val now = SystemClock.elapsedRealtime()
+        return if (lastDetectedArPercent != null && (now - lastDetectedArMs) < 120_000L) {
+            lastDetectedArPercent
+        } else {
+            null
+        }
     }
 
     private fun extractOfferPayout(texts: List<String>): Double? {
@@ -291,11 +405,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     line.contains("propina", ignoreCase = true)
         }
         for (line in candidateLines) {
-            val m = Regex("\\$\\s*(\\d+(?:\\.\\d{1,2})?)").find(line)
-            val value = m?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-            if (value != null && value > 0.0 && value < 500.0) {
-                return value
-            }
+            val value = Regex("\\$\\s*(\\d+(?:\\.\\d{1,2})?)").find(line)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+            if (value != null && value > 0.0 && value < 500.0) return value
         }
         return null
     }
@@ -314,14 +425,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun isAptOrBuilding(joined: String): Boolean {
-        return joined.contains("apt", ignoreCase = true) ||
-                joined.contains("suite", ignoreCase = true) ||
-                joined.contains("edificio", ignoreCase = true) ||
-                joined.contains("apartamento", ignoreCase = true) ||
-                joined.contains("bldg", ignoreCase = true) ||
-                joined.contains("unit", ignoreCase = true)
-    }
+    private fun isAptOrBuilding(joined: String): Boolean =
+        listOf("apt", "suite", "edificio", "apartamento", "bldg", "unit").any { joined.contains(it, ignoreCase = true) }
 
     private fun extractMerchantAndAddress(texts: List<String>): Pair<String, String> {
         val ignoredExact = setOf(
@@ -356,12 +461,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     !low.contains("ganancias garantizadas", true) &&
                     !low.contains("este dash", true)
         }
-
         val addressCandidate = filtered.firstOrNull { line ->
             Regex("\\b\\d{2,6}\\s+[A-Za-z0-9\\s.#-]+(?:St|Ave|Rd|Blvd|Dr|Ln|Way|Pkwy|Hwy|TX)\\b", RegexOption.IGNORE_CASE)
                 .containsMatchIn(line) || line.contains("TX", ignoreCase = true)
         } ?: ""
-
         val merchantCandidate = filtered.firstOrNull { line ->
             line != addressCandidate &&
                     line.length in 2..48 &&
@@ -371,7 +474,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     !line.startsWith("ANTES", ignoreCase = true) &&
                     !line.startsWith("DESPUES", ignoreCase = true)
         } ?: ""
-
         return merchantCandidate to addressCandidate
     }
 
@@ -405,18 +507,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 .containsMatchIn(line) || line.contains("TX", ignoreCase = true)
         }
         val detailLines = texts.filter { line ->
-            line.contains("apt", ignoreCase = true) ||
-                    line.contains("suite", ignoreCase = true) ||
-                    line.contains("edificio", ignoreCase = true) ||
-                    line.contains("apartamento", ignoreCase = true) ||
-                    line.contains("bldg", ignoreCase = true) ||
-                    line.contains("unit", ignoreCase = true) ||
-                    line.contains("código", ignoreCase = true) ||
-                    line.contains("codigo", ignoreCase = true) ||
-                    line.contains("gate", ignoreCase = true) ||
-                    line.contains("pin", ignoreCase = true) ||
-                    line.contains("acceso", ignoreCase = true) ||
-                    line.contains("#")
+            listOf("apt", "suite", "edificio", "apartamento", "bldg", "unit", "código", "codigo", "gate", "pin", "acceso", "#")
+                .any { line.contains(it, ignoreCase = true) }
         }
         val baseAddr = (addressLines.firstOrNull() ?: fallbackAddress).ifBlank { "Dirección pendiente" }
         val extraDetail = detailLines.firstOrNull { !baseAddr.contains(it, ignoreCase = true) && it != customerName && it.length < 45 }
@@ -431,9 +523,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             rootNode,
             listOf("enviar", "send", "enviar mensaje", "send message", "enviar chat", "send chat")
         ) ?: return false
-        return runGestureWithoutBubbleCollision {
-            clickNodeOrCenterBounds(sendBtn)
-        }
+        return runGestureWithoutBubbleCollision { clickNodeOrCenterBounds(sendBtn) }
     }
 
     private fun writeTextToEditNode(editNode: AccessibilityNodeInfo, messageText: String): Boolean {
@@ -443,9 +533,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, messageText)
             }
             editNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        } catch (_: Exception) {
-            false
-        }
+        } catch (_: Exception) { false }
     }
 
     private fun pasteAndSendInDoorDashChat(root: AccessibilityNodeInfo, rawMessageText: String, stageTag: String) {
@@ -461,9 +549,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (editNode != null) {
             val setOk = writeTextToEditNode(editNode, messageText)
             if (setOk && AppPrefs.isMsgAutoPressSendEnabled(applicationContext)) {
-                handler.postDelayed({
-                    clickSendButtonIfPresent(rootInActiveWindow ?: currentRoot)
-                }, 450L)
+                handler.postDelayed({ clickSendButtonIfPresent(rootInActiveWindow ?: currentRoot) }, 450L)
             }
             return
         }
@@ -473,17 +559,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
             listOf("mensaje", "message", "chat", "enviar mensaje", "text", "sms")
         )
         if (msgButton != null) {
-            runGestureWithoutBubbleCollision {
-                clickNodeOrCenterBounds(msgButton)
-            }
+            runGestureWithoutBubbleCollision { clickNodeOrCenterBounds(msgButton) }
             handler.postDelayed({
                 val chatRoot = rootInActiveWindow ?: return@postDelayed
                 val inputBox = findEditableChatField(chatRoot) ?: return@postDelayed
                 val ok = writeTextToEditNode(inputBox, messageText)
                 if (ok && AppPrefs.isMsgAutoPressSendEnabled(applicationContext)) {
-                    handler.postDelayed({
-                        clickSendButtonIfPresent(rootInActiveWindow ?: chatRoot)
-                    }, 500L)
+                    handler.postDelayed({ clickSendButtonIfPresent(rootInActiveWindow ?: chatRoot) }, 500L)
                 }
             }, 900L)
         }
@@ -496,12 +578,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             val node = queue.removeFirst()
             try {
                 val cls = node.className?.toString().orEmpty()
-                if (node.isEditable || cls.contains("EditText", ignoreCase = true)) {
-                    return node
-                }
-                for (i in 0 until node.childCount) {
-                    node.getChild(i)?.let { queue.add(it) }
-                }
+                if (node.isEditable || cls.contains("EditText", ignoreCase = true)) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
             } catch (_: Exception) {}
         }
         return null
@@ -509,10 +587,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun ensureOrderSession(merchantHint: String, customerHint: String) {
         if (currentOrderSessionKey.isBlank()) {
-            val cleanM = merchantHint.trim().lowercase()
-            val cleanC = customerHint.trim().lowercase()
-            val seedKey = listOf(cleanM, cleanC).filter { it.isNotBlank() }.joinToString("|")
-            currentOrderSessionKey = if (seedKey.isNotBlank()) seedKey else "active_order_session"
+            val seedKey = listOf(merchantHint.trim().lowercase(), customerHint.trim().lowercase())
+                .filter { it.isNotBlank() }.joinToString("|")
+            currentOrderSessionKey = seedKey.ifBlank { "active_order_session" }
             val persisted = AppPrefs.getSentStagesForOrder(applicationContext, currentOrderSessionKey)
             sentStagesForOrder.clear()
             sentStagesForOrder.addAll(persisted)
@@ -556,23 +633,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun extractCustomerNameSmart(texts: List<String>): String {
         val patterns = listOf(
-            Regex("(?:cliente|customer|entrega para|entregar a|deliver to|pedido para|recoger pedido de)\\s*[:\\-]?\\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,34})", RegexOption.IGNORE_CASE)
+            Regex("(?:cliente|customer|entrega para|entregar a|deliver to|pedido para|recoger pedido de)\\s*[:\\-]?\\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ .'-]{1,34})", RegexOption.IGNORE_CASE)
         )
         for (i in texts.indices) {
             val rawLine = texts[i].trim()
             for (pat in patterns) {
-                val match = pat.find(rawLine)
-                val candidate = match?.groupValues?.getOrNull(1)?.trim().orEmpty()
-                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) {
-                    return candidate.substringBefore("\n").trim()
-                }
+                val candidate = pat.find(rawLine)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) return candidate.substringBefore("\n").trim()
             }
             val lowLine = rawLine.lowercase()
             if (lowLine == "entrega para" || lowLine == "entregar a" || lowLine == "deliver to" || lowLine == "cliente") {
                 val nextLine = texts.getOrNull(i + 1)?.trim().orEmpty()
-                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) {
-                    return nextLine
-                }
+                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) return nextLine
             }
         }
         return ""
@@ -585,37 +657,25 @@ class DashPilotAccessibilityService : AccessibilityService() {
         for (i in texts.indices) {
             val rawLine = texts[i].trim()
             for (pat in pickupPatterns) {
-                val match = pat.find(rawLine)
-                val candidate = match?.groupValues?.getOrNull(1)?.trim().orEmpty()
-                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) {
-                    return candidate.substringBefore("\n").trim()
-                }
+                val candidate = pat.find(rawLine)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                if (candidate.isNotBlank() && !isNoiseScreenToken(candidate)) return candidate.substringBefore("\n").trim()
             }
             val lowLine = rawLine.lowercase()
             if (lowLine == "recoger en" || lowLine == "recoger desde" || lowLine == "pickup at" || lowLine == "pick up from") {
                 val nextLine = texts.getOrNull(i + 1)?.trim().orEmpty()
-                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) {
-                    return nextLine
-                }
+                if (nextLine.isNotBlank() && !isNoiseScreenToken(nextLine)) return nextLine
             }
         }
-        if (fallbackMerchant.isNotBlank() && !isNoiseScreenToken(fallbackMerchant)) {
-            return fallbackMerchant.trim()
-        }
-        for (line in texts) {
+        if (fallbackMerchant.isNotBlank() && !isNoiseScreenToken(fallbackMerchant)) return fallbackMerchant.trim()
+        return texts.firstOrNull { line ->
             val trimmed = line.trim()
-            if (!isNoiseScreenToken(trimmed) && !trimmed.contains(",") && trimmed.any { it.isLetter() }) {
-                return trimmed
-            }
-        }
-        return ""
+            !isNoiseScreenToken(trimmed) && !trimmed.contains(",") && trimmed.any { it.isLetter() }
+        }?.trim().orEmpty()
     }
 
     private fun handleAdvancedRealTimeSignals(pkg: String, texts: List<String>) {
         val now = SystemClock.elapsedRealtime()
-        if (pkg == "com.doordash.driverapp" || pkg == "com.dashersim.pro") {
-            lastDoorDashForegroundMs = now
-        }
+        if (pkg == "com.doordash.driverapp" || pkg == "com.dashersim.pro") lastDoorDashForegroundMs = now
 
         val addrHint = AppPrefs.bubbleState.value.address
         val flags = DashPilotAdvancedStore.analyzeScreenSpecialFlags(texts, addrHint)
@@ -637,16 +697,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
 
         if (currentDeliveryStageName == MessageStage.ARRIVE_STORE.name && DashPilotAdvancedStore.isStoreWaitTimerEnabled(applicationContext)) {
-            if (storeArrivalStartedMs == 0L) {
-                storeArrivalStartedMs = now
-            } else if (!sentStoreWaitAlertForSession) {
+            if (storeArrivalStartedMs == 0L) storeArrivalStartedMs = now
+            else if (!sentStoreWaitAlertForSession) {
                 val waitLimitMs = DashPilotAdvancedStore.getStoreWaitMinutes(applicationContext) * 60_000L
                 if (now - storeArrivalStartedMs >= waitLimitMs) {
                     sentStoreWaitAlertForSession = true
                     val cust = AppPrefs.activeCustomerName.value.ifBlank { "cliente" }
                     val store = AppPrefs.activeStoreName.value.ifBlank { "el restaurante" }
-                    val waitMsg = "Hola $cust, sigo esperando en $store porque tienen algo de demora con tu pedido. Te aviso en cuanto salga."
-                    AppPrefs.queueBubbleManualMessage(waitMsg)
+                    AppPrefs.queueBubbleManualMessage("Hola $cust, sigo esperando en $store porque tienen algo de demora con tu pedido. Te aviso en cuanto salga.")
                     if (AppPrefs.isAutoReadVoiceEnabled(applicationContext) && DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
                         DashPilotVoiceCopilot.speak(applicationContext, "Tiempo de espera cumplido en $store. Mensaje de demora preparado.")
                     }
@@ -659,15 +717,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (DashPilotAdvancedStore.isAutoStopOnGoalEnabled(applicationContext) && AppPrefs.isMasterAppActive(applicationContext)) {
             val goal = AppPrefs.getDailyEarningsGoal(applicationContext)
             val cal = java.util.Calendar.getInstance().apply {
-                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0)
-                set(java.util.Calendar.MILLISECOND, 0)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
             }
-            val todayStart = cal.timeInMillis
-            val todaySum = AppPrefs.historyRecords.value
-                .filter { it.accepted && it.timestampMs >= todayStart }
-                .sumOf { it.payout }
+            val todaySum = AppPrefs.historyRecords.value.filter { it.accepted && it.timestampMs >= cal.timeInMillis }.sumOf { it.payout }
             if (todaySum >= goal) {
                 AppPrefs.setMasterAppActive(applicationContext, false)
                 if (AppPrefs.isAutoReadVoiceEnabled(applicationContext) && DashPilotAdvancedStore.isVoiceTtsEnabled(applicationContext)) {
@@ -680,49 +733,26 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun tryAutoClickDirectionsButton(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
         val isTargetPkg = pkg == "com.doordash.driverapp" ||
                 (pkg == "com.dashersim.pro" && AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName))
-        if (!isTargetPkg) return false
-        if (!DashPilotAdvancedStore.isAutoDirectionsEnabled(applicationContext)) return false
-        if (autoClickedDirectionsForOrder) return false
-
+        if (!isTargetPkg || !DashPilotAdvancedStore.isAutoDirectionsEnabled(applicationContext) || autoClickedDirectionsForOrder) return false
         val now = SystemClock.elapsedRealtime()
         if (now - lastDirectionsClickMs < 2500L) return false
-
-        val isOfferCard = texts.any { it.equals("Aceptar", true) || it.equals("Accept", true) }
-        val routeAlreadyStarted = texts.any {
-            it.contains("ruta iniciada", true) || it.contains("route started", true) || it.contains("en ruta", true)
-        }
-        if (isOfferCard || routeAlreadyStarted) return false
-
-        val hasDirectionsBtn = texts.any {
-            it.equals("Indicaciones", true) || it.equals("Directions", true) || it.equals("Navegar", true)
-        }
-        if (!hasDirectionsBtn) return false
-
-        val dirNode = AutoAcceptRejectOptimizer.findNodeByLabels(
-            root,
-            listOf("indicaciones", "directions", "navegar", "navigate")
-        ) ?: return false
-
+        if (texts.any { it.equals("Aceptar", true) || it.equals("Accept", true) }) return false
+        if (texts.any { it.contains("ruta iniciada", true) || it.contains("route started", true) || it.contains("en ruta", true) }) return false
+        if (!texts.any { it.equals("Indicaciones", true) || it.equals("Directions", true) || it.equals("Navegar", true) }) return false
+        val dirNode = AutoAcceptRejectOptimizer.findNodeByLabels(root, listOf("indicaciones", "directions", "navegar", "navigate")) ?: return false
         autoClickedDirectionsForOrder = true
         lastDirectionsClickMs = now
         isActionLocked = true
-        val clicked = runGestureWithoutBubbleCollision {
-            clickNodeOrCenterBounds(dirNode)
-        }
-        handler.postDelayed({
-            isActionLocked = false
-            AppPrefs.setBubbleTouchPassthrough(false)
-        }, 950L)
+        val clicked = runGestureWithoutBubbleCollision { clickNodeOrCenterBounds(dirNode) }
+        handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 950L)
         return clicked
     }
 
-    private fun defaultMessageForStage(stage: MessageStage): String {
-        return when (stage) {
-            MessageStage.ARRIVE_STORE -> "Hola {cliente}, ya llegué a {tienda} y estoy revisando tu pedido."
-            MessageStage.AFTER_CONFIRM_ORDER -> "Hola {cliente}, ya recogí tu orden en {tienda} y voy en camino."
-            MessageStage.BEFORE_DELIVERY -> "Hola {cliente}, estoy llegando a tu ubicación con tu pedido de {tienda}."
-            else -> ""
-        }
+    private fun defaultMessageForStage(stage: MessageStage): String = when (stage) {
+        MessageStage.ARRIVE_STORE -> "Hola {cliente}, ya llegué a {tienda} y estoy revisando tu pedido."
+        MessageStage.AFTER_CONFIRM_ORDER -> "Hola {cliente}, ya recogí tu orden en {tienda} y voy en camino."
+        MessageStage.BEFORE_DELIVERY -> "Hola {cliente}, estoy llegando a tu ubicación con tu pedido de {tienda}."
+        else -> ""
     }
 
     private fun tryHandleDoorDashMessages(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
@@ -731,59 +761,32 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!isMsgCapablePkg) return false
 
         val now = SystemClock.elapsedRealtime()
-
         val manualQueued = AppPrefs.consumePendingBubbleMessage()
         if (!manualQueued.isNullOrBlank()) {
             isActionLocked = true
             lastMessageDispatchMs = now
             pasteAndSendInDoorDashChat(root, manualQueued, "MSG_MANUAL")
-            handler.postDelayed({
-                isActionLocked = false
-                AppPrefs.setBubbleTouchPassthrough(false)
-            }, 1100L)
+            handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 1100L)
             return true
         }
-
         if (!AppPrefs.isAutoMessagesMasterEnabled(applicationContext)) return false
 
         val detectedCust = extractCustomerNameSmart(texts)
         val detectedStore = extractStoreNameSmart(texts, pendingEval?.merchant.orEmpty())
         AppPrefs.setDetectedCustomerAndStore(detectedCust, detectedStore)
-        val activeStore = detectedStore.ifBlank { AppPrefs.activeStoreName.value.ifBlank { pendingEval?.merchant.orEmpty() } }
-        val activeCust = detectedCust.ifBlank { AppPrefs.activeCustomerName.value }
-        ensureOrderSession(activeStore, activeCust)
-
-        val hasStoreCue = texts.any {
-            it.contains("llegué a la tienda", true) ||
-                    it.contains("llegaste a la tienda", true) ||
-                    it.contains("recoger pedido", true) ||
-                    it.contains("recoger antes de", true) ||
-                    it.contains("confirmar recogida", true) ||
-                    it.contains("arrived at store", true) ||
-                    it.contains("confirm pickup", true)
-        }
-        val hasCustomerDeliveryCue = texts.any {
-            it.contains("entrega para", true) ||
-                    it.contains("entregar a", true) ||
-                    it.contains("deliver to", true) ||
-                    it.contains("en camino al cliente", true)
-        }
-        val hasBeforeDropoffCue = texts.any {
-            it.contains("completar entrega", true) ||
-                    it.contains("finalizar entrega", true) ||
-                    it.contains("tomar foto", true) ||
-                    it.contains("complete delivery", true)
-        }
+        ensureOrderSession(
+            detectedStore.ifBlank { AppPrefs.activeStoreName.value.ifBlank { pendingEval?.merchant.orEmpty() } },
+            detectedCust.ifBlank { AppPrefs.activeCustomerName.value }
+        )
 
         val detectedStage = when {
-            hasBeforeDropoffCue -> MessageStage.BEFORE_DELIVERY
-            hasCustomerDeliveryCue -> MessageStage.AFTER_CONFIRM_ORDER
-            hasStoreCue -> MessageStage.ARRIVE_STORE
+            texts.any { it.contains("completar entrega", true) || it.contains("finalizar entrega", true) || it.contains("tomar foto", true) || it.contains("complete delivery", true) } -> MessageStage.BEFORE_DELIVERY
+            texts.any { it.contains("entrega para", true) || it.contains("entregar a", true) || it.contains("deliver to", true) || it.contains("en camino al cliente", true) } -> MessageStage.AFTER_CONFIRM_ORDER
+            texts.any { it.contains("llegué a la tienda", true) || it.contains("llegaste a la tienda", true) || it.contains("recoger pedido", true) || it.contains("recoger antes de", true) || it.contains("confirmar recogida", true) || it.contains("arrived at store", true) || it.contains("confirm pickup", true) } -> MessageStage.ARRIVE_STORE
             else -> queuedStageToSend
         } ?: return false
 
         currentDeliveryStageName = detectedStage.name
-
         val persistedStages = AppPrefs.getSentStagesForOrder(applicationContext, currentOrderSessionKey)
         if (sentStagesForOrder.contains(detectedStage.name) || persistedStages.contains(detectedStage.name)) {
             sentStagesForOrder.add(detectedStage.name)
@@ -797,26 +800,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
             MessageStage.BEFORE_DELIVERY -> AppPrefs.isMsgBeforeDeliveryEnabled(applicationContext)
             else -> false
         }
-        val isEarlyStage = detectedStage.ordinal <= 2
-        if (!stageEnabled && !isEarlyStage) return false
+        if (!stageEnabled && detectedStage.ordinal > 2) return false
 
-        val tplBody = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)?.body
-            ?.trim()
-            .orEmpty()
+        val tplBody = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)?.body?.trim().orEmpty()
             .ifBlank { defaultMessageForStage(detectedStage) }
         if (tplBody.isBlank()) return false
 
         val hasChatUiNow = findEditableChatField(root) != null ||
-                AutoAcceptRejectOptimizer.findNodeByLabels(
-                    root,
-                    listOf("mensaje", "message", "chat", "enviar mensaje", "sms")
-                ) != null
-
+                AutoAcceptRejectOptimizer.findNodeByLabels(root, listOf("mensaje", "message", "chat", "enviar mensaje", "sms")) != null
         if (!hasChatUiNow) {
             queuedStageToSend = detectedStage
             return false
         }
-
         if (now - lastMessageDispatchMs < 2500L) return false
 
         val delaySeconds = when (detectedStage) {
@@ -825,35 +820,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
             MessageStage.BEFORE_DELIVERY -> AppPrefs.getMsgBeforeDeliveryDelay(applicationContext)
             else -> 0
         }
-
         queuedStageToSend = null
         sentStagesForOrder.add(detectedStage.name)
         AppPrefs.markStageSentForOrder(applicationContext, currentOrderSessionKey, detectedStage.name)
         lastSentStageName = detectedStage.name
-        when (detectedStage) {
-            MessageStage.ARRIVE_STORE -> sentArriveStoreMsg = true
-            MessageStage.AFTER_CONFIRM_ORDER -> sentAfterConfirmMsg = true
-            MessageStage.BEFORE_DELIVERY -> sentBeforeDeliveryMsg = true
-            else -> Unit
-        }
-
         isActionLocked = true
         lastMessageDispatchMs = now
         handler.postDelayed({
             pasteAndSendInDoorDashChat(rootInActiveWindow ?: root, tplBody, "STAGE_${detectedStage.name}")
-            handler.postDelayed({
-                isActionLocked = false
-                AppPrefs.setBubbleTouchPassthrough(false)
-            }, 1000L)
+            handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 1000L)
         }, delaySeconds * 1000L)
-
         return true
     }
 
     private fun clickNodeOrCenterBounds(node: AccessibilityNodeInfo): Boolean {
-        if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) {
-            return true
-        }
+        if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) return true
         var current: AccessibilityNodeInfo? = node
         for (i in 0..3) {
             if (current == null) break
@@ -862,40 +843,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
                     val allowed = if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
                         val now = System.currentTimeMillis()
-                        if (now - lastIndicacionesClick > 20000L) {
-                            lastIndicacionesClick = now
-                            true
-                        } else {
-                            false
-                        }
-                    } else {
-                        true
-                    }
-                    if (allowed && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                        return true
-                    }
+                        if (now - lastIndicacionesClick > 20000L) { lastIndicacionesClick = now; true } else false
+                    } else true
+                    if (allowed && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
                 } catch (_: Exception) {}
             }
             current = current.parent
         }
         val rect = Rect()
-        try {
-            node.getBoundsInScreen(rect)
-        } catch (_: Exception) {
-            return false
-        }
+        try { node.getBoundsInScreen(rect) } catch (_: Exception) { return false }
         if (rect.width() <= 0 || rect.height() <= 0) return false
-        val cx = rect.centerX().toFloat()
-        val cy = rect.centerY().toFloat()
-        val path = AndroidPath().apply { moveTo(cx, cy) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, 70L)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return try {
-            dispatchGesture(gesture, null, null)
-            true
-        } catch (_: Exception) {
-            false
-        }
+        val path = AndroidPath().apply { moveTo(rect.centerX().toFloat(), rect.centerY().toFloat()) }
+        val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, 70L)).build()
+        return try { dispatchGesture(gesture, null, null); true } catch (_: Exception) { false }
     }
 
     private fun tryHandleInAppDoorDashIndications(root: AccessibilityNodeInfo, pkg: String, texts: List<String>): Boolean {
@@ -907,137 +867,96 @@ class DashPilotAccessibilityService : AccessibilityService() {
         VoiceCommandController.hasActiveOfferDetected = pendingEval != null
         val active = pendingEval
 
-        val isOfferCard = texts.any {
-            it.equals("aceptar", true) || it.equals("accept", true) ||
-                    it.contains("aceptar orden", true) || it.contains("accept offer", true)
-        } && texts.any {
-            it.equals("rechazar", true) || it.equals("decline", true) ||
-                    it.contains("rechazar orden", true) || it.contains("decline offer", true)
-        }
+        val isOfferCard = texts.any { it.equals("aceptar", true) || it.equals("accept", true) } &&
+                texts.any { it.equals("rechazar", true) || it.equals("decline", true) }
         if (isOfferCard) return false
 
         val isConfirmRejectScreen = texts.any { t ->
             val low = t.lowercase()
-            low == "rechazar oferta" || low == "confirmar rechazo" ||
-                    low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
+            low == "rechazar oferta" || low == "confirmar rechazo" || low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
         }
         if (isConfirmRejectScreen) return false
 
         val indicationsNode = AutoAcceptRejectOptimizer.findNodeByLabels(
             root,
-            listOf(
-                "indicaciones", "directions", "direcciones",
-                "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta"
-            )
+            listOf("indicaciones", "directions", "direcciones", "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta")
         ) ?: return false
 
         val isDeliveringToCustomer = texts.any {
-            it.contains("entrega para", ignoreCase = true) ||
-                    it.contains("entregar a", ignoreCase = true) ||
-                    it.contains("deliver to", ignoreCase = true) ||
-                    it.contains("déjalo en la puerta", ignoreCase = true) ||
-                    it.contains("apt./suite", ignoreCase = true) ||
-                    it.contains("apt./ suite", ignoreCase = true) ||
-                    it.contains("completar entrega", ignoreCase = true) ||
-                    it.contains("finalizar entrega", ignoreCase = true)
+            listOf("entrega para", "entregar a", "deliver to", "déjalo en la puerta", "apt./suite", "apt./ suite", "completar entrega", "finalizar entrega")
+                .any { cue -> it.contains(cue, ignoreCase = true) }
         }
-
         if (isDeliveringToCustomer) {
             awaitingDeliveryRouteAfterPickup = true
             awaitingStoreRouteAfterAccept = false
         }
 
-        val routeDelayMs = if (AppPrefs.isRouteDelayEnabled(applicationContext)) {
-            AppPrefs.getRouteDelaySeconds(applicationContext) * 1000L
-        } else {
-            0L
-        }
+        val routeDelayMs = if (AppPrefs.isRouteDelayEnabled(applicationContext)) AppPrefs.getRouteDelaySeconds(applicationContext) * 1000L else 0L
 
-        val shouldGoToStore = !isDeliveringToCustomer &&
-                AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
-                (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) &&
-                (now - lastStoreRouteClickMs) > 2200L
-
-        if (shouldGoToStore) {
+        if (!isDeliveringToCustomer && AppPrefs.isStoreDirectionsAutoEnabled(applicationContext) &&
+            (awaitingStoreRouteAfterAccept || active?.shouldAccept == true) && (now - lastStoreRouteClickMs) > 2200L
+        ) {
             isActionLocked = true
             lastStoreRouteClickMs = now
             handler.postDelayed({
                 val targetRoot = rootInActiveWindow ?: root
-                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(
-                    targetRoot,
-                    listOf("indicaciones", "directions", "direcciones", "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta")
-                ) ?: indicationsNode
-                val ok = runGestureWithoutBubbleCollision {
-                    clickNodeOrCenterBounds(btn)
-                }
-                if (ok) {
+                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(targetRoot, listOf("indicaciones", "directions", "direcciones", "empezar la ruta", "start route", "ir a la tienda", "navegar a la tienda", "ruta a entrega", "navigate", "navegar", "start navigation", "ruta")) ?: indicationsNode
+                if (runGestureWithoutBubbleCollision { clickNodeOrCenterBounds(btn) }) {
                     awaitingStoreRouteAfterAccept = false
                     if (active != null && active.payout > 0.0) {
-                        AppPrefs.updateBubbleOffer(
-                            hasOffer = true,
-                            phase = "INDICACIONES_TIENDA",
-                            merchant = active.merchant,
-                            address = active.address.ifBlank { "Ruta a tienda" },
-                            payout = active.payout,
-                            miles = active.miles,
-                            minutes = active.minutes,
-                            verdict = "INDICACIONES TIENDA",
-                            statusSummary = "Indicaciones activadas hacia la tienda",
-                            autoExpand = false
-                        )
+                        val arTag = lastDetectedArPercent?.let { "AR $it% • " }.orEmpty()
+                        AppPrefs.updateBubbleOffer(true, "INDICACIONES_TIENDA", active.merchant, active.address.ifBlank { "Ruta a tienda" }, active.payout, active.miles, active.minutes, "INDICACIONES TIENDA", "${arTag}Indicaciones activadas hacia la tienda", autoExpand = false)
                     }
                 }
-                handler.postDelayed({
-                    isActionLocked = false
-                    AppPrefs.setBubbleTouchPassthrough(false)
-                }, 550L)
+                handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 550L)
             }, routeDelayMs)
             return true
         }
 
-        val shouldDeliverToCustomer = (isDeliveringToCustomer || awaitingDeliveryRouteAfterPickup) &&
-                AppPrefs.isPickupRouteAutoEnabled(applicationContext) &&
-                (now - lastPickupRouteClickMs) > 2200L
-
-        if (shouldDeliverToCustomer) {
+        if ((isDeliveringToCustomer || awaitingDeliveryRouteAfterPickup) && AppPrefs.isPickupRouteAutoEnabled(applicationContext) && (now - lastPickupRouteClickMs) > 2200L) {
             isActionLocked = true
             lastPickupRouteClickMs = now
             handler.postDelayed({
                 val targetRoot = rootInActiveWindow ?: root
-                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(
-                    targetRoot,
-                    listOf("indicaciones", "directions", "direcciones", "navigate", "navegar", "ruta")
-                ) ?: indicationsNode
-                val ok = runGestureWithoutBubbleCollision {
-                    clickNodeOrCenterBounds(btn)
-                }
-                if (ok) {
+                val btn = AutoAcceptRejectOptimizer.findNodeByLabels(targetRoot, listOf("indicaciones", "directions", "direcciones", "navigate", "navegar", "ruta")) ?: indicationsNode
+                if (runGestureWithoutBubbleCollision { clickNodeOrCenterBounds(btn) }) {
                     awaitingDeliveryRouteAfterPickup = false
                     if (active != null && active.payout > 0.0) {
                         val aptTag = if (active.isAptOrBuilding && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
-                        AppPrefs.updateBubbleOffer(
-                            hasOffer = true,
-                            phase = "INDICACIONES_ENTREGA",
-                            merchant = active.merchant,
-                            address = active.address.ifBlank { "Ruta al cliente" },
-                            payout = active.payout,
-                            miles = active.miles,
-                            minutes = active.minutes,
-                            verdict = "LLEVANDO ORDEN",
-                            statusSummary = "Indicaciones activas para llevar la orden$aptTag",
-                            autoExpand = false
-                        )
+                        val arTag = lastDetectedArPercent?.let { "AR $it% • " }.orEmpty()
+                        AppPrefs.updateBubbleOffer(true, "INDICACIONES_ENTREGA", active.merchant, active.address.ifBlank { "Ruta al cliente" }, active.payout, active.miles, active.minutes, "LLEVANDO ORDEN", "${arTag}Indicaciones activas para llevar la orden$aptTag", autoExpand = false)
                     }
                 }
-                handler.postDelayed({
-                    isActionLocked = false
-                    AppPrefs.setBubbleTouchPassthrough(false)
-                }, 550L)
+                handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 550L)
             }, routeDelayMs)
             return true
         }
-
         return false
+    }
+
+    private fun scheduleDecisionAfterVoice(
+        fingerprint: String,
+        delayMs: Long,
+        block: () -> Unit
+    ) {
+        if (pendingDecisionFingerprint == fingerprint) return
+        pendingDecisionFingerprint = fingerprint
+        isActionLocked = true
+
+        fun attempt() {
+            if (DashPilotVoiceCopilot.isSpeaking) {
+                handler.postDelayed({ attempt() }, 250L)
+                return
+            }
+            pendingDecisionFingerprint = ""
+            block()
+        }
+
+        if (delayMs <= 0L) {
+            attempt()
+        } else {
+            handler.postDelayed({ attempt() }, delayMs)
+        }
     }
 
     private fun evaluateScreen(root: AccessibilityNodeInfo?) {
@@ -1048,98 +967,66 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.setLastDetectedPackage(pkg)
             AutoAcceptRejectOptimizer.resetOfferCycle()
             pendingEval = null
+            resetVoiceReadState()
             VoiceCommandController.hasActiveOfferDetected = false
             AppPrefs.setBubbleTouchPassthrough(false)
         }
         if (!AppPrefs.isPackageAllowedForOffers(applicationContext, pkg, packageName)) return
 
         val manualCmd = AppPrefs.consumeManualBubbleAction()
-        if (manualCmd != null) {
-            when (manualCmd) {
-                "ACCEPT", "REJECT" -> {
-                    executeSafeManualDecision(root, manualCmd)
-                    return
-                }
-            }
+        if (manualCmd == "ACCEPT" || manualCmd == "REJECT") {
+            executeSafeManualDecision(root, manualCmd)
+            return
         }
 
         val texts = collectTexts(root)
         if (texts.isEmpty()) return
 
+        val syncedAr = syncDetectedArPercent(texts)
         val detectedStore = DynamicMessageResolver.sanitizeStoreName(pendingEval?.merchant)
         val detectedCustFromScreen = run {
             var found = ""
             for (i in texts.indices) {
                 val line = texts[i].trim()
-                if (line.equals("entrega para", ignoreCase = true) ||
-                    line.startsWith("entrega para", ignoreCase = true) ||
-                    line.startsWith("entregar a", ignoreCase = true) ||
-                    line.startsWith("deliver to", ignoreCase = true)
-                ) {
+                if (listOf("entrega para", "entregar a", "deliver to").any { line.startsWith(it, ignoreCase = true) }) {
                     val inline = line.replace(Regex("^(entrega para|entregar a|deliver to)[:\\s-]*", RegexOption.IGNORE_CASE), "").trim()
                     val cleanInline = DynamicMessageResolver.sanitizeCustomerName(inline)
-                    if (cleanInline.isNotEmpty()) {
-                        found = cleanInline
-                        break
-                    }
+                    if (cleanInline.isNotEmpty()) { found = cleanInline; break }
                     for (offset in 1..4) {
-                        val cand = texts.getOrNull(i + offset).orEmpty()
-                        val cleanCand = DynamicMessageResolver.sanitizeCustomerName(cand)
-                        if (cleanCand.isNotEmpty()) {
-                            found = cleanCand
-                            break
-                        }
+                        val cleanCand = DynamicMessageResolver.sanitizeCustomerName(texts.getOrNull(i + offset).orEmpty())
+                        if (cleanCand.isNotEmpty()) { found = cleanCand; break }
                     }
                     if (found.isNotEmpty()) break
                 }
             }
             found
         }
-        AppPrefs.updateActiveDeliveryContext(
-            customerName = detectedCustFromScreen,
-            storeName = detectedStore
-        )
+        AppPrefs.updateActiveDeliveryContext(customerName = detectedCustFromScreen, storeName = detectedStore)
 
         val detectedCode = AccessCodeDetector.extractCode(texts, pendingEval?.address ?: "")
         val customerDelivery = extractCustomerInfoFromDelivery(texts, pendingEval?.address ?: "")
         if (customerDelivery != null) {
             val active = pendingEval
-            AppPrefs.enrichAcceptedOrderCustomer(
-                context = applicationContext,
-                customerName = customerDelivery.first,
-                customerAddress = customerDelivery.second
-            )
+            AppPrefs.enrichAcceptedOrderCustomer(applicationContext, customerDelivery.first, customerDelivery.second)
             AppPrefs.upsertCustomerOrder(
-                context = applicationContext,
-                customerName = customerDelivery.first,
-                customerAddress = customerDelivery.second,
-                dwellingHintText = customerDelivery.third,
-                detectedAccessCode = detectedCode,
-                storeName = active?.merchant ?: "Tienda",
-                storeAddress = active?.address ?: "Dirección de tienda no detectada",
-                payout = active?.payout ?: 0.0,
-                miles = active?.miles ?: 0.0,
-                minutes = active?.minutes ?: 0
+                applicationContext, customerDelivery.first, customerDelivery.second, customerDelivery.third,
+                detectedCode, active?.merchant ?: "Tienda", active?.address ?: "Dirección de tienda no detectada",
+                active?.payout ?: 0.0, active?.miles ?: 0.0, active?.minutes ?: 0
             )
         }
 
-        val isSearchingOffers = texts.any {
-            it.contains("buscando ofertas", ignoreCase = true) ||
-                    it.contains("buscando pedidos", ignoreCase = true)
-        }
-
+        val isSearchingOffers = texts.any { it.contains("buscando ofertas", true) || it.contains("buscando pedidos", true) }
         val isConfirmScreen = texts.any { t ->
             val low = t.lowercase()
-            low == "rechazar oferta" || low == "confirmar rechazo" ||
-                    low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
+            low == "rechazar oferta" || low == "confirmar rechazo" || low == "decline offer" || low.contains("¿confirmas que quieres rechazar", true)
         }
-
         val hasAccept = texts.any { it.contains("aceptar", true) || it.contains("accept", true) }
         val hasReject = texts.any { it.contains("rechazar", true) || it.contains("decline", true) }
 
         if (isSearchingOffers && !hasAccept && !hasReject && !isConfirmScreen) {
             awaitingStoreRouteAfterAccept = false
             awaitingDeliveryRouteAfterPickup = false
+            resetVoiceReadState()
             AppPrefs.clearActiveDeliveryContext()
             resetOrderMessageStages()
             AppPrefs.setBubbleTouchPassthrough(false)
@@ -1159,72 +1046,44 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (isConfirmScreen) {
             val active = pendingEval
+            val arPrefix = syncedAr?.let { "AR $it% • " }.orEmpty()
             if (active != null && active.payout > 0.0) {
-                AppPrefs.updateBubbleOffer(
-                    hasOffer = true,
-                    phase = "ANTES_CAPA_2",
-                    merchant = active.merchant,
-                    address = active.address.ifBlank { "Dirección pendiente" },
-                    payout = active.payout,
-                    miles = active.miles,
-                    minutes = active.minutes,
-                    verdict = "RECHAZAR",
-                    statusSummary = "Antes de confirmar rechazo (Capa 2)"
-                )
+                AppPrefs.updateBubbleOffer(true, "ANTES_CAPA_2", active.merchant, active.address.ifBlank { "Dirección pendiente" }, active.payout, active.miles, active.minutes, "RECHAZAR", "${arPrefix}Antes de confirmar rechazo (Capa 2)")
             }
             if (AppPrefs.isAutoRejectStep2Enabled(applicationContext)) {
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastConfirmedRejectMs > 2500L) {
                     isActionLocked = true
                     lastConfirmedRejectMs = now
-                    val step2DelayMs = if (AppPrefs.isStep2DelayEnabled(applicationContext)) {
-                        AppPrefs.getStep2Delay(applicationContext) * 1000L
-                    } else {
-                        0L
-                    }
+                    val step2DelayMs = if (AppPrefs.isStep2DelayEnabled(applicationContext)) AppPrefs.getStep2Delay(applicationContext) * 1000L else 0L
                     handler.postDelayed({
                         val clicked = runGestureWithoutBubbleCollision {
-                            AutoAcceptRejectOptimizer.clickRejectConfirmStepTwo(
-                                rootInActiveWindow ?: root,
-                                this@DashPilotAccessibilityService
-                            )
+                            AutoAcceptRejectOptimizer.clickRejectConfirmStepTwo(rootInActiveWindow ?: root, this@DashPilotAccessibilityService)
                         }
                         if (clicked) {
                             if (active != null && active.payout > 0.0 && active.merchant.isNotBlank()) {
                                 AppPrefs.addHistoryRecord(
                                     applicationContext,
                                     OrderHistoryRecord(
-                                        id = System.currentTimeMillis(),
-                                        timestampMs = System.currentTimeMillis(),
-                                        merchant = active.merchant,
-                                        address = active.address.ifBlank { "Sin dirección" },
-                                        payout = active.payout,
-                                        miles = active.miles,
-                                        minutes = active.minutes,
-                                        accepted = false,
-                                        reason = active.reason
+                                        System.currentTimeMillis(),
+                                        System.currentTimeMillis(),
+                                        active.merchant,
+                                        active.address.ifBlank { "Sin dirección" },
+                                        active.payout,
+                                        active.miles,
+                                        active.minutes,
+                                        false,
+                                        if (arPrefix.isNotBlank()) "$arPrefix${active.reason}" else active.reason
                                     )
                                 )
-                                AppPrefs.updateBubbleOffer(
-                                    hasOffer = true,
-                                    phase = "DESPUES_RECHAZO",
-                                    merchant = active.merchant,
-                                    address = active.address.ifBlank { "Sin dirección" },
-                                    payout = active.payout,
-                                    miles = active.miles,
-                                    minutes = active.minutes,
-                                    verdict = "RECHAZADO",
-                                    statusSummary = "Rechazo confirmado (Capa 2)"
-                                )
+                                AppPrefs.updateBubbleOffer(true, "DESPUES_RECHAZO", active.merchant, active.address.ifBlank { "Sin dirección" }, active.payout, active.miles, active.minutes, "RECHAZADO", "${arPrefix}Rechazo confirmado (Capa 2)")
                             }
                             AutoAcceptRejectOptimizer.resetOfferCycle()
                             pendingEval = null
+                            resetVoiceReadState()
                             VoiceCommandController.hasActiveOfferDetected = false
                         }
-                        handler.postDelayed({
-                            isActionLocked = false
-                            AppPrefs.setBubbleTouchPassthrough(false)
-                        }, 650L)
+                        handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 650L)
                     }, step2DelayMs)
                 }
             }
@@ -1245,11 +1104,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val joined = texts.joinToString(" | ")
         val payout = extractOfferPayout(texts) ?: return
-        val milesMatch = Regex("(\\d+(?:\\.\\d+)?)\\s*(mi|miles|millas)", RegexOption.IGNORE_CASE).find(joined)
-        val timeMatch = Regex("(\\d+)\\s*(min|minutos|minutes)", RegexOption.IGNORE_CASE).find(joined)
-
-        val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-        val minutes = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val miles = Regex("(\\d+(?:\\.\\d+)?)\\s*(mi|miles|millas)", RegexOption.IGNORE_CASE).find(joined)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+        val minutes = Regex("(\\d+)\\s*(min|minutos|minutes)", RegexOption.IGNORE_CASE).find(joined)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         if (payout <= 0.0 || miles <= 0.0) return
 
         val stops = extractStopsCount(joined)
@@ -1258,7 +1114,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (merchant.isBlank()) return
 
         val fingerprint = "$merchant|$payout|$miles|$minutes|$stops"
-        if (!AutoAcceptRejectOptimizer.shouldProcessOffer(fingerprint)) return
+        val isWaitingVoiceSameOffer = voiceReadStartedFingerprint == fingerprint &&
+                (voiceReadCompletedFingerprint != fingerprint || DashPilotVoiceCopilot.isSpeaking)
+        if (!isWaitingVoiceSameOffer && !AutoAcceptRejectOptimizer.shouldProcessOffer(fingerprint)) return
 
         val dpm = payout / miles
         val minPerMile = if (minutes > 0) minutes.toDouble() / miles else 0.0
@@ -1271,49 +1129,22 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val failures = ArrayList<String>()
         if (storeBlacklisted) failures.add("Tienda en Lista Negra ($merchant)")
         else if (addressBlacklisted) failures.add("Cliente/dirección en Lista Negra")
-        if (AppPrefs.isMinPayoutFilterEnabled(applicationContext)) {
-            val minP = AppPrefs.getMinPayout(applicationContext).toDouble()
-            if (payout < minP) failures.add("Pago $${"%.2f".format(payout)} < $${"%.2f".format(minP)}")
-        }
-        if (AppPrefs.isMinDpmFilterEnabled(applicationContext)) {
-            val minD = AppPrefs.getMinDpm(applicationContext).toDouble()
-            if (dpm < minD) failures.add("$/mi ${"%.2f".format(dpm)} < ${"%.2f".format(minD)}")
-        }
-        if (AppPrefs.isMaxMilesFilterEnabled(applicationContext)) {
-            val maxMi = AppPrefs.getMaxMiles(applicationContext).toDouble()
-            if (miles > maxMi) failures.add("Millas ${"%.1f".format(miles)} > ${"%.1f".format(maxMi)}")
-        }
-        if (AppPrefs.isMaxTimeFilterEnabled(applicationContext) && minutes > 0) {
-            val maxMin = AppPrefs.getMaxTime(applicationContext)
-            if (minutes > maxMin) failures.add("Tiempo ${minutes}m > ${maxMin}m")
-        }
-        if (AppPrefs.isMaxMinPerMileEnabled(applicationContext) && minPerMile > 0.0) {
-            val maxMpm = AppPrefs.getMaxMinPerMile(applicationContext).toDouble()
-            if (minPerMile > maxMpm) failures.add("Ritmo ${"%.1f".format(minPerMile)}m/mi > ${"%.1f".format(maxMpm)}")
-        }
-        if (AppPrefs.isMinPerStopFilterEnabled(applicationContext) && stops > 1) {
-            val minStop = AppPrefs.getMinPerStop(applicationContext).toDouble()
-            if (perStop < minStop) failures.add("Por parada $${"%.2f".format(perStop)} < $${"%.2f".format(minStop)}")
-        }
-        if (AppPrefs.isStackSmartFilterEnabled(applicationContext)) {
-            val minStopsTrigger = AppPrefs.getStackMinStopsTrigger(applicationContext)
-            if (stops >= minStopsTrigger) {
-                val stackMinPerStop = AppPrefs.getStackMinPerStop(applicationContext).toDouble()
-                if (perStop < stackMinPerStop) {
-                    failures.add("Stack ($stops p): $${"%.2f".format(perStop)}/parada < $${"%.2f".format(stackMinPerStop)}")
-                }
-                val stackMaxMpm = AppPrefs.getStackMaxMpm(applicationContext).toDouble()
-                val effectiveStackMpm = if (minutes > 0) (minutes * 0.90) / miles else 0.0
-                if (effectiveStackMpm > 0.0 && effectiveStackMpm > stackMaxMpm) {
-                    failures.add("Ritmo stack ${"%.1f".format(effectiveStackMpm)}m/mi > ${"%.1f".format(stackMaxMpm)}m/mi")
-                }
-            }
+        if (AppPrefs.isMinPayoutFilterEnabled(applicationContext) && payout < AppPrefs.getMinPayout(applicationContext)) failures.add("Pago $${"%.2f".format(payout)} < min")
+        if (AppPrefs.isMinDpmFilterEnabled(applicationContext) && dpm < AppPrefs.getMinDpm(applicationContext)) failures.add("$/mi ${"%.2f".format(dpm)} < min")
+        if (AppPrefs.isMaxMilesFilterEnabled(applicationContext) && miles > AppPrefs.getMaxMiles(applicationContext)) failures.add("Millas ${"%.1f".format(miles)} > max")
+        if (AppPrefs.isMaxTimeFilterEnabled(applicationContext) && minutes > 0 && minutes > AppPrefs.getMaxTime(applicationContext)) failures.add("Tiempo ${minutes}m > max")
+        if (AppPrefs.isMaxMinPerMileEnabled(applicationContext) && minPerMile > 0.0 && minPerMile > AppPrefs.getMaxMinPerMile(applicationContext)) failures.add("Ritmo ${"%.1f".format(minPerMile)}m/mi > max")
+        if (AppPrefs.isMinPerStopFilterEnabled(applicationContext) && stops > 1 && perStop < AppPrefs.getMinPerStop(applicationContext)) failures.add("Por parada $${"%.2f".format(perStop)} < min")
+        if (AppPrefs.isStackSmartFilterEnabled(applicationContext) && stops >= AppPrefs.getStackMinStopsTrigger(applicationContext)) {
+            val stackMinPerStop = AppPrefs.getStackMinPerStop(applicationContext).toDouble()
+            if (perStop < stackMinPerStop) failures.add("Stack ($stops p): $${"%.2f".format(perStop)}/parada < min")
+            val stackMaxMpm = AppPrefs.getStackMaxMpm(applicationContext).toDouble()
+            val effectiveStackMpm = if (minutes > 0) (minutes * 0.90) / miles else 0.0
+            if (effectiveStackMpm > 0.0 && effectiveStackMpm > stackMaxMpm) failures.add("Ritmo stack ${"%.1f".format(effectiveStackMpm)}m/mi > max")
         }
 
-        val highRateOverride = !isBlacklisted &&
-                AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
+        val highRateOverride = !isBlacklisted && AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
                 dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
-
         val shouldAccept = failures.isEmpty() || highRateOverride
         val aptBadge = if (aptFlag && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""
         val stackTag = if (stops >= 2) " • Stack ($stops p)" else ""
@@ -1324,203 +1155,64 @@ class DashPilotAccessibilityService : AccessibilityService() {
             else -> "$metricsTag • ${failures.joinToString(" • ")}"
         }
 
-        val currentEval = PendingOfferEval(
-            fingerprint = fingerprint,
-            merchant = merchant,
-            address = address,
-            isAptOrBuilding = aptFlag,
-            payout = payout,
-            miles = miles,
-            minutes = minutes,
-            shouldAccept = shouldAccept,
-            reason = reasonText
-        )
-        pendingEval = currentEval
+        pendingEval = PendingOfferEval(fingerprint, merchant, address, aptFlag, payout, miles, minutes, shouldAccept, reasonText)
         VoiceCommandController.hasActiveOfferDetected = true
 
-        val delaySecs = if (AppPrefs.isStep1DelayEnabled(applicationContext)) {
-            AppPrefs.getActionDelay(applicationContext)
-        } else {
-            0
-        }
+        val delaySecs = if (AppPrefs.isStep1DelayEnabled(applicationContext)) AppPrefs.getActionDelay(applicationContext) else 0
         val autoAcc = AppPrefs.isAutoAcceptEnabled(applicationContext)
         val autoRej1 = AppPrefs.isAutoRejectStep1Enabled(applicationContext)
+        val arPrefix = syncedAr?.let { "AR $it% • " }.orEmpty()
 
         AppPrefs.updateBubbleOffer(
-            hasOffer = true,
-            phase = "ANTES",
-            merchant = merchant,
-            address = address.ifBlank { "Sin dirección" },
-            payout = payout,
-            miles = miles,
-            minutes = minutes,
-            verdict = if (shouldAccept) "ACEPTAR" else "RECHAZAR",
-            statusSummary = "Antes (${delaySecs}s): $reasonText"
+            true, "ANTES", merchant, address.ifBlank { "Sin dirección" }, payout, miles, minutes,
+            if (shouldAccept) "ACEPTAR" else "RECHAZAR", "${arPrefix}Antes (${delaySecs}s): $reasonText"
         )
 
+        if (shouldWaitForOfferVoiceRead(fingerprint, merchant, payout, miles, minutes, dpm)) {
+            return
+        }
+
         if (shouldAccept && autoAcc) {
-            isActionLocked = true
-            handler.postDelayed({
+            scheduleDecisionAfterVoice(fingerprint, delaySecs * 1000L) {
                 val clicked = runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.clickAcceptButton(
-                        rootInActiveWindow ?: root,
-                        this@DashPilotAccessibilityService
-                    )
+                    AutoAcceptRejectOptimizer.clickAcceptButton(rootInActiveWindow ?: root, this@DashPilotAccessibilityService)
                 }
                 if (clicked) {
                     awaitingStoreRouteAfterAccept = true
-                    sentArriveStoreMsg = false
-                    sentAfterConfirmMsg = false
-                    sentBeforeDeliveryMsg = false
+                    sentArriveStoreMsg = false; sentAfterConfirmMsg = false; sentBeforeDeliveryMsg = false
                     val currentCust = AppPrefs.activeCustomerName.value.trim()
-                    val bubbleAddrWithCust = if (currentCust.isNotBlank()) {
-                        "Cliente: $currentCust • ${address.ifBlank { "Sin dirección" }}"
-                    } else {
-                        address.ifBlank { "Sin dirección" }
-                    }
-                    AppPrefs.addHistoryRecord(
-                        applicationContext,
-                        OrderHistoryRecord(
-                            id = System.currentTimeMillis(),
-                            timestampMs = System.currentTimeMillis(),
-                            merchant = merchant,
-                            address = address.ifBlank { "Sin dirección" },
-                            payout = payout,
-                            miles = miles,
-                            minutes = minutes,
-                            accepted = true,
-                            reason = reasonText,
-                            customerName = currentCust,
-                            customerAddress = address.ifBlank { "Sin dirección" }
-                        )
-                    )
-                    val previousAcceptedSum = AppPrefs.historyRecords.value
-                        .filter { it.accepted }
-                        .sumOf { it.payout }
-                    val newAccumulatedSum = previousAcceptedSum + payout
-                    speakOfferAndVerdictV32341(
-                        payout = payout,
-                        miles = miles,
-                        minutes = minutes,
-                        accepted = true,
-                        accumulatedTotal = newAccumulatedSum
-                    )
-                    AppPrefs.updateBubbleOffer(
-                        hasOffer = true,
-                        phase = "DESPUES",
-                        merchant = merchant,
-                        address = bubbleAddrWithCust,
-                        payout = payout,
-                        miles = miles,
-                        minutes = minutes,
-                        verdict = "ACEPTADO",
-                        statusSummary = if (currentCust.isNotBlank()) {
-                            "Aceptado • Cliente: $currentCust • Acum: $${"%.2f".format(newAccumulatedSum)}"
-                        } else {
-                            "Aceptado • Acumulado: $${"%.2f".format(newAccumulatedSum)}"
-                        }
-                    )
+                    val bubbleAddrWithCust = if (currentCust.isNotBlank()) "Cliente: $currentCust • ${address.ifBlank { "Sin dirección" }}" else address.ifBlank { "Sin dirección" }
+                    AppPrefs.addHistoryRecord(applicationContext, OrderHistoryRecord(System.currentTimeMillis(), System.currentTimeMillis(), merchant, address.ifBlank { "Sin dirección" }, payout, miles, minutes, true, reasonText, currentCust, address.ifBlank { "Sin dirección" }))
+                    val newAccumulatedSum = AppPrefs.historyRecords.value.filter { it.accepted }.sumOf { it.payout } + payout
+                    speakVerdictOnlyV3247(true, newAccumulatedSum)
+                    AppPrefs.updateBubbleOffer(true, "DESPUES", merchant, bubbleAddrWithCust, payout, miles, minutes, "ACEPTADO", "${arPrefix}Aceptado • Acum: $${"%.2f".format(newAccumulatedSum)}")
                     AutoAcceptRejectOptimizer.resetOfferCycle()
                 }
-                handler.postDelayed({
-                    isActionLocked = false
-                    AppPrefs.setBubbleTouchPassthrough(false)
-                }, 650L)
-            }, delaySecs * 1000L)
+                handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 650L)
+            }
         } else if (!shouldAccept && autoRej1) {
-            isActionLocked = true
-            handler.postDelayed({
+            scheduleDecisionAfterVoice(fingerprint, delaySecs * 1000L) {
                 runGestureWithoutBubbleCollision {
-                    AutoAcceptRejectOptimizer.clickRejectStepOne(
-                        rootInActiveWindow ?: root,
-                        this@DashPilotAccessibilityService
-                    )
+                    AutoAcceptRejectOptimizer.clickRejectStepOne(rootInActiveWindow ?: root, this@DashPilotAccessibilityService)
                 }
-                speakOfferAndVerdictV32341(
-                    payout = payout,
-                    miles = miles,
-                    minutes = minutes,
-                    accepted = false
-                )
-                AppPrefs.updateBubbleOffer(
-                    hasOffer = true,
-                    phase = "DESPUES_CAPA_1",
-                    merchant = merchant,
-                    address = address.ifBlank { "Sin dirección" },
-                    payout = payout,
-                    miles = miles,
-                    minutes = minutes,
-                    verdict = "RECHAZADO",
-                    statusSummary = "Rechazado automáticamente • $reasonText"
-                )
-                handler.postDelayed({
-                    isActionLocked = false
-                    AppPrefs.setBubbleTouchPassthrough(false)
-                }, 450L)
-            }, delaySecs * 1000L)
+                speakVerdictOnlyV3247(false)
+                AppPrefs.updateBubbleOffer(true, "DESPUES_CAPA_1", merchant, address.ifBlank { "Sin dirección" }, payout, miles, minutes, "RECHAZADO", "${arPrefix}Rechazado automáticamente • $reasonText")
+                handler.postDelayed({ isActionLocked = false; AppPrefs.setBubbleTouchPassthrough(false) }, 450L)
+            }
         } else {
-            AppPrefs.updateBubbleOffer(
-                hasOffer = true,
-                phase = "DESPUES",
-                merchant = merchant,
-                address = address.ifBlank { "Sin dirección" },
-                payout = payout,
-                miles = miles,
-                minutes = minutes,
-                verdict = if (shouldAccept) "ACEPTAR (SIN AUTO)" else "RECHAZAR (SIN AUTO)",
-                statusSummary = "Evaluada: $reasonText"
-            )
+            AppPrefs.updateBubbleOffer(true, "DESPUES", merchant, address.ifBlank { "Sin dirección" }, payout, miles, minutes, if (shouldAccept) "ACEPTAR (SIN AUTO)" else "RECHAZAR (SIN AUTO)", "${arPrefix}Evaluada: $reasonText")
             AutoAcceptRejectOptimizer.resetOfferCycle()
         }
     }
 
-    private var lastSpokenOfferKeyV32341: String = ""
-    private var lastSpokenOfferTimeV32341: Long = 0L
-
-    private fun speakOfferAndVerdictV32341(
-        payout: Double,
-        miles: Double,
-        minutes: Int,
-        accepted: Boolean,
-        accumulatedTotal: Double? = null
-    ) {
-        if (!AppPrefs.isAutoReadVoiceEnabled(applicationContext)) {
-            DashPilotStateHolder.stopSpeaking()
-            return
-        }
-        val totalToReport = accumulatedTotal ?: AppPrefs.historyRecords.value
-            .filter { it.accepted }
-            .sumOf { it.payout }
-        val key = String.format(
-            Locale.US,
-            "%.2f_%.1f_%d_%s_%.2f",
-            payout,
-            miles,
-            minutes,
-            accepted,
-            totalToReport
-        )
-        val now = System.currentTimeMillis()
-        if (key == lastSpokenOfferKeyV32341 && (now - lastSpokenOfferTimeV32341) < 3500L) return
-        lastSpokenOfferKeyV32341 = key
-        lastSpokenOfferTimeV32341 = now
-
-        val offerMsg = String.format(
-            Locale("es", "US"),
-            "Orden de %.2f dólares, %.1f millas, %d minutos.",
-            payout,
-            miles,
-            minutes
-        )
+    private fun speakVerdictOnlyV3247(accepted: Boolean, accumulatedTotal: Double? = null) {
+        if (!AppPrefs.isAutoReadVoiceEnabled(applicationContext) || AppPrefs.bubbleSilentAllFlow.value) return
+        val totalToReport = accumulatedTotal ?: AppPrefs.historyRecords.value.filter { it.accepted }.sumOf { it.payout }
         val verdictMsg = if (accepted) {
-            String.format(
-                Locale("es", "US"),
-                "Orden aceptada. Dinero acumulado: %.2f dólares.",
-                totalToReport
-            )
+            String.format(Locale("es", "US"), "Orden aceptada. Acumulado: %.2f dólares.", totalToReport)
         } else {
             "Orden rechazada."
         }
-        DashPilotVoiceCopilot.speak(applicationContext, "$offerMsg $verdictMsg", force = true)
+        DashPilotVoiceCopilot.speak(applicationContext, verdictMsg, force = true)
     }
 }

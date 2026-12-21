@@ -27,10 +27,11 @@ import com.dashpilotauto.app.data.DailyExpenseEntry
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import com.dashpilotauto.app.data.WeeklyEarningsEntry
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.text.SimpleDateFormat
+import kotlin.math.roundToLong
 
 private enum class HistoryTabFilterMode(val label: String) {
     ACEPTADAS("Aceptadas"),
@@ -162,6 +163,16 @@ private fun sundayOfWeekMillis(mondayMillis: Long): Long {
     return cal.timeInMillis
 }
 
+private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
+
+private fun parseDecimalAmount(raw: String): Double? {
+    val cleaned = raw.replace("$", "").replace(",", ".").trim()
+    if (cleaned.isEmpty()) return null
+    val parsed = cleaned.toDoubleOrNull() ?: return null
+    if (!parsed.isFinite() || parsed < 0.0) return null
+    return round2(parsed)
+}
+
 @Composable
 fun HistoryTabSection(theme: AppThemeStyle) {
     val context = LocalContext.current
@@ -174,6 +185,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     val dailyExpensesList by AppPrefs.dailyExpensesFlow.collectAsState()
     val weeklyList by AppPrefs.weeklyEarningsFlow.collectAsState()
     val manualExpensesAndWear by AppPrefs.manualExpensesAndWearFlow.collectAsState()
+    val netClearedOffset by AppPrefs.netClearedOffsetFlow.collectAsState()
 
     var filterMode by remember { mutableStateOf(HistoryTabFilterMode.ACEPTADAS) }
     var editingRecord by remember { mutableStateOf<OrderHistoryRecord?>(null) }
@@ -183,7 +195,6 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     var showAddExpenseDialog by remember { mutableStateOf(false) }
     var showEditExpenseDialog by remember { mutableStateOf(false) }
     var showSaveDailyExpenseDialog by remember { mutableStateOf(false) }
-    var netClearedOffset by remember { mutableStateOf(0.0) }
 
     var showSaveModal by remember { mutableStateOf(false) }
     var initialSaveTab by remember { mutableStateOf(SaveModalTab.ORDEN) }
@@ -193,19 +204,19 @@ fun HistoryTabSection(theme: AppThemeStyle) {
 
     val acceptedOrders = remember(historyList) { historyList.filter { it.accepted } }
     val dayAcceptedSum = remember(acceptedOrders, dayStart) {
-        acceptedOrders.filter { it.timestampMs >= dayStart }.sumOf { it.payout }
+        round2(acceptedOrders.filter { it.timestampMs >= dayStart }.sumOf { it.payout })
     }
     val dayAcceptedCount = remember(acceptedOrders, dayStart) {
         acceptedOrders.count { it.timestampMs >= dayStart }
     }
     val weekAcceptedSum = remember(acceptedOrders, weekStart) {
-        acceptedOrders.filter { it.timestampMs >= weekStart }.sumOf { it.payout }
+        round2(acceptedOrders.filter { it.timestampMs >= weekStart }.sumOf { it.payout })
     }
     val weekAcceptedCount = remember(acceptedOrders, weekStart) {
         acceptedOrders.count { it.timestampMs >= weekStart }
     }
     val totalAcceptedEarnings = remember(acceptedOrders) {
-        acceptedOrders.sumOf { it.payout }
+        round2(acceptedOrders.sumOf { it.payout })
     }
     val totalAcceptedMiles = remember(acceptedOrders) {
         acceptedOrders.sumOf { it.miles }
@@ -378,13 +389,13 @@ fun HistoryTabSection(theme: AppThemeStyle) {
 
         var expensesRefresh by remember { mutableIntStateOf(0) }
         val totalExpensesAndWear = remember(manualExpensesAndWear, expensesRefresh) {
-            manualExpensesAndWear.coerceAtLeast(0.0)
+            round2(manualExpensesAndWear.coerceAtLeast(0.0))
         }
         val netRealEarnings = remember(totalAcceptedEarnings, totalExpensesAndWear, netClearedOffset) {
-            (totalAcceptedEarnings - totalExpensesAndWear - netClearedOffset).coerceAtLeast(0.0)
+            round2((totalAcceptedEarnings - totalExpensesAndWear - netClearedOffset).coerceAtLeast(0.0))
         }
         val irsEstimatedDeduction = remember(totalAcceptedMiles) {
-            totalAcceptedMiles * 0.70
+            round2(totalAcceptedMiles * 0.70)
         }
         val hotspotSlots = remember(historyList) { DashPilotAdvancedStore.computeHourlyHotspotSummary(historyList) }
         val rejectRanking = remember(historyList) { DashPilotAdvancedStore.computeMerchantRejectRanking(historyList) }
@@ -392,8 +403,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
         fun executeClearExpenses() {
             AppPrefs.clearManualExpensesAndWear(context)
             runCatching {
-                val prefs = context.getSharedPreferences("dashpilot_advanced_store", Context.MODE_PRIVATE)
-                prefs.edit().remove("route_expenses_json").apply()
+                context.getSharedPreferences("dashpilot_adv_suite_v3210", Context.MODE_PRIVATE)
+                    .edit().remove("route_expenses_json").apply()
             }
             expensesRefresh++
         }
@@ -471,7 +482,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                                 Text("GANANCIA NETA", color = theme.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 TextButton(
                                     onClick = {
-                                        netClearedOffset = totalAcceptedEarnings - totalExpensesAndWear
+                                        val nextOffset = round2((totalAcceptedEarnings - totalExpensesAndWear).coerceAtLeast(0.0))
+                                        AppPrefs.setNetClearedOffset(context, nextOffset)
                                     },
                                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                     modifier = Modifier.height(22.dp)
@@ -911,7 +923,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val amt = dayExpenseAmount.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                            val amt = parseDecimalAmount(dayExpenseAmount) ?: 0.0
                             AppPrefs.addOrUpdateDailyExpense(
                                 context = context,
                                 entry = DailyExpenseEntry(
@@ -924,6 +936,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                             )
                             if (resetTodayAfterSave) {
                                 AppPrefs.clearManualExpensesAndWear(context)
+                                expensesRefresh++
                             }
                             showSaveDailyExpenseDialog = false
                         },
@@ -962,8 +975,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val amt = editAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0)
-                                ?: currentEditExpense.totalAmount
+                            val amt = parseDecimalAmount(editAmountText) ?: currentEditExpense.totalAmount
                             AppPrefs.addOrUpdateDailyExpense(
                                 context = context,
                                 entry = currentEditExpense.copy(
@@ -1012,9 +1024,10 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val addVal = newExpenseText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                            if (addVal > 0.0) {
+                            val addVal = parseDecimalAmount(newExpenseText)
+                            if (addVal != null && addVal > 0.0) {
                                 AppPrefs.addManualExpensesAndWear(context, addVal)
+                                expensesRefresh++
                             }
                             showAddExpenseDialog = false
                         },
@@ -1058,9 +1071,9 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val directVal = editExpenseText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(0.0)
-                                ?: totalExpensesAndWear
+                            val directVal = parseDecimalAmount(editExpenseText) ?: totalExpensesAndWear
                             AppPrefs.setManualExpensesAndWear(context, directVal)
+                            expensesRefresh++
                             showEditExpenseDialog = false
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
@@ -1092,8 +1105,8 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 confirmButton = {
                     Button(
                         onClick = {
-                            val nextD = dText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(1.0) ?: dailyGoal
-                            val nextW = wText.replace("$", "").replace(",", ".").trim().toDoubleOrNull()?.coerceAtLeast(1.0) ?: weeklyGoal
+                            val nextD = (parseDecimalAmount(dText) ?: dailyGoal).coerceAtLeast(1.0)
+                            val nextW = (parseDecimalAmount(wText) ?: weeklyGoal).coerceAtLeast(1.0)
                             AppPrefs.setDailyEarningsGoal(context, nextD)
                             AppPrefs.setWeeklyEarningsGoal(context, nextW)
                             dailyGoal = nextD
@@ -1204,7 +1217,7 @@ private fun SaveThreeTabsDialog(
         acceptedOrders.filter { it.timestampMs in dayRangeStart..dayRangeEnd }
     }
     val autoDaySum = remember(acceptedOrdersForDay) {
-        acceptedOrdersForDay.sumOf { it.payout }
+        round2(acceptedOrdersForDay.sumOf { it.payout })
     }
     var dailyAmountText by remember(dayRangeStart, autoDaySum) {
         mutableStateOf("%.2f".format(Locale.US, autoDaySum))
@@ -1223,7 +1236,7 @@ private fun SaveThreeTabsDialog(
         }
     }
     val autoWeekSum = remember(summedDaysInWeek) {
-        summedDaysInWeek.sumOf { it.totalAmount }
+        round2(summedDaysInWeek.sumOf { it.totalAmount })
     }
     var weeklyAmountText by remember(autoWeekSum) {
         mutableStateOf("%.2f".format(Locale.US, autoWeekSum))
@@ -1359,8 +1372,8 @@ private fun SaveThreeTabsDialog(
                 onClick = {
                     when (selectedTab) {
                         SaveModalTab.ORDEN -> {
-                            val pVal = payoutText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
-                            val mVal = milesText.replace(",", ".").trim().toDoubleOrNull() ?: 0.0
+                            val pVal = parseDecimalAmount(payoutText) ?: 0.0
+                            val mVal = parseDecimalAmount(milesText) ?: 0.0
                             val minVal = minutesText.trim().toIntOrNull() ?: 0
                             onSaveOrder(
                                 OrderHistoryRecord(
@@ -1380,7 +1393,7 @@ private fun SaveThreeTabsDialog(
                         }
 
                         SaveModalTab.DIARIO -> {
-                            val amt = dailyAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
+                            val amt = parseDecimalAmount(dailyAmountText) ?: 0.0
                             onSaveDaily(
                                 DailyEarningsEntry(
                                     id = System.currentTimeMillis(),
@@ -1393,7 +1406,7 @@ private fun SaveThreeTabsDialog(
                         }
 
                         SaveModalTab.SEMANA -> {
-                            val amt = weeklyAmountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: autoWeekSum
+                            val amt = parseDecimalAmount(weeklyAmountText) ?: autoWeekSum
                             onSaveWeekly(
                                 WeeklyEarningsEntry(
                                     id = System.currentTimeMillis(),
@@ -1443,7 +1456,7 @@ private fun DailyEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: entry.totalAmount
+                    val amt = parseDecimalAmount(amountText) ?: entry.totalAmount
                     onSave(entry.copy(dateLabel = dateLabel.trim().ifBlank { entry.dateLabel }, totalAmount = amt))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -1480,7 +1493,7 @@ private fun WeeklyEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: entry.totalAmount
+                    val amt = parseDecimalAmount(amountText) ?: entry.totalAmount
                     onSave(entry.copy(rangeLabel = rangeLabel.trim().ifBlank { entry.rangeLabel }, totalAmount = amt))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -1530,8 +1543,8 @@ private fun HistoryOrderEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val pVal = payoutText.replace("$", "").replace(",", ".").trim().toDoubleOrNull() ?: 0.0
-                    val mVal = milesText.replace(",", ".").trim().toDoubleOrNull() ?: 0.0
+                    val pVal = parseDecimalAmount(payoutText) ?: 0.0
+                    val mVal = parseDecimalAmount(milesText) ?: 0.0
                     val minVal = minutesText.trim().toIntOrNull() ?: 0
                     onSave(
                         initial.copy(

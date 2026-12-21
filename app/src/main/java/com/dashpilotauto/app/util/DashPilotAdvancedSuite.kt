@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.FileProvider
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import org.json.JSONArray
@@ -21,6 +22,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 data class RouteExpenseEntry(
     val id: Long,
@@ -56,37 +59,172 @@ data class ApkReleaseInfo(
 object DashPilotVoiceCopilot {
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ready: Boolean = false
+    @Volatile var isSpeaking: Boolean = false
+        private set
     @Volatile private var lastSpokenText: String = ""
     @Volatile private var lastSpokenMs: Long = 0L
+    @Volatile private var activeUtteranceId: String = ""
+
+    private val utteranceSeq = AtomicLong(0L)
+    private val pendingCallbacks = ConcurrentHashMap<String, () -> Unit>()
+    private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun attachProgressListener(engine: TextToSpeech) {
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                val id = utteranceId ?: activeUtteranceId
+                if (id.isNotBlank()) {
+                    activeUtteranceId = id
+                    activeUtterances.add(id)
+                }
+                isSpeaking = true
+            }
+
+            override fun onDone(utteranceId: String?) {
+                finishUtterance(utteranceId)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                finishUtterance(utteranceId)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                finishUtterance(utteranceId)
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                finishUtterance(utteranceId)
+            }
+        })
+    }
+
+    private fun finishUtterance(utteranceId: String?) {
+        val targetId = utteranceId?.takeIf { it.isNotBlank() } ?: activeUtteranceId
+        val cb = if (targetId.isNotBlank()) {
+            activeUtterances.remove(targetId)
+            pendingCallbacks.remove(targetId)
+        } else {
+            val drained = pendingCallbacks.values.toList()
+            pendingCallbacks.clear()
+            activeUtterances.clear()
+            if (drained.isNotEmpty()) {
+                { drained.forEach { fn -> runCatching { fn() } } }
+            } else {
+                null
+            }
+        }
+
+        if (targetId == activeUtteranceId) {
+            activeUtteranceId = activeUtterances.firstOrNull().orEmpty()
+        }
+        isSpeaking = activeUtterances.isNotEmpty()
+
+        if (cb != null) {
+            mainHandler.post { runCatching { cb() } }
+        }
+    }
 
     fun init(context: Context) {
         if (tts != null) return
         try {
-            tts = TextToSpeech(context.applicationContext) { status ->
+            var createdEngine: TextToSpeech? = null
+            val engine = TextToSpeech(context.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    val res = tts?.setLanguage(Locale("es", "US"))
+                    val target = createdEngine ?: tts
+                    val res = target?.setLanguage(Locale("es", "US"))
                     if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.setLanguage(Locale.getDefault())
+                        target?.setLanguage(Locale.getDefault())
                     }
-                    tts?.setSpeechRate(1.08f)
+                    target?.setSpeechRate(1.08f)
+                    target?.let { attachProgressListener(it) }
                     ready = true
                 }
             }
+            createdEngine = engine
+            attachProgressListener(engine)
+            tts = engine
         } catch (_: Exception) {}
     }
 
-    fun speak(context: Context, message: String, force: Boolean = false) {
-        if (message.isBlank()) return
+    fun speak(
+        context: Context,
+        message: String,
+        force: Boolean = false,
+        onDone: (() -> Unit)? = null
+    ) {
+        if (message.isBlank()) {
+            onDone?.invoke()
+            return
+        }
         if (tts == null) init(context)
         val now = System.currentTimeMillis()
-        if (!force && message == lastSpokenText && now - lastSpokenMs < 6000L) return
+        if (!force && message == lastSpokenText && now - lastSpokenMs < 6000L) {
+            onDone?.invoke()
+            return
+        }
+        if (force && pendingCallbacks.isNotEmpty()) {
+            pendingCallbacks.clear()
+            activeUtterances.clear()
+        }
         lastSpokenText = message
         lastSpokenMs = now
-        try {
-            if (ready) {
-                tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dp_tts_${now}")
+
+        val utteranceId = "dp_tts_${now}_${utteranceSeq.incrementAndGet()}"
+        activeUtteranceId = utteranceId
+        if (onDone != null) {
+            pendingCallbacks[utteranceId] = onDone
+        }
+
+        fun dispatchNow(engine: TextToSpeech): Boolean {
+            activeUtterances.add(utteranceId)
+            isSpeaking = true
+            val queued = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (queued != TextToSpeech.SUCCESS) {
+                finishUtterance(utteranceId)
+                return false
             }
-        } catch (_: Exception) {}
+            val fallbackMs = (message.trim().split(Regex("\\s+")).size * 500L + 3500L).coerceIn(4500L, 16000L)
+            mainHandler.postDelayed({
+                if (pendingCallbacks.containsKey(utteranceId)) {
+                    finishUtterance(utteranceId)
+                }
+            }, fallbackMs)
+            return true
+        }
+
+        try {
+            val engine = tts
+            if (engine != null && ready) {
+                dispatchNow(engine)
+            } else {
+                mainHandler.postDelayed({
+                    runCatching {
+                        val delayedEngine = tts
+                        if (delayedEngine != null) {
+                            dispatchNow(delayedEngine)
+                        } else {
+                            finishUtterance(utteranceId)
+                        }
+                    }.onFailure { finishUtterance(utteranceId) }
+                }, 300L)
+            }
+        } catch (_: Exception) {
+            finishUtterance(utteranceId)
+        }
+    }
+
+    fun stopSpeaking() {
+        runCatching { tts?.stop() }
+        val drained = pendingCallbacks.values.toList()
+        pendingCallbacks.clear()
+        activeUtterances.clear()
+        activeUtteranceId = ""
+        isSpeaking = false
+        if (drained.isNotEmpty()) {
+            mainHandler.post { drained.forEach { fn -> runCatching { fn() } } }
+        }
     }
 
     fun speakAcceptedOfferWithAccumulated(
@@ -126,6 +264,10 @@ object DashPilotVoiceCopilot {
         } catch (_: Exception) {}
         tts = null
         ready = false
+        pendingCallbacks.clear()
+        activeUtterances.clear()
+        activeUtteranceId = ""
+        isSpeaking = false
     }
 }
 
@@ -487,10 +629,10 @@ object DashPilotAdvancedStore {
             val json = JSONObject(body)
             Result.success(
                 ApkReleaseInfo(
-                    latestVersionName = json.optString("versionName", "3.23.72"),
-                    latestVersionCode = json.optInt("versionCode", 32372),
+                    latestVersionName = json.optString("versionName", "3.24.7"),
+                    latestVersionCode = json.optInt("versionCode", 32470),
                     apkUrl = json.optString("apkUrl", ""),
-                    changelog = json.optString("changelog", "Versión v3.24.5: estabilización de voz, acumulado, mensajes y verificación.")
+                    changelog = json.optString("changelog", "Versión v3.24.7: estabilización de voz, acumulado, mensajes y verificación.")
                 )
             )
         } catch (e: Exception) {

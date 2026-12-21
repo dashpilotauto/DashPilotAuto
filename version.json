@@ -1,6 +1,9 @@
 {
-  "versionName": "3.24.8",
+  "versionName": "3.24.9",
   "tag": "v3.24.8",
   "releasedAt": "2026-12-19T22:49:53Z",
-  "repo": "https://github.com/dashpilotauto/DashPilotAuto"
+  "repo": "https://github.com/dashpilotauto/DashPilotAuto",
+  "versionCode": 32490,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.24.9/DashPilotAuto-v3.24.9.apk",
+  "changelog": "Release v3.24.9: limpieza de colisiones en servicios, persistencia diaria de ganancia neta y gastos, bloqueo de autoclick durante TTS y modo No expandir (-2) estricto."
 }

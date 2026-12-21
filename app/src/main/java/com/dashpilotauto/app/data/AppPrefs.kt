@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.roundToLong
 
 data class BlacklistedStoreCard(
     val id: Long = System.currentTimeMillis(),
@@ -122,6 +123,8 @@ data class WeeklyEarningsEntry(
 object AppPrefs {
     private const val PREFS_NAME = "dashpilot_prefs_v1"
     private const val MAX_TRACKED_ORDER_SESSIONS = 40
+    const val BUBBLE_COLLAPSE_NEVER = -1
+    const val BUBBLE_COLLAPSE_NO_EXPAND = -2
     private lateinit var prefs: SharedPreferences
 
     private val _bubbleEnabledFlow = MutableStateFlow(false)
@@ -174,6 +177,8 @@ object AppPrefs {
     val autoRejectBlacklistedStoresFlow: StateFlow<Boolean> = _autoRejectBlacklistedStoresFlow.asStateFlow()
     private val _manualExpensesAndWearFlow = MutableStateFlow(0.0)
     val manualExpensesAndWearFlow: StateFlow<Double> = _manualExpensesAndWearFlow.asStateFlow()
+    private val _netClearedOffsetFlow = MutableStateFlow(0.0)
+    val netClearedOffsetFlow: StateFlow<Double> = _netClearedOffsetFlow.asStateFlow()
     private val _customersFlow = MutableStateFlow<List<CustomerRecord>>(emptyList())
     val customersFlow: StateFlow<List<CustomerRecord>> = _customersFlow.asStateFlow()
     private val _seenTabsFlow = MutableStateFlow<Set<String>>(emptySet())
@@ -272,8 +277,10 @@ object AppPrefs {
     private val sentStagesSet = mutableSetOf<String>()
     private val orderStagesMap = LinkedHashMap<String, MutableSet<String>>()
 
+    private fun round2(value: Double): Double = (value * 100.0).roundToLong() / 100.0
+
     private fun sanitizeCollapseSec(sec: Int): Int =
-        if (sec in listOf(5, 10, 15, 20, 35, 50, -1)) sec else 15
+        if (sec in listOf(5, 10, 15, 20, 35, 50, BUBBLE_COLLAPSE_NEVER, BUBBLE_COLLAPSE_NO_EXPAND)) sec else 15
 
     fun init(context: Context) {
         if (!::prefs.isInitialized) prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -295,7 +302,15 @@ object AppPrefs {
         _blacklistedStoresFlow.value = loadBlacklistedStoresFromPrefs()
         _autoRejectBlacklistedStoresFlow.value = prefs.getBoolean("auto_reject_blacklisted_stores", true)
         _manualExpensesAndWearFlow.value = prefs.getFloat("manual_expenses_and_wear", 0.0f).toDouble()
+        val storedClearedDay = prefs.getLong("net_cleared_day_ms", 0L)
+        val todayMs = dayStartMs(System.currentTimeMillis())
+        _netClearedOffsetFlow.value = if (storedClearedDay == todayMs) {
+            prefs.getFloat("net_cleared_offset", 0.0f).toDouble().coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
         _customersFlow.value = loadCustomersFromPrefs()
+        _customerProfiles.value = loadCustomerProfilesFromPrefs()
         _seenTabsFlow.value = prefs.getString("seen_tabs_csv", "")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
         _tenMinRingColorHex.value = prefs.getLong("ten_min_ring_color_hex", 0xFFFBBF24L)
         _autoReadVoiceFlow.value = prefs.getBoolean("bubble_auto_read_voice", false)
@@ -318,6 +333,28 @@ object AppPrefs {
         _autoAcceptDelaySecFlow.value = prefs.getInt("auto_accept_delay_sec", 0).coerceIn(0, 15)
         _offerStabilityMsFlow.value = prefs.getLong("offer_stability_ms", 350L).coerceIn(0L, 2000L)
         _autoAcceptCancelOnTouchFlow.value = prefs.getBoolean("auto_accept_cancel_on_touch", true)
+    }
+
+    fun getNetClearedOffset(context: Context): Double {
+        init(context)
+        val todayMs = dayStartMs(System.currentTimeMillis())
+        if (prefs.getLong("net_cleared_day_ms", 0L) != todayMs) return 0.0
+        return prefs.getFloat("net_cleared_offset", 0.0f).toDouble().coerceAtLeast(0.0)
+    }
+
+    fun setNetClearedOffset(context: Context, offset: Double) {
+        init(context)
+        val todayMs = dayStartMs(System.currentTimeMillis())
+        val safe = round2(offset.coerceIn(0.0, 50000.0))
+        prefs.edit()
+            .putFloat("net_cleared_offset", safe.toFloat())
+            .putLong("net_cleared_day_ms", todayMs)
+            .apply()
+        _netClearedOffsetFlow.value = safe
+    }
+
+    fun clearNetClearedOffset(context: Context) {
+        setNetClearedOffset(context, 0.0)
     }
 
     fun getAutoAcceptDelaySec(context: Context): Int {
@@ -394,8 +431,35 @@ object AppPrefs {
     fun setBubbleCollapseOfferSec(context: Context, seconds: Int) {
         init(context)
         val safe = sanitizeCollapseSec(seconds)
-        prefs.edit().putInt("bubble_collapse_offer_sec", safe).apply()
+        prefs.edit()
+            .putInt("bubble_collapse_offer_sec", safe)
+            .putBoolean("bubble_auto_expand_on_offer", safe != BUBBLE_COLLAPSE_NO_EXPAND)
+            .apply()
         _bubbleCollapseOfferSecFlow.value = safe
+    }
+
+    fun isBubbleAutoExpandOnOfferEnabled(context: Context): Boolean {
+        init(context)
+        val offerSec = getBubbleCollapseOfferSec(context)
+        if (offerSec == BUBBLE_COLLAPSE_NO_EXPAND) return false
+        return prefs.getBoolean("bubble_auto_expand_on_offer", true)
+    }
+
+    fun setBubbleAutoExpandOnOfferEnabled(context: Context, enabled: Boolean) {
+        init(context)
+        val currentOfferSec = getBubbleCollapseOfferSec(context)
+        val nextOfferSec = if (!enabled) {
+            BUBBLE_COLLAPSE_NO_EXPAND
+        } else if (currentOfferSec == BUBBLE_COLLAPSE_NO_EXPAND) {
+            15
+        } else {
+            currentOfferSec
+        }
+        prefs.edit()
+            .putBoolean("bubble_auto_expand_on_offer", enabled)
+            .putInt("bubble_collapse_offer_sec", nextOfferSec)
+            .apply()
+        _bubbleCollapseOfferSecFlow.value = nextOfferSec
     }
 
     fun getBubbleCollapseIdleSec(context: Context): Int {
@@ -581,7 +645,7 @@ object AppPrefs {
 
     fun setManualExpensesAndWear(context: Context, value: Double) {
         init(context)
-        val safeVal = value.coerceIn(0.0, 50000.0)
+        val safeVal = round2(value.coerceIn(0.0, 50000.0))
         prefs.edit()
             .putFloat("manual_expenses_and_wear", safeVal.toFloat())
             .putLong("expenses_active_day_ms", dayStartMs(System.currentTimeMillis()))
@@ -642,7 +706,7 @@ object AppPrefs {
         val normalized = entry.copy(
             dateMillis = targetDay,
             dateLabel = cleanLabel,
-            totalAmount = entry.totalAmount.coerceAtLeast(0.0)
+            totalAmount = round2(entry.totalAmount.coerceAtLeast(0.0))
         )
         val existingIdx = _dailyExpensesFlow.value.indexOfFirst {
             it.id == normalized.id || dayStartMs(it.dateMillis) == targetDay
@@ -688,8 +752,11 @@ object AppPrefs {
             prefs.edit()
                 .putFloat("manual_expenses_and_wear", 0.0f)
                 .putLong("expenses_active_day_ms", todayMs)
+                .putFloat("net_cleared_offset", 0.0f)
+                .putLong("net_cleared_day_ms", todayMs)
                 .apply()
             _manualExpensesAndWearFlow.value = 0.0
+            _netClearedOffsetFlow.value = 0.0
         } else if (!prefs.contains("expenses_active_day_ms")) {
             prefs.edit().putLong("expenses_active_day_ms", todayMs).apply()
         }
@@ -701,7 +768,13 @@ object AppPrefs {
         persistHistory(remaining)
         _dailyEarningsFlow.value = emptyList()
         _weeklyEarningsFlow.value = emptyList()
-        prefs.edit().remove("daily_earnings_json").remove("weekly_earnings_json").apply()
+        prefs.edit()
+            .remove("daily_earnings_json")
+            .remove("weekly_earnings_json")
+            .putFloat("net_cleared_offset", 0.0f)
+            .putLong("net_cleared_day_ms", dayStartMs(System.currentTimeMillis()))
+            .apply()
+        _netClearedOffsetFlow.value = 0.0
     }
 
     fun isAutoRejectBlacklistedStoresEnabled(context: Context): Boolean {
@@ -1020,6 +1093,16 @@ object AppPrefs {
                 CustomerRecord(o.optLong("id", System.currentTimeMillis() + i), o.optString("name", "Cliente"), o.optString("address", ""), o.optString("dwellingType", ""), o.optString("accessCode", ""), o.optLong("lastSeenMs", 0L), orders)
             }
         } catch (_: Exception) { emptyList() }
+    }
+    private fun loadCustomerProfilesFromPrefs(): List<CustomerProfile> {
+        if (!::prefs.isInitialized) return emptyList()
+        val raw = prefs.getString("customer_profiles_v2_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { CustomerProfile.fromJson(it) }
+            }
+        }.getOrDefault(emptyList())
     }
     fun setThemeStyle(context: Context, style: AppThemeStyle) { init(context); prefs.edit().putString("theme_name", style.name).apply(); _themeStyleFlow.value = style }
     private fun loadThemeFromPrefs(): AppThemeStyle = if (!::prefs.isInitialized) AppThemeStyle.entries.first() else AppThemeStyle.entries.firstOrNull { it.name == prefs.getString("theme_name", AppThemeStyle.entries.first().name) } ?: AppThemeStyle.entries.first()

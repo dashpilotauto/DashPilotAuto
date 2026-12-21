@@ -32,54 +32,22 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
-        ) {
+        Card(colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.Palette, contentDescription = null, tint = selectedTheme.primaryAccent)
                         Text("Paletas de Diseño", color = selectedTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     }
-                    OutlinedButton(
-                        onClick = {
-                            AppPrefs.setThemeStyle(context, selectedTheme)
-                            AppPrefs.setBubbleExpandEffect(context, selectedEffect)
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = selectedTheme.secondaryAccent)
-                        Spacer(Modifier.width(4.dp))
+                    OutlinedButton(onClick = { AppPrefs.setThemeStyle(context, selectedTheme); AppPrefs.setBubbleExpandEffect(context, selectedEffect) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = selectedTheme.secondaryAccent); Spacer(Modifier.width(4.dp))
                         Text("Forzar", fontSize = 11.sp, color = selectedTheme.textPrimary)
                     }
                 }
-
                 AppThemeStyle.entries.forEach { style ->
                     val isSelected = selectedTheme == style
-                    val activeBorder = if (isSelected) style.primaryAccent else style.borderColor.copy(alpha = 0.6f)
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = style.elevatedSurface),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(if (isSelected) 2.dp else 1.dp, activeBorder, RoundedCornerShape(14.dp))
-                            .clickable { AppPrefs.setThemeStyle(context, style) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Card(colors = CardDefaults.cardColors(containerColor = style.elevatedSurface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().border(if (isSelected) 2.dp else 1.dp, if (isSelected) style.primaryAccent else style.borderColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).clickable { AppPrefs.setThemeStyle(context, style) }) {
+                        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(style.primaryAccent))
@@ -88,22 +56,9 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
                                 }
                                 Text(style.subtitle, color = style.textSecondary, fontSize = 11.sp)
                             }
-
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Aplicado",
-                                    tint = style.secondaryAccent
-                                )
-                            } else {
-                                Button(
-                                    onClick = { AppPrefs.setThemeStyle(context, style) },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = style.primaryAccent)
-                                ) {
-                                    Text("Aplicar", fontSize = 11.sp, color = style.textPrimary)
-                                }
+                            if (isSelected) Icon(Icons.Rounded.CheckCircle, contentDescription = "Aplicado", tint = style.secondaryAccent)
+                            else Button(onClick = { AppPrefs.setThemeStyle(context, style) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = style.primaryAccent)) {
+                                Text("Aplicar", fontSize = 11.sp, color = style.textPrimary)
                             }
                         }
                     }
@@ -111,47 +66,21 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
             }
         }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
-        ) {
+        Card(colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.ViewQuilt, contentDescription = null, tint = selectedTheme.secondaryAccent)
                     Text("Efecto de Desplegamiento de la Burbuja", color = selectedTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 15.sp)
                 }
-
                 BubbleExpandEffect.entries.forEach { effect ->
                     val active = selectedEffect == effect
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = selectedTheme.elevatedSurface),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (active) 2.dp else 1.dp,
-                                color = if (active) selectedTheme.primaryAccent else selectedTheme.borderColor.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable { AppPrefs.setBubbleExpandEffect(context, effect) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Card(colors = CardDefaults.cardColors(containerColor = selectedTheme.elevatedSurface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().border(if (active) 2.dp else 1.dp, if (active) selectedTheme.primaryAccent else selectedTheme.borderColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).clickable { AppPrefs.setBubbleExpandEffect(context, effect) }) {
+                        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(effect.title, color = selectedTheme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(effect.description, color = selectedTheme.textSecondary, fontSize = 11.sp)
                             }
-                            RadioButton(
-                                selected = active,
-                                onClick = { AppPrefs.setBubbleExpandEffect(context, effect) },
-                                colors = RadioButtonDefaults.colors(selectedColor = selectedTheme.primaryAccent)
-                            )
+                            RadioButton(selected = active, onClick = { AppPrefs.setBubbleExpandEffect(context, effect) }, colors = RadioButtonDefaults.colors(selectedColor = selectedTheme.primaryAccent))
                         }
                     }
                 }

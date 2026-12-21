@@ -27,3 +27,5 @@ repo_recent_diff_*.txt
 project_index_*.json
 project_dump_*.txt
 critical_4_*.txt
+src_only_*.txt
+*.bak
