@@ -48,6 +48,15 @@ function generateReferralCode(seed) {
   return `DP-${prefix}${rand}`;
 }
 
+
+function generateSessionToken() {
+  return "st_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 12);
+}
+
+function generateOtpCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
 function generateUsername() {
   const num = Math.floor(1000 + Math.random() * 9000);
   return `DP-${num}`;
@@ -298,6 +307,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div><label>Puntos XP</label><input id="eXp" type="number" style="width:100%"></div>
       <div><label>Código de Referido</label><input id="eRefCode" style="width:100%"></div>
       <div><label>Cantidad de Referidos</label><input id="eRefCount" type="number" style="width:100%"></div>
+      <div><label>Cuenta Verificada (Insignia Azul)</label><select id="eVerified" style="width:100%"><option value="0">No</option><option value="1">Sí (Verificado ✓)</option></select></div>
     </div>
     <div class="row" style="margin-top:16px;justify-content:flex-end">
       <button class="gray" onclick="closeEdit()">Cancelar</button>
@@ -368,6 +378,8 @@ function renderUsers() {
                   tempBlk ? '<span class="badge warn">TEMP: ' + new Date(u.blocked_until_ms).toLocaleTimeString() + '</span>' :
                   active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">SIN PLAN</span>';
     const roleTag = u.role === "admin" ? ' <span class="badge adm">ADMIN</span>' : '';
+    const verTag = u.is_verified ? ' <span class="badge" style="background:#0369a1;color:#e0f2fe">✓ VERIFICADO</span>' : '';
+    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? `<br><span class="badge warn">OTP: ${u.reset_code}</span>` : '';
     return \`<tr>
       <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
@@ -442,6 +454,7 @@ function openEdit(id) {
   $("eXp").value = u.xp_points || 0;
   $("eRefCode").value = u.referral_code || "";
   $("eRefCount").value = u.referral_count || 0;
+  $("eVerified").value = u.is_verified ? "1" : "0";
   $("editModal").style.display = "flex";
 }
 function closeEdit() { $("editModal").style.display = "none"; }
@@ -467,7 +480,8 @@ async function saveEditUser() {
     acceptedOrders: Number($("eOrders").value || 0),
     xpPoints: Number($("eXp").value || 0),
     referralCode: $("eRefCode").value.trim().toUpperCase(),
-    referralCount: Number($("eRefCount").value || 0)
+    referralCount: Number($("eRefCount").value || 0),
+    isVerified: $("eVerified").value === "1"
   });
   closeEdit(); loadData();
 }
@@ -596,6 +610,7 @@ export default {
       const username = (url.searchParams.get("username") || "").trim();
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const deviceId = (url.searchParams.get("deviceId") || "").trim();
+      const clientToken = (url.searchParams.get("sessionToken") || "").trim();
       const user = username
         ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
         : email
@@ -603,7 +618,12 @@ export default {
           : await env.DB.prepare("SELECT * FROM users WHERE device_id = ?").bind(deviceId).first();
       if (!user) return json({ ok: false, deleted: true, error: "Cuenta no encontrada" }, 404);
 
+      if (user.role !== "admin" && user.session_token && clientToken && user.session_token !== clientToken) {
+        return json({ ok: false, sessionReplaced: true, error: "Tu cuenta se abrió en otro dispositivo." }, 401);
+      }
       const tempBlocked = Number(user.blocked_until_ms || 0) > Date.now();
+      const loginToken = generateSessionToken();
+      await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
       const isMainAdmin = user.role === "admin";
       const active = !user.is_blocked && !tempBlocked && (isMainAdmin || Number(user.expires_at_ms || 0) > Date.now());
       return json({
@@ -623,6 +643,7 @@ export default {
         rankTier: user.rank_tier || "Bronce I",
         tier: active ? (isMainAdmin ? "elite" : user.tier) : "none",
         expiresAtMs: isMainAdmin ? 0 : Number(user.expires_at_ms || 0),
+        isVerified: Boolean(user.is_verified),
         isBlocked: Boolean(user.is_blocked),
         blockedUntilMs: Number(user.blocked_until_ms || 0),
         active
@@ -654,6 +675,7 @@ export default {
 
       const passHash = await hashPassword(password);
       const myCode = generateReferralCode(cleanUser);
+      const sessionToken = generateSessionToken();
       const cleanRef = referralCode.trim().toUpperCase();
       let initialExpires = 0, initialTier = "none", usedRef = "";
 
@@ -681,10 +703,57 @@ export default {
         await syncKvAndDb(env, { deviceId: deviceId.trim(), email: cleanEmail, tier: initialTier, expiresAtMs: initialExpires, trialUsed: false, isTrial: false, isBlocked: false });
       }
 
+      await env.DB.prepare("UPDATE users SET session_token = ? WHERE email = ?").bind(sessionToken, cleanEmail).run();
       return json({
-        ok: true, username: cleanUser, email: cleanEmail, name: name.trim(), deviceId: deviceId.trim(),
+        ok: true, username: cleanUser, email: cleanEmail, sessionToken, isVerified: false, name: name.trim(), deviceId: deviceId.trim(),
         referralCode: myCode, referredApplied: Boolean(usedRef), expiresAtMs: initialExpires, role: "user", rankTier: "Bronce I", userLevel: 1, diamonds: 0
       });
+    }
+
+
+    // Solicitar código OTP de recuperación de contraseña (válido 15 min)
+    if (request.method === "POST" && url.pathname === "/request-reset") {
+      const { identifier = "" } = await request.json();
+      const key = identifier.trim();
+      if (!key) return json({ error: "Ingresa tu ID de usuario o correo." }, 400);
+      const user = await env.DB.prepare(
+        "SELECT id, username, email FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
+      ).bind(key.toLowerCase(), key.toUpperCase()).first();
+      if (!user) return json({ error: "No encontramos una cuenta con ese ID o correo." }, 404);
+
+      const code = generateOtpCode();
+      const exp = Date.now() + 15 * 60 * 1000;
+      await env.DB.prepare("UPDATE users SET reset_code = ?, reset_expires_ms = ? WHERE id = ?").bind(code, exp, user.id).run();
+      return json({
+        ok: true,
+        username: user.username || `DP-${String(user.id).padStart(4, "0")}`,
+        message: "Código generado. Solicítalo por WhatsApp al soporte para verificar tu identidad."
+      });
+    }
+
+    // Confirmar código OTP y cambiar contraseña
+    if (request.method === "POST" && url.pathname === "/confirm-reset") {
+      const { identifier = "", code = "", newPassword = "" } = await request.json();
+      const key = identifier.trim();
+      const cleanCode = code.trim();
+      const passOk = newPassword && newPassword.length >= 8 && /[A-Z]/.test(newPassword) && /[0-9]/.test(newPassword);
+      if (!key || cleanCode.length !== 6) return json({ error: "Ingresa tu ID/correo y el código de 6 dígitos." }, 400);
+      if (!passOk) return json({ error: "Nueva contraseña: mínimo 8 caracteres, 1 mayúscula y 1 número." }, 400);
+
+      const user = await env.DB.prepare(
+        "SELECT * FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
+      ).bind(key.toLowerCase(), key.toUpperCase()).first();
+      if (!user) return json({ error: "Cuenta no encontrada." }, 404);
+      if (!user.reset_code || user.reset_code !== cleanCode || Number(user.reset_expires_ms || 0) < Date.now()) {
+        return json({ error: "Código inválido o expirado. Solicita uno nuevo." }, 400);
+      }
+
+      const newHash = await hashPassword(newPassword);
+      const newToken = generateSessionToken();
+      await env.DB.prepare(
+        "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ?"
+      ).bind(newHash, newToken, user.id).run();
+      return json({ ok: true, message: "Contraseña actualizada. Ya puedes iniciar sesión." });
     }
 
     // Login por ID de Usuario O Correo
@@ -723,7 +792,7 @@ export default {
       const isMainAdmin = user.role === "admin";
       const active = isMainAdmin || user.expires_at_ms > Date.now();
       return json({
-        ok: true, username: myUsername, email: user.email, name: user.name, role: user.role || "user",
+        ok: true, username: myUsername, email: user.email, name: user.name, role: user.role || "user", sessionToken: loginToken, isVerified: Boolean(user.is_verified),
         referralCode: myCode, referralCount: user.referral_count || 0,
         totalEarnings: user.total_earnings || 0, acceptedOrders: user.accepted_orders || 0,
         xpPoints: user.xp_points || 0, userLevel: user.user_level || 1, diamonds: user.diamonds || 0,
@@ -854,13 +923,13 @@ export default {
         const blockedUntilMs = Number(b.blockHours || 0) > 0 ? Date.now() + Number(b.blockHours) * 3600000 : 0;
 
         await env.DB.prepare(
-          `UPDATE users SET username=?, role=?, email=?, password_hash=?, name=?, phone=?, device_id=?, tier=?, expires_at_ms=?, is_blocked=?, blocked_until_ms=?, total_earnings=?, accepted_orders=?, xp_points=?, user_level=?, diamonds=?, rank_tier=?, referral_code=?, referral_count=? WHERE id=?`
+          `UPDATE users SET username=?, role=?, email=?, password_hash=?, name=?, phone=?, device_id=?, tier=?, expires_at_ms=?, is_blocked=?, blocked_until_ms=?, total_earnings=?, accepted_orders=?, xp_points=?, user_level=?, diamonds=?, rank_tier=?, referral_code=?, referral_count=?, is_verified=? WHERE id=?`
         ).bind(
           (b.username || u.username || `DP-${u.id}`).toUpperCase(), b.role || "user", b.email.toLowerCase(),
           newPassHash, b.name, b.phone, b.deviceId, b.tier, newExp, b.isBlocked ? 1 : 0, blockedUntilMs,
           Number(b.totalEarnings || 0), Number(b.acceptedOrders || 0), Number(b.xpPoints || 0),
           Number(b.userLevel || 1), Number(b.diamonds || 0), b.rankTier || "Bronce I",
-          b.referralCode || u.referral_code || "", Number(b.referralCount || 0), b.id
+          b.referralCode || u.referral_code || "", Number(b.referralCount || 0), b.isVerified ? 1 : 0, b.id
         ).run();
 
         if (b.deviceId) {

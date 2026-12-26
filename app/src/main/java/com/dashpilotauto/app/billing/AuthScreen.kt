@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -155,6 +156,7 @@ fun AuthScreen(scrollable: Boolean = true) {
     var phone by remember { mutableStateOf("") }
     var referralInput by remember { mutableStateOf("") }
     var copiedNotice by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
 
     val tips = remember(cfg.referralRewardHours) {
         listOf(
@@ -310,7 +312,12 @@ fun AuthScreen(scrollable: Boolean = true) {
                         Text("Rango: ${auth.rankTier}", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("ID de Usuario: ${auth.displayId}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("ID de Usuario: ${auth.displayId}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    if (auth.isVerified) {
+                        Icon(Icons.Rounded.Verified, contentDescription = "Verificado", tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
+                    }
+                }
                 Text("Nivel ${auth.userLevel}  •  💎 ${auth.diamonds} Diamantes" + if (auth.isMainAdmin) "  •  ADMIN PRINCIPAL" else "", color = cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("ID Dispositivo: ${auth.deviceId}", color = Color(0xFF64748B), fontSize = 11.sp)
 
@@ -543,6 +550,19 @@ fun AuthScreen(scrollable: Boolean = true) {
             }
         }
 
+        if (!auth.isLoggedIn && !isRegisterMode) {
+            TextButton(onClick = { showResetDialog = true }) {
+                Text("¿Olvidaste tu contraseña? Recupérala aquí", color = cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (showResetDialog) {
+            PasswordResetDialog(
+                initialId = email,
+                onDismiss = { showResetDialog = false }
+            )
+        }
+
         // Botón de soporte directo por WhatsApp (+16826831558)
         OutlinedButton(
             onClick = {
@@ -611,12 +631,17 @@ fun MembershipCountdownHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = auth.displayId,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = auth.displayId,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+                if (auth.isVerified) {
+                    Icon(Icons.Rounded.Verified, contentDescription = "Verificado", tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+                }
+            }
             Text(
                 text = "Nv.${auth.userLevel} • 💎 ${auth.diamonds}",
                 color = Color(0xFF38BDF8),
@@ -638,4 +663,97 @@ fun MembershipCountdownHeader(
             )
         }
     }
+}
+
+
+@Composable
+private fun PasswordResetDialog(initialId: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var identifier by remember { mutableStateOf(initialId) }
+    var otpCode by remember { mutableStateOf("") }
+    var newPass by remember { mutableStateOf("") }
+    var stepTwo by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var isErr by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0F172A),
+        titleContentColor = Color(0xFF38BDF8),
+        textContentColor = Color.White,
+        title = { Text("Recuperar contraseña", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (!stepTwo) "Ingresa tu ID de usuario o correo para generar un código de 6 dígitos."
+                    else "Pide tu código por WhatsApp al soporte e ingrésalo junto a tu nueva contraseña.",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 13.sp
+                )
+                OutlinedTextField(
+                    value = identifier,
+                    onValueChange = { identifier = it },
+                    label = { Text("ID de Usuario o Correo") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (stepTwo) {
+                    OutlinedTextField(
+                        value = otpCode,
+                        onValueChange = { if (it.length <= 6) otpCode = it.filter { c -> c.isDigit() } },
+                        label = { Text("Código de 6 dígitos (OTP)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newPass,
+                        onValueChange = { newPass = it },
+                        label = { Text("Nueva contraseña (8+, 1 Mayús, 1 Núm)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val txt = Uri.encode("Hola, solicité un código de recuperación de contraseña para mi cuenta: $identifier")
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$txt")))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Pedir código por WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (msg.isNotBlank()) {
+                    Text(msg, color = if (isErr) Color(0xFFF87171) else Color(0xFF22C55E), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (!stepTwo) {
+                        AuthManager.requestPasswordReset(identifier) { ok, res ->
+                            isErr = !ok
+                            msg = res
+                            if (ok) stepTwo = true
+                        }
+                    } else {
+                        AuthManager.confirmPasswordReset(identifier, otpCode, newPass) { ok, res ->
+                            isErr = !ok
+                            msg = res
+                            if (ok) onDismiss()
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+            ) {
+                Text(if (!stepTwo) "Generar código" else "Cambiar contraseña", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar", color = Color(0xFF94A3B8))
+            }
+        }
+    )
 }

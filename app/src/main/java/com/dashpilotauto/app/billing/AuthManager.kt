@@ -33,6 +33,8 @@ data class AuthUiState(
     val email: String = "",
     val name: String = "",
     val role: String = "user",
+    val isVerified: Boolean = false,
+    val sessionToken: String = "",
     val deviceId: String = "",
     val referralCode: String = "",
     val referralCount: Int = 0,
@@ -73,6 +75,8 @@ object AuthManager {
         val username = prefs.getString("username", "") ?: ""
         val name = prefs.getString("name", "") ?: ""
         val role = prefs.getString("role", "user") ?: "user"
+        val isVerified = prefs.getBoolean("isVerified", false)
+        val sessionToken = prefs.getString("sessionToken", "") ?: ""
         val refCode = prefs.getString("referralCode", "") ?: ""
         val rank = prefs.getString("rankTier", "Bronce I") ?: "Bronce I"
         val level = prefs.getInt("userLevel", 1)
@@ -84,6 +88,8 @@ object AuthManager {
             email = email,
             name = name,
             role = role,
+            isVerified = isVerified,
+            sessionToken = sessionToken,
             deviceId = devId,
             referralCode = refCode,
             rankTier = rank,
@@ -142,7 +148,7 @@ object AuthManager {
         if (!cur.isLoggedIn) return
         scope.launch {
             runCatching {
-                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}"
+                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&sessionToken=${java.net.URLEncoder.encode(cur.sessionToken, "UTF-8")}"
                 val conn = (URL("$BACKEND_BASE_URL/sync-profile?$q").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
@@ -152,6 +158,11 @@ object AuthManager {
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 conn.disconnect()
+                if (code == 401 && body.contains("sessionReplaced")) {
+                    logout(context)
+                    _state.value = _state.value.copy(error = "Sesión cerrada: tu cuenta se abrió en otro dispositivo.")
+                    return@runCatching
+                }
                 if (code == 404) {
                     logout(context)
                     return@runCatching
@@ -174,17 +185,19 @@ object AuthManager {
                 val savedEmail = json.optString("email", cur.email)
                 val savedName = json.optString("name", cur.name)
                 val role = json.optString("role", cur.role)
+                val isVer = json.optBoolean("isVerified", cur.isVerified)
                 val myCode = json.optString("referralCode", cur.referralCode)
                 val rank = json.optString("rankTier", cur.rankTier)
                 val level = json.optInt("userLevel", cur.userLevel)
                 val diamonds = json.optInt("diamonds", cur.diamonds)
 
-                saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds)
+                saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds, isVer, cur.sessionToken)
                 _state.value = cur.copy(
                     username = assignedUser,
                     email = savedEmail,
                     name = savedName,
                     role = role,
+                    isVerified = isVer,
                     referralCode = myCode,
                     referralCount = json.optInt("referralCount", cur.referralCount),
                     totalEarnings = json.optDouble("totalEarnings", cur.totalEarnings),
@@ -251,14 +264,17 @@ object AuthManager {
                     val assignedUser = json.optString("username", username.trim().uppercase())
                     val myCode = json.optString("referralCode", "")
                     val role = json.optString("role", "user")
+                    val token = json.optString("sessionToken", "")
                     val refApplied = json.optBoolean("referredApplied", false)
-                    saveSession(context, assignedUser, cleanEmail, name.trim(), role, myCode, "Bronce I", 1, 0)
+                    saveSession(context, assignedUser, cleanEmail, name.trim(), role, myCode, "Bronce I", 1, 0, false, token)
                     _state.value = AuthUiState(
                         isLoggedIn = true,
                         username = assignedUser,
                         email = cleanEmail,
                         name = name.trim(),
                         role = role,
+                        isVerified = false,
+                        sessionToken = token,
                         deviceId = devId,
                         referralCode = myCode,
                         rankTier = "Bronce I",
@@ -304,17 +320,21 @@ object AuthManager {
                     val savedEmail = json.optString("email", "")
                     val savedName = json.optString("name", "")
                     val role = json.optString("role", "user")
+                    val isVer = json.optBoolean("isVerified", false)
+                    val token = json.optString("sessionToken", "")
                     val myCode = json.optString("referralCode", "")
                     val rank = json.optString("rankTier", "Bronce I")
                     val level = json.optInt("userLevel", 1)
                     val diamonds = json.optInt("diamonds", 0)
-                    saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds)
+                    saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds, isVer, token)
                     _state.value = AuthUiState(
                         isLoggedIn = true,
                         username = assignedUser,
                         email = savedEmail,
                         name = savedName,
                         role = role,
+                        isVerified = isVer,
+                        sessionToken = token,
                         deviceId = devId,
                         referralCode = myCode,
                         referralCount = json.optInt("referralCount", 0),
@@ -338,6 +358,47 @@ object AuthManager {
         }
     }
 
+
+    fun requestPasswordReset(identifier: String, onResult: (Boolean, String) -> Unit) {
+        scope.launch {
+            runCatching {
+                val payload = JSONObject().apply { put("identifier", identifier.trim()) }
+                postJson("$BACKEND_BASE_URL/request-reset", payload)
+            }.onSuccess { (code, body) ->
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                if (code in 200..299 && json?.optBoolean("ok") == true) {
+                    onResult(true, json.optString("message", "Código generado."))
+                } else {
+                    onResult(false, json?.optString("error").orEmpty().ifBlank { "Error HTTP $code" })
+                }
+            }.onFailure { e ->
+                onResult(false, "Sin conexión: ${e.message}")
+            }
+        }
+    }
+
+    fun confirmPasswordReset(identifier: String, otp: String, newPassword: String, onResult: (Boolean, String) -> Unit) {
+        scope.launch {
+            runCatching {
+                val payload = JSONObject().apply {
+                    put("identifier", identifier.trim())
+                    put("code", otp.trim())
+                    put("newPassword", newPassword)
+                }
+                postJson("$BACKEND_BASE_URL/confirm-reset", payload)
+            }.onSuccess { (code, body) ->
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                if (code in 200..299 && json?.optBoolean("ok") == true) {
+                    onResult(true, json.optString("message", "Contraseña actualizada."))
+                } else {
+                    onResult(false, json?.optString("error").orEmpty().ifBlank { "Error HTTP $code" })
+                }
+            }.onFailure { e ->
+                onResult(false, "Sin conexión: ${e.message}")
+            }
+        }
+    }
+
     fun logout(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .remove("username")
@@ -348,6 +409,8 @@ object AuthManager {
             .remove("rankTier")
             .remove("userLevel")
             .remove("diamonds")
+            .remove("isVerified")
+            .remove("sessionToken")
             .apply()
         _state.value = AuthUiState(
             isLoggedIn = false,
@@ -365,7 +428,9 @@ object AuthManager {
         referralCode: String,
         rankTier: String,
         userLevel: Int,
-        diamonds: Int
+        diamonds: Int,
+        isVerified: Boolean = false,
+        sessionToken: String = ""
     ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -377,6 +442,8 @@ object AuthManager {
             .putString("rankTier", rankTier)
             .putInt("userLevel", userLevel)
             .putInt("diamonds", diamonds)
+            .putBoolean("isVerified", isVerified)
+            .putString("sessionToken", sessionToken)
             .apply()
     }
 
