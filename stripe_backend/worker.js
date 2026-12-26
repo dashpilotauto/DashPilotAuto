@@ -1236,9 +1236,9 @@ export default {
           (b.username || u.username || `DP-${u.id}`).toUpperCase(), b.role || "user", b.email.toLowerCase(),
           newPassHash, b.name, b.phone, b.deviceId, b.tier, newExp, b.isBlocked ? 1 : 0, blockedUntilMs,
           Number(b.totalEarnings || 0), Number(b.acceptedOrders || 0), Number(b.xpPoints || 0),
-          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).level : Number(b.userLevel || 1)),
+          computeProgressionFromXp(b.xpPoints).level,
           Number(b.diamonds || 0),
-          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).rankTier : (b.rankTier || "Bronce")),
+          computeProgressionFromXp(b.xpPoints).rankTier,
           b.referralCode || u.referral_code || "", Number(b.referralCount || 0), b.isVerified ? 1 : 0, b.id
         ).run();
 
