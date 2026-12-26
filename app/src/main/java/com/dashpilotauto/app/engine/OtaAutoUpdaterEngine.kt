@@ -377,6 +377,14 @@ object OtaAutoUpdaterEngine {
         }
     }
 
+    fun onInstallResult(success: Boolean, message: String) {
+        if (success) {
+            _state.value = _state.value.copy(statusMessage = message, errorMessage = "")
+        } else {
+            _state.value = _state.value.copy(statusMessage = "", errorMessage = message)
+        }
+    }
+
     fun installDownloadedApk(context: Context) {
         val appCtx = context.applicationContext
         val path = _state.value.downloadedApkPath
@@ -414,37 +422,49 @@ object OtaAutoUpdaterEngine {
             return
         }
 
-        runCatching {
-            val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.ota.fileprovider", apkFile)
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
+        _state.value = _state.value.copy(
+            statusMessage = "Preparando instalador del sistema...",
+            errorMessage = ""
+        )
 
-            try {
-                context.startActivity(viewIntent)
-            } catch (_: Exception) {
-                @Suppress("DEPRECATION")
-                val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                    data = uri
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        scope.launch {
+            runCatching {
+                val packageInstaller = appCtx.packageManager.packageInstaller
+                val params = android.content.pm.PackageInstaller.SessionParams(
+                    android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
+                )
+                val sessionId = packageInstaller.createSession(params)
+                val session = packageInstaller.openSession(sessionId)
+
+                apkFile.inputStream().use { input ->
+                    session.openWrite("dashpilot_ota_update.apk", 0, apkFile.length()).use { output ->
+                        input.copyTo(output)
+                        session.fsync(output)
+                    }
                 }
-                context.startActivity(installIntent)
-            }
-            _state.value = _state.value.copy(
-                statusMessage = "Abriendo instalador de Android...",
-                errorMessage = ""
-            )
-        }.onFailure { err ->
-            val msg = err.localizedMessage ?: err.javaClass.simpleName
-            _state.value = _state.value.copy(
-                errorMessage = "Error al abrir el instalador: $msg"
-            )
-            mainHandler.post {
-                Toast.makeText(appCtx, "⚠️ Error instalador: $msg", Toast.LENGTH_LONG).show()
+
+                val callbackIntent = Intent(appCtx, OtaInstallResultReceiver::class.java).apply {
+                    action = "com.dashpilotauto.app.OTA_INSTALL_STATUS"
+                }
+                val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val pendingIntent = PendingIntent.getBroadcast(appCtx, sessionId, callbackIntent, piFlags)
+                session.commit(pendingIntent.intentSender)
+                session.close()
+
+                _state.value = _state.value.copy(
+                    statusMessage = "Confirma la actualización en la ventana de Android...",
+                    errorMessage = ""
+                )
+            }.onFailure { err ->
+                val msg = err.localizedMessage ?: err.javaClass.simpleName
+                _state.value = _state.value.copy(
+                    statusMessage = "",
+                    errorMessage = "Error al iniciar PackageInstaller: $msg"
+                )
             }
         }
     }
