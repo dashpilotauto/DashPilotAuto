@@ -1,4 +1,6 @@
 package com.dashpilotauto.app.ui
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1603,78 +1605,145 @@ private fun CenteredMasterCircleSwitch(
 
 @Composable
 private fun UpdatesTabSection(theme: AppThemeStyle) {
-    val context = LocalContext.current
-    var manifestUrl by remember { mutableStateOf(DashPilotAdvancedStore.getSavedUpdateManifestUrl(context)) }
-    var checking by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Versión instalada: v3.24.7 (${BuildConfig.VERSION_NAME})") }
-    var releaseInfo by remember { mutableStateOf<ApkReleaseInfo?>(null) }
+    val otaCtx = androidx.compose.ui.platform.LocalContext.current
+    val otaUi by com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.state.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.syncInstalledInfo(otaCtx)
+    }
 
-    SectionBlockCard(theme, "Actualizador APK en la App", Color(0xFF4ADE80), Icons.Rounded.SystemUpdate) {
-        Text(statusText, color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = manifestUrl,
-            onValueChange = { manifestUrl = it; DashPilotAdvancedStore.setSavedUpdateManifestUrl(context, it) },
-            label = { Text("URL de manifiesto version.json", fontSize = 11.sp, color = theme.secondaryAccent) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = {
-                checking = true
-                statusText = "Buscando nueva release..."
-                Thread {
-                    val res = DashPilotAdvancedStore.fetchLatestReleaseSync(manifestUrl)
-                    Handler(Looper.getMainLooper()).post {
-                        checking = false
-                        res.onSuccess { info ->
-                            releaseInfo = info
-                            statusText = if (info.latestVersionCode > BuildConfig.VERSION_CODE) {
-                                "Instalada: v3.24.7 (${BuildConfig.VERSION_NAME}) → Nueva: v${info.latestVersionName} (${info.latestVersionCode})"
-                            } else {
-                                "Actualizada en v3.24.7 (${BuildConfig.VERSION_NAME}) • Remoto: v${info.latestVersionName} (${info.latestVersionCode})"
-                            }
-                        }.onFailure { err ->
-                            statusText = "No se pudo consultar: ${err.message ?: "Verifica conexión"}"
-                        }
-                    }
-                }.start()
-            },
-            enabled = !checking,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = theme.primaryAccent)
+    androidx.compose.material3.Surface(
+        color = androidx.compose.ui.graphics.Color(0xFF0B1220),
+        border = androidx.compose.foundation.BorderStroke(1.3.dp, androidx.compose.ui.graphics.Color(0xFF0284C7)),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier.padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
         ) {
-            Text(if (checking) "Comprobando..." else "Buscar Actualización", color = Color.White, fontWeight = FontWeight.Bold)
-        }
-        val rel = releaseInfo
-        if (rel != null) {
-            Surface(color = theme.elevatedSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Release v${rel.latestVersionName}", color = theme.secondaryAccent, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                    Text(rel.changelog, color = theme.textSecondary, fontSize = 12.sp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                if (rel.apkUrl.isNotBlank()) {
-                                    DashPilotAdvancedStore.enqueueApkDownload(context, rel.apkUrl, rel.latestVersionName)
-                                    statusText = "Descargando v${rel.latestVersionName} y lanzando instalador..."
-                                    DashPilotAutoUpdaterHelper.downloadAndInstallApk(
-                                        context = context,
-                                        apkUrl = rel.apkUrl,
-                                        versionName = rel.latestVersionName,
-                                        onStatus = { msg -> statusText = msg }
-                                    )
-                                } else {
-                                    statusText = "El manifiesto no contiene apkUrl válida."
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                        ) { Text("Actualizar", color = Color.White, fontWeight = FontWeight.Bold) }
-                        OutlinedButton(onClick = { releaseInfo = null }, modifier = Modifier.weight(1f)) {
-                            Text("Omitir", color = theme.textSecondary, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.Text(
+                text = "🚀 Actualizador OTA Oficial (GitHub Releases)",
+                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                fontSize = 15.sp
+            )
+            androidx.compose.material3.Text(
+                text = "Instalada: v${otaUi.installedVersionName} (${otaUi.installedVersionCode})" +
+                    if (otaUi.remoteVersionCode > 0) "  •  Remota: v${otaUi.remoteVersionName} (${otaUi.remoteVersionCode})" else "",
+                color = androidx.compose.ui.graphics.Color(0xFFE2E8F0),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = 12.5.sp
+            )
+            androidx.compose.material3.Text(
+                text = "Fuente: ${com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.VERSION_JSON_URL}",
+                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                fontSize = 11.sp
+            )
+
+            if (otaUi.isDownloading) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { otaUi.progress },
+                    color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                    trackColor = androidx.compose.ui.graphics.Color(0xFF1E293B),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                )
+            }
+
+            if (otaUi.statusMessage.isNotBlank()) {
+                androidx.compose.material3.Text(
+                    text = otaUi.statusMessage,
+                    color = androidx.compose.ui.graphics.Color(0xFF7DD3FC),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    fontSize = 12.sp
+                )
+            }
+
+            if (otaUi.errorMessage.isNotBlank()) {
+                androidx.compose.material3.Text(
+                    text = otaUi.errorMessage,
+                    color = androidx.compose.ui.graphics.Color(0xFFF87171),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+
+            val pending = otaUi.updateAvailable
+            if (pending != null) {
+                androidx.compose.material3.Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF111C33),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                ) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier.padding(12.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    ) {
+                        androidx.compose.material3.Text(
+                            text = "Nueva versión disponible: v${pending.versionName}",
+                            color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                            fontSize = 13.5.sp
+                        )
+                        pending.changelog.take(5).forEach { line ->
+                            androidx.compose.material3.Text(
+                                text = "• $line",
+                                color = androidx.compose.ui.graphics.Color(0xFFCBD5E1),
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
+            }
+
+            if (otaUi.downloadCompleted) {
+                androidx.compose.material3.Button(
+                    onClick = { com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.installDownloadedApk(otaCtx) },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF16A34A)
+                    ),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "📲 Instalar nueva actualización",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        fontSize = 13.sp
+                    )
+                }
+            } else if (pending != null) {
+                androidx.compose.material3.Button(
+                    enabled = !otaUi.isDownloading,
+                    onClick = { com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.downloadUpdate(otaCtx) },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF0284C7)
+                    ),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                ) {
+                    androidx.compose.material3.Text(
+                        text = if (otaUi.isDownloading) "Descargando ${(otaUi.progress * 100).toInt()}%..." else "⬇️ Descargar v${pending.versionName}",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            androidx.compose.material3.Button(
+                enabled = !otaUi.isChecking && !otaUi.isDownloading,
+                onClick = { com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.checkManually(otaCtx) },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF1E293B)
+                ),
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) {
+                androidx.compose.material3.Text(
+                    text = if (otaUi.isChecking) "Buscando..." else "🔄 Buscar actualizaciones OTA",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontSize = 12.5.sp
+                )
             }
         }
     }
