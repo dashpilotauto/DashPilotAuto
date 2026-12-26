@@ -212,11 +212,14 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
                     label = "smoothXpProg"
                 )
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val syncedXp = authSync.xpPoints
+                    val nextXpTarget = ((syncedXp / 250) + 1) * 250
+                    val syncedProgress = ((syncedXp % 250) / 250f).coerceIn(0f, 1f)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("$rollUpXp / ${state.xpForNextLevel} XP", color = theme.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("XP Canjeable: $rollUpSpendable", color = secondaryColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("$syncedXp / $nextXpTarget XP", color = theme.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Diamantes: ${authSync.diamonds} 💎", color = secondaryColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    AnimatedXpProgressBar(smoothProgress, primaryColor, secondaryColor, theme.elevatedSurface)
+                    AnimatedXpProgressBar(syncedProgress, primaryColor, secondaryColor, theme.elevatedSurface)
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -291,7 +294,7 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
             1 -> {
                 Text("Premios por Nivel y Canje XP", color = theme.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Black)
                 state.rewards.forEach { rw ->
-                    val unlocked = state.level >= rw.requiredLevel && (rw.isLevelReward || state.spendableXp >= rw.xpCost)
+                    val unlocked = maxOf(state.level.toInt(), authSync.userLevel) >= rw.requiredLevel && (rw.isLevelReward || maxOf(state.spendableXp.toLong(), authSync.xpPoints.toLong()) >= rw.xpCost.toLong())
                     val accent = if (rw.claimed) Color(0xFF22C55E) else if (unlocked) primaryColor else theme.borderColor
                     Card(
                         colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
