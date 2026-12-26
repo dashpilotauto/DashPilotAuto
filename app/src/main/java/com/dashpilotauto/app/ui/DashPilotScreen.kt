@@ -72,6 +72,7 @@ private enum class AppMenuTab(
     HISTORIAL("Historial", "Historial", "Ganancias, metas, gastos y analítica", Icons.Rounded.History, Color(0xFF4ADE80)),
     USUARIOS("Usuarios", "Usuarios", "Clientes, viviendas y códigos", Icons.Rounded.People, Color(0xFF818CF8)),
     BURBUJA("Burbuja", "Burbuja", "HUD, escalas, tonos y 10 min", Icons.Rounded.BubbleChart, Color(0xFF00E5FF)),
+    PAGOS("Pagos PRO", "PRO", "Licencia, planes y 3 días gratis", Icons.Rounded.Star, Color(0xFF22C55E)),
     PAQUETES("Paquetes", "Paquetes", "DoorDash, simuladores y extras", Icons.Rounded.Apps, Color(0xFFF59E0B)),
     TEMAS("Temas", "Temas", "Paletas y despliegue de burbuja", Icons.Rounded.Palette, Color(0xFFC084FC)),
     UPDATES("Updates", "Updates", "Descarga e instalación APK", Icons.Rounded.SystemUpdate, Color(0xFF34D399)),

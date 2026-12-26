@@ -628,6 +628,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        com.dashpilotauto.app.billing.LicenseManager.initAndSync(applicationContext)
+
         super.onServiceConnected()
 
         lastSmartChatProbeMs = 0L
@@ -732,6 +734,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
+            return
+        }
+
         if (event == null || !scanServiceConnected) return
 
         if (isMainHost() &&

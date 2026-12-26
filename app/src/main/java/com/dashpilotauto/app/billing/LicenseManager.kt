@@ -20,7 +20,7 @@ import java.net.URL
 
 object LicenseManager {
     // Reemplaza esta URL cuando publiques tu Cloudflare Worker
-    const val BACKEND_BASE_URL = "https://dashpilot-billing.TU-SUBDOMINIO.workers.dev"
+    const val BACKEND_BASE_URL = "https://dashpilot-billing.ofrankandrade.workers.dev"
 
     // Dispositivos de dueño/pruebas (nunca se bloquean)
     private val OWNER_DEVICE_IDS: Set<String> = setOf("800b89d1afa90617")
