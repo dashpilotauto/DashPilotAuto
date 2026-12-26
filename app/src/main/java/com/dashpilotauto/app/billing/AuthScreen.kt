@@ -1,166 +1,471 @@
 package com.dashpilotauto.app.billing
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+@Composable
+fun GlobalAnnouncementDialog() {
+    val context = LocalContext.current
+    val cfg by AuthManager.remoteConfig.collectAsState()
+    val ann = cfg.activeAnnouncement ?: return
+
+    AlertDialog(
+        onDismissRequest = { AuthManager.dismissAnnouncement(context, ann.id) },
+        containerColor = Color(0xFF0F172A),
+        titleContentColor = Color(0xFF38BDF8),
+        textContentColor = Color(0xFFE2E8F0),
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.Campaign,
+                contentDescription = null,
+                tint = Color(0xFF22C55E),
+                modifier = Modifier.size(34.dp)
+            )
+        },
+        title = {
+            Text(ann.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
+        text = {
+            Text(ann.message, fontSize = 14.sp, lineHeight = 20.sp)
+        },
+        confirmButton = {
+            if (ann.actionUrl.isNotBlank()) {
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ann.actionUrl)))
+                        }
+                        AuthManager.dismissAnnouncement(context, ann.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+                ) {
+                    Text("Abrir enlace", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = { AuthManager.dismissAnnouncement(context, ann.id) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+                ) {
+                    Text("Entendido", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            if (ann.actionUrl.isNotBlank()) {
+                TextButton(onClick = { AuthManager.dismissAnnouncement(context, ann.id) }) {
+                    Text("Cerrar", color = Color(0xFF94A3B8))
+                }
+            }
+        }
+    )
+}
 
 @Composable
 fun AuthScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val auth by AuthManager.state.collectAsState()
+    val cfg by AuthManager.remoteConfig.collectAsState()
+
     var isRegisterMode by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var referralInput by remember { mutableStateOf("") }
+    var copiedNotice by remember { mutableStateOf(false) }
 
+    val tips = remember(cfg.referralRewardHours) {
+        listOf(
+            "Filtra automáticamente órdenes bajas y sube tu ganancia por milla.",
+            "Invita amigos con tu código y ambos ganan +${cfg.referralRewardHours}h gratis.",
+            "Sube de rango en el Ranked Global aceptando tus mejores ofertas.",
+            "Tu licencia y estadísticas quedan respaldadas en la nube."
+        )
+    }
+    var tipIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         AuthManager.init(context)
+        while (true) {
+            delay(4200L)
+            tipIndex = (tipIndex + 1) % tips.size
+        }
     }
 
-    val cardBg = Color(0xFF111827)
-    val borderColor = Color(0xFF1F2937)
+    val pulse = rememberInfiniteTransition(label = "logoPulse")
+    val logoScale by pulse.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    val bgBrush = Brush.verticalGradient(
+        colors = listOf(Color(0xFF060B17), Color(0xFF0D172A), Color(0xFF070C18))
+    )
     val accent = Color(0xFF22C55E)
+    val cyan = Color(0xFF38BDF8)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = accent,
+        unfocusedBorderColor = Color(0xFF334155),
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = accent,
+        unfocusedLabelColor = Color(0xFF94A3B8),
+        cursorColor = accent
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .let { if (scrollable) it.verticalScroll(rememberScrollState()) else it }
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .then(if (scrollable) Modifier.fillMaxSize().background(bgBrush).verticalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 18.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Cuenta DashPilotAuto",
-            color = Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
+        // Logo dinámico
+        Box(
+            modifier = Modifier
+                .size(78.dp)
+                .scale(logoScale)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(accent, cyan)))
+                .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = "DashPilotAuto",
+                tint = Color(0xFF04111F),
+                modifier = Modifier.size(44.dp)
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "DashPilotAuto PRO",
+                color = Color.White,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "Asistente inteligente para drivers",
+                color = cyan,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        // Banner dinámico controlado desde el Admin
+        if (cfg.loginBannerTitle.isNotBlank() || cfg.loginBannerText.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(listOf(Color(0xFF13223D), Color(0xFF0E293B))),
+                        RoundedCornerShape(14.dp)
+                    )
+                    .border(1.dp, cyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Campaign, contentDescription = null, tint = cyan, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    if (cfg.loginBannerTitle.isNotBlank()) {
+                        Text(cfg.loginBannerTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    if (cfg.loginBannerText.isNotBlank()) {
+                        Text(cfg.loginBannerText, color = Color(0xFFCBD5E1), fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                }
+            }
+        }
+
+        // Sugerencia rotativa animada
+        AnimatedContent(
+            targetState = tips[tipIndex],
+            transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(350)) },
+            label = "tipsAnim"
+        ) { tip ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tip, color = Color(0xFF94A3B8), fontSize = 12.sp)
+            }
+        }
 
         if (auth.isLoggedIn) {
+            // Tarjeta de perfil y referidos
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(cardBg, RoundedCornerShape(16.dp))
-                    .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0F172A), RoundedCornerShape(18.dp))
+                    .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Sesión activa", color = accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                if (auth.name.isNotBlank()) {
-                    Text("Nombre: ${auth.name}", color = Color.White, fontSize = 15.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Cuenta Activa", color = accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFF1E3A8A), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("Rango: ${auth.rankTier}", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Text("Correo: ${auth.email}", color = Color.White, fontSize = 15.sp)
-                Text("ID Dispositivo: ${auth.deviceId}", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                if (auth.name.isNotBlank()) {
+                    Text("Driver: ${auth.name}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text("Correo: ${auth.email}", color = Color(0xFFCBD5E1), fontSize = 14.sp)
+                Text("ID Dispositivo: ${auth.deviceId}", color = Color(0xFF64748B), fontSize = 11.sp)
+
+                if (auth.referralCode.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF111C33), RoundedCornerShape(14.dp))
+                            .border(1.dp, cyan.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.CardGiftcard, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Invita y gana +${cfg.referralRewardHours}h gratis",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Text(
+                            "Tu código: ${auth.referralCode}  •  Invitados: ${auth.referralCount}",
+                            color = cyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Código Referido", auth.referralCode))
+                                    copiedNotice = true
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (copiedNotice) "Copiado" else "Copiar", color = Color.White, fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    val msg = Uri.encode("Usa mi código ${auth.referralCode} en DashPilotAuto PRO y gana +${cfg.referralRewardHours} horas gratis al registrarte.")
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=$msg")))
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = accent),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Invitar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(6.dp))
-
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { LicenseManager.refreshFromServer(context) },
+                        onClick = {
+                            LicenseManager.refreshFromServer(context)
+                            AuthManager.fetchAppConfig(context)
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Sincronizar", color = Color.White)
+                        Text("Sincronizar", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = { AuthManager.logout(context) },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cerrar sesión", color = Color(0xFFF87171))
+                        Text("Cerrar sesión", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            // Selector Iniciar Sesión / Crear Cuenta
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
+                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Button(
                     onClick = { isRegisterMode = false },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (!isRegisterMode) accent else Color(0xFF1F2937)
+                        containerColor = if (!isRegisterMode) accent else Color.Transparent
                     ),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         "Iniciar Sesión",
-                        color = if (!isRegisterMode) Color.Black else Color.White,
+                        color = if (!isRegisterMode) Color.Black else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Button(
                     onClick = { isRegisterMode = true },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRegisterMode) accent else Color(0xFF1F2937)
+                        containerColor = if (isRegisterMode) accent else Color.Transparent
                     ),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         "Crear Cuenta",
-                        color = if (isRegisterMode) Color.Black else Color.White,
+                        color = if (isRegisterMode) Color.Black else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
+            // Formulario animado
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(cardBg, RoundedCornerShape(16.dp))
-                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0F172A), RoundedCornerShape(18.dp))
+                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isRegisterMode) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Nombre") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Teléfono (opcional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                AnimatedVisibility(visible = isRegisterMode) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Tu nombre o apodo") },
+                            leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = cyan) },
+                            colors = fieldColors,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it },
+                            label = { Text("Teléfono (opcional)") },
+                            leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null, tint = cyan) },
+                            colors = fieldColors,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("Correo electrónico") },
+                    leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = cyan) },
+                    colors = fieldColors,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -169,57 +474,86 @@ fun AuthScreen(scrollable: Boolean = true) {
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Contraseña") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = cyan) },
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = Color(0xFF94A3B8)
+                            )
+                        }
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    colors = fieldColors,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                AnimatedVisibility(visible = isRegisterMode) {
+                    OutlinedTextField(
+                        value = referralInput,
+                        onValueChange = { referralInput = it.uppercase() },
+                        label = { Text("Código de referido (opcional • +${cfg.referralRewardHours}h gratis)") },
+                        leadingIcon = { Icon(Icons.Rounded.CardGiftcard, contentDescription = null, tint = accent) },
+                        colors = fieldColors,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+
                 Button(
                     onClick = {
                         if (isRegisterMode) {
-                            AuthManager.register(context, email, password, name, phone)
+                            AuthManager.register(context, email, password, name, phone, referralInput)
                         } else {
                             AuthManager.login(context, email, password)
                         }
                     },
                     enabled = !auth.isLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(50.dp)
                 ) {
                     if (auth.isLoading) {
-                        CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     } else {
                         Text(
-                            text = if (isRegisterMode) "Registrarme" else "Entrar",
+                            text = if (isRegisterMode) "Crear cuenta y continuar" else "Entrar a DashPilotAuto",
                             color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
                         )
                     }
                 }
             }
         }
 
-
-        Spacer(Modifier.height(8.dp))
+        // Botón de soporte directo por WhatsApp (+16826831558)
         OutlinedButton(
             onClick = {
-                val msg = Uri.encode("Hola, necesito ayuda con mi cuenta en DashPilotAuto.")
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg"))
-                context.startActivity(intent)
+                val msg = Uri.encode("Hola, necesito ayuda con mi cuenta en DashPilotAuto PRO.")
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg")))
             },
-            modifier = Modifier.fillMaxWidth().height(48.dp)
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
         ) {
-            Text("¿Problemas? Ayuda por WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("¿Problemas? Soporte directo WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
         }
 
         auth.error?.let {
-            Text(text = it, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(text = it, color = Color(0xFFF87171), fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         }
         auth.successMessage?.let {
-            Text(text = it, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(text = it, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         }
     }
 }

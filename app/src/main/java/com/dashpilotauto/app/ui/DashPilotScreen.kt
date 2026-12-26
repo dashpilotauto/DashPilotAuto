@@ -617,11 +617,17 @@ fun DashPilotScreen(
     LaunchedEffect(Unit) {
         com.dashpilotauto.app.billing.AuthManager.init(context)
         com.dashpilotauto.app.billing.LicenseManager.initAndSync(context)
+        var tickCount = 0
         while (true) {
             kotlinx.coroutines.delay(5000L)
             com.dashpilotauto.app.billing.LicenseManager.checkExpirationTick()
+            tickCount++
+            if (tickCount % 6 == 0) {
+                com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
+            }
         }
     }
+    com.dashpilotauto.app.billing.GlobalAnnouncementDialog()
     if (!authUi.isLoggedIn) {
         com.dashpilotauto.app.billing.AuthScreen(scrollable = true)
         return
