@@ -631,6 +631,22 @@ fun DashPilotScreen(
         }
     }
     com.dashpilotauto.app.billing.GlobalAnnouncementDialog()
+    LaunchedEffect(authUi.isLoggedIn) {
+        if (authUi.isLoggedIn) {
+            com.dashpilotauto.app.billing.AntiCheatGuard.runCheck(context)
+        }
+    }
+    val isTempBlockedNow = authUi.tempBlockedUntilMs > System.currentTimeMillis()
+    if (authUi.isPermanentlyBlocked || isTempBlockedNow) {
+        com.dashpilotauto.app.billing.AccountBlockedScreen(
+            isPermanent = authUi.isPermanentlyBlocked,
+            blockedUntilMs = authUi.tempBlockedUntilMs,
+            reason = authUi.banReason.ifBlank { authUi.error ?: "" },
+            onRetrySync = {  },
+            onLogout = { com.dashpilotauto.app.billing.AuthManager.logout(context) }
+        )
+        return
+    }
     if (!authUi.isLoggedIn) {
         com.dashpilotauto.app.billing.AuthScreen(scrollable = true)
         return

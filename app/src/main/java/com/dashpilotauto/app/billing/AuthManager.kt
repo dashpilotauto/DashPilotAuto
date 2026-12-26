@@ -28,6 +28,9 @@ data class AppRemoteConfig(
 )
 
 data class AuthUiState(
+    val isPermanentlyBlocked: Boolean = false,
+    val tempBlockedUntilMs: Long = 0L,
+    val banReason: String = "",
     val isLoggedIn: Boolean = false,
     val username: String = "",
     val email: String = "",
@@ -175,7 +178,13 @@ object AuthManager {
 
                 val isBlocked = json.optBoolean("isBlocked", false)
                 val blockedUntil = json.optLong("blockedUntilMs", 0L)
+                val banReasonStr = json.optString("banReason", "")
                 if (isBlocked || blockedUntil > System.currentTimeMillis()) {
+                    _state.value = _state.value.copy(
+                        isPermanentlyBlocked = isBlocked,
+                        tempBlockedUntilMs = blockedUntil,
+                        banReason = banReasonStr
+                    )
                     logout(context)
                     _state.value = _state.value.copy(
                         error = if (isBlocked) "Tu cuenta fue suspendida por el administrador." else "Tu cuenta fue bloqueada temporalmente."
@@ -508,4 +517,42 @@ object AuthManager {
         conn.disconnect()
         return code to body
     }
+
+    fun reportSecurityAlert(
+        context: android.content.Context,
+        alertType: String,
+        severity: String = "HIGH",
+        details: String = "",
+        autoBlock: Boolean = false
+    ) {
+        Thread {
+            try {
+                val cur = _state.value
+                val uid = (cur.username ?: "").ifBlank { "UNKNOWN" }
+                val did = android.provider.Settings.Secure.getString(
+                    context.contentResolver,
+                    android.provider.Settings.Secure.ANDROID_ID
+                ) ?: ""
+                val payload = org.json.JSONObject().apply {
+                    put("userId", uid)
+                    put("deviceId", did)
+                    put("alertType", alertType)
+                    put("severity", severity)
+                    put("details", details)
+                    put("autoBlock", autoBlock)
+                }.toString()
+                val conn = (java.net.URL("${BACKEND_BASE_URL}/security-alert").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    doOutput = true
+                }
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                conn.responseCode
+                conn.disconnect()
+            } catch (_: Exception) {}
+        }.start()
+    }
+
 }

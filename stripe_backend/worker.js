@@ -671,6 +671,24 @@ async function saveConfig() {
 </body>
 </html>`;
 
+
+async function ensureSecuritySchema(db) {
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS security_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT,
+      device_id TEXT,
+      alert_type TEXT,
+      severity TEXT DEFAULT 'HIGH',
+      details TEXT,
+      resolved INTEGER DEFAULT 0,
+      created_at INTEGER
+    )`).run();
+  } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN last_seen_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT ''").run(); } catch (_) {}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -723,6 +741,24 @@ export default {
       return json({ leaderboard });
     }
 
+    if (request.method === "POST" && url.pathname === "/security-alert") {
+      await ensureSecuritySchema(env.DB);
+      const b = await request.json().catch(() => ({}));
+      const uid = String(b.userId || "UNKNOWN").trim();
+      const did = String(b.deviceId || "").trim();
+      const atype = String(b.alertType || "ANTI_CHEAT").trim();
+      const sev = String(b.severity || "HIGH").trim();
+      const det = String(b.details || "").slice(0, 500);
+      await env.DB.prepare(
+        "INSERT INTO security_alerts (user_id, device_id, alert_type, severity, details, resolved, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)"
+      ).bind(uid, did, atype, sev, det, Date.now()).run();
+      if (b.autoBlock === true && uid && uid !== "UNKNOWN") {
+        await env.DB.prepare("UPDATE users SET is_banned = 1, ban_reason = ? WHERE user_id = ?")
+          .bind(atype + ": " + det, uid).run();
+      }
+      return json({ ok: true });
+    }
+
     if (request.method === "POST" && url.pathname === "/sync-stats") {
       const { email = "", username = "", deviceId = "", deltaEarnings = 0, deltaOrders = 0, deltaXp = 0, deltaDiamonds = 0 } = await request.json();
       const user = username
@@ -750,6 +786,11 @@ export default {
 
     // Sincronización en tiempo real del perfil desde Admin hacia la App
     if (request.method === "GET" && url.pathname === "/sync-profile") {
+      await ensureSecuritySchema(env.DB);
+      const hbUser = url.searchParams.get("userId") || "";
+      if (hbUser) {
+        try { await env.DB.prepare("UPDATE users SET last_seen_ms = ? WHERE user_id = ?").bind(Date.now(), hbUser).run(); } catch (_) {}
+      }
       const username = (url.searchParams.get("username") || "").trim();
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const deviceId = (url.searchParams.get("deviceId") || "").trim();
@@ -1347,6 +1388,27 @@ export default {
         return json({ ok: true, code: cleanCode, discountPercent: pct });
       }
 
+      if (request.method === "GET" && url.pathname === "/admin/alerts") {
+        await ensureSecuritySchema(env.DB);
+        const rows = await env.DB.prepare("SELECT * FROM security_alerts ORDER BY resolved ASC, created_at DESC LIMIT 80").all();
+        return json({ ok: true, alerts: rows.results || [] });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/resolve-alert") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        await env.DB.prepare("UPDATE security_alerts SET resolved = 1 WHERE id = ?").bind(Number(b.id || 0)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/quick-ban") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const uid = String(b.userId || "").trim();
+        const reason = String(b.reason || "Bloqueo por seguridad / Anti-Trampa").trim();
+        if (uid) {
+          await env.DB.prepare("UPDATE users SET is_banned = 1, ban_reason = ? WHERE user_id = ?").bind(reason, uid).run();
+        }
+        return json({ ok: true });
+      }
       if (request.method === "POST" && url.pathname === "/admin/config") {
         const body = await request.json();
         for (const [k, v] of Object.entries(body)) {
