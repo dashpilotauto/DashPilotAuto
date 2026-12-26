@@ -1,0 +1,535 @@
+from pathlib import Path
+import re
+
+root = Path.cwd()
+base = root / "app/src/main/java/com/dashpilotauto/app"
+billing = base / "billing"
+
+# 1. Desactivar el bypass fijo por dispositivo en LicenseManager.kt (ahora los 2 Admins vienen de D1)
+lm_path = billing / "LicenseManager.kt"
+s_lm = lm_path.read_text(encoding="utf-8")
+s_lm = re.sub(
+    r'private val OWNER_DEVICE_IDS\s*=\s*setOf\([^)]*\)',
+    'private val OWNER_DEVICE_IDS = emptySet<String>()',
+    s_lm,
+    flags=re.S
+)
+lm_path.write_text(s_lm, encoding="utf-8")
+print("✅ Bypass fijo desactivado en LicenseManager.kt (solo Admins de D1 tienen acceso ilimitado).")
+
+# 2. Agregar statusBarsPadding() a MembershipCountdownHeader en AuthScreen.kt
+auth_path = billing / "AuthScreen.kt"
+s_auth = auth_path.read_text(encoding="utf-8")
+if "import androidx.compose.foundation.layout.statusBarsPadding" not in s_auth:
+    s_auth = s_auth.replace(
+        "import androidx.compose.foundation.layout.padding",
+        "import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.statusBarsPadding",
+        1
+    )
+s_auth = s_auth.replace(
+    ".background(Color(0xFF0A1222))\n            .border(1.dp, accent.copy(alpha = 0.35f))",
+    ".background(Color(0xFF0A1222))\n            .statusBarsPadding()\n            .border(1.dp, accent.copy(alpha = 0.35f))",
+    1
+)
+auth_path.write_text(s_auth, encoding="utf-8")
+print("✅ MembershipCountdownHeader actualizado con statusBarsPadding().")
+
+# 3. Rediseñar StripePaywallScreen.kt (interfaz premium, márgenes seguros, WebView, WhatsApp y Cerrar sesión)
+(billing / "StripePaywallScreen.kt").write_text('''package com.dashpilotauto.app.billing
+
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+
+@Composable
+fun StripePaywallScreen(scrollable: Boolean = true) {
+    val context = LocalContext.current
+    val ui by LicenseManager.state.collectAsState()
+    val auth by AuthManager.state.collectAsState()
+    val allPlans by LicenseManager.plans.collectAsState()
+    val checkoutUrl by LicenseManager.inAppCheckoutUrl.collectAsState()
+
+    var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
+
+    LaunchedEffect(Unit) {
+        LicenseManager.initAndSync(context)
+    }
+
+    if (!checkoutUrl.isNullOrBlank()) {
+        InAppStripeWebView(
+            url = checkoutUrl!!,
+            onClose = {
+                LicenseManager.clearInAppCheckoutUrl()
+                LicenseManager.refreshFromServer(context)
+            }
+        )
+        return
+    }
+
+    val plans = remember(selectedTier, allPlans) {
+        allPlans.filter { it.tier == selectedTier }
+    }
+
+    val pulse = rememberInfiniteTransition(label = "paywallPulse")
+    val iconScale by pulse.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    val bgBrush = Brush.verticalGradient(
+        listOf(Color(0xFF060B17), Color(0xFF0C1528), Color(0xFF060A14))
+    )
+    val accent = Color(0xFF22C55E)
+    val cyan = Color(0xFF38BDF8)
+    val amber = Color(0xFFF59E0B)
+
+    val features = when (selectedTier) {
+        LicenseTier.BASIC -> listOf(
+            "Burbuja flotante HUD inteligente en tiempo real",
+            "Cálculo automático de $/milla y $/hora",
+            "Historial y estadísticas de jornada"
+        )
+        LicenseTier.PRO -> listOf(
+            "Todo lo incluido en Básico HUD",
+            "Autoclick inteligente (Aceptar / Rechazar)",
+            "Mensajes automáticos y cuenta regresiva",
+            "Auto-pausa estratégica y modo stack"
+        )
+        LicenseTier.ELITE -> listOf(
+            "Todo lo incluido en PRO Autoclick",
+            "Prioridad en Ranked Global y doble XP",
+            "Soporte VIP directo y funciones experimentales"
+        )
+        else -> emptyList()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) {
+                    Modifier
+                        .fillMaxSize()
+                        .background(bgBrush)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                } else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Cabecera Premium de Estado
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF111C33), Color(0xFF0D2338))),
+                    RoundedCornerShape(20.dp)
+                )
+                .border(1.5.dp, cyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .scale(iconScale)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            if (ui.isUnlocked) listOf(accent, cyan) else listOf(amber, Color(0xFFEF4444))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (ui.isUnlocked) Icons.Rounded.Verified else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = Color(0xFF04111F),
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            Text(
+                text = "DashPilotAuto PRO",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (ui.isUnlocked) accent.copy(alpha = 0.16f) else amber.copy(alpha = 0.16f),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (ui.isUnlocked) accent else amber,
+                        RoundedCornerShape(999.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (ui.isUnlocked) {
+                        "PLAN ACTIVO • ${ui.activeTier.name}"
+                    } else if (ui.trialAlreadyUsed) {
+                        "MEMBRESÍA EXPIRADA • ELIGE UN PLAN"
+                    } else {
+                        "ACTIVA TU PRUEBA GRATIS O ELIGE UN PLAN"
+                    },
+                    color = if (ui.isUnlocked) accent else amber,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Text(
+                text = "ID: ${auth.displayId}  •  Dispositivo: ${ui.deviceId.take(10)}",
+                color = Color(0xFF94A3B8),
+                fontSize = 11.sp
+            )
+        }
+
+        // Tarjeta de 3 días gratis (solo si aún no la usó)
+        if (!ui.trialAlreadyUsed && !ui.isUnlocked) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(listOf(Color(0xFF0B291E), Color(0xFF0F3526))),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CardGiftcard, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Prueba Gratuita de 3 Días (72h)",
+                        color = accent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp
+                    )
+                }
+                Text(
+                    "Desbloquea todas las funciones PRO sin costo por 72 horas. Disponible 1 sola vez por dispositivo.",
+                    color = Color(0xFFD1FAE5),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+                Button(
+                    onClick = { LicenseManager.startFreeTrial(context) },
+                    enabled = !ui.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    if (ui.isLoading) {
+                        CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    } else {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Activar 3 días gratis ahora", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+
+        // Selector de Nivel (Básico / PRO / Élite)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                LicenseTier.BASIC to "Básico",
+                LicenseTier.PRO to "PRO",
+                LicenseTier.ELITE to "Élite"
+            ).forEach { (tier, label) ->
+                val selected = selectedTier == tier
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) cyan else Color.Transparent)
+                        .clickable { selectedTier = tier }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Color(0xFF04111F) else Color(0xFF94A3B8),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        // Beneficios del plan seleccionado
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = cyan, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Incluye en ${selectedTier.name}:",
+                    color = cyan,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+            features.forEach { feat ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(feat, color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                }
+            }
+        }
+
+        // Lista de Planes y Precios Dinámicos
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            plans.forEach { plan ->
+                val isFeatured = plan.badge.isNotBlank()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isFeatured) Color(0xFF13223D) else Color(0xFF0F172A))
+                        .border(
+                            width = if (isFeatured) 1.5.dp else 1.dp,
+                            color = if (isFeatured) cyan else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable(enabled = !ui.isLoading) {
+                            LicenseManager.startStripeCheckout(context, plan)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = plan.displayLabel,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp
+                        )
+                        if (plan.badge.isNotBlank()) {
+                            Text(
+                                text = plan.badge,
+                                color = cyan,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(cyan, accent)), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = "${plan.priceUsd} →",
+                            color = Color(0xFF04111F),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Mensajes de estado o error
+        if (ui.errorMessage.isNotBlank()) {
+            Text(ui.errorMessage, color = Color(0xFFF87171), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        if (ui.statusMessage.isNotBlank()) {
+            Text(ui.statusMessage, color = accent, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+
+        // Acciones inferiores: Verificar pago, WhatsApp y Cerrar sesión
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { LicenseManager.refreshFromServer(context) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = cyan, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Verificar pago", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = { AuthManager.logout(context) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Cerrar sesión", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        OutlinedButton(
+            onClick = {
+                val msg = Uri.encode("Hola, necesito ayuda con mi membresía o pago en DashPilotAuto PRO (ID: ${auth.displayId}).")
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg")))
+            },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(46.dp)
+        ) {
+            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("¿Dudas con el pago? Ayuda WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun InAppStripeWebView(url: String, onClose: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1020))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF111827))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Pago seguro Stripe", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            OutlinedButton(onClick = onClose) {
+                Text("Cerrar / Verificar", color = Color(0xFF38BDF8), fontSize = 12.sp)
+            }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val target = request?.url?.toString().orEmpty()
+                            if (target.contains("pago-exitoso") || target.contains("pago-cancelado")) {
+                                onClose()
+                                return true
+                            }
+                            return false
+                        }
+                    }
+                    loadUrl(url)
+                }
+            }
+        )
+    }
+}
+''', encoding="utf-8")
+print("✅ StripePaywallScreen.kt rediseñado por completo.")
+
+# 4. Inyectar MembershipCountdownHeader directamente en el Scaffold de DashPilotScreen.kt
+sc_path = base / "ui/DashPilotScreen.kt"
+s_sc = sc_path.read_text(encoding="utf-8")
+
+if "MembershipCountdownHeader(" not in s_sc:
+    if "Scaffold(" in s_sc:
+        s_sc = s_sc.replace(
+            "Scaffold(",
+            "Scaffold(\n        topBar = { com.dashpilotauto.app.billing.MembershipCountdownHeader(auth = authUi, license = licenseUi) },",
+            1
+        )
+        sc_path.write_text(s_sc, encoding="utf-8")
+        print("✅ MembershipCountdownHeader inyectado en el topBar del Scaffold en DashPilotScreen.kt.")
+    else:
+        print("⚠️ No se encontró Scaffold( en DashPilotScreen.kt.")
+else:
+    print("ℹ️ MembershipCountdownHeader ya estaba presente en DashPilotScreen.kt.")

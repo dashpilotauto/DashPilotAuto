@@ -686,6 +686,7 @@ fun DashPilotScreen(
     )
     MaterialTheme(colorScheme = colors) {
         Column(Modifier.fillMaxSize().background(theme.background).statusBarsPadding().imePadding()) {
+            com.dashpilotauto.app.billing.MembershipCountdownHeader(auth = authUi, license = licenseUi)
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

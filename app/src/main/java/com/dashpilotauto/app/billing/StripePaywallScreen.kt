@@ -5,26 +5,47 @@ import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.layout.fillMaxSize
-
-
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SupportAgent
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,19 +56,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable
 fun StripePaywallScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val ui by LicenseManager.state.collectAsState()
+    val auth by AuthManager.state.collectAsState()
     val allPlans by LicenseManager.plans.collectAsState()
     val checkoutUrl by LicenseManager.inAppCheckoutUrl.collectAsState()
+
+    var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
+
+    LaunchedEffect(Unit) {
+        LicenseManager.initAndSync(context)
+    }
+
     if (!checkoutUrl.isNullOrBlank()) {
         InAppStripeWebView(
             url = checkoutUrl!!,
@@ -58,203 +91,356 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
         )
         return
     }
-    var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
 
-    LaunchedEffect(Unit) {
-        LicenseManager.initAndSync(context)
+    val plans = remember(selectedTier, allPlans) {
+        allPlans.filter { it.tier == selectedTier }
     }
 
-    val plans = remember(selectedTier, allPlans) { allPlans.filter { it.tier == selectedTier } }
+    val pulse = rememberInfiniteTransition(label = "paywallPulse")
+    val iconScale by pulse.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    val bgBrush = Brush.verticalGradient(
+        listOf(Color(0xFF060B17), Color(0xFF0C1528), Color(0xFF060A14))
+    )
+    val accent = Color(0xFF22C55E)
+    val cyan = Color(0xFF38BDF8)
+    val amber = Color(0xFFF59E0B)
+
+    val features = when (selectedTier) {
+        LicenseTier.BASIC -> listOf(
+            "Burbuja flotante HUD inteligente en tiempo real",
+            "Cálculo automático de $/milla y $/hora",
+            "Historial y estadísticas de jornada"
+        )
+        LicenseTier.PRO -> listOf(
+            "Todo lo incluido en Básico HUD",
+            "Autoclick inteligente (Aceptar / Rechazar)",
+            "Mensajes automáticos y cuenta regresiva",
+            "Auto-pausa estratégica y modo stack"
+        )
+        LicenseTier.ELITE -> listOf(
+            "Todo lo incluido en PRO Autoclick",
+            "Prioridad en Ranked Global y doble XP",
+            "Soporte VIP directo y funciones experimentales"
+        )
+        else -> emptyList()
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF060B16))
-            .let { if (scrollable) it.verticalScroll(rememberScrollState()) else it }
-            .padding(16.dp),
+            .then(
+                if (scrollable) {
+                    Modifier
+                        .fillMaxSize()
+                        .background(bgBrush)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                } else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Encabezado de estado de licencia
-        Surface(
-            color = Color(0xFF0D1528),
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(
-                1.2.dp,
-                if (ui.isUnlocked) Color(0xFF22C55E) else Color(0xFF38BDF8)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = if (ui.isOwner) "👑 Licencia Dueño / Pruebas" else "💳 DashPilotAuto PRO",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp
+        // Cabecera Premium de Estado
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF111C33), Color(0xFF0D2338))),
+                    RoundedCornerShape(20.dp)
                 )
+                .border(1.5.dp, cyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .scale(iconScale)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            if (ui.isUnlocked) listOf(accent, cyan) else listOf(amber, Color(0xFFEF4444))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (ui.isUnlocked) Icons.Rounded.Verified else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = Color(0xFF04111F),
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            Text(
+                text = "DashPilotAuto PRO",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (ui.isUnlocked) accent.copy(alpha = 0.16f) else amber.copy(alpha = 0.16f),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (ui.isUnlocked) accent else amber,
+                        RoundedCornerShape(999.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
                 Text(
-                    text = if (ui.isUnlocked) "Estado: ACTIVO (${ui.activeTier.displayName})" else "Estado: BLOQUEADO — Selecciona un plan",
-                    color = if (ui.isUnlocked) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                    text = if (ui.isUnlocked) {
+                        "PLAN ACTIVO • ${ui.activeTier.name}"
+                    } else if (ui.trialAlreadyUsed) {
+                        "MEMBRESÍA EXPIRADA • ELIGE UN PLAN"
+                    } else {
+                        "ACTIVA TU PRUEBA GRATIS O ELIGE UN PLAN"
+                    },
+                    color = if (ui.isUnlocked) accent else amber,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            Text(
+                text = "ID: ${auth.displayId}  •  Dispositivo: ${ui.deviceId.take(10)}",
+                color = Color(0xFF94A3B8),
+                fontSize = 11.sp
+            )
+        }
+
+        // Tarjeta de 3 días gratis (solo si aún no la usó)
+        if (!ui.trialAlreadyUsed && !ui.isUnlocked) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(listOf(Color(0xFF0B291E), Color(0xFF0F3526))),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .border(1.5.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CardGiftcard, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Prueba Gratuita de 3 Días (72h)",
+                        color = accent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp
+                    )
+                }
+                Text(
+                    "Desbloquea todas las funciones PRO sin costo por 72 horas. Disponible 1 sola vez por dispositivo.",
+                    color = Color(0xFFD1FAE5),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+                Button(
+                    onClick = { LicenseManager.activateThreeDayTrial(context) },
+                    enabled = !ui.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    if (ui.isLoading) {
+                        CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    } else {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Activar 3 días gratis ahora", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
+
+        // Selector de Nivel (Básico / PRO / Élite)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                LicenseTier.BASIC to "Básico",
+                LicenseTier.PRO to "PRO",
+                LicenseTier.ELITE to "Élite"
+            ).forEach { (tier, label) ->
+                val selected = selectedTier == tier
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) cyan else Color.Transparent)
+                        .clickable { selectedTier = tier }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Color(0xFF04111F) else Color(0xFF94A3B8),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        // Beneficios del plan seleccionado
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = cyan, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Incluye en ${selectedTier.name}:",
+                    color = cyan,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
-                Text(
-                    text = "ID Dispositivo: ${ui.deviceId}",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.5.sp
-                )
             }
-        }
-
-        // Tarjeta de 3 días gratis (1 sola vez por dispositivo)
-        if (!ui.isOwner) {
-            Surface(
-                color = Color(0xFF0F2922),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Color(0xFF10B981)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "🎁 Prueba gratuita de 3 días (72 horas)",
-                        color = Color(0xFF34D399),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 14.5.sp
-                    )
-                    Text(
-                        text = if (ui.trialAlreadyUsed)
-                            "Esta prueba gratuita ya fue utilizada en este dispositivo."
-                        else
-                            "Prueba todas las funciones PRO gratis por 3 días. Solo 1 vez por dispositivo.",
-                        color = Color(0xFFD1FAE5),
-                        fontSize = 12.sp
-                    )
-                    if (!ui.trialAlreadyUsed && !ui.isUnlocked) {
-                        Button(
-                            enabled = !ui.isLoading,
-                            onClick = { LicenseManager.activateThreeDayTrial(context) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth().height(44.dp)
-                        ) {
-                            Text("Activar 3 días gratis ahora", color = Color.Black, fontWeight = FontWeight.Black)
-                        }
-                    }
+            features.forEach { feat ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(feat, color = Color(0xFFE2E8F0), fontSize = 13.sp)
                 }
             }
         }
 
-        // Selector de nivel (Básico / PRO / Élite)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(LicenseTier.BASIC, LicenseTier.PRO, LicenseTier.ELITE).forEach { tier ->
-                val isSelected = selectedTier == tier
-                Surface(
-                    color = if (isSelected) Color(0xFF0284C7) else Color(0xFF111B30),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (isSelected) Color(0xFF38BDF8) else Color(0xFF1E293B)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { selectedTier = tier }
-                ) {
-                    Text(
-                        text = tier.displayName,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
-                    )
-                }
-            }
-        }
-
-        // Lista de beneficios del nivel seleccionado
-        Surface(
-            color = Color(0xFF0D1528),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(selectedTier.subtitle, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                selectedTier.features.forEach { feat ->
-                    Text("• $feat", color = Color(0xFFCBD5E1), fontSize = 12.sp)
-                }
-            }
-        }
-
-        // Opciones de duración: Hora, Día, Semanal, Mensual, Anual
-        plans.forEach { plan ->
-            Surface(
-                color = Color(0xFF111B30),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFF1E293B)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !ui.isLoading) {
-                        LicenseManager.startStripeCheckout(context, plan)
-                    }
-            ) {
+        // Lista de Planes y Precios Dinámicos
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            plans.forEach { plan ->
+                val isFeatured = plan.badge.isNotBlank()
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isFeatured) Color(0xFF13223D) else Color(0xFF0F172A))
+                        .border(
+                            width = if (isFeatured) 1.5.dp else 1.dp,
+                            color = if (isFeatured) cyan else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable(enabled = !ui.isLoading) {
+                            LicenseManager.startStripeCheckout(context, plan)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(plan.displayLabel, color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = plan.displayLabel,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp
+                        )
                         if (plan.badge.isNotBlank()) {
-                            Text(plan.badge, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text(
+                                text = plan.badge,
+                                color = cyan,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
                         }
                     }
-                    Surface(
-                        color = Color(0xFF0284C7),
-                        shape = RoundedCornerShape(10.dp)
+
+                    Box(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(cyan, accent)), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
                     ) {
                         Text(
-                            text = "${plan.priceUsd}  →",
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 13.5.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            text = "${plan.priceUsd} →",
+                            color = Color(0xFF04111F),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
                         )
                     }
                 }
             }
         }
 
-        if (ui.statusMessage.isNotBlank()) {
-            Text(ui.statusMessage, color = Color(0xFF7DD3FC), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-        }
+        // Mensajes de estado o error
         if (ui.errorMessage.isNotBlank()) {
-            Text(ui.errorMessage, color = Color(0xFFF87171), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            Text(ui.errorMessage, color = Color(0xFFF87171), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        if (ui.statusMessage.isNotBlank()) {
+            Text(ui.statusMessage, color = accent, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
 
-        // Botón para restaurar compra tras reinstalar o después de pagar
-        Button(
-            enabled = !ui.isLoading,
-            onClick = { LicenseManager.refreshFromServer(context) },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+        // Acciones inferiores: Verificar pago, WhatsApp y Cerrar sesión
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { LicenseManager.refreshFromServer(context) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = cyan, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Verificar pago", color = cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = { AuthManager.logout(context) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Cerrar sesión", color = Color(0xFFF87171), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        OutlinedButton(
+            onClick = {
+                val msg = Uri.encode("Hola, necesito ayuda con mi membresía o pago en DashPilotAuto PRO (ID: ${auth.displayId}).")
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg")))
+            },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().height(46.dp)
         ) {
-            Text("🔄 Ya pagué / Restaurar licencia", color = Color.White, fontWeight = FontWeight.Bold)
+            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("¿Dudas con el pago? Ayuda WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
-
-        Text(
-            text = "Pagos procesados de forma segura por Stripe (Tarjeta, Google Pay, Cash App Pay, Amazon Pay y Link). La licencia queda vinculada a este dispositivo.",
-            color = Color(0xFF64748B),
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
-
 @Composable
 private fun InAppStripeWebView(url: String, onClose: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0B1020))) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1020))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
