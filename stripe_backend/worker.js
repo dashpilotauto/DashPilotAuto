@@ -396,7 +396,7 @@ function renderUsers() {
     const verTag = u.is_verified ? ' <span class="badge" style="background:#0369a1;color:#e0f2fe">✓ VERIFICADO</span>' : '';
     const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<br><span class="badge warn">OTP: ' + u.reset_code + '</span>' : '';
     return \`<tr>
-      <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
+      <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
       <td><span class="badge rank">\${u.rank_tier || "Bronce I"}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
       <td><code>\${u.referral_code || "-"}</code><br><small>Invitados: \${u.referral_count || 0}</small></td>
@@ -438,15 +438,15 @@ function renderAnnouncements() {
 
 
 function renderCoupons() {
-  $("cpBody").innerHTML = (CACHE.coupons || []).map(c => {
+  $("cpBody").innerHTML = (CACHE.coupons || []).map(function(c) {
     const exp = c.expires_at_ms > 0 ? new Date(c.expires_at_ms).toLocaleDateString() : "Sin límite";
-    return \`<tr>
-      <td><b><code>\${c.code}</code></b></td>
-      <td><b>\${c.discount_percent}% OFF</b></td>
-      <td>\${c.used_count} / \${c.max_uses}</td>
-      <td>\${exp}</td>
-      <td><button class="red" onclick="deleteCoupon(\${c.id})">Borrar</button></td>
-    </tr>\`;
+    return "<tr>" +
+      "<td><b><code>" + c.code + "</code></b></td>" +
+      "<td><b>" + c.discount_percent + "% OFF</b></td>" +
+      "<td>" + c.used_count + " / " + c.max_uses + "</td>" +
+      "<td>" + exp + "</td>" +
+      "<td><button class='red' onclick='deleteCoupon(" + c.id + ")'>Borrar</button></td>" +
+      "</tr>";
   }).join("");
 }
 async function createCoupon() {
