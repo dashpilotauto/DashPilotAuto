@@ -239,9 +239,10 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
                     }
                     val syncedProgress = (remXp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f)
                     val pct = (syncedProgress * 100).toInt()
+                    val faltanXp = (xpNeeded - remXp).coerceAtLeast(0)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("$remXp / $xpNeeded XP ($pct%)", color = theme.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Total: ${authSync.xpPoints} XP • 💎 ${authSync.diamonds}", color = secondaryColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Nv.$calcLevel: $remXp / $xpNeeded XP ($pct%)", color = theme.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Faltan $faltanXp XP → Nv.${calcLevel + 1}", color = secondaryColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     AnimatedXpProgressBar(syncedProgress, primaryColor, secondaryColor, theme.elevatedSurface)
                 }
