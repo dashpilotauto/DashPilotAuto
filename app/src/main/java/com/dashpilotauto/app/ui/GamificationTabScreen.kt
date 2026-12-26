@@ -122,8 +122,23 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
     LaunchedEffect(context) { DriverGamificationEngine.init(context) }
     val state by DriverGamificationEngine.state.collectAsState()
     val authSync by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
-    val primaryColor = Color(state.tier.primaryHex)
-    val secondaryColor = Color(state.tier.secondaryHex)
+        val tierLower = authSync.rankTier.lowercase()
+    val primaryColor = when {
+        tierLower.startsWith("leyenda") -> Color(0xFFF43F5E)
+        tierLower.startsWith("diamante") -> Color(0xFF38BDF8)
+        tierLower.startsWith("platino") -> Color(0xFFA78BFA)
+        tierLower.startsWith("oro") -> Color(0xFFFACC15)
+        tierLower.startsWith("plata") -> Color(0xFFCBD5E1)
+        else -> Color(0xFFCD7F32)
+    }
+    val secondaryColor = when {
+        tierLower.startsWith("leyenda") -> Color(0xFFFB7185)
+        tierLower.startsWith("diamante") -> Color(0xFF7DD3FC)
+        tierLower.startsWith("platino") -> Color(0xFFC4B5FD)
+        tierLower.startsWith("oro") -> Color(0xFFFDE047)
+        tierLower.startsWith("plata") -> Color(0xFFE2E8F0)
+        else -> Color(0xFFF59E0B)
+    }
 
     val inf = rememberInfiniteTransition(label = "diamondSpin")
     val spinAngle by inf.animateFloat(
