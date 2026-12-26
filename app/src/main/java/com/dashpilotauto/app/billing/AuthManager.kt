@@ -209,6 +209,11 @@ object AuthManager {
                     diamonds = diamonds,
                     rankTier = rank
                 )
+                com.dashpilotauto.app.engine.DriverGamificationEngine.syncFromCloud(
+                    xpPoints = json.optInt("xpPoints", cur.xpPoints),
+                    userLevel = level,
+                    rankTier = rank
+                )
             }
         }
     }

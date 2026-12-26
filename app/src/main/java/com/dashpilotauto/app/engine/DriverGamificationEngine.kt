@@ -147,13 +147,28 @@ object DriverGamificationEngine {
 
     @Volatile private var initialized = false
 
+
+    fun syncFromCloud(xpPoints: Int, userLevel: Int, rankTier: String) {
+        val xpLong = xpPoints.coerceAtLeast(0).toLong()
+        val (calcLvl, rem, need) = computeLevelProgress(xpLong)
+        val finalLevel = maxOf(userLevel.coerceAtLeast(1), calcLvl)
+        val cur = _state.value
+        _state.value = cur.copy(
+            level = finalLevel,
+            tier = DriverDiamondTier.forLevel(finalLevel),
+            totalXp = xpLong,
+            xpInLevel = rem,
+            xpForNextLevel = need
+        )
+    }
+
     private fun dayStamp(): String {
         val cal = Calendar.getInstance()
         return "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
     }
 
     private fun xpNeededForLevel(level: Int): Long =
-        (200L + (level - 1).coerceAtLeast(0) * 70L)
+        (200L + (level - 1).coerceAtLeast(0) * 50L)
 
     private fun computeLevelProgress(totalXp: Long): Triple<Int, Long, Long> {
         var lvl = 1
