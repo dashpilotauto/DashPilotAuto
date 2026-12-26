@@ -1,0 +1,259 @@
+package com.dashpilotauto.app.billing
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+object LicenseManager {
+    // Reemplaza esta URL cuando publiques tu Cloudflare Worker
+    const val BACKEND_BASE_URL = "https://dashpilot-billing.TU-SUBDOMINIO.workers.dev"
+
+    // Dispositivos de dueño/pruebas (nunca se bloquean)
+    private val OWNER_DEVICE_IDS: Set<String> = setOf("800b89d1afa90617")
+
+    private const val PREFS_NAME = "dashpilot_license_secure_prefs"
+    private const val KEY_TIER = "cached_tier"
+    private const val KEY_EXPIRES = "cached_expires_ms"
+    private const val KEY_TRIAL_USED = "cached_trial_used"
+    private const val KEY_IS_TRIAL = "cached_is_trial"
+    private const val KEY_LAST_SYNC = "cached_last_sync_ms"
+    private const val OFFLINE_GRACE_MS = 48L * 60L * 60L * 1000L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val _state = MutableStateFlow(LicenseUiState())
+    val state: StateFlow<LicenseUiState> = _state.asStateFlow()
+
+    @SuppressLint("HardwareIds")
+    fun getDeviceId(context: Context): String {
+        return Settings.Secure.getString(
+            context.applicationContext.contentResolver,
+            Settings.Secure.ANDROID_ID
+        ) ?: "unknown-device"
+    }
+
+    fun isFeatureAllowed(requiredTier: LicenseTier = LicenseTier.BASIC): Boolean {
+        val s = _state.value
+        if (s.isOwner) return true
+        return s.isUnlocked && s.activeTier.includes(requiredTier)
+    }
+
+    fun initAndSync(context: Context) {
+        val appCtx = context.applicationContext
+        val devId = getDeviceId(appCtx)
+        val isOwner = devId in OWNER_DEVICE_IDS
+
+        if (isOwner) {
+            _state.value = LicenseUiState(
+                deviceId = devId,
+                isOwner = true,
+                activeTier = LicenseTier.ELITE,
+                isTrialActive = false,
+                trialAlreadyUsed = true,
+                expiresAtMs = Long.MAX_VALUE,
+                statusMessage = "👑 Modo Dueño / Pruebas activo (sin bloqueo)"
+            )
+            return
+        }
+
+        // Cargar caché local para tolerancia sin señal (48h)
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val cachedTier = LicenseTier.fromId(prefs.getString(KEY_TIER, "none"))
+        val cachedExpires = prefs.getLong(KEY_EXPIRES, 0L)
+        val cachedTrialUsed = prefs.getBoolean(KEY_TRIAL_USED, false)
+        val cachedIsTrial = prefs.getBoolean(KEY_IS_TRIAL, false)
+        val lastSync = prefs.getLong(KEY_LAST_SYNC, 0L)
+        val withinGrace = (System.currentTimeMillis() - lastSync) <= OFFLINE_GRACE_MS
+
+        _state.value = LicenseUiState(
+            deviceId = devId,
+            isOwner = false,
+            activeTier = if (withinGrace && cachedExpires > System.currentTimeMillis()) cachedTier else LicenseTier.NONE,
+            isTrialActive = cachedIsTrial && cachedExpires > System.currentTimeMillis(),
+            trialAlreadyUsed = cachedTrialUsed,
+            expiresAtMs = cachedExpires
+        )
+
+        refreshFromServer(appCtx)
+    }
+
+    fun refreshFromServer(context: Context) {
+        val appCtx = context.applicationContext
+        val devId = getDeviceId(appCtx)
+        if (devId in OWNER_DEVICE_IDS) {
+            initAndSync(appCtx)
+            return
+        }
+
+        _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Verificando licencia...")
+        scope.launch {
+            runCatching {
+                val url = URL("$BACKEND_BASE_URL/license-status?deviceId=$devId")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                }
+                if (conn.responseCode != 200) error("Servidor respondió HTTP ${conn.responseCode}")
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+
+                val json = JSONObject(raw)
+                val tier = LicenseTier.fromId(json.optString("tier", "none"))
+                val expiresAt = json.optLong("expiresAtMs", 0L)
+                val trialUsed = json.optBoolean("trialUsed", false)
+                val isTrial = json.optBoolean("isTrial", false)
+                val active = json.optBoolean("active", false) && expiresAt > System.currentTimeMillis()
+
+                saveCache(appCtx, if (active) tier else LicenseTier.NONE, expiresAt, trialUsed, isTrial)
+
+                _state.value = _state.value.copy(
+                    deviceId = devId,
+                    activeTier = if (active) tier else LicenseTier.NONE,
+                    isTrialActive = active && isTrial,
+                    trialAlreadyUsed = trialUsed,
+                    expiresAtMs = expiresAt,
+                    isLoading = false,
+                    statusMessage = if (active) "✅ Licencia ${tier.displayName} activa" else "Sin licencia activa en este dispositivo",
+                    errorMessage = ""
+                )
+            }.onFailure { err ->
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    statusMessage = "",
+                    errorMessage = "No se pudo verificar con el servidor: ${err.localizedMessage ?: "sin conexión"}"
+                )
+            }
+        }
+    }
+
+    fun activateThreeDayTrial(context: Context) {
+        val appCtx = context.applicationContext
+        val devId = getDeviceId(appCtx)
+        if (_state.value.trialAlreadyUsed) {
+            _state.value = _state.value.copy(errorMessage = "Los 3 días gratis ya fueron usados en este dispositivo.")
+            return
+        }
+
+        _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Activando 3 días gratis...")
+        scope.launch {
+            runCatching {
+                val url = URL("$BACKEND_BASE_URL/start-trial")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject().put("deviceId", devId).toString()
+                conn.outputStream.use { it.write(body.toByteArray()) }
+
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: "{}"
+                conn.disconnect()
+
+                val json = JSONObject(raw)
+                if (code !in 200..299) {
+                    val msg = json.optString("error", "No se pudo activar la prueba gratuita.")
+                    if (json.optBoolean("trialUsed", false)) {
+                        saveCache(appCtx, LicenseTier.NONE, 0L, true, false)
+                        _state.value = _state.value.copy(trialAlreadyUsed = true)
+                    }
+                    error(msg)
+                }
+
+                val expiresAt = json.optLong("expiresAtMs", System.currentTimeMillis() + 72L * 3600L * 1000L)
+                saveCache(appCtx, LicenseTier.PRO, expiresAt, true, true)
+                _state.value = _state.value.copy(
+                    activeTier = LicenseTier.PRO,
+                    isTrialActive = true,
+                    trialAlreadyUsed = true,
+                    expiresAtMs = expiresAt,
+                    isLoading = false,
+                    statusMessage = "🎉 ¡3 días gratis activados!",
+                    errorMessage = ""
+                )
+            }.onFailure { err ->
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    statusMessage = "",
+                    errorMessage = err.localizedMessage ?: "Error al activar prueba gratuita"
+                )
+            }
+        }
+    }
+
+    fun startStripeCheckout(context: Context, plan: BillingPlanOption) {
+        val appCtx = context.applicationContext
+        val devId = getDeviceId(appCtx)
+
+        _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Abriendo pago seguro con Stripe...")
+        scope.launch {
+            runCatching {
+                val url = URL("$BACKEND_BASE_URL/create-checkout")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject()
+                    .put("deviceId", devId)
+                    .put("planId", plan.planId)
+                    .put("tier", plan.tier.id)
+                    .put("durationHours", plan.duration.durationHours)
+                    .toString()
+                conn.outputStream.use { it.write(body.toByteArray()) }
+
+                if (conn.responseCode !in 200..299) error("Error creando sesión Stripe (HTTP ${conn.responseCode})")
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+
+                val checkoutUrl = JSONObject(raw).optString("checkoutUrl", "")
+                if (!checkoutUrl.startsWith("http")) error("URL de Stripe inválida")
+
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    statusMessage = "Completa el pago en Stripe y luego pulsa 'Restaurar / Verificar licencia'."
+                )
+                mainHandler.post {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(checkoutUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    appCtx.startActivity(intent)
+                }
+            }.onFailure { err ->
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    statusMessage = "",
+                    errorMessage = "Error al iniciar Stripe: ${err.localizedMessage ?: "sin conexión"}"
+                )
+            }
+        }
+    }
+
+    private fun saveCache(context: Context, tier: LicenseTier, expiresAtMs: Long, trialUsed: Boolean, isTrial: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_TIER, tier.id)
+            .putLong(KEY_EXPIRES, expiresAtMs)
+            .putBoolean(KEY_TRIAL_USED, trialUsed)
+            .putBoolean(KEY_IS_TRIAL, isTrial)
+            .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
+            .apply()
+    }
+}
