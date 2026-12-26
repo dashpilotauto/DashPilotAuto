@@ -39,3 +39,4 @@ dashpilot-release.jks
 keystore.properties
 release_builds/
 compilar_release_v1.sh
+lanzar_ota.sh
