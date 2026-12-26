@@ -377,34 +377,74 @@ object OtaAutoUpdaterEngine {
 
     fun installDownloadedApk(context: Context) {
         val appCtx = context.applicationContext
-        val path = _state.value.downloadedApkPath ?: return
-        val apkFile = File(path)
-        if (!apkFile.exists()) {
+        val path = _state.value.downloadedApkPath
+        if (path.isNullOrBlank()) {
             _state.value = _state.value.copy(
                 downloadCompleted = false,
-                errorMessage = "El archivo ya no está disponible. Descárgalo de nuevo."
+                errorMessage = "No hay ningún APK descargado. Pulsa Actualizar primero."
+            )
+            return
+        }
+
+        val apkFile = File(path)
+        if (!apkFile.exists() || apkFile.length() == 0L) {
+            _state.value = _state.value.copy(
+                downloadCompleted = false,
+                errorMessage = "El archivo APK no se encontró o está vacío. Descárgalo de nuevo."
             )
             return
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appCtx.packageManager.canRequestPackageInstalls()) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${appCtx.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            appCtx.startActivity(intent)
+            runCatching {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${appCtx.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
             _state.value = _state.value.copy(
-                statusMessage = "Activa 'Permitir desde esta fuente' y pulsa Instalar."
+                statusMessage = "Activa 'Permitir desde esta fuente' y vuelve a tocar Instalar."
             )
+            mainHandler.post {
+                Toast.makeText(appCtx, "Activa 'Permitir desde esta fuente' para instalar.", Toast.LENGTH_LONG).show()
+            }
             return
         }
 
-        val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.ota.fileprovider", apkFile)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching {
+            val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.ota.fileprovider", apkFile)
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+
+            if (viewIntent.resolveActivity(appCtx.packageManager) != null) {
+                context.startActivity(viewIntent)
+            } else {
+                @Suppress("DEPRECATION")
+                val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                    data = uri
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(installIntent)
+            }
+            _state.value = _state.value.copy(
+                statusMessage = "Abriendo instalador de Android...",
+                errorMessage = ""
+            )
+        }.onFailure { err ->
+            val msg = err.localizedMessage ?: err.javaClass.simpleName
+            _state.value = _state.value.copy(
+                errorMessage = "Error al abrir el instalador: $msg"
+            )
+            mainHandler.post {
+                Toast.makeText(appCtx, "⚠️ Error instalador: $msg", Toast.LENGTH_LONG).show()
+            }
         }
-        appCtx.startActivity(intent)
     }
 
     private fun getInstalledVersion(context: Context): Pair<String, Int> {
