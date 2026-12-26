@@ -6,6 +6,9 @@ import android.content.Intent
 
 class OtaBackgroundCheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        OtaAutoUpdaterEngine.checkInBackground(context.applicationContext)
+        val pendingResult = goAsync()
+        OtaAutoUpdaterEngine.checkInBackground(context.applicationContext) {
+            pendingResult.finish()
+        }
     }
 }

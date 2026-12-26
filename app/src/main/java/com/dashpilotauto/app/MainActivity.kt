@@ -1,4 +1,5 @@
 package com.dashpilotauto.app
+import com.dashpilotauto.app.engine.OtaGlobalUpdateDialog
 
 import android.content.Intent
 import android.net.Uri
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        
+            OtaGlobalUpdateDialog()
         }
     }
 

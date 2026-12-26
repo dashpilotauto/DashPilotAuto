@@ -93,10 +93,10 @@ object OtaAutoUpdaterEngine {
         performCheck(appCtx, manual = true, fromBackground = false)
     }
 
-    fun checkInBackground(context: Context) {
+    fun checkInBackground(context: Context, onDone: (() -> Unit)? = null) {
         val appCtx = context.applicationContext
         syncInstalledInfo(appCtx)
-        performCheck(appCtx, manual = false, fromBackground = true)
+        performCheck(appCtx, manual = false, fromBackground = true, onDone = onDone)
     }
 
     fun scheduleBackgroundChecks(context: Context) {
@@ -143,8 +143,8 @@ object OtaAutoUpdaterEngine {
         error("Demasiadas redirecciones al conectar con el servidor")
     }
 
-    private fun performCheck(appCtx: Context, manual: Boolean, fromBackground: Boolean) {
-        if (_state.value.isChecking || _state.value.isDownloading) return
+    private fun performCheck(appCtx: Context, manual: Boolean, fromBackground: Boolean, onDone: (() -> Unit)? = null) {
+        if (_state.value.isChecking || _state.value.isDownloading) { onDone?.invoke(); return }
         _state.value = _state.value.copy(
             isChecking = true,
             errorMessage = "",
@@ -227,6 +227,8 @@ object OtaAutoUpdaterEngine {
                     errorMessage = if (fromBackground) "" else "No se pudo comprobar: $msg"
                 )
             }
+            onDone?.invoke()
+            onDone?.invoke()
         }
     }
 
@@ -421,9 +423,9 @@ object OtaAutoUpdaterEngine {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
 
-            if (viewIntent.resolveActivity(appCtx.packageManager) != null) {
+            try {
                 context.startActivity(viewIntent)
-            } else {
+            } catch (_: Exception) {
                 @Suppress("DEPRECATION")
                 val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                     data = uri
