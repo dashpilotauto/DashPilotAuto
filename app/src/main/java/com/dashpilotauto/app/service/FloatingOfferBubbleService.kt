@@ -1589,6 +1589,19 @@ private fun CompactActionBubbleOverlay(
         timerSnapshot.stage ==
             TenMinuteTimerStage.PAUSED
 
+    
+    val cdEffectCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        com.dashpilotauto.app.engine.CountdownEffectsManager.init(cdEffectCtx)
+    }
+    var prevTenMinActive by remember { mutableStateOf(false) }
+    LaunchedEffect(tenMinActive) {
+        if (tenMinActive && !prevTenMinActive) {
+            com.dashpilotauto.app.engine.CountdownEffectsManager.playStartSound(cdEffectCtx)
+        }
+        prevTenMinActive = tenMinActive
+    }
+
     val tenMinExpiredAlerting =
         timerSnapshot.stage ==
             TenMinuteTimerStage.FINISHED
@@ -3552,7 +3565,7 @@ fun UnTimeCircleTenMinBubble(
 
     val progress =
         if (tenMinActive || tenMinPaused) {
-            (tenMinRemainingSec.toFloat() / 600f)
+            (tenMinRemainingSec.toFloat() / com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                 .coerceIn(0f, 1f)
         } else {
             0f
@@ -3928,7 +3941,7 @@ fun UnTimeCircleTenMinBubble(
         }
 
         val remaining =
-            tenMinRemainingSec.coerceIn(0, 600)
+            tenMinRemainingSec.coerceIn(0, com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds.coerceAtLeast(1))
 
         val timerText = when {
             tenMinExpiredAlerting ->
@@ -3951,7 +3964,7 @@ fun UnTimeCircleTenMinBubble(
                 )
 
             else ->
-                "10 min"
+                com.dashpilotauto.app.engine.CountdownEffectsManager.formatDurationLabel(com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds)
         }
 
         val isTimerUrgent = tenMinActive && remaining in 1..10

@@ -351,6 +351,63 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
                 fontSize = 12.sp
             )
 
+            
+            val cdCtx = androidx.compose.ui.platform.LocalContext.current
+            val cdDurationSec by com.dashpilotauto.app.engine.CountdownEffectsManager.durationSecondsFlow.collectAsState()
+            var cdStartSound by remember { mutableStateOf(com.dashpilotauto.app.engine.CountdownEffectsManager.isStartSoundEnabled(cdCtx)) }
+            LaunchedEffect(Unit) {
+                com.dashpilotauto.app.engine.CountdownEffectsManager.init(cdCtx)
+            }
+
+            BubbleScaleAdjusterRow(
+                "Duración de cuenta regresiva",
+                com.dashpilotauto.app.engine.CountdownEffectsManager.formatDurationLabel(cdDurationSec),
+                uiTheme,
+                onStepDown = {
+                    val step = if (cdDurationSec > 60) 60 else 15
+                    com.dashpilotauto.app.engine.CountdownEffectsManager.setDurationSeconds(cdCtx, cdDurationSec - step)
+                },
+                onStepUp = {
+                    val step = if (cdDurationSec >= 60) 60 else 15
+                    com.dashpilotauto.app.engine.CountdownEffectsManager.setDurationSeconds(cdCtx, cdDurationSec + step)
+                }
+            )
+            androidx.compose.foundation.layout.Row(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(180 to "3m", 300 to "5m", 600 to "10m", 900 to "15m", 1200 to "20m").forEach { (secVal, lbl) ->
+                    val selected = cdDurationSec == secVal
+                    androidx.compose.material3.Surface(
+                        color = if (selected) uiTheme.secondaryAccent.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color(0xFF1E293B),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (selected) uiTheme.secondaryAccent else androidx.compose.ui.graphics.Color(0xFF334155)
+                        ),
+                        modifier = androidx.compose.ui.Modifier
+                            .weight(1f)
+                            .clickable {
+                                com.dashpilotauto.app.engine.CountdownEffectsManager.setDurationSeconds(cdCtx, secVal)
+                            }
+                    ) {
+                        Text(
+                            text = lbl,
+                            color = if (selected) uiTheme.secondaryAccent else androidx.compose.ui.graphics.Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = androidx.compose.ui.Modifier.padding(vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+            BubbleIndividualSwitch("Sonido al activar cuenta regresiva", cdStartSound, uiTheme) { next ->
+                cdStartSound = next
+                com.dashpilotauto.app.engine.CountdownEffectsManager.setStartSoundEnabled(cdCtx, next)
+                if (next) com.dashpilotauto.app.engine.CountdownEffectsManager.playStartSound(cdCtx)
+            }
+            
             BubbleIndividualSwitch("Sonido al terminar los 10 minutos", tenMinAlarmEnabled, uiTheme) { next ->
                 AppPrefs.setBubbleTenMinAlarmEnabled(context, next); AppPrefs.notifyBubbleConfigChanged()
             }

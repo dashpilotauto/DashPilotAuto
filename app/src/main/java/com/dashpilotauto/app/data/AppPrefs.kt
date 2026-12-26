@@ -462,8 +462,8 @@ object AppPrefs {
                 ),
                 pausedRemainingMs = prefs.getLong(
                     "pro_timer_paused_ms",
-                    600_000L
-                ).coerceIn(0L, 600_000L)
+                    (com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds * 1000L)
+                ).coerceIn(0L, (com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds * 1000L))
             )
 
         _tenMinRingColorHex.value =
@@ -1087,7 +1087,7 @@ object AppPrefs {
             .putLong(
                 "pro_timer_paused_ms",
                 timer.pausedRemainingMs
-                    .coerceIn(0L, 600_000L)
+                    .coerceIn(0L, (com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationSeconds * 1000L))
             )
             .apply()
 
