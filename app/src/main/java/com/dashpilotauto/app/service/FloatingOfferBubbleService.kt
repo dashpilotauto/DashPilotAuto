@@ -1288,7 +1288,29 @@ private fun CompactActionBubbleOverlay(
 
     val bubbleCtx = LocalContext.current
     val gamifState by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
-    val diamondColor = Color(gamifState.tier.primaryHex)
+    val authSync by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
+    val syncedBubbleLevel = if (authSync.isLoggedIn) authSync.userLevel.coerceAtLeast(1) else gamifState.level
+    val syncedBubbleRank = if (authSync.isLoggedIn && authSync.rankTier.isNotBlank()) authSync.rankTier else gamifState.tier.title.replace("Diamante ", "")
+    val diamondColor = run {
+        val t = syncedBubbleRank.lowercase()
+        when {
+            t.contains("cósmic") || t.contains("cosmic") -> Color(0xFFA855F7)
+            t.contains("solar") -> Color(0xFFF97316)
+            t.contains("obsidiana") -> Color(0xFF94A3B8)
+            t.contains("dorado") || t.contains("oro") -> Color(0xFFFACC15)
+            t.contains("rosa") -> Color(0xFFF472B6)
+            t.contains("cian") -> Color(0xFF22D3EE)
+            t.contains("topacio") -> Color(0xFFF59E0B)
+            t.contains("amatista") -> Color(0xFFC084FC)
+            t.contains("rub") -> Color(0xFFEF4444)
+            t.contains("zafiro") -> Color(0xFF3B82F6)
+            t.contains("esmeralda") -> Color(0xFF10B981)
+            t.contains("jade") -> Color(0xFF34D399)
+            t.contains("platino") -> Color(0xFF38BDF8)
+            t.contains("plata") -> Color(0xFFCBD5E1)
+            else -> Color(0xFFCD7F32)
+        }
+    }
     val pendingCountdown by AppPrefs.pendingActionCountdownFlow.collectAsState()
     var countdownSecLeft by remember { mutableIntStateOf(0) }
     val voiceModeActive = autoReadVoiceEnabled && !silentAll
@@ -1815,7 +1837,7 @@ private fun CompactActionBubbleOverlay(
                                     modifier = Modifier.rotate(panelSpin)
                                 )
                                 Text(
-                                    text = "Nv.${gamifState.level} · ${gamifState.tier.title.replace("Diamante ", "")}",
+                                    text = "Nv.$syncedBubbleLevel · $syncedBubbleRank",
                                     color = diamondColor,
                                     fontSize = scaledSp(10.5f, fontScale),
                                     fontWeight = FontWeight.Black
