@@ -121,6 +121,7 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
     val context = LocalContext.current
     LaunchedEffect(context) { DriverGamificationEngine.init(context) }
     val state by DriverGamificationEngine.state.collectAsState()
+    val authSync by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
     val primaryColor = Color(state.tier.primaryHex)
     val secondaryColor = Color(state.tier.secondaryHex)
 
@@ -179,7 +180,7 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
                     end = Offset(titleShimmerShift * 520f + 140f, 90f)
                 )
                 Text(
-                    text = "${state.tier.title.uppercase()} · NIVEL ${state.level}",
+                    text = "${authSync.rankTier.uppercase()} · NIVEL ${authSync.userLevel}",
                     style = TextStyle(
                         brush = titleBrush,
                         fontSize = 18.sp,
@@ -249,7 +250,7 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
 
         // Navegación interna
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Misiones", "Rewards", "Rangos", "Admin").forEachIndexed { idx, label ->
+            listOf("Misiones", "Rewards", "Rangos").forEachIndexed { idx, label ->
                 val active = subTab == idx
                 Button(
                     onClick = { subTab = idx },
