@@ -633,7 +633,7 @@ fun DashPilotScreen(
         com.dashpilotauto.app.billing.AuthScreen(scrollable = true)
         return
     }
-    if (!licenseUi.isUnlocked) {
+    if (!licenseUi.isUnlocked && !authUi.isMainAdmin) {
         com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = true)
         return
     }

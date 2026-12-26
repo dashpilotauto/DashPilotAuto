@@ -42,13 +42,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-private fun rankColor(tier: String): Color = when (tier.lowercase()) {
-    "leyenda" -> Color(0xFFF43F5E)
-    "diamante" -> Color(0xFF38BDF8)
-    "platino" -> Color(0xFFA78BFA)
-    "oro" -> Color(0xFFFACC15)
-    "plata" -> Color(0xFFCBD5E1)
-    else -> Color(0xFFCD7F32)
+private fun rankColor(tier: String): Color {
+    val t = tier.lowercase()
+    return when {
+        t.startsWith("leyenda") -> Color(0xFFF43F5E)
+        t.startsWith("diamante") -> Color(0xFF38BDF8)
+        t.startsWith("platino") -> Color(0xFFA78BFA)
+        t.startsWith("oro") -> Color(0xFFFACC15)
+        t.startsWith("plata") -> Color(0xFFCBD5E1)
+        else -> Color(0xFFCD7F32)
+    }
 }
 
 private fun nextRankTarget(score: Int): Pair<String, Int> = when {
@@ -134,13 +137,13 @@ fun RankedScreen(scrollable: Boolean = true) {
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(auth.name.ifBlank { auth.email.ifBlank { "Tu Perfil" } }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(auth.displayId, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("Jerarquía: ${auth.rankTier.uppercase()}", color = myColor, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(String.format(Locale.US, "$%.2f", auth.totalEarnings), color = Color(0xFF22C55E), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                    Text("${auth.acceptedOrders} órdenes • ${auth.xpPoints} XP", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    Text("Nv.${auth.userLevel} • 💎 ${auth.diamonds} • ${auth.acceptedOrders} ord", color = Color(0xFFCBD5E1), fontSize = 11.sp)
                 }
             }
 
@@ -240,7 +243,7 @@ fun RankedScreen(scrollable: Boolean = true) {
                                 Text(d.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(d.rankTier, color = tierCol, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    Text("• ${d.acceptedOrders} ord • ${d.xpPoints} XP", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                    Text("• Nv.${d.userLevel} • 💎 ${d.diamonds} • ${d.acceptedOrders} ord", color = Color(0xFF94A3B8), fontSize = 11.sp)
                                 }
                             }
                         }

@@ -145,6 +145,7 @@ fun AuthScreen(scrollable: Boolean = true) {
     val cfg by AuthManager.remoteConfig.collectAsState()
 
     var isRegisterMode by remember { mutableStateOf(false) }
+    var usernameInput by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -307,10 +308,8 @@ fun AuthScreen(scrollable: Boolean = true) {
                         Text("Rango: ${auth.rankTier}", color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (auth.name.isNotBlank()) {
-                    Text("Driver: ${auth.name}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Text("Correo: ${auth.email}", color = Color(0xFFCBD5E1), fontSize = 14.sp)
+                Text("ID de Usuario: ${auth.displayId}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Nivel ${auth.userLevel}  •  💎 ${auth.diamonds} Diamantes" + if (auth.isMainAdmin) "  •  ADMIN PRINCIPAL" else "", color = cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("ID Dispositivo: ${auth.deviceId}", color = Color(0xFF64748B), fontSize = 11.sp)
 
                 if (auth.referralCode.isNotBlank()) {
@@ -440,6 +439,15 @@ fun AuthScreen(scrollable: Boolean = true) {
                 AnimatedVisibility(visible = isRegisterMode) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
+                            value = usernameInput,
+                            onValueChange = { usernameInput = it.uppercase().replace(" ", "") },
+                            label = { Text("ID de Usuario (ej. DP-1050, opcional)") },
+                            leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = accent) },
+                            colors = fieldColors,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text("Tu nombre o apodo") },
@@ -463,7 +471,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Correo electrónico") },
+                    label = { Text(if (isRegisterMode) "Correo electrónico" else "ID de Usuario o Correo") },
                     leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = cyan) },
                     colors = fieldColors,
                     singleLine = true,
@@ -507,7 +515,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                 Button(
                     onClick = {
                         if (isRegisterMode) {
-                            AuthManager.register(context, email, password, name, phone, referralInput)
+                            AuthManager.register(context, usernameInput, email, password, name, phone, referralInput)
                         } else {
                             AuthManager.login(context, email, password)
                         }
@@ -554,6 +562,77 @@ fun AuthScreen(scrollable: Boolean = true) {
         }
         auth.successMessage?.let {
             Text(text = it, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+
+@Composable
+fun MembershipCountdownHeader(
+    auth: AuthUiState,
+    license: LicenseUiState
+) {
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val isUnlimited = auth.isMainAdmin || license.isOwner
+    val remainingMs = (license.expiresAtMs - nowMs).coerceAtLeast(0L)
+    val timeText = if (isUnlimited) {
+        "ADMIN • ILIMITADO"
+    } else if (remainingMs > 0L) {
+        val totalSec = remainingMs / 1000L
+        val days = totalSec / 86400L
+        val hours = (totalSec % 86400L) / 3600L
+        val mins = (totalSec % 3600L) / 60L
+        val secs = totalSec % 60L
+        if (days > 0) "${days}d ${hours}h ${mins}m ${secs}s"
+        else String.format(java.util.Locale.US, "%02d:%02d:%02d", hours, mins, secs)
+    } else {
+        "EXPIRADO"
+    }
+
+    val accent = if (isUnlimited) Color(0xFFA78BFA) else if (remainingMs > 3600_000L) Color(0xFF22C55E) else Color(0xFFF59E0B)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0A1222))
+            .border(1.dp, accent.copy(alpha = 0.35f))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = auth.displayId,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp
+            )
+            Text(
+                text = "Nv.${auth.userLevel} • 💎 ${auth.diamonds}",
+                color = Color(0xFF38BDF8),
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp
+            )
+        }
+        Box(
+            modifier = Modifier
+                .background(accent.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = "⏱ $timeText",
+                color = accent,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 11.sp
+            )
         }
     }
 }

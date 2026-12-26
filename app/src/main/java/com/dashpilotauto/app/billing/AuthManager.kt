@@ -29,19 +29,26 @@ data class AppRemoteConfig(
 
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
+    val username: String = "",
     val email: String = "",
     val name: String = "",
+    val role: String = "user",
     val deviceId: String = "",
     val referralCode: String = "",
     val referralCount: Int = 0,
     val totalEarnings: Double = 0.0,
     val acceptedOrders: Int = 0,
     val xpPoints: Int = 0,
-    val rankTier: String = "Bronce",
+    val userLevel: Int = 1,
+    val diamonds: Int = 0,
+    val rankTier: String = "Bronce I",
     val isLoading: Boolean = false,
     val error: String? = null,
     val successMessage: String? = null
-)
+) {
+    val isMainAdmin: Boolean get() = role.equals("admin", ignoreCase = true)
+    val displayId: String get() = username.ifBlank { "DP-USER" }
+}
 
 object AuthManager {
     private const val PREFS_NAME = "dashpilot_auth_prefs"
@@ -63,17 +70,25 @@ object AuthManager {
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val email = prefs.getString("email", "") ?: ""
+        val username = prefs.getString("username", "") ?: ""
         val name = prefs.getString("name", "") ?: ""
+        val role = prefs.getString("role", "user") ?: "user"
         val refCode = prefs.getString("referralCode", "") ?: ""
-        val rank = prefs.getString("rankTier", "Bronce") ?: "Bronce"
+        val rank = prefs.getString("rankTier", "Bronce I") ?: "Bronce I"
+        val level = prefs.getInt("userLevel", 1)
+        val diamonds = prefs.getInt("diamonds", 0)
         val devId = getDeviceId(context)
         _state.value = _state.value.copy(
-            isLoggedIn = email.isNotBlank(),
+            isLoggedIn = email.isNotBlank() || username.isNotBlank(),
+            username = username,
             email = email,
             name = name,
+            role = role,
             deviceId = devId,
             referralCode = refCode,
             rankTier = rank,
+            userLevel = level,
+            diamonds = diamonds,
             error = null
         )
         fetchAppConfig(context)
@@ -131,6 +146,7 @@ object AuthManager {
 
     fun register(
         context: Context,
+        username: String,
         email: String,
         password: String,
         name: String,
@@ -153,6 +169,7 @@ object AuthManager {
         scope.launch {
             runCatching {
                 val payload = JSONObject().apply {
+                    put("username", username.trim().uppercase())
                     put("email", cleanEmail)
                     put("password", password)
                     put("name", name.trim())
@@ -164,18 +181,24 @@ object AuthManager {
             }.onSuccess { (code, body) ->
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
+                    val assignedUser = json.optString("username", username.trim().uppercase())
                     val myCode = json.optString("referralCode", "")
+                    val role = json.optString("role", "user")
                     val refApplied = json.optBoolean("referredApplied", false)
-                    saveSession(context, cleanEmail, name.trim(), myCode, "Bronce")
+                    saveSession(context, assignedUser, cleanEmail, name.trim(), role, myCode, "Bronce I", 1, 0)
                     _state.value = AuthUiState(
                         isLoggedIn = true,
+                        username = assignedUser,
                         email = cleanEmail,
                         name = name.trim(),
+                        role = role,
                         deviceId = devId,
                         referralCode = myCode,
-                        rankTier = "Bronce",
+                        rankTier = "Bronce I",
+                        userLevel = 1,
+                        diamonds = 0,
                         isLoading = false,
-                        successMessage = if (refApplied) "¡Cuenta creada! Premio de referido acreditado." else "Cuenta creada y vinculada."
+                        successMessage = if (refApplied) "¡Cuenta $assignedUser creada! Premio de referido acreditado." else "Cuenta $assignedUser creada correctamente."
                     )
                     LicenseManager.refreshFromServer(context)
                 } else {
@@ -188,10 +211,10 @@ object AuthManager {
         }
     }
 
-    fun login(context: Context, email: String, password: String) {
-        val cleanEmail = email.trim().lowercase()
-        if (cleanEmail.isBlank() || password.isBlank()) {
-            _state.value = _state.value.copy(error = "Completa tu correo y contraseña.", successMessage = null)
+    fun login(context: Context, identifier: String, password: String) {
+        val cleanId = identifier.trim()
+        if (cleanId.isBlank() || password.isBlank()) {
+            _state.value = _state.value.copy(error = "Completa tu ID de usuario y contraseña.", successMessage = null)
             return
         }
 
@@ -201,7 +224,8 @@ object AuthManager {
         scope.launch {
             runCatching {
                 val payload = JSONObject().apply {
-                    put("email", cleanEmail)
+                    put("identifier", cleanId)
+                    put("email", cleanId)
                     put("password", password)
                     put("deviceId", devId)
                 }
@@ -209,23 +233,32 @@ object AuthManager {
             }.onSuccess { (code, body) ->
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
+                    val assignedUser = json.optString("username", cleanId.uppercase())
+                    val savedEmail = json.optString("email", "")
                     val savedName = json.optString("name", "")
+                    val role = json.optString("role", "user")
                     val myCode = json.optString("referralCode", "")
-                    val rank = json.optString("rankTier", "Bronce")
-                    saveSession(context, cleanEmail, savedName, myCode, rank)
+                    val rank = json.optString("rankTier", "Bronce I")
+                    val level = json.optInt("userLevel", 1)
+                    val diamonds = json.optInt("diamonds", 0)
+                    saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds)
                     _state.value = AuthUiState(
                         isLoggedIn = true,
-                        email = cleanEmail,
+                        username = assignedUser,
+                        email = savedEmail,
                         name = savedName,
+                        role = role,
                         deviceId = devId,
                         referralCode = myCode,
                         referralCount = json.optInt("referralCount", 0),
                         totalEarnings = json.optDouble("totalEarnings", 0.0),
                         acceptedOrders = json.optInt("acceptedOrders", 0),
                         xpPoints = json.optInt("xpPoints", 0),
+                        userLevel = level,
+                        diamonds = diamonds,
                         rankTier = rank,
                         isLoading = false,
-                        successMessage = "Sesión iniciada correctamente."
+                        successMessage = "Bienvenido $assignedUser."
                     )
                     LicenseManager.refreshFromServer(context)
                 } else {
@@ -240,10 +273,14 @@ object AuthManager {
 
     fun logout(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .remove("username")
             .remove("email")
             .remove("name")
+            .remove("role")
             .remove("referralCode")
             .remove("rankTier")
+            .remove("userLevel")
+            .remove("diamonds")
             .apply()
         _state.value = AuthUiState(
             isLoggedIn = false,
@@ -252,13 +289,27 @@ object AuthManager {
         )
     }
 
-    private fun saveSession(context: Context, email: String, name: String, referralCode: String, rankTier: String) {
+    private fun saveSession(
+        context: Context,
+        username: String,
+        email: String,
+        name: String,
+        role: String,
+        referralCode: String,
+        rankTier: String,
+        userLevel: Int,
+        diamonds: Int
+    ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
+            .putString("username", username)
             .putString("email", email)
             .putString("name", name)
+            .putString("role", role)
             .putString("referralCode", referralCode)
             .putString("rankTier", rankTier)
+            .putInt("userLevel", userLevel)
+            .putInt("diamonds", diamonds)
             .apply()
     }
 

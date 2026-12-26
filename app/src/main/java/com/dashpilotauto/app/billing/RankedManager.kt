@@ -18,6 +18,8 @@ data class RankedDriver(
     val totalEarnings: Double,
     val acceptedOrders: Int,
     val xpPoints: Int,
+    val userLevel: Int = 1,
+    val diamonds: Int = 0,
     val rankTier: String
 )
 
@@ -61,7 +63,9 @@ object RankedManager {
                                 totalEarnings = o.optDouble("totalEarnings", 0.0),
                                 acceptedOrders = o.optInt("acceptedOrders", 0),
                                 xpPoints = o.optInt("xpPoints", 0),
-                                rankTier = o.optString("rankTier", "Bronce")
+                                userLevel = o.optInt("userLevel", 1),
+                                diamonds = o.optInt("diamonds", 0),
+                                rankTier = o.optString("rankTier", "Bronce I")
                             )
                         )
                     }
@@ -91,7 +95,9 @@ object RankedManager {
         scope.launch {
             runCatching {
                 val payload = JSONObject().apply {
+                    put("username", auth.username)
                     put("email", auth.email)
+                    put("deltaDiamonds", 5)
                     put("deviceId", devId)
                     put("deltaEarnings", earningsDelta)
                     put("deltaOrders", ordersDelta)
