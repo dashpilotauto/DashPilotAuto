@@ -3810,11 +3810,34 @@ fun UnTimeCircleTenMinBubble(
 
                     } else if (!hasActiveOffer && payoutText == "DP") {
                         val idleGamif by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
+                        val idleAuth by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
                         val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
-                    Box(modifier = Modifier.graphicsLayer { alpha = idleOpacity }) {
+                        val (dPrimary, dSecondary) = if (idleAuth.isLoggedIn && idleAuth.rankTier.isNotBlank()) {
+                            val t = idleAuth.rankTier.lowercase()
+                            when {
+                                t.contains("cósmic") || t.contains("cosmic") -> Color(0xFFA855F7) to Color(0xFFD8B4FE)
+                                t.contains("solar") -> Color(0xFFF97316) to Color(0xFFFDBA74)
+                                t.contains("obsidiana") -> Color(0xFF94A3B8) to Color(0xFFE2E8F0)
+                                t.contains("dorado") || t.contains("oro") -> Color(0xFFFACC15) to Color(0xFFFEF08A)
+                                t.contains("rosa") -> Color(0xFFF472B6) to Color(0xFFFBCFE8)
+                                t.contains("cian") -> Color(0xFF22D3EE) to Color(0xFFA5F3FC)
+                                t.contains("topacio") -> Color(0xFFF59E0B) to Color(0xFFFDE68A)
+                                t.contains("amatista") -> Color(0xFFC084FC) to Color(0xFFE9D5FF)
+                                t.contains("rub") -> Color(0xFFEF4444) to Color(0xFFFCA5A5)
+                                t.contains("zafiro") -> Color(0xFF3B82F6) to Color(0xFF93C5FD)
+                                t.contains("esmeralda") -> Color(0xFF10B981) to Color(0xFF6EE7B7)
+                                t.contains("jade") -> Color(0xFF34D399) to Color(0xFFA7F3D0)
+                                t.contains("platino") -> Color(0xFF38BDF8) to Color(0xFFBAE6FD)
+                                t.contains("plata") -> Color(0xFFCBD5E1) to Color(0xFFF1F5F9)
+                                else -> Color(0xFFCD7F32) to Color(0xFFF59E0B)
+                            }
+                        } else {
+                            Color(idleGamif.tier.primaryHex) to Color(idleGamif.tier.secondaryHex)
+                        }
+                        Box(modifier = Modifier.graphicsLayer { alpha = idleOpacity }) {
                             RotatingFacetedDiamond(
-                                primaryColor = Color(idleGamif.tier.primaryHex),
-                                secondaryColor = Color(idleGamif.tier.secondaryHex),
+                                primaryColor = dPrimary,
+                                secondaryColor = dSecondary,
                                 sizeDp = (safeSize * 0.64f).dp
                             )
                         }
