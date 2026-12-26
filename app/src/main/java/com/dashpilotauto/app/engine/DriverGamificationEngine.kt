@@ -148,17 +148,26 @@ object DriverGamificationEngine {
     @Volatile private var initialized = false
 
 
-    fun syncFromCloud(xpPoints: Int, userLevel: Int, rankTier: String) {
+    fun syncFromCloud(
+        xpPoints: Int,
+        userLevel: Int,
+        rankTier: String,
+        acceptedOrders: Int = -1
+    ) {
         val xpLong = xpPoints.coerceAtLeast(0).toLong()
         val (calcLvl, rem, need) = computeLevelProgress(xpLong)
         val finalLevel = maxOf(userLevel.coerceAtLeast(1), calcLvl)
         val cur = _state.value
+        val finalOrders = if (acceptedOrders >= 0) acceptedOrders else cur.totalAcceptedOrders
         _state.value = cur.copy(
             level = finalLevel,
             tier = DriverDiamondTier.forLevel(finalLevel),
             totalXp = xpLong,
+            spendableXp = xpLong,
             xpInLevel = rem,
-            xpForNextLevel = need
+            xpForNextLevel = need,
+            totalAcceptedOrders = finalOrders,
+            totalTasksCompleted = maxOf(cur.totalTasksCompleted, finalOrders)
         )
     }
 

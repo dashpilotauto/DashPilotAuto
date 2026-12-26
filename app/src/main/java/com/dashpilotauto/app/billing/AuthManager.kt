@@ -212,7 +212,8 @@ object AuthManager {
                 com.dashpilotauto.app.engine.DriverGamificationEngine.syncFromCloud(
                     xpPoints = json.optInt("xpPoints", cur.xpPoints),
                     userLevel = level,
-                    rankTier = rank
+                    rankTier = rank,
+                    acceptedOrders = json.optInt("acceptedOrders", cur.acceptedOrders)
                 )
             }
         }
