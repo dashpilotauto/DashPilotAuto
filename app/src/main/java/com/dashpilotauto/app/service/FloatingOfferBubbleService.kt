@@ -1591,6 +1591,7 @@ private fun CompactActionBubbleOverlay(
 
     
     val cdEffectCtx = androidx.compose.ui.platform.LocalContext.current
+    val cdConfiguredSec by com.dashpilotauto.app.engine.CountdownEffectsManager.durationSecondsFlow.collectAsState()
     LaunchedEffect(Unit) {
         com.dashpilotauto.app.engine.CountdownEffectsManager.init(cdEffectCtx)
     }
@@ -1605,6 +1606,13 @@ private fun CompactActionBubbleOverlay(
     val tenMinExpiredAlerting =
         timerSnapshot.stage ==
             TenMinuteTimerStage.FINISHED
+    var prevTenMinExpired by remember { mutableStateOf(false) }
+    LaunchedEffect(tenMinExpiredAlerting) {
+        if (tenMinExpiredAlerting && !prevTenMinExpired) {
+            com.dashpilotauto.app.engine.CountdownEffectsManager.playFinishSound(cdEffectCtx)
+        }
+        prevTenMinExpired = tenMinExpiredAlerting
+    }
 
     LaunchedEffect(
         alarmToken,

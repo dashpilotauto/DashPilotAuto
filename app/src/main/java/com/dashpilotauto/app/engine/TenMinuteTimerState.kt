@@ -13,7 +13,7 @@ data class TenMinuteTimerState(
 
     val deadlineMs: Long = 0L,
 
-    val pausedRemainingMs: Long = 600_000L
+    val pausedRemainingMs: Long = com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs()
 ) {
 
     fun remainingMs(nowMs: Long): Long {
@@ -21,15 +21,15 @@ data class TenMinuteTimerState(
         return when (stage) {
 
             TenMinuteTimerStage.IDLE ->
-                600_000L
+                com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs()
 
             TenMinuteTimerStage.RUNNING ->
                 (deadlineMs - nowMs)
-                    .coerceIn(0L, 600_000L)
+                    .coerceIn(0L, com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs())
 
             TenMinuteTimerStage.PAUSED ->
                 pausedRemainingMs
-                    .coerceIn(0L, 600_000L)
+                    .coerceIn(0L, com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs())
 
             TenMinuteTimerStage.FINISHED ->
                 0L
@@ -67,7 +67,7 @@ data class TenMinuteTimerState(
             TenMinuteTimerStage.IDLE ->
                 TenMinuteTimerState(
                     stage = TenMinuteTimerStage.RUNNING,
-                    deadlineMs = nowMs + 600_000L
+                    deadlineMs = nowMs + com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs()
                 )
 
             TenMinuteTimerStage.RUNNING ->
@@ -85,7 +85,7 @@ data class TenMinuteTimerState(
                         deadlineMs =
                             nowMs +
                             current.pausedRemainingMs
-                                .coerceIn(0L, 600_000L)
+                                .coerceIn(0L, com.dashpilotauto.app.engine.CountdownEffectsManager.currentDurationMs())
                     )
                 } else {
                     TenMinuteTimerState(

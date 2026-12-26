@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
+import com.dashpilotauto.app.data.AppPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,8 @@ object CountdownEffectsManager {
     @Volatile
     var currentDurationSeconds: Int = DEFAULT_DURATION_SEC
         private set
+
+    fun currentDurationMs(): Long = currentDurationSeconds.coerceAtLeast(10) * 1000L
 
     fun init(context: Context) {
         val sec = getDurationSeconds(context.applicationContext)
@@ -46,6 +49,8 @@ object CountdownEffectsManager {
             .edit()
             .putInt(KEY_DURATION_SEC, safeSec)
             .apply()
+        // Reiniciar el temporizador para que tome el nuevo tiempo al instante
+        runCatching { AppPrefs.resetTenMinuteTimer(context.applicationContext) }
     }
 
     fun isStartSoundEnabled(context: Context): Boolean =
@@ -79,9 +84,9 @@ object CountdownEffectsManager {
     fun playStartSound(context: Context) {
         if (!isStartSoundEnabled(context)) return
         runCatching {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 88)
-            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 170)
-            mainHandler.postDelayed({ runCatching { tg.release() } }, 320)
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 95)
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+            mainHandler.postDelayed({ runCatching { tg.release() } }, 350)
         }
     }
 
@@ -94,9 +99,9 @@ object CountdownEffectsManager {
                 runCatching { tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 350) }
             }, 420)
             mainHandler.postDelayed({
-                runCatching { tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 450) }
+                runCatching { tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 480) }
             }, 840)
-            mainHandler.postDelayed({ runCatching { tg.release() } }, 1500)
+            mainHandler.postDelayed({ runCatching { tg.release() } }, 1600)
         }
     }
 }
