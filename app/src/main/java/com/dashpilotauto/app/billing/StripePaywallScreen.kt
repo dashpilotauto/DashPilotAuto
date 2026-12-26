@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun StripePaywallScreen() {
+fun StripePaywallScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val ui by LicenseManager.state.collectAsState()
     var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
@@ -48,7 +48,7 @@ fun StripePaywallScreen() {
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF060B16))
-            .verticalScroll(rememberScrollState())
+            .let { if (scrollable) it.verticalScroll(rememberScrollState()) else it }
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {

@@ -579,6 +579,7 @@ private enum class ProPage(
     val area: ProArea, val title: String, val detail: String, val icon: ImageVector
 ) {
     FILTERS(ProArea.OFFERS, "Filtros y AR", "Rentabilidad, aceptación y reglas inteligentes", Icons.Rounded.Tune),
+    PAGOS(ProArea.SETTINGS, "Pagos PRO", "Licencia, planes Stripe y 3 días gratis", Icons.Rounded.Star),
     STORES(ProArea.OFFERS, "Restaurantes", "Lista negra y preferencias", Icons.Rounded.Storefront),
     ORDER_ASSIST(ProArea.OFFERS, "Asistente de Órdenes", "Velocidad de tiendas, horarios rentables y vuelta a casa", Icons.Rounded.DirectionsCar),
     PROMOS(ProArea.OFFERS, "Promociones y Peak Pay", "Seguimiento diario y recordatorios previos", Icons.Rounded.LocalOffer),
@@ -829,6 +830,7 @@ fun DashPilotScreen(
                                     { AppPrefs.saveCurrentBubbleSnapshot(context) }, { AppPrefs.clearSavedBubbleSnapshots(context) })
                             }
                             ProPage.BUBBLE -> item { BubbleTabSection(theme) }
+                            ProPage.PAGOS -> item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
                             ProPage.VOICE -> {
                                 item { VoiceStudioProCard() }
                                 item { VozTabSection(theme) }
