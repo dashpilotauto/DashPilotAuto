@@ -24,13 +24,22 @@ const PRICE_MAP = {
 };
 
 const RANKS_16 = [
-  "Bronce I", "Bronce II", "Bronce III",
-  "Plata I", "Plata II", "Plata III",
-  "Oro I", "Oro II", "Oro III",
-  "Platino I", "Platino II", "Platino III",
-  "Diamante I", "Diamante II", "Diamante III",
-  "Leyenda"
+  "Bronce", "Plata", "Oro", "Platino",
+  "Jade", "Esmeralda", "Zafiro", "Rubí",
+  "Amatista", "Topacio", "Cian", "Rosa",
+  "Dorado", "Obsidiana", "Solar", "Cósmico"
 ];
+
+const RANK_LEVELS_16 = [1, 3, 6, 10, 15, 20, 28, 36, 45, 55, 68, 82, 100, 125, 155, 190];
+
+function rankForLevel(level) {
+  const lv = Math.max(1, Number(level || 1));
+  let idx = 0;
+  for (let i = 0; i < RANK_LEVELS_16.length; i++) {
+    if (lv >= RANK_LEVELS_16[i]) idx = i;
+  }
+  return RANKS_16[idx];
+}
 
 
 function computeProgressionFromXp(totalXp) {
@@ -42,8 +51,7 @@ function computeProgressionFromXp(totalXp) {
     level += 1;
     need = 200 + (level - 1) * 50;
   }
-  const rankIdx = Math.min(RANKS_16.length - 1, level - 1);
-  return { level, xpInLevel: remaining, xpForNext: need, rankTier: RANKS_16[rankIdx] };
+  return { level, xpInLevel: remaining, xpForNext: need, rankTier: rankForLevel(level) };
 }
 
 function computeRankTier(xp, earnings) {
@@ -448,7 +456,7 @@ function renderUsers() {
     return \`<tr>
       <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
-      <td><span class="badge rank">\${u.rank_tier || "Bronce I"}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
+      <td><span class="badge rank">\${u.rank_tier || "Bronce"}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
       <td><code>\${u.referral_code || "-"}</code><br><small>Invitados: \${u.referral_count || 0}</small></td>
       <td>\${badge}</td>
       <td class="row">
@@ -465,7 +473,7 @@ function renderRanked() {
   $("rBody").innerHTML = sorted.map((u, i) => \`<tr>
     <td><b>#\${i+1}</b></td>
     <td><b>\${u.username || "DP-" + u.id}</b></td>
-    <td><span class="badge rank">\${u.rank_tier || "Bronce I"}</span></td>
+    <td><span class="badge rank">\${u.rank_tier || "Bronce"}</span></td>
     <td>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</td>
     <td><b>$\${Number(u.total_earnings||0).toFixed(2)}</b></td>
     <td>\${u.accepted_orders||0} ord • \${u.xp_points||0} XP</td>
@@ -580,7 +588,7 @@ function openEdit(id) {
   $("eAddHours").value = 0;
   $("eBlocked").value = u.is_blocked ? "1" : "0";
   $("eBlockHours").value = 0;
-  $("eRank").value = RANKS.includes(u.rank_tier) ? u.rank_tier : "Bronce I";
+  $("eRank").value = RANKS.includes(u.rank_tier) ? u.rank_tier : "Bronce";
   $("eLevel").value = u.user_level || 1;
   $("eDiamonds").value = u.diamonds || 0;
   $("eEarnings").value = u.total_earnings || 0;
@@ -773,7 +781,7 @@ export default {
         xpPoints: Number(user.xp_points || 0),
         userLevel: Number(user.user_level || 1),
         diamonds: Number(user.diamonds || 0),
-        rankTier: user.rank_tier || "Bronce I",
+        rankTier: user.rank_tier || "Bronce",
         tier: active ? (isMainAdmin ? "elite" : user.tier) : "none",
         expiresAtMs: isMainAdmin ? 0 : Number(user.expires_at_ms || 0),
         isVerified: Boolean(user.is_verified),
@@ -833,7 +841,7 @@ export default {
 
       await env.DB.prepare(
         `INSERT INTO users (username, email, password_hash, name, phone, device_id, tier, expires_at_ms, referral_code, referred_by, rank_tier, user_level, diamonds, role, created_at_ms)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce I', 1, 0, 'user', ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce', 1, 0, 'user', ?)`
       ).bind(cleanUser, cleanEmail, passHash, name.trim(), cleanPhone, deviceId.trim(), initialTier, initialExpires, myCode, usedRef, Date.now()).run();
 
       if (initialExpires > 0 && deviceId.trim()) {
@@ -843,7 +851,7 @@ export default {
       await env.DB.prepare("UPDATE users SET session_token = ? WHERE email = ?").bind(sessionToken, cleanEmail).run();
       return json({
         ok: true, username: cleanUser, email: cleanEmail, sessionToken, isVerified: false, name: name.trim(), deviceId: deviceId.trim(),
-        referralCode: myCode, referredApplied: Boolean(usedRef), expiresAtMs: initialExpires, role: "user", rankTier: "Bronce I", userLevel: 1, diamonds: 0
+        referralCode: myCode, referredApplied: Boolean(usedRef), expiresAtMs: initialExpires, role: "user", rankTier: "Bronce", userLevel: 1, diamonds: 0
       });
     }
 
@@ -972,7 +980,7 @@ export default {
         referralCode: myCode, referralCount: user.referral_count || 0,
         totalEarnings: user.total_earnings || 0, acceptedOrders: user.accepted_orders || 0,
         xpPoints: user.xp_points || 0, userLevel: user.user_level || 1, diamonds: user.diamonds || 0,
-        rankTier: user.rank_tier || "Bronce I", tier: active ? (isMainAdmin ? "elite" : user.tier) : "none",
+        rankTier: user.rank_tier || "Bronce", tier: active ? (isMainAdmin ? "elite" : user.tier) : "none",
         expiresAtMs: isMainAdmin ? 0 : user.expires_at_ms, active
       });
     }
@@ -1203,7 +1211,7 @@ export default {
 
         await env.DB.prepare(
           `INSERT INTO users (username, email, password_hash, name, phone, device_id, tier, expires_at_ms, referral_code, rank_tier, user_level, diamonds, role, created_at_ms)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce I', 1, 0, 'user', ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce', 1, 0, 'user', ?)`
         ).bind(cleanUser, cleanEmail, passHash, name.trim(), (phone || "").trim(), deviceId.trim(), activeTier, expiresAtMs, myCode, Date.now()).run();
 
         if (deviceId && expiresAtMs > 0) {
@@ -1230,7 +1238,7 @@ export default {
           Number(b.totalEarnings || 0), Number(b.acceptedOrders || 0), Number(b.xpPoints || 0),
           (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).level : Number(b.userLevel || 1)),
           Number(b.diamonds || 0),
-          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).rankTier : (b.rankTier || "Bronce I")),
+          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).rankTier : (b.rankTier || "Bronce")),
           b.referralCode || u.referral_code || "", Number(b.referralCount || 0), b.isVerified ? 1 : 0, b.id
         ).run();
 

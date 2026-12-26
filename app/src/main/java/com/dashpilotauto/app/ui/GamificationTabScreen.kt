@@ -124,21 +124,23 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
     val authSync by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
         val tierLower = authSync.rankTier.lowercase()
     val primaryColor = when {
-        tierLower.startsWith("leyenda") -> Color(0xFFF43F5E)
-        tierLower.startsWith("diamante") -> Color(0xFF38BDF8)
-        tierLower.startsWith("platino") -> Color(0xFFA78BFA)
-        tierLower.startsWith("oro") -> Color(0xFFFACC15)
-        tierLower.startsWith("plata") -> Color(0xFFCBD5E1)
+        tierLower.contains("cósmic") || tierLower.contains("cosmic") -> Color(0xFFA855F7)
+        tierLower.contains("solar") -> Color(0xFFF97316)
+        tierLower.contains("obsidiana") -> Color(0xFF94A3B8)
+        tierLower.contains("dorado") || tierLower.contains("oro") -> Color(0xFFFACC15)
+        tierLower.contains("rosa") -> Color(0xFFF472B6)
+        tierLower.contains("cian") -> Color(0xFF22D3EE)
+        tierLower.contains("topacio") -> Color(0xFFF59E0B)
+        tierLower.contains("amatista") -> Color(0xFFC084FC)
+        tierLower.contains("rub") -> Color(0xFFEF4444)
+        tierLower.contains("zafiro") -> Color(0xFF3B82F6)
+        tierLower.contains("esmeralda") -> Color(0xFF10B981)
+        tierLower.contains("jade") -> Color(0xFF34D399)
+        tierLower.contains("platino") -> Color(0xFF38BDF8)
+        tierLower.contains("plata") -> Color(0xFFCBD5E1)
         else -> Color(0xFFCD7F32)
     }
-    val secondaryColor = when {
-        tierLower.startsWith("leyenda") -> Color(0xFFFB7185)
-        tierLower.startsWith("diamante") -> Color(0xFF7DD3FC)
-        tierLower.startsWith("platino") -> Color(0xFFC4B5FD)
-        tierLower.startsWith("oro") -> Color(0xFFFDE047)
-        tierLower.startsWith("plata") -> Color(0xFFE2E8F0)
-        else -> Color(0xFFF59E0B)
-    }
+    val secondaryColor = primaryColor.copy(alpha = 0.85f)
 
     val inf = rememberInfiniteTransition(label = "diamondSpin")
     val spinAngle by inf.animateFloat(
@@ -368,7 +370,7 @@ fun GamificationTabScreen(theme: AppThemeStyle) {
                         DriverDiamondTier.entries.chunked(3).forEach { rowTiers ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowTiers.forEach { t ->
-                                    val unlocked = state.level >= t.minLevel
+                                    val unlocked = maxOf(state.level, authSync.userLevel) >= t.minLevel
                                     val c = Color(t.primaryHex)
                                     Surface(
                                         color = if (unlocked) c.copy(alpha = 0.18f) else theme.elevatedSurface.copy(alpha = 0.5f),
