@@ -18,6 +18,15 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+
+data class PaymentHistoryItem(
+    val planId: String,
+    val tier: String,
+    val amountCents: Int,
+    val durationHours: Int,
+    val createdAtMs: Long
+)
+
 object LicenseManager {
     // Reemplaza esta URL cuando publiques tu Cloudflare Worker
     const val BACKEND_BASE_URL = "https://dashpilot-billing.ofrankandrade.workers.dev"
@@ -42,6 +51,89 @@ object LicenseManager {
     private val _inAppCheckoutUrl = MutableStateFlow<String?>(null)
     val inAppCheckoutUrl: StateFlow<String?> = _inAppCheckoutUrl.asStateFlow()
     fun clearInAppCheckoutUrl() { _inAppCheckoutUrl.value = null }
+
+    private val _appliedCouponCode = MutableStateFlow("")
+    val appliedCouponCode: StateFlow<String> = _appliedCouponCode.asStateFlow()
+
+    private val _appliedDiscountPercent = MutableStateFlow(0)
+    val appliedDiscountPercent: StateFlow<Int> = _appliedDiscountPercent.asStateFlow()
+
+    private val _paymentHistory = MutableStateFlow<List<PaymentHistoryItem>>(emptyList())
+    val paymentHistory: StateFlow<List<PaymentHistoryItem>> = _paymentHistory.asStateFlow()
+
+    fun clearCoupon() {
+        _appliedCouponCode.value = ""
+        _appliedDiscountPercent.value = 0
+    }
+
+    fun validateCoupon(code: String, onResult: (Boolean, String) -> Unit) {
+        val clean = code.trim().uppercase()
+        if (clean.isBlank()) {
+            onResult(false, "Escribe un código de cupón.")
+            return
+        }
+        scope.launch {
+            runCatching {
+                val url = URL("$BACKEND_BASE_URL/validate-coupon?code=${java.net.URLEncoder.encode(clean, "UTF-8")}")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                }
+                val codeResp = conn.responseCode
+                val body = (if (codeResp in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                val json = JSONObject(body)
+                if (codeResp in 200..299 && json.optBoolean("valid", false)) {
+                    val pct = json.optInt("discountPercent", 0)
+                    _appliedCouponCode.value = clean
+                    _appliedDiscountPercent.value = pct
+                    onResult(true, "¡Cupón $clean aplicado! $pct% de descuento.")
+                } else {
+                    clearCoupon()
+                    onResult(false, json.optString("error", "Cupón inválido."))
+                }
+            }.onFailure { e ->
+                onResult(false, "Error de conexión: ${e.message}")
+            }
+        }
+    }
+
+    fun fetchMyPayments(context: Context) {
+        val email = AuthManager.state.value.email
+        val devId = getDeviceId(context)
+        scope.launch {
+            runCatching {
+                val q = "email=${java.net.URLEncoder.encode(email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(devId, "UTF-8")}"
+                val conn = (URL("$BACKEND_BASE_URL/my-payments?$q").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                }
+                if (conn.responseCode != 200) { conn.disconnect(); return@runCatching }
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val arr = JSONObject(raw).optJSONArray("payments")
+                val list = mutableListOf<PaymentHistoryItem>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        list.add(
+                            PaymentHistoryItem(
+                                planId = o.optString("plan_id", ""),
+                                tier = o.optString("tier", "pro"),
+                                amountCents = o.optInt("amount_cents", 0),
+                                durationHours = o.optInt("duration_hours", 0),
+                                createdAtMs = o.optLong("created_at_ms", 0L)
+                            )
+                        )
+                    }
+                }
+                _paymentHistory.value = list
+            }
+        }
+    }
 
     @SuppressLint("HardwareIds")
     fun getDeviceId(context: Context): String {
@@ -280,6 +372,8 @@ object LicenseManager {
                 val body = JSONObject()
                     .put("deviceId", devId)
                     .put("planId", plan.planId)
+                    .put("email", AuthManager.state.value.email)
+                    .put("couponCode", _appliedCouponCode.value)
                     .put("tier", plan.tier.id)
                     .put("durationHours", plan.effectiveHours)
                     .toString()

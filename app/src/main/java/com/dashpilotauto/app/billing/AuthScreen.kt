@@ -620,6 +620,7 @@ fun MembershipCountdownHeader(
 
     val accent = if (isUnlimited) Color(0xFFA78BFA) else if (remainingMs > 3600_000L) Color(0xFF22C55E) else Color(0xFFF59E0B)
 
+    Column(modifier = Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -663,6 +664,24 @@ fun MembershipCountdownHeader(
             )
         }
     }
+    if (!isUnlimited && remainingMs in 1L..7_200_000L) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF451A03))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "⚠️ Tu membresía vence pronto ($timeText). Renueva en Ajustes → Pagos PRO.",
+                color = Color(0xFFFCD34D),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
 }
 
 

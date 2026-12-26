@@ -46,6 +46,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,11 +75,18 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
     val auth by AuthManager.state.collectAsState()
     val allPlans by LicenseManager.plans.collectAsState()
     val checkoutUrl by LicenseManager.inAppCheckoutUrl.collectAsState()
+    val appliedCoupon by LicenseManager.appliedCouponCode.collectAsState()
+    val discountPct by LicenseManager.appliedDiscountPercent.collectAsState()
+    val myPayments by LicenseManager.paymentHistory.collectAsState()
+    var couponInput by remember { mutableStateOf("") }
+    var couponMsg by remember { mutableStateOf("") }
+    var couponErr by remember { mutableStateOf(false) }
 
     var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
 
     LaunchedEffect(Unit) {
         LicenseManager.initAndSync(context)
+        LicenseManager.fetchMyPayments(context)
     }
 
     if (!checkoutUrl.isNullOrBlank()) {
@@ -333,6 +341,44 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             }
         }
 
+
+        // Caja de Cupón de Descuento
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
+                .border(1.dp, if (discountPct > 0) accent else Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = couponInput,
+                    onValueChange = { couponInput = it.uppercase().replace(" ", "") },
+                    label = { Text("Cupón de descuento", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        LicenseManager.validateCoupon(couponInput) { ok, msg ->
+                            couponErr = !ok
+                            couponMsg = msg
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = cyan),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Aplicar", color = Color(0xFF04111F), fontWeight = FontWeight.Bold)
+                }
+            }
+            if (discountPct > 0) {
+                Text("Cupón $appliedCoupon activo: -$discountPct% aplicado al pagar.", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            } else if (couponMsg.isNotBlank()) {
+                Text(couponMsg, color = if (couponErr) Color(0xFFF87171) else accent, fontSize = 12.sp)
+            }
+        }
+
         // Lista de Planes y Precios Dinámicos
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             plans.forEach { plan ->
@@ -393,6 +439,40 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
         }
         if (ui.statusMessage.isNotBlank()) {
             Text(ui.statusMessage, color = accent, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+
+
+        if (myPayments.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Mis Pagos Recientes", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                myPayments.take(5).forEach { pay ->
+                    val dateStr = java.text.SimpleDateFormat("dd/MM/yy HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(pay.createdAtMs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("${pay.tier.uppercase()} • ${pay.durationHours}h", color = Color(0xFFE2E8F0), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(dateStr, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        }
+                        Text(
+                            String.format(java.util.Locale.US, "$%.2f", pay.amountCents / 100.0),
+                            color = accent,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
         }
 
         // Acciones inferiores: Verificar pago, WhatsApp y Cerrar sesión

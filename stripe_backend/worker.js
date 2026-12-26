@@ -267,6 +267,21 @@ const ADMIN_HTML = `<!DOCTYPE html>
 
     <!-- TAB PAGOS -->
     <div id="tab-payments" class="section">
+      <div class="card">
+        <h2>Crear Cupón de Descuento</h2>
+        <div class="row">
+          <input id="cpCode" placeholder="Código (ej. PROMO20)" style="width:160px">
+          <input id="cpPct" type="number" value="20" min="5" max="90" style="width:100px" placeholder="% Desc">
+          <input id="cpMax" type="number" value="50" min="1" style="width:100px" placeholder="Usos máx">
+          <input id="cpDays" type="number" value="7" min="0" style="width:120px" placeholder="Días (0=sin fin)">
+          <button onclick="createCoupon()">+ Crear Cupón</button>
+        </div>
+        <table style="margin-top:12px">
+          <thead><tr><th>Código</th><th>Descuento</th><th>Usos</th><th>Expira</th><th>Acción</th></tr></thead>
+          <tbody id="cpBody"></tbody>
+        </table>
+      </div>
+
       <div class="card" style="overflow-x:auto">
         <h2>Historial de Pagos Stripe</h2>
         <table>
@@ -356,7 +371,7 @@ async function loadData() {
     $("cfgRefHours").value = CACHE.config.referral_reward_hours || "24";
     $("bTitle").value = CACHE.config.login_banner_title || "";
     $("bText").value = CACHE.config.login_banner_text || "";
-    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments();
+    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons();
   } catch (e) {
     $("msg").textContent = "Error: " + e.message;
   }
@@ -379,7 +394,7 @@ function renderUsers() {
                   active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">SIN PLAN</span>';
     const roleTag = u.role === "admin" ? ' <span class="badge adm">ADMIN</span>' : '';
     const verTag = u.is_verified ? ' <span class="badge" style="background:#0369a1;color:#e0f2fe">✓ VERIFICADO</span>' : '';
-    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? `<br><span class="badge warn">OTP: ${u.reset_code}</span>` : '';
+    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<br><span class="badge warn">OTP: ' + u.reset_code + '</span>' : '';
     return \`<tr>
       <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
@@ -419,6 +434,33 @@ function renderAnnouncements() {
       <button class="red" onclick="delAnn(\${a.id})">Borrar</button>
     </td>
   </tr>\`).join("");
+}
+
+
+function renderCoupons() {
+  $("cpBody").innerHTML = (CACHE.coupons || []).map(c => {
+    const exp = c.expires_at_ms > 0 ? new Date(c.expires_at_ms).toLocaleDateString() : "Sin límite";
+    return \`<tr>
+      <td><b><code>\${c.code}</code></b></td>
+      <td><b>\${c.discount_percent}% OFF</b></td>
+      <td>\${c.used_count} / \${c.max_uses}</td>
+      <td>\${exp}</td>
+      <td><button class="red" onclick="deleteCoupon(\${c.id})">Borrar</button></td>
+    </tr>\`;
+  }).join("");
+}
+async function createCoupon() {
+  const code = $("cpCode").value.trim().toUpperCase();
+  const discountPercent = Number($("cpPct").value || 20);
+  const maxUses = Number($("cpMax").value || 50);
+  const days = Number($("cpDays").value || 0);
+  if (!code) return alert("Escribe un código de cupón.");
+  await api("/admin/coupon", { code, discountPercent, maxUses, days });
+  $("cpCode").value = "";
+  loadData();
+}
+async function deleteCoupon(deleteId) {
+  if (confirm("¿Eliminar cupón?")) { await api("/admin/coupon", { deleteId }); loadData(); }
 }
 
 function renderPayments() {
@@ -622,8 +664,6 @@ export default {
         return json({ ok: false, sessionReplaced: true, error: "Tu cuenta se abrió en otro dispositivo." }, 401);
       }
       const tempBlocked = Number(user.blocked_until_ms || 0) > Date.now();
-      const loginToken = generateSessionToken();
-      await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
       const isMainAdmin = user.role === "admin";
       const active = !user.is_blocked && !tempBlocked && (isMainAdmin || Number(user.expires_at_ms || 0) > Date.now());
       return json({
@@ -789,6 +829,8 @@ export default {
       if (deviceId && deviceId !== user.device_id) {
         await env.DB.prepare("UPDATE users SET device_id = ? WHERE id = ?").bind(deviceId, user.id).run();
       }
+      const loginToken = generateSessionToken();
+      await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
       const isMainAdmin = user.role === "admin";
       const active = isMainAdmin || user.expires_at_ms > Date.now();
       return json({
@@ -825,8 +867,30 @@ export default {
       return json({ active: true, tier: "pro", expiresAtMs, trialUsed: true, isTrial: true });
     }
 
+    
+    // Validar cupón de descuento
+    if (request.method === "GET" && url.pathname === "/validate-coupon") {
+      const code = (url.searchParams.get("code") || "").trim().toUpperCase();
+      if (!code) return json({ valid: false, error: "Ingresa un código." }, 400);
+      const cp = await env.DB.prepare("SELECT * FROM coupons WHERE code = ? AND active = 1").bind(code).first();
+      if (!cp) return json({ valid: false, error: "Cupón no encontrado o inactivo." }, 404);
+      if (cp.expires_at_ms > 0 && cp.expires_at_ms < Date.now()) return json({ valid: false, error: "Este cupón ya expiró." }, 400);
+      if (cp.used_count >= cp.max_uses) return json({ valid: false, error: "Este cupón alcanzó su límite de usos." }, 400);
+      return json({ valid: true, code: cp.code, discountPercent: cp.discount_percent });
+    }
+
+    // Historial de facturas / pagos del usuario
+    if (request.method === "GET" && url.pathname === "/my-payments") {
+      const email = (url.searchParams.get("email") || "").trim().toLowerCase();
+      const deviceId = (url.searchParams.get("deviceId") || "").trim();
+      const rows = email
+        ? (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE LOWER(user_email) = ? OR device_id = ? ORDER BY id DESC LIMIT 30").bind(email, deviceId).all()).results || []
+        : (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE device_id = ? ORDER BY id DESC LIMIT 30").bind(deviceId).all()).results || [];
+      return json({ payments: rows });
+    }
+
     if (request.method === "POST" && url.pathname === "/create-checkout") {
-      const { deviceId, planId, tier, durationHours, email = "" } = await request.json();
+      const { deviceId, planId, tier, durationHours, email = "", couponCode = "" } = await request.json();
       const item = PRICE_MAP[planId];
       if (!deviceId || !item) return json({ error: "Plan o deviceId inválido" }, 400);
       const form = new URLSearchParams();
@@ -834,8 +898,19 @@ export default {
       form.append("success_url", "https://dashpilotauto.com/pago-exitoso");
       form.append("cancel_url", "https://dashpilotauto.com/pago-cancelado");
       form.append("line_items[0][price_data][currency]", "usd");
-      form.append("line_items[0][price_data][unit_amount]", String(item.amountCents));
-      form.append("line_items[0][price_data][product_data][name]", item.name);
+      let finalAmount = item.amountCents;
+      let finalName = item.name;
+      const cleanCp = (couponCode || "").trim().toUpperCase();
+      if (cleanCp && env.DB) {
+        const cp = await env.DB.prepare("SELECT * FROM coupons WHERE code = ? AND active = 1").bind(cleanCp).first();
+        if (cp && cp.used_count < cp.max_uses && (cp.expires_at_ms === 0 || cp.expires_at_ms > Date.now())) {
+          finalAmount = Math.max(50, Math.round(item.amountCents * (100 - cp.discount_percent) / 100));
+          finalName = `${item.name} (Cupón ${cp.code} -${cp.discount_percent}%)`;
+          await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
+        }
+      }
+      form.append("line_items[0][price_data][unit_amount]", String(finalAmount));
+      form.append("line_items[0][price_data][product_data][name]", finalName);
       form.append("line_items[0][quantity]", "1");
       form.append("metadata[deviceId]", deviceId);
       form.append("metadata[planId]", planId);
@@ -884,8 +959,9 @@ export default {
         const users = (await env.DB.prepare("SELECT * FROM users ORDER BY id DESC LIMIT 300").all()).results || [];
         const payments = (await env.DB.prepare("SELECT * FROM payments ORDER BY id DESC LIMIT 100").all()).results || [];
         const announcements = (await env.DB.prepare("SELECT * FROM announcements ORDER BY id DESC LIMIT 30").all()).results || [];
+        const coupons = (await env.DB.prepare("SELECT * FROM coupons ORDER BY id DESC LIMIT 100").all()).results || [];
         const config = await getConfigMap(env);
-        return json({ users, payments, announcements, config });
+        return json({ users, payments, announcements, coupons, config });
       }
 
       if (request.method === "POST" && url.pathname === "/admin/create-user") {
@@ -904,7 +980,7 @@ export default {
         await env.DB.prepare(
           `INSERT INTO users (username, email, password_hash, name, phone, device_id, tier, expires_at_ms, referral_code, rank_tier, user_level, diamonds, role, created_at_ms)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce I', 1, 0, 'user', ?)`
-        ).bind(cleanUser, cleanEmail, passHash, name.trim(), cleanPhone, deviceId.trim(), activeTier, expiresAtMs, myCode, Date.now()).run();
+        ).bind(cleanUser, cleanEmail, passHash, name.trim(), (phone || "").trim(), deviceId.trim(), activeTier, expiresAtMs, myCode, Date.now()).run();
 
         if (deviceId && expiresAtMs > 0) {
           await syncKvAndDb(env, { deviceId: deviceId.trim(), email: cleanEmail, tier: activeTier, expiresAtMs, trialUsed: false, isTrial: false, isBlocked: false });
@@ -978,6 +1054,25 @@ export default {
           await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, active, created_at_ms) VALUES (?, ?, 'global', ?, 1, ?)").bind(title, message, actionUrl, Date.now()).run();
         }
         return json({ ok: true });
+      }
+
+      
+      if (request.method === "POST" && url.pathname === "/admin/coupon") {
+        const { deleteId = 0, code = "", discountPercent = 10, maxUses = 50, days = 0 } = await request.json();
+        if (deleteId > 0) {
+          await env.DB.prepare("DELETE FROM coupons WHERE id = ?").bind(deleteId).run();
+          return json({ ok: true });
+        }
+        const cleanCode = code.trim().toUpperCase();
+        const pct = Math.min(90, Math.max(5, Number(discountPercent || 10)));
+        if (!cleanCode) return json({ error: "Código requerido." }, 400);
+        const expMs = Number(days || 0) > 0 ? Date.now() + Number(days) * 86400000 : 0;
+        await env.DB.prepare(
+          `INSERT INTO coupons (code, discount_percent, max_uses, used_count, expires_at_ms, active, created_at_ms)
+           VALUES (?, ?, ?, 0, ?, 1, ?)
+           ON CONFLICT(code) DO UPDATE SET discount_percent=excluded.discount_percent, max_uses=excluded.max_uses, expires_at_ms=excluded.expires_at_ms, active=1`
+        ).bind(cleanCode, pct, Math.max(1, Number(maxUses || 50)), expMs, Date.now()).run();
+        return json({ ok: true, code: cleanCode, discountPercent: pct });
       }
 
       if (request.method === "POST" && url.pathname === "/admin/config") {
