@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.engine
 
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +41,8 @@ data class OtaReleaseInfo(
 )
 
 data class OtaUiState(
-    val installedVersionName: String = "1.0.0",
-    val installedVersionCode: Int = 32511,
+    val installedVersionName: String = "2.0.0",
+    val installedVersionCode: Int = 32600,
     val remoteVersionName: String = "",
     val remoteVersionCode: Int = 0,
     val updateAvailable: OtaReleaseInfo? = null,
@@ -55,6 +60,9 @@ data class OtaUiState(
 
 object OtaAutoUpdaterEngine {
     const val VERSION_JSON_URL = "https://github.com/dashpilotauto/DashPilotAuto/releases/latest/download/version.json"
+    private const val CHANNEL_ID = "dashpilot_ota_updates"
+    private const val NOTIF_ID = 9042
+    private const val ALARM_REQ_CODE = 9043
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -71,25 +79,54 @@ object OtaAutoUpdaterEngine {
     }
 
     fun checkForUpdatesOnLaunch(context: Context) {
-        syncInstalledInfo(context)
+        val appCtx = context.applicationContext
+        syncInstalledInfo(appCtx)
+        scheduleBackgroundChecks(appCtx)
         if (checkedOnLaunch) return
         checkedOnLaunch = true
-        performCheck(context.applicationContext, manual = false)
+        performCheck(appCtx, manual = false, fromBackground = false)
     }
 
     fun checkManually(context: Context) {
-        syncInstalledInfo(context)
-        performCheck(context.applicationContext, manual = true)
+        val appCtx = context.applicationContext
+        syncInstalledInfo(appCtx)
+        performCheck(appCtx, manual = true, fromBackground = false)
+    }
+
+    fun checkInBackground(context: Context) {
+        val appCtx = context.applicationContext
+        syncInstalledInfo(appCtx)
+        performCheck(appCtx, manual = false, fromBackground = true)
+    }
+
+    fun scheduleBackgroundChecks(context: Context) {
+        runCatching {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, OtaBackgroundCheckReceiver::class.java)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                ALARM_REQ_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val intervalMs = 4L * 60L * 60L * 1000L // cada 4 horas
+            am.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + intervalMs,
+                intervalMs,
+                pi
+            )
+        }
     }
 
     private fun openWithRedirects(rawUrl: String, acceptHeader: String): HttpURLConnection {
         var currentUrl = rawUrl
         repeat(6) {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 25000
+                connectTimeout = 15000
+                readTimeout = 30000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "DashPilotAuto-OTA/1.0")
+                setRequestProperty("User-Agent", "DashPilotAuto-OTA/2.0")
                 setRequestProperty("Accept", acceptHeader)
                 setRequestProperty("Cache-Control", "no-cache")
             }
@@ -103,15 +140,15 @@ object OtaAutoUpdaterEngine {
                 return conn
             }
         }
-        error("Demasiadas redirecciones al conectar con GitHub Releases")
+        error("Demasiadas redirecciones al conectar con el servidor")
     }
 
-    private fun performCheck(appCtx: Context, manual: Boolean) {
+    private fun performCheck(appCtx: Context, manual: Boolean, fromBackground: Boolean) {
         if (_state.value.isChecking || _state.value.isDownloading) return
         _state.value = _state.value.copy(
             isChecking = true,
             errorMessage = "",
-            statusMessage = if (manual) "Buscando actualizaciones en GitHub..." else _state.value.statusMessage
+            statusMessage = if (manual) "Buscando actualizaciones..." else _state.value.statusMessage
         )
 
         scope.launch {
@@ -121,7 +158,7 @@ object OtaAutoUpdaterEngine {
                 if (conn.responseCode != 200) {
                     val code = conn.responseCode
                     conn.disconnect()
-                    error("HTTP $code al consultar version.json")
+                    error("Error del servidor (HTTP $code)")
                 }
                 val raw = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
@@ -160,9 +197,10 @@ object OtaAutoUpdaterEngine {
                         downloadCompleted = false,
                         downloadedApkPath = null,
                         progress = 0f,
-                        statusMessage = "Nueva versión disponible: v$remoteName ($remoteCode)",
+                        statusMessage = "Versión v$remoteName lista para descargar",
                         errorMessage = ""
                     )
+                    showUpdateNotification(appCtx, info)
                 } else {
                     _state.value = _state.value.copy(
                         installedVersionName = curName,
@@ -172,10 +210,10 @@ object OtaAutoUpdaterEngine {
                         updateAvailable = null,
                         showModal = false,
                         isChecking = false,
-                        statusMessage = "✅ Estás actualizado en v$curName ($curCode)",
+                        statusMessage = "Tu aplicación está al día",
                         errorMessage = ""
                     )
-                    if (manual) {
+                    if (manual && !fromBackground) {
                         mainHandler.post {
                             Toast.makeText(appCtx, "✅ Ya tienes la última versión (v$curName).", Toast.LENGTH_SHORT).show()
                         }
@@ -186,14 +224,48 @@ object OtaAutoUpdaterEngine {
                 _state.value = _state.value.copy(
                     isChecking = false,
                     statusMessage = "",
-                    errorMessage = "No se pudo verificar OTA: $msg"
+                    errorMessage = if (fromBackground) "" else "No se pudo comprobar: $msg"
                 )
-                if (manual) {
-                    mainHandler.post {
-                        Toast.makeText(appCtx, "⚠️ Error OTA: $msg", Toast.LENGTH_SHORT).show()
-                    }
-                }
             }
+        }
+    }
+
+    private fun showUpdateNotification(context: Context, info: OtaReleaseInfo) {
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Actualizaciones de DashPilotAuto",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Avisos cuando hay una nueva versión disponible"
+                }
+                nm.createNotificationChannel(channel)
+            }
+
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("open_ota_update", true)
+            } ?: return
+
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                NOTIF_ID,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val notif = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("🚀 Nueva actualización v${info.versionName}")
+                .setContentText("Toca aquí para abrir DashPilotAuto y actualizar ahora.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+
+            nm.notify(NOTIF_ID, notif)
         }
     }
 
@@ -201,12 +273,6 @@ object OtaAutoUpdaterEngine {
         val info = _state.value.updateAvailable
         if (info?.forceUpdate == true || _state.value.isDownloading) return
         _state.value = _state.value.copy(showModal = false)
-    }
-
-    fun openUpdateModal() {
-        if (_state.value.updateAvailable != null) {
-            _state.value = _state.value.copy(showModal = true)
-        }
     }
 
     fun downloadUpdate(context: Context) {
@@ -222,7 +288,7 @@ object OtaAutoUpdaterEngine {
             downloadedMb = 0f,
             totalMb = 0f,
             errorMessage = "",
-            statusMessage = "Conectando con GitHub Releases..."
+            statusMessage = "Preparando descarga segura..."
         )
 
         scope.launch {
@@ -235,7 +301,7 @@ object OtaAutoUpdaterEngine {
                 if (conn.responseCode !in 200..299) {
                     val code = conn.responseCode
                     conn.disconnect()
-                    error("HTTP $code al descargar el APK")
+                    error("Error HTTP $code al descargar")
                 }
 
                 val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
@@ -254,8 +320,11 @@ object OtaAutoUpdaterEngine {
                             digest.update(buf, 0, read)
                             downloaded += read
 
+                            // Ritmo controlado para escritura estable y progreso fluido
+                            Thread.sleep(6)
+
                             val now = System.currentTimeMillis()
-                            if (now - lastEmit >= 120L || downloaded >= totalBytes) {
+                            if (now - lastEmit >= 80L || downloaded >= totalBytes) {
                                 lastEmit = now
                                 val pct = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                                 val dlMb = downloaded / (1024f * 1024f)
@@ -263,19 +332,22 @@ object OtaAutoUpdaterEngine {
                                     progress = pct,
                                     downloadedMb = dlMb,
                                     totalMb = totalMbVal,
-                                    statusMessage = "Descargando v${info.versionName}: ${(pct * 100).toInt()}% (${String.format(Locale.US, "%.1f", dlMb)} / ${String.format(Locale.US, "%.1f", totalMbVal)} MB)"
+                                    statusMessage = "Descargando v${info.versionName} • ${String.format(Locale.US, "%.1f", dlMb)} / ${String.format(Locale.US, "%.1f", totalMbVal)} MB"
                                 )
                             }
                         }
+                        output.flush()
+                        output.fd.sync()
                     }
                 }
                 conn.disconnect()
 
+                _state.value = _state.value.copy(statusMessage = "Verificando integridad del paquete...")
                 if (info.sha256.isNotBlank()) {
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                     if (!actualSha.equals(info.sha256, ignoreCase = true)) {
                         outFile.delete()
-                        error("Integridad SHA-256 inválida. Vuelve a intentar.")
+                        error("El archivo descargado no coincide con la firma de seguridad.")
                     }
                 }
 
@@ -284,7 +356,7 @@ object OtaAutoUpdaterEngine {
                     downloadCompleted = true,
                     downloadedApkPath = outFile.absolutePath,
                     progress = 1f,
-                    statusMessage = "✅ Descarga completa. Lista para instalar v${info.versionName}.",
+                    statusMessage = "✅ Descarga verificada. Lista para instalar.",
                     errorMessage = ""
                 )
 
@@ -297,7 +369,7 @@ object OtaAutoUpdaterEngine {
                     isDownloading = false,
                     downloadCompleted = false,
                     statusMessage = "",
-                    errorMessage = "No se pudo descargar: $msg"
+                    errorMessage = "No se pudo completar la descarga: $msg"
                 )
             }
         }
@@ -310,7 +382,7 @@ object OtaAutoUpdaterEngine {
         if (!apkFile.exists()) {
             _state.value = _state.value.copy(
                 downloadCompleted = false,
-                errorMessage = "El archivo APK ya no existe. Descárgalo de nuevo."
+                errorMessage = "El archivo ya no está disponible. Descárgalo de nuevo."
             )
             return
         }
@@ -322,7 +394,7 @@ object OtaAutoUpdaterEngine {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appCtx.startActivity(intent)
             _state.value = _state.value.copy(
-                statusMessage = "Activa 'Permitir desde esta fuente' y pulsa Instalar nueva actualización."
+                statusMessage = "Activa 'Permitir desde esta fuente' y pulsa Instalar."
             )
             return
         }
@@ -338,7 +410,7 @@ object OtaAutoUpdaterEngine {
     private fun getInstalledVersion(context: Context): Pair<String, Int> {
         return runCatching {
             val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            val vName = pkgInfo.versionName ?: "1.0.0"
+            val vName = pkgInfo.versionName ?: "2.0.0"
             val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 pkgInfo.longVersionCode.toInt()
             } else {
@@ -346,6 +418,6 @@ object OtaAutoUpdaterEngine {
                 pkgInfo.versionCode
             }
             vName to vCode
-        }.getOrDefault("1.0.0" to 32511)
+        }.getOrDefault("2.0.0" to 32600)
     }
 }

@@ -1,4 +1,6 @@
 package com.dashpilotauto.app.ui
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 
@@ -1607,56 +1609,113 @@ private fun CenteredMasterCircleSwitch(
 private fun UpdatesTabSection(theme: AppThemeStyle) {
     val otaCtx = androidx.compose.ui.platform.LocalContext.current
     val otaUi by com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.state.collectAsState()
+    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = otaUi.progress,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+        label = "otaProgress"
+    )
+    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "otaPulse")
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(900),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.syncInstalledInfo(otaCtx)
     }
 
+    val pending = otaUi.updateAvailable
+    val accentColor = when {
+        otaUi.downloadCompleted -> androidx.compose.ui.graphics.Color(0xFF22C55E)
+        otaUi.isDownloading -> androidx.compose.ui.graphics.Color(0xFF38BDF8)
+        pending != null -> androidx.compose.ui.graphics.Color(0xFF38BDF8)
+        else -> androidx.compose.ui.graphics.Color(0xFF10B981)
+    }
+
     androidx.compose.material3.Surface(
-        color = androidx.compose.ui.graphics.Color(0xFF0B1220),
-        border = androidx.compose.foundation.BorderStroke(1.3.dp, androidx.compose.ui.graphics.Color(0xFF0284C7)),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = androidx.compose.ui.graphics.Color(0xFF0A101F),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.4.dp,
+            color = accentColor.copy(alpha = if (otaUi.isDownloading || otaUi.isChecking) pulseAlpha else 0.7f)
+        ),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         modifier = androidx.compose.ui.Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp)
     ) {
         androidx.compose.foundation.layout.Column(
-            modifier = androidx.compose.ui.Modifier.padding(16.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+            modifier = androidx.compose.ui.Modifier.padding(18.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
         ) {
-            androidx.compose.material3.Text(
-                text = "🚀 Actualizador OTA Oficial (GitHub Releases)",
-                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                fontSize = 15.sp
-            )
-            androidx.compose.material3.Text(
-                text = "Instalada: v${otaUi.installedVersionName} (${otaUi.installedVersionCode})" +
-                    if (otaUi.remoteVersionCode > 0) "  •  Remota: v${otaUi.remoteVersionName} (${otaUi.remoteVersionCode})" else "",
-                color = androidx.compose.ui.graphics.Color(0xFFE2E8F0),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                fontSize = 12.5.sp
-            )
-            androidx.compose.material3.Text(
-                text = "Fuente: ${com.dashpilotauto.app.engine.OtaAutoUpdaterEngine.VERSION_JSON_URL}",
-                color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
-                fontSize = 11.sp
-            )
-
-            if (otaUi.isDownloading) {
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { otaUi.progress },
-                    color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                    trackColor = androidx.compose.ui.graphics.Color(0xFF1E293B),
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                )
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.Text(
+                        text = "Centro de Actualizaciones",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        fontSize = 17.sp
+                    )
+                    androidx.compose.material3.Text(
+                        text = "Versión actual: v${otaUi.installedVersionName}",
+                        color = androidx.compose.ui.graphics.Color(0xFF94A3B8),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        fontSize = 12.5.sp
+                    )
+                }
+                androidx.compose.material3.Surface(
+                    color = accentColor.copy(alpha = 0.16f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.6f))
+                ) {
+                    androidx.compose.material3.Text(
+                        text = when {
+                            otaUi.downloadCompleted -> "LISTA"
+                            otaUi.isDownloading -> "${(animatedProgress * 100).toInt()}%"
+                            pending != null -> "v${pending.versionName}"
+                            else -> "AL DÍA"
+                        },
+                        color = accentColor,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                        fontSize = 11.5.sp,
+                        modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
             }
 
-            if (otaUi.statusMessage.isNotBlank()) {
+            if (otaUi.isDownloading) {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                ) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                        trackColor = androidx.compose.ui.graphics.Color(0xFF1E293B),
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                    )
+                    androidx.compose.material3.Text(
+                        text = otaUi.statusMessage,
+                        color = androidx.compose.ui.graphics.Color(0xFF7DD3FC),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
+            } else if (otaUi.statusMessage.isNotBlank()) {
                 androidx.compose.material3.Text(
                     text = otaUi.statusMessage,
-                    color = androidx.compose.ui.graphics.Color(0xFF7DD3FC),
+                    color = accentColor,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    fontSize = 12.sp
+                    fontSize = 12.5.sp
                 )
             }
 
@@ -1669,21 +1728,20 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                 )
             }
 
-            val pending = otaUi.updateAvailable
             if (pending != null) {
                 androidx.compose.material3.Surface(
-                    color = androidx.compose.ui.graphics.Color(0xFF111C33),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    color = androidx.compose.ui.graphics.Color(0xFF111B30),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                     modifier = androidx.compose.ui.Modifier.fillMaxWidth()
                 ) {
                     androidx.compose.foundation.layout.Column(
-                        modifier = androidx.compose.ui.Modifier.padding(12.dp),
+                        modifier = androidx.compose.ui.Modifier.padding(14.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
                     ) {
                         androidx.compose.material3.Text(
-                            text = "Nueva versión disponible: v${pending.versionName}",
-                            color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                            text = "Novedades en v${pending.versionName}",
+                            color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                         pending.changelog.take(5).forEach { line ->
@@ -1703,13 +1761,14 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = androidx.compose.ui.graphics.Color(0xFF16A34A)
                     ),
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     androidx.compose.material3.Text(
                         text = "📲 Instalar nueva actualización",
                         color = androidx.compose.ui.graphics.Color.White,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                 }
             } else if (pending != null) {
@@ -1719,13 +1778,14 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = androidx.compose.ui.graphics.Color(0xFF0284C7)
                     ),
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     androidx.compose.material3.Text(
-                        text = if (otaUi.isDownloading) "Descargando ${(otaUi.progress * 100).toInt()}%..." else "⬇️ Descargar v${pending.versionName}",
+                        text = if (otaUi.isDownloading) "Descargando ${(animatedProgress * 100).toInt()}%..." else "⬇️ Actualizar a v${pending.versionName}",
                         color = androidx.compose.ui.graphics.Color.White,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 14.sp
                     )
                 }
             }
@@ -1736,13 +1796,14 @@ private fun UpdatesTabSection(theme: AppThemeStyle) {
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = androidx.compose.ui.graphics.Color(0xFF1E293B)
                 ),
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(44.dp)
             ) {
                 androidx.compose.material3.Text(
-                    text = if (otaUi.isChecking) "Buscando..." else "🔄 Buscar actualizaciones OTA",
+                    text = if (otaUi.isChecking) "Buscando..." else "🔄 Buscar actualizaciones",
                     color = androidx.compose.ui.graphics.Color.White,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    fontSize = 12.5.sp
+                    fontSize = 13.sp
                 )
             }
         }

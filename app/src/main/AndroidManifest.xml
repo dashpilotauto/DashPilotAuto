@@ -161,6 +161,11 @@
                 android:resource="@xml/ota_file_paths" />
         </provider>
 
+    
+        <receiver
+            android:name=".engine.OtaBackgroundCheckReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>
