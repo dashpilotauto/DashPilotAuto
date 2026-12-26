@@ -37,6 +37,8 @@ object LicenseManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _state = MutableStateFlow(LicenseUiState())
     val state: StateFlow<LicenseUiState> = _state.asStateFlow()
+    private val _plans = MutableStateFlow(BillingCatalog.allPlans)
+    val plans: StateFlow<List<BillingPlanOption>> = _plans.asStateFlow()
 
     @SuppressLint("HardwareIds")
     fun getDeviceId(context: Context): String {
@@ -52,7 +54,47 @@ object LicenseManager {
         return s.isUnlocked && s.activeTier.includes(requiredTier)
     }
 
+
+    fun fetchPlansFromServer() {
+        scope.launch {
+            runCatching {
+                val url = URL("$BACKEND_BASE_URL/plans")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 12000
+                }
+                if (conn.responseCode != 200) {
+                    conn.disconnect()
+                    return@runCatching
+                }
+                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+
+                val arr = JSONObject(raw).optJSONArray("plans") ?: return@runCatching
+                val loaded = mutableListOf<BillingPlanOption>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val tier = LicenseTier.fromId(o.optString("tier"))
+                    val dur = BillingDuration.entries.firstOrNull {
+                        it.id.equals(o.optString("duration"), ignoreCase = true)
+                    } ?: continue
+                    val planId = o.optString("planId")
+                    val priceUsd = o.optString("priceUsd")
+                    val badge = o.optString("badge", "")
+                    if (planId.isNotBlank() && priceUsd.isNotBlank() && tier != LicenseTier.NONE) {
+                        loaded.add(BillingPlanOption(planId, tier, dur, priceUsd, badge))
+                    }
+                }
+                if (loaded.isNotEmpty()) {
+                    _plans.value = loaded
+                }
+            }
+        }
+    }
+
     fun initAndSync(context: Context) {
+        fetchPlansFromServer()
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
         val isOwner = devId in OWNER_DEVICE_IDS
@@ -92,6 +134,7 @@ object LicenseManager {
     }
 
     fun refreshFromServer(context: Context) {
+        fetchPlansFromServer()
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
         if (devId in OWNER_DEVICE_IDS) {

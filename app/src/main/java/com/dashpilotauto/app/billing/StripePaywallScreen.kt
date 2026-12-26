@@ -36,13 +36,14 @@ import androidx.compose.ui.unit.sp
 fun StripePaywallScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val ui by LicenseManager.state.collectAsState()
+    val allPlans by LicenseManager.plans.collectAsState()
     var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
 
     LaunchedEffect(Unit) {
         LicenseManager.initAndSync(context)
     }
 
-    val plans = remember(selectedTier) { BillingCatalog.plansFor(selectedTier) }
+    val plans = remember(selectedTier, allPlans) { allPlans.filter { it.tier == selectedTier } }
 
     Column(
         modifier = Modifier

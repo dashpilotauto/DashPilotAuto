@@ -1,27 +1,28 @@
 /**
  * Cloudflare Worker para DashPilotAuto + Stripe + KV (LICENSES_KV)
- * Variables de entorno necesarias en Cloudflare:
- *  - STRIPE_SECRET_KEY (tu sk_live_... o sk_test_...)
- *  - STRIPE_WEBHOOK_SECRET (tu whsec_...)
- *  - KV Namespace binding: LICENSES_KV
+ * Cambia cualquier precio aquí (en centavos) y haz Deploy: la app se actualiza sola sin recompilar.
  */
 const PRICE_MAP = {
-  // Reemplaza cada valor con el price_... creado en tu panel de Stripe
-  basic_hourly:  { amountCents: 149,  name: "DashPilotAuto Básico - 1 Hora" },
-  basic_daily:   { amountCents: 399,  name: "DashPilotAuto Básico - 1 Día" },
-  basic_weekly:  { amountCents: 1299, name: "DashPilotAuto Básico - Semanal" },
-  basic_monthly: { amountCents: 2999, name: "DashPilotAuto Básico - Mensual" },
-  basic_annual:  { amountCents: 24999, name: "DashPilotAuto Básico - Anual" },
-  pro_hourly:    { amountCents: 249,  name: "DashPilotAuto PRO - 1 Hora" },
-  pro_daily:     { amountCents: 599,  name: "DashPilotAuto PRO - 1 Día" },
-  pro_weekly:    { amountCents: 1999, name: "DashPilotAuto PRO - Semanal" },
-  pro_monthly:   { amountCents: 4999, name: "DashPilotAuto PRO - Mensual" },
-  pro_annual:    { amountCents: 39999, name: "DashPilotAuto PRO - Anual" },
-  elite_hourly:  { amountCents: 349,  name: "DashPilotAuto Élite - 1 Hora" },
-  elite_daily:   { amountCents: 799,  name: "DashPilotAuto Élite - 1 Día" },
-  elite_weekly:  { amountCents: 2499, name: "DashPilotAuto Élite - Semanal" },
-  elite_monthly: { amountCents: 6499, name: "DashPilotAuto Élite - Mensual" },
-  elite_annual:  { amountCents: 49999, name: "DashPilotAuto Élite - Anual" }
+  // BÁSICO
+  basic_hourly:  { tier: "basic", duration: "hourly",  amountCents: 149,   badge: "",            name: "DashPilotAuto Básico - 1 Hora" },
+  basic_daily:   { tier: "basic", duration: "daily",   amountCents: 399,   badge: "",            name: "DashPilotAuto Básico - 1 Día" },
+  basic_weekly:  { tier: "basic", duration: "weekly",  amountCents: 1299,  badge: "",            name: "DashPilotAuto Básico - Semanal" },
+  basic_monthly: { tier: "basic", duration: "monthly", amountCents: 2999,  badge: "Popular",     name: "DashPilotAuto Básico - Mensual" },
+  basic_annual:  { tier: "basic", duration: "annual",  amountCents: 24999, badge: "Ahorra 30%",  name: "DashPilotAuto Básico - Anual" },
+
+  // PRO AUTOCLICK
+  pro_hourly:    { tier: "pro",   duration: "hourly",  amountCents: 249,   badge: "",            name: "DashPilotAuto PRO - 1 Hora" },
+  pro_daily:     { tier: "pro",   duration: "daily",   amountCents: 599,   badge: "",            name: "DashPilotAuto PRO - 1 Día" },
+  pro_weekly:    { tier: "pro",   duration: "weekly",  amountCents: 1999,  badge: "",            name: "DashPilotAuto PRO - Semanal" },
+  pro_monthly:   { tier: "pro",   duration: "monthly", amountCents: 4999,  badge: "Más vendido", name: "DashPilotAuto PRO - Mensual" },
+  pro_annual:    { tier: "pro",   duration: "annual",  amountCents: 39999, badge: "Ahorra 33%",  name: "DashPilotAuto PRO - Anual" },
+
+  // ÉLITE TOTAL
+  elite_hourly:  { tier: "elite", duration: "hourly",  amountCents: 349,   badge: "",            name: "DashPilotAuto Élite - 1 Hora" },
+  elite_daily:   { tier: "elite", duration: "daily",   amountCents: 799,   badge: "",            name: "DashPilotAuto Élite - 1 Día" },
+  elite_weekly:  { tier: "elite", duration: "weekly",  amountCents: 2499,  badge: "",            name: "DashPilotAuto Élite - Semanal" },
+  elite_monthly: { tier: "elite", duration: "monthly", amountCents: 6499,  badge: "Full",        name: "DashPilotAuto Élite - Mensual" },
+  elite_annual:  { tier: "elite", duration: "annual",  amountCents: 49999, badge: "Mejor valor", name: "DashPilotAuto Élite - Anual" }
 };
 
 export default {
@@ -29,6 +30,19 @@ export default {
     const url = new URL(request.url);
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+
+    // 0. Catálogo dinámico de precios para la app Android
+    if (request.method === "GET" && url.pathname === "/plans") {
+      const plans = Object.entries(PRICE_MAP).map(([planId, item]) => ({
+        planId,
+        tier: item.tier,
+        duration: item.duration,
+        amountCents: item.amountCents,
+        priceUsd: `$${(item.amountCents / 100).toFixed(2)}`,
+        badge: item.badge || ""
+      }));
+      return json({ plans });
+    }
 
     // 1. Consultar estado de licencia por deviceId (sirve también para restaurar al reinstalar)
     if (request.method === "GET" && url.pathname === "/license-status") {
@@ -77,7 +91,7 @@ export default {
       form.append("line_items[0][price_data][product_data][name]", item.name);
       form.append("line_items[0][quantity]", "1");
       form.append("metadata[deviceId]", deviceId);
-      form.append("metadata[tier]", tier || "pro");
+      form.append("metadata[tier]", tier || item.tier || "pro");
       form.append("metadata[durationHours]", String(durationHours || 24));
 
       const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
