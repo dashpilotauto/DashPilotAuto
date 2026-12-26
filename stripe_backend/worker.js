@@ -32,6 +32,20 @@ const RANKS_16 = [
   "Leyenda"
 ];
 
+
+function computeProgressionFromXp(totalXp) {
+  let remaining = Math.max(0, Math.floor(Number(totalXp || 0)));
+  let level = 1;
+  let need = 200;
+  while (remaining >= need) {
+    remaining -= need;
+    level += 1;
+    need = 200 + (level - 1) * 50;
+  }
+  const rankIdx = Math.min(RANKS_16.length - 1, level - 1);
+  return { level, xpInLevel: remaining, xpForNext: need, rankTier: RANKS_16[rankIdx] };
+}
+
 function computeRankTier(xp, earnings) {
   const score = Number(xp || 0) + Math.floor(Number(earnings || 0));
   const thresholds = [0, 150, 350, 600, 900, 1300, 1800, 2400, 3100, 4000, 5000, 6200, 7600, 9200, 11000, 13500];
@@ -714,8 +728,9 @@ export default {
       const newOrders = Number(user.accepted_orders || 0) + Math.max(0, Number(deltaOrders || 0));
       const newXp = Number(user.xp_points || 0) + Math.max(0, Number(deltaXp || 0));
       const newDiamonds = Number(user.diamonds || 0) + Math.max(0, Number(deltaDiamonds || 0));
-      const newLevel = Math.max(Number(user.user_level || 1), 1 + Math.floor(newXp / 250));
-      const newRank = computeRankTier(newXp, newEarnings);
+      const prog = computeProgressionFromXp(newXp);
+      const newLevel = prog.level;
+      const newRank = prog.rankTier;
 
       await env.DB.prepare(
         `UPDATE users SET total_earnings=?, accepted_orders=?, xp_points=?, user_level=?, diamonds=?, rank_tier=? WHERE id=?`
@@ -1072,8 +1087,8 @@ export default {
       await env.DB.prepare("INSERT INTO mission_claims (user_id, mission_id, claim_day, claimed_at_ms) VALUES (?, ?, ?, ?)").bind(user.id, mission.id, today, Date.now()).run();
       const newXp = Number(user.xp_points || 0) + Number(mission.reward_xp || 0);
       const newDia = Number(user.diamonds || 0) + Number(mission.reward_diamonds || 0);
-      const newLvl = Math.max(Number(user.user_level || 1), 1 + Math.floor(newXp / 250));
-      await env.DB.prepare("UPDATE users SET xp_points = ?, diamonds = ?, user_level = ? WHERE id = ?").bind(newXp, newDia, newLvl, user.id).run();
+      const prog = computeProgressionFromXp(newXp);
+      await env.DB.prepare("UPDATE users SET xp_points = ?, diamonds = ?, user_level = ?, rank_tier = ? WHERE id = ?").bind(newXp, newDia, prog.level, prog.rankTier, user.id).run();
       return json({ ok: true, newXp, newDiamonds: newDia, message: `¡Misión reclamada! +${mission.reward_xp} XP y +${mission.reward_diamonds} 💎` });
     }
 
@@ -1213,7 +1228,9 @@ export default {
           (b.username || u.username || `DP-${u.id}`).toUpperCase(), b.role || "user", b.email.toLowerCase(),
           newPassHash, b.name, b.phone, b.deviceId, b.tier, newExp, b.isBlocked ? 1 : 0, blockedUntilMs,
           Number(b.totalEarnings || 0), Number(b.acceptedOrders || 0), Number(b.xpPoints || 0),
-          Number(b.userLevel || 1), Number(b.diamonds || 0), b.rankTier || "Bronce I",
+          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).level : Number(b.userLevel || 1)),
+          Number(b.diamonds || 0),
+          (Number(b.xpPoints || 0) !== Number(u.xp_points || 0) ? computeProgressionFromXp(b.xpPoints).rankTier : (b.rankTier || "Bronce I")),
           b.referralCode || u.referral_code || "", Number(b.referralCount || 0), b.isVerified ? 1 : 0, b.id
         ).run();
 
