@@ -32,6 +32,7 @@ data class AuthUiState(
     val username: String = "",
     val email: String = "",
     val name: String = "",
+    val phone: String = "",
     val role: String = "user",
     val isVerified: Boolean = false,
     val sessionToken: String = "",
@@ -50,6 +51,7 @@ data class AuthUiState(
 ) {
     val isMainAdmin: Boolean get() = role.equals("admin", ignoreCase = true)
     val displayId: String get() = username.ifBlank { "DP-USER" }
+    val isAmbassador: Boolean get() = referralCount >= 10
 }
 
 object AuthManager {
@@ -390,6 +392,44 @@ object AuthManager {
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
                     onResult(true, json.optString("message", "Contraseña actualizada."))
+                } else {
+                    onResult(false, json?.optString("error").orEmpty().ifBlank { "Error HTTP $code" })
+                }
+            }.onFailure { e ->
+                onResult(false, "Sin conexión: ${e.message}")
+            }
+        }
+    }
+
+
+    fun updateProfile(
+        context: Context,
+        name: String,
+        phone: String,
+        currentPassword: String,
+        newPassword: String,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val cur = _state.value
+        scope.launch {
+            runCatching {
+                val payload = JSONObject().apply {
+                    put("username", cur.username)
+                    put("email", cur.email)
+                    put("name", name.trim())
+                    put("phone", phone.trim())
+                    put("currentPassword", currentPassword)
+                    put("newPassword", newPassword)
+                }
+                postJson("$BACKEND_BASE_URL/update-profile", payload)
+            }.onSuccess { (code, body) ->
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                if (code in 200..299 && json?.optBoolean("ok") == true) {
+                    val newName = json.optString("name", name.trim())
+                    val newPhone = json.optString("phone", phone.trim())
+                    _state.value = _state.value.copy(name = newName, phone = newPhone)
+                    syncProfileInBackground(context)
+                    onResult(true, json.optString("message", "Perfil actualizado."))
                 } else {
                     onResult(false, json?.optString("error").orEmpty().ifBlank { "Error HTTP $code" })
                 }

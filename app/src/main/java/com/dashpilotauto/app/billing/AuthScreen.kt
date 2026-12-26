@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -54,6 +55,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -157,6 +159,7 @@ fun AuthScreen(scrollable: Boolean = true) {
     var referralInput by remember { mutableStateOf("") }
     var copiedNotice by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showEditProfileDialog by remember { mutableStateOf(false) }
 
     val tips = remember(cfg.referralRewardHours) {
         listOf(
@@ -347,6 +350,21 @@ fun AuthScreen(scrollable: Boolean = true) {
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp
                         )
+                        val nextGoal = if (auth.referralCount < 5) 5 else 10
+                        val refProg = (auth.referralCount.toFloat() / nextGoal.toFloat()).coerceIn(0f, 1f)
+                        Text(
+                            text = if (auth.isAmbassador) "🏆 Insignia EMBAJADOR desbloqueada (+1 mes ganado)"
+                            else "Escalera de Premios: 5 inv = +1 semana • 10 inv = +1 mes + Embajador",
+                            color = if (auth.isAmbassador) Color(0xFFFACC15) else Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        LinearProgressIndicator(
+                            progress = { refProg },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                            color = if (auth.isAmbassador) Color(0xFFFACC15) else accent,
+                            trackColor = Color(0xFF1E293B)
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = {
@@ -362,7 +380,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                             }
                             Button(
                                 onClick = {
-                                    val msg = Uri.encode("Usa mi código ${auth.referralCode} en DashPilotAuto PRO y gana +${cfg.referralRewardHours} horas gratis al registrarte.")
+                                    val msg = Uri.encode("Descarga DashPilotAuto PRO aquí: https://github.com/dashpilotauto/DashPilotAuto/releases/latest\n\nUsa mi código ${auth.referralCode} al registrarte y gana +${cfg.referralRewardHours} horas gratis.")
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=$msg")))
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = accent),
@@ -376,7 +394,22 @@ fun AuthScreen(scrollable: Boolean = true) {
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = { showEditProfileDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = cyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Editar Perfil y Contraseña", color = cyan, fontWeight = FontWeight.Bold)
+                }
+                if (showEditProfileDialog) {
+                    EditProfileDialog(
+                        auth = auth,
+                        onDismiss = { showEditProfileDialog = false }
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
@@ -772,6 +805,82 @@ private fun PasswordResetDialog(initialId: String, onDismiss: () -> Unit) {
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cerrar", color = Color(0xFF94A3B8))
+            }
+        }
+    )
+}
+
+
+@Composable
+private fun EditProfileDialog(auth: AuthUiState, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(auth.name) }
+    var phone by remember { mutableStateOf(auth.phone) }
+    var curPass by remember { mutableStateOf("") }
+    var newPass by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var isErr by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0F172A),
+        titleContentColor = Color(0xFF38BDF8),
+        textContentColor = Color.White,
+        title = { Text("Editar Perfil (${auth.displayId})", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nombre o apodo") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text("Teléfono (10+ dígitos)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = curPass,
+                    onValueChange = { curPass = it },
+                    label = { Text("Contraseña actual (solo si cambias)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPass,
+                    onValueChange = { newPass = it },
+                    label = { Text("Nueva contraseña (opcional)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (msg.isNotBlank()) {
+                    Text(msg, color = if (isErr) Color(0xFFF87171) else Color(0xFF22C55E), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    AuthManager.updateProfile(context, name, phone, curPass, newPass) { ok, res ->
+                        isErr = !ok
+                        msg = res
+                        if (ok) onDismiss()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+            ) {
+                Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = Color(0xFF94A3B8))
             }
         }
     )
