@@ -181,7 +181,7 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text(plan.duration.label, color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        Text(plan.displayLabel, color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
                         if (plan.badge.isNotBlank()) {
                             Text(plan.badge, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }

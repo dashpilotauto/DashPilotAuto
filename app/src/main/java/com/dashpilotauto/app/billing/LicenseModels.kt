@@ -70,8 +70,13 @@ data class BillingPlanOption(
     val tier: LicenseTier,
     val duration: BillingDuration,
     val priceUsd: String,
-    val badge: String = ""
-)
+    val badge: String = "",
+    val customLabel: String = "",
+    val customDurationHours: Int = 0
+) {
+    val displayLabel: String get() = customLabel.ifBlank { duration.label }
+    val effectiveHours: Int get() = if (customDurationHours > 0) customDurationHours else duration.durationHours.toInt()
+}
 
 object BillingCatalog {
     val allPlans: List<BillingPlanOption> = listOf(

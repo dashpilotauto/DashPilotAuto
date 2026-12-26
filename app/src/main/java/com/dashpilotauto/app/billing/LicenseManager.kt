@@ -82,8 +82,10 @@ object LicenseManager {
                     val planId = o.optString("planId")
                     val priceUsd = o.optString("priceUsd")
                     val badge = o.optString("badge", "")
+                    val customLabel = o.optString("label", "")
+                    val customHours = o.optInt("durationHours", 0)
                     if (planId.isNotBlank() && priceUsd.isNotBlank() && tier != LicenseTier.NONE) {
-                        loaded.add(BillingPlanOption(planId, tier, dur, priceUsd, badge))
+                        loaded.add(BillingPlanOption(planId, tier, dur, priceUsd, badge, customLabel, customHours))
                     }
                 }
                 if (loaded.isNotEmpty()) {
@@ -261,7 +263,7 @@ object LicenseManager {
                     .put("deviceId", devId)
                     .put("planId", plan.planId)
                     .put("tier", plan.tier.id)
-                    .put("durationHours", plan.duration.durationHours)
+                    .put("durationHours", plan.effectiveHours)
                     .toString()
                 conn.outputStream.use { it.write(body.toByteArray()) }
 
