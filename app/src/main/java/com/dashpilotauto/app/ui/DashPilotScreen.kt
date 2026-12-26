@@ -612,6 +612,24 @@ fun DashPilotScreen(
 ) {
     val context = LocalContext.current
     LaunchedEffect(context) { AppPrefs.init(context) }
+    val authUi by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
+    val licenseUi by com.dashpilotauto.app.billing.LicenseManager.state.collectAsState()
+    LaunchedEffect(Unit) {
+        com.dashpilotauto.app.billing.AuthManager.init(context)
+        com.dashpilotauto.app.billing.LicenseManager.initAndSync(context)
+        while (true) {
+            kotlinx.coroutines.delay(5000L)
+            com.dashpilotauto.app.billing.LicenseManager.checkExpirationTick()
+        }
+    }
+    if (!authUi.isLoggedIn) {
+        com.dashpilotauto.app.billing.AuthScreen(scrollable = true)
+        return
+    }
+    if (!licenseUi.isUnlocked) {
+        com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = true)
+        return
+    }
     var area by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ProArea.HOME) }
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ProPage?>(null) }
     // Saved separately from operational preferences.

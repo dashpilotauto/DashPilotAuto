@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.unit.sp
 
 @Composable
@@ -198,6 +200,19 @@ fun AuthScreen(scrollable: Boolean = true) {
                     }
                 }
             }
+        }
+
+
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                val msg = Uri.encode("Hola, necesito ayuda con mi cuenta en DashPilotAuto.")
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg"))
+                context.startActivity(intent)
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Text("¿Problemas? Ayuda por WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
         }
 
         auth.error?.let {

@@ -39,6 +39,9 @@ object LicenseManager {
     val state: StateFlow<LicenseUiState> = _state.asStateFlow()
     private val _plans = MutableStateFlow(BillingCatalog.allPlans)
     val plans: StateFlow<List<BillingPlanOption>> = _plans.asStateFlow()
+    private val _inAppCheckoutUrl = MutableStateFlow<String?>(null)
+    val inAppCheckoutUrl: StateFlow<String?> = _inAppCheckoutUrl.asStateFlow()
+    fun clearInAppCheckoutUrl() { _inAppCheckoutUrl.value = null }
 
     @SuppressLint("HardwareIds")
     fun getDeviceId(context: Context): String {
@@ -92,6 +95,21 @@ object LicenseManager {
                     _plans.value = loaded
                 }
             }
+        }
+    }
+
+
+    fun checkExpirationTick() {
+        val cur = _state.value
+        if (cur.isOwner) return
+        if (cur.isUnlocked && cur.expiresAtMs > 0L && System.currentTimeMillis() >= cur.expiresAtMs) {
+            _state.value = cur.copy(
+                activeTier = LicenseTier.NONE,
+                isTrialActive = false,
+                trialAlreadyUsed = true,
+                expiresAtMs = 0L,
+                statusMessage = "Tu membresía o prueba gratuita ha expirado. Elige un plan para continuar."
+            )
         }
     }
 

@@ -1,5 +1,15 @@
 package com.dashpilotauto.app.billing
 
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.fillMaxSize
+
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +47,17 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val ui by LicenseManager.state.collectAsState()
     val allPlans by LicenseManager.plans.collectAsState()
+    val checkoutUrl by LicenseManager.inAppCheckoutUrl.collectAsState()
+    if (!checkoutUrl.isNullOrBlank()) {
+        InAppStripeWebView(
+            url = checkoutUrl!!,
+            onClose = {
+                LicenseManager.clearInAppCheckoutUrl()
+                LicenseManager.refreshFromServer(context)
+            }
+        )
+        return
+    }
     var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
 
     LaunchedEffect(Unit) {
@@ -226,6 +247,46 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             fontSize = 11.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+
+@Composable
+private fun InAppStripeWebView(url: String, onClose: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0B1020))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF111827))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Pago seguro Stripe", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            OutlinedButton(onClick = onClose) {
+                Text("Cerrar / Verificar", color = Color(0xFF38BDF8), fontSize = 12.sp)
+            }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val target = request?.url?.toString().orEmpty()
+                            if (target.contains("pago-exitoso") || target.contains("pago-cancelado")) {
+                                onClose()
+                                return true
+                            }
+                            return false
+                        }
+                    }
+                    loadUrl(url)
+                }
+            }
         )
     }
 }
