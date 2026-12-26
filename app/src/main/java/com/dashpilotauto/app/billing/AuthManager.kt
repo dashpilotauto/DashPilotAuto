@@ -136,6 +136,68 @@ object AuthManager {
         }
     }
 
+
+    fun syncProfileInBackground(context: Context) {
+        val cur = _state.value
+        if (!cur.isLoggedIn) return
+        scope.launch {
+            runCatching {
+                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}"
+                val conn = (URL("$BACKEND_BASE_URL/sync-profile?$q").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                if (code == 404) {
+                    logout(context)
+                    return@runCatching
+                }
+                if (code !in 200..299) return@runCatching
+                val json = JSONObject(body)
+                if (!json.optBoolean("ok", false)) return@runCatching
+
+                val isBlocked = json.optBoolean("isBlocked", false)
+                val blockedUntil = json.optLong("blockedUntilMs", 0L)
+                if (isBlocked || blockedUntil > System.currentTimeMillis()) {
+                    logout(context)
+                    _state.value = _state.value.copy(
+                        error = if (isBlocked) "Tu cuenta fue suspendida por el administrador." else "Tu cuenta fue bloqueada temporalmente."
+                    )
+                    return@runCatching
+                }
+
+                val assignedUser = json.optString("username", cur.username)
+                val savedEmail = json.optString("email", cur.email)
+                val savedName = json.optString("name", cur.name)
+                val role = json.optString("role", cur.role)
+                val myCode = json.optString("referralCode", cur.referralCode)
+                val rank = json.optString("rankTier", cur.rankTier)
+                val level = json.optInt("userLevel", cur.userLevel)
+                val diamonds = json.optInt("diamonds", cur.diamonds)
+
+                saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds)
+                _state.value = cur.copy(
+                    username = assignedUser,
+                    email = savedEmail,
+                    name = savedName,
+                    role = role,
+                    referralCode = myCode,
+                    referralCount = json.optInt("referralCount", cur.referralCount),
+                    totalEarnings = json.optDouble("totalEarnings", cur.totalEarnings),
+                    acceptedOrders = json.optInt("acceptedOrders", cur.acceptedOrders),
+                    xpPoints = json.optInt("xpPoints", cur.xpPoints),
+                    userLevel = level,
+                    diamonds = diamonds,
+                    rankTier = rank
+                )
+            }
+        }
+    }
+
     fun dismissAnnouncement(context: Context, id: Int) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -158,8 +220,13 @@ object AuthManager {
             _state.value = _state.value.copy(error = "Ingresa un correo electrónico válido.", successMessage = null)
             return
         }
-        if (password.length < 6) {
-            _state.value = _state.value.copy(error = "La contraseña debe tener al menos 6 caracteres.", successMessage = null)
+        val digits = phone.filter { it.isDigit() }
+        if (digits.length < 10) {
+            _state.value = _state.value.copy(error = "Ingresa un número de teléfono válido (mínimo 10 dígitos).", successMessage = null)
+            return
+        }
+        if (password.length < 8 || !password.any { it.isUpperCase() } || !password.any { it.isDigit() }) {
+            _state.value = _state.value.copy(error = "Contraseña: mínimo 8 caracteres, 1 mayúscula y 1 número.", successMessage = null)
             return
         }
 

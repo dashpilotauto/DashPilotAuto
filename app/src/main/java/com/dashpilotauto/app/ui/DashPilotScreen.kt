@@ -623,7 +623,9 @@ fun DashPilotScreen(
             kotlinx.coroutines.delay(5000L)
             com.dashpilotauto.app.billing.LicenseManager.checkExpirationTick()
             tickCount++
-            if (tickCount % 6 == 0) {
+            if (tickCount % 3 == 0) {
+                com.dashpilotauto.app.billing.AuthManager.syncProfileInBackground(context)
+                com.dashpilotauto.app.billing.LicenseManager.refreshFromServer(context)
                 com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
             }
         }

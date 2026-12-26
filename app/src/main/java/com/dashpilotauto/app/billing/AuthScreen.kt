@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -201,7 +202,7 @@ fun AuthScreen(scrollable: Boolean = true) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (scrollable) Modifier.fillMaxSize().background(bgBrush).verticalScroll(rememberScrollState()) else Modifier)
+            .then(if (scrollable) Modifier.fillMaxSize().background(bgBrush).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -460,7 +461,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                         OutlinedTextField(
                             value = phone,
                             onValueChange = { phone = it },
-                            label = { Text("Teléfono (opcional)") },
+                            label = { Text("Teléfono válido (10+ dígitos)") },
                             leadingIcon = { Icon(Icons.Rounded.Phone, contentDescription = null, tint = cyan) },
                             colors = fieldColors,
                             singleLine = true,
@@ -482,7 +483,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Contraseña") },
+                    label = { Text(if (isRegisterMode) "Contraseña (8+, 1 Mayús, 1 Núm)" else "Contraseña") },
                     leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = cyan) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
