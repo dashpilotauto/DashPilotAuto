@@ -1,0 +1,3349 @@
+RESPALDO PARTE 03 | ARCHIVOS: 28 | LÍNEAS: 3262
+================================================================
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferModels.kt (364 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class DecisionAction {
+    AUTO_ACCEPT,
+    AUTO_DECLINE_DOUBLE_TAP,
+    HOLD_PROTECTED_AR,
+    MANUAL_REVIEW
+}
+
+enum class BubbleVerdictState {
+    IDLE_LISTENING,
+    ACCEPTED_GREEN,
+    DECLINED_RED,
+    PAUSED_AMBER,
+    GATE_ALERT
+}
+
+enum class ScreenContextType {
+    INCOMING_OFFER,
+    DECLINE_CONFIRMATION,
+    STORE_PICKUP,
+    CUSTOMER_CHAT,
+    OTHER_SCREEN
+}
+
+enum class SimulationStage {
+    IDLE,
+    OFFER_RINGING,
+    DECLINE_CONFIRM_MODAL,
+    STORE_PICKUP_PREVIEW,
+    RESULT_BANNER,
+    WAITING_NEXT_10S
+}
+
+enum class SimulationScenario(val label: String) {
+    MIXED_DFW("Mixto DFW Real"),
+    TRASH_RAIN("Lluvia Ofertas Basura"),
+    PLATINUM_STREAK("Racha Platinum"),
+    HIDDEN_TIP_HUNTER("Caza Hidden Tip"),
+    MULTI_STACK("Stacks Casa / Apt"),
+    AR_SHIELD_TEST("Prueba Escudo AR")
+}
+
+enum class UiDesignStyle(val label: String) {
+    ONE_UI_9("Samsung One UI 9"),
+    IPHONE_IOS("iPhone iOS")
+}
+
+enum class AccentPalette(val label: String, val hexColor: Long) {
+    DASH_RED("Rojo DashPilot", 0xFFD91B24),
+    SAMSUNG_BLUE("Azul One UI", 0xFF1D4ED8),
+    EMERALD_GREEN("Verde Esmeralda", 0xFF059669),
+    TURBO_ORANGE("Naranja Turbo", 0xFFEA580C),
+    PLATINUM_PURPLE("Morado Platinum", 0xFF7C3AED),
+    UNICORN_GOLD("Dorado Élite", 0xFFCA8A04)
+}
+
+data class AppThemeConfig(
+    val isLightMode: Boolean = true,
+    val designStyle: UiDesignStyle = UiDesignStyle.ONE_UI_9,
+    val widgetDesignStyle: UiDesignStyle = UiDesignStyle.ONE_UI_9,
+    val widgetShowList: Boolean = true,
+    val widgetCompactMode: Boolean = false,
+    val widgetAutoRefreshEnabled: Boolean = true,
+    val accentPalette: AccentPalette = AccentPalette.DASH_RED,
+    val customButtonHex: Long = 0xFFD91B24,
+    val customCardHex: Long = 0xFFFFFFFF
+)
+
+data class OfferLeg(
+    val merchantName: String?,
+    val payout: Double?,
+    val distanceMiles: Double?,
+    val estimatedMinutes: Int?,
+    val isApartmentOrBuilding: Boolean
+)
+
+data class ParsedOffer(
+    val fingerprint: String,
+    val totalPayout: Double?,
+    val totalMiles: Double?,
+    val estimatedMinutes: Int?,
+    val isStacked: Boolean,
+    val legs: List<OfferLeg>,
+    val hasApartmentOrBuilding: Boolean,
+    val rawTexts: List<String>,
+    val merchantName: String = "Comercio DoorDash",
+    val addressLine: String = "Dallas, TX",
+    val stopsCount: Int = 1,
+    val badgeLabel: String? = null,
+    val isShopAndDeliver: Boolean = false,
+    val shopItemsCount: Int = 0,
+    val estimatedBasePay: Double = 2.50,
+    val remainingSeconds: Int? = null,
+    val simulatedCurrentAr: Int? = null,
+    val simulatedProjectedAr: Int? = null,
+    val mapZoneTitle: String = "Plano / Richardson / Lakewood",
+    val mapSurgeLabel: String? = "Zona activa • Alta demanda",
+    val originLat: Double? = null,
+    val originLng: Double? = null,
+    val destLat: Double? = null,
+    val destLng: Double? = null,
+    val reportedStopsCount: Int? = null,
+    val reportedOrdersCount: Int? = null
+) {
+    private val economics = OfferEconomicsEngine.calculate(
+        payout = totalPayout,
+        miles = totalMiles,
+        minutes = estimatedMinutes
+    )
+
+    val dollarsPerMile: Double?
+        get() = economics.grossDollarsPerMile
+
+    val estimatedDollarsPerHour: Double?
+        get() = economics.grossDollarsPerHour
+
+    val minutesPerMile: Double?
+        get() = economics.minutesPerMile
+        }
+
+
+data class ArProjection(
+    val currentPercent: Int?,
+    val projectedAfterDeclinePercent: Int?,
+    val rawText: String
+) {
+    val deltaPercent: Int?
+        get() {
+            val curr = currentPercent ?: return null
+            val proj = projectedAfterDeclinePercent ?: return null
+            return proj - curr
+        }
+
+    val staysSameOnDecline: Boolean
+        get() = deltaPercent == 0
+
+    val dropsOnDecline: Boolean
+        get() = (deltaPercent ?: 0) < 0
+}
+
+data class ExtractedDeliveryIntel(
+    val fullAddress: String?,
+    val apartmentOrUnit: String?,
+    val gateCodes: List<String>,
+    val deliveryNotes: String?,
+    val isApartmentOrMazeBuilding: Boolean
+)
+
+data class IndependentFeatureToggles(
+    val autoOpenDoorDashOnNotificationEnabled: Boolean = true,
+    val autoStoreArrivalMessageEnabled: Boolean = true,
+    val autoOnTheWayMessageEnabled: Boolean = true,
+    val autoStoreDelayMessageEnabled: Boolean = false,
+    val autoDeliveredBlessingsMessageEnabled: Boolean = false,
+    val pickupDrinkReminderEnabled: Boolean = true,
+    val strictOfferScreenRequired: Boolean = true,
+    val antiMisTapGuardEnabled: Boolean = true,
+    val doubleReadLockEnabled: Boolean = true,
+    val safeTapBoundsEnabled: Boolean = true,
+    val urgencyFastTrackEnabled: Boolean = true,
+    val smartCallKeyboardPauseEnabled: Boolean = true,
+    val pauseOnSplitScreenEnabled: Boolean = true,
+    val deadheadReturnEngineEnabled: Boolean = false,
+    val merchantWaitPenaltyEnabled: Boolean = false,
+    val perStopAuditorEnabled: Boolean = true,
+    val vehicleCostDeductionEnabled: Boolean = true,
+    val dropoffProximityAlertEnabled: Boolean = true,
+    val liveRoutesTrafficEnabled: Boolean = false,
+    val gpsGateRadiusAlertEnabled: Boolean = true,
+    val autoGateCaptureEnabled: Boolean = true,
+    val autoPauseStoreOnConsecutiveDeclinesEnabled: Boolean = true,
+    val autoArFarmingThresholdEnabled: Boolean = true,
+    val bubbleExpansionEnabled: Boolean = true,
+    val bubbleQuickTextsButtonEnabled: Boolean = true,
+    val bubbleHudTelemetryEnabled: Boolean = true,
+    val bubbleCompactPanelEnabled: Boolean = false,
+    val oneTapGateCopyEnabled: Boolean = true,
+    val quickTemplatesEnabled: Boolean = true,
+    val lastOfferSummaryEnabled: Boolean = true,
+    val quickProfileSwitchEnabled: Boolean = true,
+    val rightBadgeEnabled: Boolean = true,
+    val voiceAlertsEnabled: Boolean = true,
+    val autoAcceptEnabled: Boolean = true,
+    val autoDeclineEnabled: Boolean = true,
+    val safeHomeZoneEnabled: Boolean = false,
+    val homeReturnRescueEnabled: Boolean = true,
+    val autoScheduleEnabled: Boolean = false,
+    val endOfShiftStrictEnabled: Boolean = false,
+    val merchantZoneFilterEnabled: Boolean = false,
+    val bottleneckDetectorEnabled: Boolean = true,
+    val bottleneckMaxMinPerMileEnabled: Boolean = false,
+    val highValueOrderRescueEnabled: Boolean = true,
+    val hiddenTipDetectorEnabled: Boolean = true,
+    val arStreakShieldEnabled: Boolean = true,
+    val mazeComplexAlertEnabled: Boolean = true,
+    val noTipShieldEnabled: Boolean = true,
+    val shopAndDeliverFilterEnabled: Boolean = true,
+    val rainNightModeEnabled: Boolean = false,
+    val instantUnicornEnabled: Boolean = true,
+    val arFarmingModeEnabled: Boolean = false,
+    val dashIntelligenceSyncEnabled: Boolean = true
+)
+
+data class FilterProfile(
+    val id: String,
+    val name: String,
+    val minPayoutEnabled: Boolean = true,
+    val minPayoutDollars: Double = 7.50,
+    val stackMinPayoutEnabled: Boolean = true,
+    val minDollarsForStackedOrders: Double = 12.00,
+    val minDollarsPerExtraStop: Double = 4.00,
+    val maxExtraMilesPerStop: Double = 3.5,
+    val minDollarsPerMileEnabled: Boolean = true,
+    val minDollarsPerMile: Double = 1.85,
+    val minDollarsPerHourEnabled: Boolean = true,
+    val minDollarsPerHour: Double = 20.0,
+    val milesRangeEnabled: Boolean = true,
+    val minMiles: Double = 0.8,
+    val maxMiles: Double = 16.0,
+    val minutesRangeEnabled: Boolean = true,
+    val minMinutes: Int = 1,
+    val maxMinutes: Int = 45,
+    val maxStopsEnabled: Boolean = true,
+    val maxStops: Int = 4,
+    val maxMinutesPerMile: Double = 6.5,
+    val highValueRescueMinDollarsPerMile: Double = 2.50,
+    val highValueRescueMinDollarsPerHour: Double = 24.0,
+    val highValueRescueMinPayout: Double = 12.00,
+    val deadheadPenaltyFactor: Double = 0.45,
+    val minNetDollarsPerMile: Double = 1.40,
+    val slowMerchantsList: String = "Wingstop,Pecan Lodge,Cane Rosso",
+    val slowMerchantExtraMinutes: Int = 6,
+    val storeDelayMinutesThreshold: Int = 7,
+    val vehicleCostPerMile: Double = 0.22,
+    val doubleReadDelayMs: Long = 220L,
+    val topSafeBoundPercent: Int = 6,
+    val bottomSafeBoundPercent: Int = 6,
+    val urgencyRemainingSecondsThreshold: Int = 8,
+    val apartmentExtraDollars: Double = 2.00,
+    val rejectApartmentOrders: Boolean = false,
+    val rejectBadStackLegs: Boolean = true,
+    val requireBoostOrPlatinum: Boolean = false,
+    val arFloorPercent: Int = 25,
+    val arTargetLevelPercent: Int = 30,
+    val arFarmingTriggerBelowPercent: Int = 22,
+    val arFarmingStopAtPercent: Int = 32,
+    val consecutiveDeclinesToPauseStore: Int = 3,
+    val gateRadiusMeters: Double = 150.0,
+    val googleRoutesApiKey: String = "",
+    val blockDeclineIfArDropsBelowFloor: Boolean = true,
+    val allowDeclineWhenArStaysSame: Boolean = true,
+    val autoAcceptEnabled: Boolean = true,
+    val autoDeclineEnabled: Boolean = true,
+    val voiceAlertsEnabled: Boolean = true,
+    val bubbleBadgeDurationSeconds: Int = 4,
+    val safeHomeZoneKeyword: String = "Plano",
+    val homeReturnMinDollarsPerMile: Double = 1.25,
+    val scheduleStartHour: Int = 11,
+    val scheduleEndHour: Int = 22,
+    val shiftEndHour: Int = 22,
+    val endOfShiftMaxMiles: Double = 5.0,
+    val hiddenTipMinPayout: Double = 7.00,
+    val hiddenTipMerchants: String = "Zalat Pizza,Pecan Lodge,Velvet Taco,Cane Rosso,Loro Asian Smokehouse,Flower Child",
+    val bottleneckCorridors: String = "Central Expy,LBJ,Northwest Hwy,Irving Blvd,I-35E",
+    val blockedMerchantsOrZones: String = "",
+    val minEstimatedTipDollars: Double = 2.50,
+    val maxShopItems: Int = 12,
+    val shopExtraDollars: Double = 3.00,
+    val rainNightExtraDollars: Double = 2.50,
+    val unicornMinPayout: Double = 20.00,
+    val unicornMinDollarsPerMile: Double = 2.75,
+    val storeArrivalMessageTemplate: String = "Hola {nombre}, bendiciones. Ya llegué a la tienda y estoy aquí mismo esperando con mucho cuidado y dedicación que me entreguen tu orden. En cuanto me la den te avisaré enseguida para que estés pendiente. De verdad te agradezco muchísimo si al finalizar la entrega me regalas una buena calificación, me ayuda de corazón en mi trabajo. ¡Con mucho gusto te atiendo!",
+    val onTheWayMessageTemplate: String = "Hola {nombre}, bendiciones. Ya retiré tu orden de la tienda y voy en camino hacia tu ubicación. ¡Cualquier detalle estoy pendiente!",
+    val delayWaitMessageTemplate: String = "Hola {nombre}, bendiciones. Sigo aquí en la tienda cuidando que preparen tu orden completa y en buen estado; te aviso en cuanto salga.",
+    val deliveredBlessingsMessageTemplate: String = "Hola {nombre}, bendiciones. Tu orden ya quedó entregada con mucho cuidado. Si me apoyas con una buena calificación te lo agradeceré de corazón.",
+    val activeWindowLabel: String = "Todo el día"
+) {
+    fun autocorrectedToRecommended(): FilterProfile {
+        val cleanFloor = arFloorPercent.coerceIn(10, 75)
+        val cleanTarget = maxOf(arTargetLevelPercent.coerceIn(15, 85), cleanFloor + 5)
+        return copy(
+            minPayoutEnabled = true,
+            minPayoutDollars = if (minPayoutDollars in 4.0..25.0) minPayoutDollars else 7.50,
+            stackMinPayoutEnabled = true,
+            minDollarsForStackedOrders = if (minDollarsForStackedOrders in 7.0..40.0) minDollarsForStackedOrders else 12.00,
+            minDollarsPerMileEnabled = true,
+            minDollarsPerMile = if (minDollarsPerMile in 1.10..5.00) minDollarsPerMile else 1.85,
+            minDollarsPerHourEnabled = true,
+            minDollarsPerHour = if (minDollarsPerHour in 12.0..60.0) minDollarsPerHour else 20.0,
+            milesRangeEnabled = true,
+            minMiles = if (minMiles in 0.1..5.0) minMiles else 0.8,
+            maxMiles = if (maxMiles in 3.0..500.0) maxMiles else 16.0,
+            minutesRangeEnabled = true,
+            minMinutes = if (minMinutes in 1..20) minMinutes else 1,
+            maxMinutes = if (maxMinutes in 10..500) maxMinutes else 45,
+            maxStopsEnabled = true,
+            maxStops = if (maxStops in 1..500) maxStops else 4,
+            apartmentExtraDollars = if (apartmentExtraDollars in 0.0..10.0) apartmentExtraDollars else 2.00,
+            arFloorPercent = cleanFloor,
+            arTargetLevelPercent = cleanTarget,
+            blockDeclineIfArDropsBelowFloor = true,
+            allowDeclineWhenArStaysSame = true,
+            autoAcceptEnabled = true,
+            autoDeclineEnabled = true
+        )
+    }
+}
+
+data class GateRecord(
+    val id: String,
+    val address: String,
+    val gateCode: String,
+    val notes: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val isBlacklisted: Boolean = false,
+    val timestampMillis: Long
+)
+
+data class DecisionHistoryEntry(
+    val id: String,
+    val merchantName: String,
+    val payout: Double?,
+    val miles: Double?,
+    val minutes: Int?,
+    val actionLabel: String,
+    val reason: String,
+    val timestampMillis: Long
+)
+
+data class EvaluationResult(
+    val decision: DecisionAction,
+    val reason: String,
+    val offer: ParsedOffer?
+)
+
+data class SimulationUiState(
+    val isRunningLoop: Boolean = false,
+    val controlsExpanded: Boolean = true,
+    val scenario: SimulationScenario = SimulationScenario.MIXED_DFW,
+    val waitBetweenOrdersSeconds: Int = 10,
+    val stage: SimulationStage = SimulationStage.IDLE,
+    val currentOffer: ParsedOffer? = null,
+    val pickupCustomerName: String = "Anna M",
+    val pickupDueTimeText: String = "Para llevar antes de 9:29 p.m.",
+    val pickupItemsCountText: String = "5 artículos",
+    val pickupHasVipTipNote: Boolean = true,
+    val declineProjectionText: String = "",
+    val pauseStoreSwitchChecked: Boolean = false,
+    val resultTitle: String = "",
+    val resultDetail: String = "",
+    val resultIsAccepted: Boolean = false,
+    val countdownSeconds: Int = 0,
+    val offerTimerSeconds: Int = 45,
+    val simulatedOrdersCount: Int = 0
+)
+
+data class ChangelogVersionEntry(
+    val versionName: String,
+    val versionCode: Int,
+    val title: String,
+    val highlights: List<String>
+)
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferModels.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/PriorityPresetAndDelayEngine.kt (164 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.random.Random
+
+data class PriorityOfferRule(
+    val id: String,
+    val priorityRank: Int,
+    val name: String,
+    val minPayDollars: Double,
+    val minDollarsPerMile: Double,
+    val maxMiles: Double,
+    val enabled: Boolean = true
+)
+
+data class AutomationTuningConfig(
+    val activePresetName: String = "Pico DFW Rentable",
+    val acceptDelayMs: Long = 350L,
+    val travelTimeAdjustMinutes: Int = 3,
+    val stopAfterCatchEnabled: Boolean = false,
+    val pausedAfterCatch: Boolean = false,
+    val priorityRules: List<PriorityOfferRule> = listOf(
+        PriorityOfferRule("p1_high_value", 1, "Prioridad 1 • Alto $/mi y pago sólido", 9.0, 2.20, 8.0, true),
+        PriorityOfferRule("p2_fast_run", 2, "Prioridad 2 • Entrega rápida corta", 6.5, 1.80, 4.5, true),
+        PriorityOfferRule("p3_steady", 3, "Prioridad 3 • Base rentable", 5.5, 1.50, 10.0, true)
+    )
+)
+
+object PriorityPresetAndDelayEngine {
+    private const val PREFS_NAME = "dashpilot_flex_adapted_v048"
+    private const val KEY_PRESET = "active_preset_name"
+    private const val KEY_DELAY_MS = "accept_delay_ms"
+    private const val KEY_TRAVEL_ADJ = "travel_time_adj_min"
+    private const val KEY_STOP_AFTER_CATCH = "stop_after_catch"
+    private const val KEY_PAUSED_AFTER_CATCH = "paused_after_catch"
+
+    private val _config = MutableStateFlow(AutomationTuningConfig())
+    val config: StateFlow<AutomationTuningConfig> = _config
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val preset = prefs.getString(KEY_PRESET, "Pico DFW Rentable") ?: "Pico DFW Rentable"
+        val delayMs = prefs.getLong(KEY_DELAY_MS, 350L).coerceIn(0L, 4000L)
+        val travelAdj = prefs.getInt(KEY_TRAVEL_ADJ, 3).coerceIn(0, 25)
+        val stopAfter = prefs.getBoolean(KEY_STOP_AFTER_CATCH, false)
+        val paused = prefs.getBoolean(KEY_PAUSED_AFTER_CATCH, false)
+
+        _config.value = applyPresetValues(preset, delayMs, travelAdj, stopAfter, paused)
+    }
+
+    fun applyPreset(context: Context, presetName: String) {
+        val cur = _config.value
+        val updated = applyPresetValues(
+            presetName = presetName,
+            delayMs = cur.acceptDelayMs,
+            travelAdj = cur.travelTimeAdjustMinutes,
+            stopAfter = cur.stopAfterCatchEnabled,
+            paused = cur.pausedAfterCatch
+        )
+        _config.value = updated
+        persist(context)
+    }
+
+    fun updateTuning(
+        context: Context,
+        acceptDelayMs: Long? = null,
+        travelTimeAdjustMinutes: Int? = null,
+        stopAfterCatchEnabled: Boolean? = null
+    ) {
+        val cur = _config.value
+        _config.value = cur.copy(
+            acceptDelayMs = (acceptDelayMs ?: cur.acceptDelayMs).coerceIn(0L, 4000L),
+            travelTimeAdjustMinutes = (travelTimeAdjustMinutes ?: cur.travelTimeAdjustMinutes).coerceIn(0, 25),
+            stopAfterCatchEnabled = stopAfterCatchEnabled ?: cur.stopAfterCatchEnabled
+        )
+        persist(context)
+    }
+
+    fun onOfferCaught(context: Context) {
+        val cur = _config.value
+        if (cur.stopAfterCatchEnabled) {
+            _config.value = cur.copy(pausedAfterCatch = true)
+            persist(context)
+        }
+    }
+
+    fun clearCatchPause(context: Context) {
+        _config.value = _config.value.copy(pausedAfterCatch = false)
+        persist(context)
+    }
+
+    fun computeHumanizedAcceptWaitMs(): Long {
+        val base = _config.value.acceptDelayMs
+        val jitter = Random.nextLong(-75L, 125L)
+        return (base + jitter).coerceAtLeast(0L)
+    }
+
+    fun matchesPrioritySubFilter(payoutDollars: Double, distanceMiles: Double): PriorityOfferRule? {
+        val safeMiles = distanceMiles.coerceAtLeast(0.1)
+        val dpm = payoutDollars / safeMiles
+        return _config.value.priorityRules
+            .filter { it.enabled }
+            .sortedBy { it.priorityRank }
+            .firstOrNull { rule ->
+                payoutDollars >= rule.minPayDollars &&
+                    dpm >= rule.minDollarsPerMile &&
+                    distanceMiles <= rule.maxMiles
+            }
+    }
+
+    private fun applyPresetValues(
+        presetName: String,
+        delayMs: Long,
+        travelAdj: Int,
+        stopAfter: Boolean,
+        paused: Boolean
+    ): AutomationTuningConfig {
+        return when (presetName) {
+            "Rush Rápido" -> AutomationTuningConfig(
+                activePresetName = presetName,
+                acceptDelayMs = 200L,
+                travelTimeAdjustMinutes = 2,
+                stopAfterCatchEnabled = stopAfter,
+                pausedAfterCatch = paused,
+                priorityRules = listOf(
+                    PriorityOfferRule("p1_rush", 1, "Prioridad 1 • Alta velocidad", 7.0, 2.00, 5.0, true),
+                    PriorityOfferRule("p2_rush", 2, "Prioridad 2 • Corta distancia", 5.5, 1.75, 3.5, true)
+                )
+            )
+            "Lluvia / Alta Demanda" -> AutomationTuningConfig(
+                activePresetName = presetName,
+                acceptDelayMs = 300L,
+                travelTimeAdjustMinutes = 5,
+                stopAfterCatchEnabled = stopAfter,
+                pausedAfterCatch = paused,
+                priorityRules = listOf(
+                    PriorityOfferRule("p1_rain", 1, "Prioridad 1 • Pago alto clima", 10.5, 2.40, 9.0, true),
+                    PriorityOfferRule("p2_rain", 2, "Prioridad 2 • Margen reforzado", 8.0, 2.00, 6.0, true)
+                )
+            )
+            else -> AutomationTuningConfig(
+                activePresetName = "Pico DFW Rentable",
+                acceptDelayMs = delayMs,
+                travelTimeAdjustMinutes = travelAdj,
+                stopAfterCatchEnabled = stopAfter,
+                pausedAfterCatch = paused
+            )
+        }
+    }
+
+    private fun persist(context: Context) {
+        val cur = _config.value
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PRESET, cur.activePresetName)
+            .putLong(KEY_DELAY_MS, cur.acceptDelayMs)
+            .putInt(KEY_TRAVEL_ADJ, cur.travelTimeAdjustMinutes)
+            .putBoolean(KEY_STOP_AFTER_CATCH, cur.stopAfterCatchEnabled)
+            .putBoolean(KEY_PAUSED_AFTER_CATCH, cur.pausedAfterCatch)
+            .apply()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/PriorityPresetAndDelayEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealActionEvidence.kt (43 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+/** Evidence for real actions. Never substitutes simulated IDs or guesses customer identity. */
+object RealActionEvidence {
+    private val order = Regex("""^(?:order id|order number|id del pedido|numero de pedido)\s*[:#]\s*([a-z0-9-]{4,40})$""")
+    private val chat = Regex("""^(?:chat con|chat with|conversation with|conversacion con|mensaje a|message to)\s*[: ]\s*(.+)$""")
+    fun chatOrderIds(texts: List<String>): List<String> {
+        val receipt = Regex("""^#([a-z0-9-]{4,40})\s*[·•]\s*doordash$""")
+        return texts.flatMap { it.lines() }.map { RouteLaunchProEngine.normalize(it) }
+            .mapNotNull { (order.matchEntire(it) ?: receipt.matchEntire(it))?.groupValues?.get(1) }.distinct()
+    }
+    fun chatIdentity(texts: List<String>): OrderIdentityEvidence {
+        val lines = texts.flatMap { it.lines() }.map { RouteLaunchProEngine.normalize(it) }
+        val orders = chatOrderIds(texts)
+        val recipients = lines.mapNotNull { chat.matchEntire(it)?.groupValues?.get(1)?.trim() }
+            .filter { it.matches(Regex("""[\p{L}][\p{L}\p{M} .'-]{1,59}""")) }.distinct()
+        return OrderIdentityEvidence(orders.singleOrNull(), recipients.singleOrNull())
+    }
+    fun sameIdentity(a: OrderIdentityEvidence, b: OrderIdentityEvidence): Boolean {
+        fun norm(s: String?) = s?.let { RouteLaunchProEngine.normalize(it) }?.takeIf { it.isNotBlank() }
+        return norm(a.orderKey) != null && norm(a.recipientKey) != null &&
+            norm(a.orderKey) == norm(b.orderKey) && norm(a.recipientKey) == norm(b.recipientKey)
+    }
+    // Only a visible, unique explicit order ID can disambiguate two identical offers.
+    // Missing IDs retain the conservative historical fingerprint.
+    fun offerReservationKey(fingerprint: String, lines: List<String>): String =
+        chatOrderIds(lines).singleOrNull()?.let { "$fingerprint|id:$it" } ?: fingerprint
+
+    fun singleVisitVerified(stops: Int?, orders: Int?, stacked: Boolean): Boolean =
+        !stacked && (orders == null || orders == 1) &&
+            (stops == 2 || (stops == null && orders == 1))
+
+    fun offerAction(review: RealBasicOfferReview, extraFailures: Boolean, override: Boolean,
+                    protected: Boolean, acceptEnabled: Boolean, rejectEnabled: Boolean): String? {
+        if (protected || review.state == RealBasicReviewState.INCOMPLETE) return null
+        val accept = (!extraFailures && review.failed.isEmpty()) || override
+        // With no active rules, never treat "no filters" as blanket approval.
+        if (review.state == RealBasicReviewState.NO_FILTERS && !extraFailures && !override) return null
+        return if (accept && acceptEnabled) "ACCEPT" else if (!accept && rejectEnabled) "DECLINE" else null
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealActionEvidence.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealBasicOfferReview.kt (42 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Informational only. No acceptance decision or execution authorization. */
+enum class RealBasicReviewState { INCOMPLETE, NO_FILTERS, WITHIN_BASIC, OUTSIDE_BASIC }
+
+data class RealBasicOfferReview(
+    val state: RealBasicReviewState,
+    val checked: Int = 0,
+    val failed: List<String> = emptyList()
+) {
+    val summary: String get() = when (state) {
+        RealBasicReviewState.INCOMPLETE -> "Datos insuficientes"
+        RealBasicReviewState.NO_FILTERS -> "Sin filtros básicos activos"
+        RealBasicReviewState.WITHIN_BASIC -> "Cumple $checked filtros básicos"
+        RealBasicReviewState.OUTSIDE_BASIC -> "Fuera de filtros básicos: " + failed.joinToString(", ")
+    }
+}
+
+object RealBasicOfferReviewEngine {
+    fun review(offer: RealOfferReadOnly?, filters: BasicFilterSnapshot): RealBasicOfferReview {
+        if (offer == null || !offer.payout.isFinite() || !offer.miles.isFinite() ||
+            offer.payout <= 0 || offer.miles <= 0 || offer.minutes <= 0 ||
+            !(offer.payout / offer.miles).isFinite() ||
+            !(offer.minutes / offer.miles).isFinite()
+        ) return RealBasicOfferReview(RealBasicReviewState.INCOMPLETE)
+        val values = listOfNotNull(filters.minimumPayout, filters.minimumDpm,
+            filters.maximumMiles, filters.maximumMinutes?.toDouble(), filters.maximumMinutesPerMile)
+        if (values.any { !it.isFinite() || it < 0 }) return RealBasicOfferReview(RealBasicReviewState.INCOMPLETE)
+        val failed = mutableListOf<String>()
+        if (filters.minimumPayout?.let { offer.payout < it } == true) failed.add("pago")
+        if (filters.minimumDpm?.let { offer.payout / offer.miles < it } == true) failed.add("$/mi")
+        if (filters.maximumMiles?.let { offer.miles > it } == true) failed.add("millas")
+        if (filters.maximumMinutes?.let { offer.minutes > it } == true) failed.add("minutos")
+        if (filters.maximumMinutesPerMile?.let { offer.minutes / offer.miles > it } == true) failed.add("min/mi")
+        val state = when {
+            values.isEmpty() -> RealBasicReviewState.NO_FILTERS
+            failed.isEmpty() -> RealBasicReviewState.WITHIN_BASIC
+            else -> RealBasicReviewState.OUTSIDE_BASIC
+        }
+        return RealBasicOfferReview(state, values.size, failed.toList())
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealBasicOfferReview.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealButtonSemantics.kt (47 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Shared recognition and action labels; no coordinate or resource-id guesses. */
+object RealButtonSemantics {
+    private val acceptLabel = Regex("""(?:accept|aceptar)(?:\s+\d{1,2}:\d{2})?""")
+    private val declineLabel = setOf("decline", "rechazar")
+    fun isAccept(value: String): Boolean = acceptLabel.matches(RouteLaunchProEngine.normalize(value))
+    fun isDecline(value: String): Boolean = RouteLaunchProEngine.normalize(value) in declineLabel
+
+    private val entryLabels = setOf("mensaje", "mensajes", "message", "messages", "chat",
+        "mensaje al cliente", "message customer", "chat with customer", "contactar cliente",
+        "chat con el cliente", "chat con cliente", "customer chat", "contact customer",
+        "enviar mensaje al cliente", "send message to customer")
+    private val sendLabels = setOf("enviar", "send", "enviar mensaje", "send message", "enviar chat", "send chat")
+    private val entryIds = setOf("chat_button", "message_button", "customer_chat_button", "customer_message_button",
+        "button_chat", "button_message", "chat_customer", "message_customer", "contact_customer_chat",
+        "customer_chat", "customer_message", "chat_icon", "message_icon")
+    private val sendIds = setOf("send_button", "button_send", "send_message_button", "message_send_button",
+        "send_message", "chat_send_button", "send_icon")
+    private fun id(value: String) = value.substringAfterLast("/")
+        .replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase(java.util.Locale.ROOT)
+    fun isChatEntry(value: String) = RouteLaunchProEngine.normalize(value) in entryLabels
+    fun isChatSend(value: String) = RouteLaunchProEngine.normalize(value) in sendLabels
+    fun isEntryId(value: String) = id(value) in entryIds
+    fun isSendId(value: String) = id(value) in sendIds
+
+    // Walk only a bounded chain inside the current visible tree.
+    // Duplicate descriptions/child labels collapse to the same action node.
+    fun <T : Any> targets(nodes: List<T>, matches: (T) -> Boolean,
+                         parent: (T) -> T?, canClick: (T) -> Boolean,
+                         maxDepth: Int = 3): List<T> {
+        val available = nodes.toHashSet()
+        return nodes.filter(matches).mapNotNull { label ->
+            var current: T? = label
+            var result: T? = null
+            for (i in 0..maxDepth.coerceIn(0, 3)) {
+                val node = current ?: break
+                if (node !in available) break
+                // Never resolve the entire window root as a button.
+                if (parent(node) == null) break
+                if (canClick(node)) { result = node; break }
+                current = parent(node)
+            }
+            result
+        }.distinct()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealButtonSemantics.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealChatOpeningPolicy.kt (23 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Opening a conversation is not a send. Retry only failed opens, with fresh
+ * order/recipient evidence supplied by the adapter. Never retry a send. */
+class RealChatOpeningPolicy {
+    private data class Entry(val attempts: Int, val at: Long, val terminal: Boolean)
+    private val entries = linkedMapOf<String, Entry>()
+    fun canOpen(key: String, now: Long): Boolean {
+        entries.entries.removeAll { now >= it.value.at && now - it.value.at >= 4 * 60 * 60 * 1000L }
+        val previous = entries[key]
+        return if (previous == null) entries.size < 1024 else
+            !previous.terminal && previous.attempts < 2 && now - previous.at >= 2500L
+    }
+    fun recordOpen(key: String, now: Long): Boolean {
+        if (!canOpen(key, now)) return false
+        entries[key] = Entry((entries[key]?.attempts ?: 0) + 1, now, false)
+        return true
+    }
+    fun terminal(key: String, now: Long) {
+        val previous = entries[key] ?: return
+        entries[key] = previous.copy(at = now, terminal = true)
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealChatOpeningPolicy.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealDecisionHistoryPolicy.kt (28 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** UI evidence after an already requested action; never implies funds received. */
+object RealDecisionHistoryPolicy {
+    private fun safe(report: RealScreenProbe) =
+        report.completeTree && !report.ambiguous && !report.imeVisible && report.chat.inputCount == 0
+    fun acceptedScreen(report: RealScreenProbe, lines: List<String>, merchant: String): Boolean {
+        if (!safe(report) || report.stage !in setOf("TO_STORE", "ARRIVED_STORE") ||
+            RealRejectConfirmation.dialog(lines) || lines.any(RealButtonSemantics::isDecline)) return false
+        val expected = RouteLaunchProEngine.normalize(merchant)
+        val normalized = lines.map(RouteLaunchProEngine::normalize)
+        return if (expected.isNotBlank() && expected !in setOf("comercio doordash", "oferta doordash", "tienda"))
+            normalized.any { it == expected || it.contains(expected) }
+        else report.stage == "TO_STORE" && report.directions > 0
+    }
+    fun closedRejectScreen(report: RealScreenProbe, lines: List<String>): Boolean {
+        if (!safe(report) || report.stage != "UNKNOWN" || report.chat.entryCount > 0 ||
+            RealRejectConfirmation.dialog(lines) ||
+            lines.any { RealButtonSemantics.isAccept(it) || RealButtonSemantics.isDecline(it) }) return false
+        val idle = listOf("buscando ofertas", "buscando pedidos", "esperando ofertas", "esperando pedidos",
+            "looking for offers", "looking for orders", "waiting for offers", "finding offers",
+            "oferta rechazada", "pedido rechazado", "offer declined", "order declined",
+            "estas en dash", "you are dashing", "finalizar dash", "end dash", "pausar dash", "pause dash")
+        return lines.map(RouteLaunchProEngine::normalize).any { line ->
+            idle.any { cue -> line == cue || line.startsWith("$cue ") || line.startsWith("$cue.") }
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealDecisionHistoryPolicy.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealDeliveryPreviewEngine.kt (186 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.UUID
+import java.security.MessageDigest
+
+// Never returns customer text, order IDs, destination keys or message bodies.
+data class RealDeliveryPreview(
+    val stage: String,
+    val identity: String,
+    val sessions: Int,
+    val candidate: AutoMessageProStage?,
+    val ruleEnabled: Boolean,
+    val templateReady: Boolean,
+    val delayReady: Boolean,
+    val waitingReady: Boolean,
+    val routeLeg: String,
+    val routeReady: Boolean,
+    val reason: String
+)
+
+// No access to Android actions. A preview is never an authorization to send.
+class RealDeliveryPreviewEngine {
+    private val sessions = MultiOrderSessionEngine()
+    private val salt = UUID.randomUUID().toString()
+    private var lastOrder: String? = null
+    private var lastRecipient: String? = null
+    private var lastCandidate: AutoMessageProStage? = null
+    private var lastSeen = -1L
+    private var candidateSince = -1L
+    private var waitSince = -1L
+    private var waitOrder: String? = null
+    private var waitRecipient: String? = null
+    private var lastStoreSeen = -1L
+
+    private fun opaque(value: String?): String? {
+        if (value.isNullOrBlank()) return null
+        return MessageDigest.getInstance("SHA-256")
+            .digest((salt + "|" + value).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+
+    fun interrupt() {
+        lastOrder = null
+        lastRecipient = null
+        lastCandidate = null
+        lastSeen = -1L
+        candidateSince = -1L
+        waitSince = -1L
+        waitOrder = null
+        waitRecipient = null
+        lastStoreSeen = -1L
+    }
+
+    fun observe(
+        probe: RealScreenProbe,
+        controls: List<SmartChatControl>,
+        rules: Map<AutoMessageProStage, AutoMessageStageRule>,
+        templateBodies: Map<AutoMessageProStage, String>,
+        masterEnabled: Boolean,
+        autoSendEnabled: Boolean,
+        storeRouteEnabled: Boolean,
+        customerRouteEnabled: Boolean,
+        waitMinutes: Int,
+        nowMs: Long,
+        verifiedEvidence: OrderIdentityEvidence? = null
+    ): RealDeliveryPreview {
+        val protected = probe.stage in setOf(
+            "OFFER", "RECEIPT_SCAN", "DELIVERY_CHECKLIST", "PHOTO_PENDING",
+            "FINALIZATION_PENDING", "DELIVERED"
+        )
+        val chatOpen = probe.chat.inputCount > 0 || probe.chat.sendCount > 0
+        val safeScreen = probe.completeTree && !probe.ambiguous &&
+            !chatOpen && !probe.imeVisible && !protected &&
+            probe.chat.state != SmartChatState.AMBIGUOUS
+        val texts = controls.filter { it.visible && !it.editable }
+            .flatMap { listOf(it.text, it.description) }
+        val identityStage = when (probe.stage) {
+            "WAITING_ORDER" -> "ARRIVED_STORE"
+            "ARRIVED_DESTINATION", "EN_ROUTE", "ACCESS_NOTICE", "LOCATION_ISSUE" -> "DELIVERY_CONTEXT"
+            else -> probe.stage
+        }
+        val receiptIdentityOnly = probe.stage == "RECEIPT_SCAN" && probe.completeTree &&
+            !probe.ambiguous && !chatOpen && !probe.imeVisible
+        val raw = if (safeScreen || receiptIdentityOnly) (verifiedEvidence ?: MultiOrderSessionEngine.extractEvidence(texts, identityStage))
+            else OrderIdentityEvidence(null, null)
+        val order = opaque(raw.orderKey)
+        val recipient = opaque(raw.recipientKey)
+        val session = sessions.observe(OrderIdentityEvidence(order, recipient), probe.stage, nowMs)
+        val identified = session.state == OrderIdentityState.IDENTIFIED
+        val continuous = identified && lastOrder == order && lastRecipient == recipient &&
+            lastSeen >= 0L && nowMs >= lastSeen && nowMs - lastSeen <= 5000L
+        if (!continuous && !chatOpen) {
+            candidateSince = -1L
+            lastCandidate = null
+        }
+        val atStore = safeScreen && identified &&
+            probe.stage in setOf("ARRIVED_STORE", "WAITING_ORDER")
+        if (atStore) {
+            val sameVisit = waitOrder == order && waitRecipient == recipient &&
+                lastStoreSeen >= 0L && nowMs - lastStoreSeen in 0L..30000L
+            if (!sameVisit || waitSince < 0L) waitSince = nowMs
+            waitOrder = order
+            waitRecipient = recipient
+            lastStoreSeen = nowMs
+        } else if (!chatOpen && (probe.stage !in setOf("UNKNOWN", "ARRIVED_STORE", "WAITING_ORDER") ||
+                (identified && (order != waitOrder || recipient != waitRecipient)) ||
+                lastStoreSeen < 0L || nowMs - lastStoreSeen !in 0L..30000L)) {
+            waitSince = -1L
+            waitOrder = null
+            waitRecipient = null
+            lastStoreSeen = -1L
+        }
+        val waitingReady = atStore && waitSince >= 0L &&
+            nowMs - waitSince >= waitMinutes.coerceIn(5, 30) * 60000L
+
+        val candidate = if (!safeScreen) null else when (probe.stage) {
+            "ARRIVED_STORE", "WAITING_ORDER" ->
+                if (waitingReady && rules[AutoMessageProStage.WAITING]?.enabled == true)
+                    AutoMessageProStage.WAITING else AutoMessageProStage.ARRIVAL
+            "PICKED_UP", "DELIVERY_CONTEXT" -> AutoMessageProStage.PICKUP
+            "EN_ROUTE" -> AutoMessageProStage.ROUTE
+            "ACCESS_NOTICE" -> AutoMessageProStage.ACCESS
+            "LOCATION_ISSUE" -> AutoMessageProStage.LOCATION
+            // Candidate only. Arrival is not proof that the order was left.
+            "ARRIVED_DESTINATION" -> AutoMessageProStage.COMPLETED
+            else -> null
+        }
+        if (candidate != lastCandidate || candidateSince < 0L) candidateSince = nowMs
+        val rule = candidate?.let { rules[it] }
+        val body = candidate?.let { templateBodies[it] ?: if (rule?.templateId == null) LabDeliveryRecognition.defaultBody(it) else "" }.orEmpty()
+        val templateReady = body.isNotBlank() && body.length <= 500 &&
+            '{' !in body && '}' !in body
+        val delayReady = identified && candidate != null && rule != null &&
+            nowMs - candidateSince >= rule.delaySeconds.coerceIn(0, 15) * 1000L
+        if (!chatOpen) {
+            lastOrder = if (identified) order else null
+            lastRecipient = if (identified) recipient else null
+            lastCandidate = candidate
+        }
+        lastSeen = nowMs
+
+        val plan = if (safeScreen) RouteLaunchProEngine.createPlan(probe.stage, texts) else null
+        val routeLeg = plan?.leg?.name ?: when (probe.stage) {
+            "TO_STORE" -> "TO_STORE"
+            "DELIVERY_CONTEXT" -> "TO_CUSTOMER"
+            else -> ""
+        }
+        val routeReady = plan != null && probe.directions == 1 &&
+            (if (plan.leg == RouteLegPro.TO_STORE) storeRouteEnabled else customerRouteEnabled)
+
+        // In observation mode the conversation is never verified. Do not reserve
+        // or attempt transactions, even when the order identity is available.
+        val guard = candidate?.let {
+            MessageDispatchGuard.evaluate(MessageDispatchEvidence(
+                stage = it, expectedOrderKey = order, observedOrderKey = null,
+                expectedRecipientKey = recipient, observedRecipientKey = null,
+                stageVerified = false, freshObservation = probe.completeTree,
+                chatVerified = false, correctPackage = true,
+                ruleEnabled = masterEnabled && autoSendEnabled && rule?.enabled == true,
+                delaySatisfied = delayReady, alreadyAttempted = false,
+                draftEmpty = false, incidentConfirmed = false, message = body
+            ))
+        }
+        val reason = when {
+            !probe.completeTree || probe.ambiguous -> "Lectura ambigua o incompleta"
+            protected -> "Pantalla sin envio permitido"
+            chatOpen || probe.imeVisible -> "Chat o teclado observado; identidad de conversacion pendiente"
+            candidate == null -> "Sin etapa de mensaje"
+            !masterEnabled -> "Mensajes desactivados"
+            !autoSendEnabled -> "Autoenviar desactivado"
+            rule?.enabled != true -> "Regla desactivada"
+            session.state == OrderIdentityState.CONFLICT -> "Conflicto de destinatario"
+            !identified -> "Falta identidad explicita de pedido y destinatario"
+            !templateReady -> "Plantilla no seleccionada o variables pendientes"
+            !delayReady -> "Retraso pendiente"
+            candidate == AutoMessageProStage.ACCESS || candidate == AutoMessageProStage.LOCATION ->
+                "Incidencia necesita confirmacion"
+            candidate == AutoMessageProStage.COMPLETED -> "Llegada no confirma entrega; requiere verificacion"
+            probe.chat.state != SmartChatState.ENTRY_CANDIDATE -> "Icono de chat no verificado"
+            else -> guard?.reason ?: "Conversacion sin verificar"
+        }
+        return RealDeliveryPreview(probe.stage, session.state.name, session.activeSessions,
+            candidate, rule?.enabled == true, templateReady, delayReady, waitingReady,
+            routeLeg, routeReady, "SOLO OBSERVACION: " + reason)
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealDeliveryPreviewEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealOfferReadOnlyEngine.kt (54 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class RealOfferReadOnly(val payout: Double, val miles: Double, val minutes: Int)
+
+// Counts are safe to log: never include the amounts, addresses or raw screen text.
+data class RealOfferMetricProbe(val metrics: RealOfferReadOnly?, val payCount: Int,
+    val milesCount: Int, val minutesCount: Int) {
+    val contradictory: Boolean get() = payCount > 1 || milesCount > 1 || minutesCount > 1
+    val summary: String get() = "pay=$payCount miles=$milesCount minutes=$minutesCount"
+}
+
+object RealOfferReadOnlyEngine {
+    private val pay = Regex("""(?<![-\d])\$\s*(\d+(?:[.,]\d{1,2})?)(?![\d.,])""")
+    private val distance = Regex("""(?<![-\d.,:])(\d+(?:[.,]\d+)?)\s*(?:millas?|miles?|mi)\b""", RegexOption.IGNORE_CASE)
+    private val duration = Regex("""(?<![-\d.,:])(\d+)\s*(?:minutos?|minutes?|mins?|min)\b""", RegexOption.IGNORE_CASE)
+    private val component = Regex("""^(?:propinas?|tips?|pago base|base pay|bonos?|bonus|peak pay)\b""")
+
+    fun offerLines(texts: List<String>): List<String> =
+        texts.flatMap { it.lines() }.map { it.replace('\u00A0', ' ').replace('\u202F', ' ').trim() }
+            .filterNot {
+                val n = RouteLaunchProEngine.normalize(it)
+                n.contains("este dash") || n.contains("this dash") ||
+                    n.contains("ganancias de hoy") || n.contains("today's earnings") ||
+                    n.contains("por milla") || n.contains("/mi") || n.contains("per mile")
+            }
+
+    fun inspect(texts: List<String>): RealOfferMetricProbe {
+        val lines = offerLines(texts)
+        // Exclude explicit component-only rows, never pick an arbitrary amount
+        // when multiple plausible totals are exposed.
+        val paymentLines = lines.filterNot { component.containsMatchIn(RouteLaunchProEngine.normalize(it)) }
+        fun decimal(s: String) = s.replace(',', '.').toDoubleOrNull()
+        val payouts = paymentLines.flatMap { pay.findAll(it).mapNotNull { m -> decimal(m.groupValues[1]) }.toList() }.distinct()
+        val miles = lines.flatMap { distance.findAll(it).mapNotNull { m -> decimal(m.groupValues[1]) }.toList() }.distinct()
+        val minutes = lines.flatMap { duration.findAll(it).mapNotNull { m -> m.groupValues[1].toIntOrNull() }.toList() }.distinct()
+        val p = payouts.singleOrNull()
+        val d = miles.singleOrNull()
+        val t = minutes.singleOrNull()
+        val metrics = if (p != null && d != null && t != null &&
+            p.isFinite() && d.isFinite() && p > 0 && d > 0 && t > 0)
+            RealOfferReadOnly(p, d, t) else null
+        return RealOfferMetricProbe(metrics, payouts.size, miles.size, minutes.size)
+    }
+
+    fun read(texts: List<String>): RealOfferReadOnly? = inspect(texts).metrics
+}
+
+/** A display grace period only, never a source of metrics for auto-actions. */
+object RealOfferDisplayPolicy {
+    fun mayHold(probe: RealOfferMetricProbe?, sameWindow: Boolean,
+                lastCompleteAt: Long, now: Long): Boolean =
+        probe != null && probe.metrics == null && !probe.contradictory && sameWindow &&
+            lastCompleteAt >= 0L && now >= lastCompleteAt && now - lastCompleteAt <= 4000L
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealOfferReadOnlyEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealOfferScopeEngine.kt (47 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class RealScopedOffer(val lines: List<String>, val probe: RealOfferMetricProbe,
+    val source: String)
+
+/**
+ * Card candidates are supplied ONLY by the Android adapter, from the ancestry
+ * of the unique enabled Accept control, excluding the whole window.
+ * No cached amount, ranking, coordinate guess, or largest/smallest price rule.
+ */
+object RealOfferScopeEngine {
+    private val separateEarningsLabels = setOf("este dash", "this dash", "ganancias de hoy",
+        "today's earnings", "ganancias de este dash", "dash earnings", "earnings this dash")
+    private val offerLabels = setOf("esta oferta", "this offer", "pago de la oferta", "offer pay",
+        "pago total", "total pay")
+    fun isSeparateEarningsLabel(text: String) =
+        RouteLaunchProEngine.normalize(text).trimEnd(':') in separateEarningsLabels
+
+    // A distinct earnings group may be excluded only when it contains
+    // a labeled amount, no offer controls, no distance/time and no offer label.
+    fun isSeparateEarningsGroup(lines: List<String>): Boolean {
+        if (!lines.any(::isSeparateEarningsLabel)) return false
+        if (lines.any { RealButtonSemantics.isAccept(it) || RealButtonSemantics.isDecline(it) ||
+                RouteLaunchProEngine.normalize(it).trimEnd(':') in offerLabels }) return false
+        val probe = RealOfferReadOnlyEngine.inspect(lines)
+        return probe.payCount == 1 && probe.milesCount == 0 && probe.minutesCount == 0
+    }
+
+    fun select(full: List<String>, acceptAncestors: List<List<String>>): RealScopedOffer {
+        val global = RealOfferReadOnlyEngine.inspect(full)
+        // Conflicting route metrics cannot be resolved by a payout scope.
+        if (global.milesCount == 1 && global.minutesCount == 1) {
+            for (card in acceptAncestors) {
+                // The actual Accept control must be in the same branch.
+                if (!card.any(RealButtonSemantics::isAccept)) continue
+                val local = RealOfferReadOnlyEngine.inspect(card)
+                val metrics = local.metrics ?: continue
+                if (global.metrics != null && global.metrics != metrics) continue
+                // Do not use a narrower card to rescue inconsistent zero/missing
+                // totals. Only one global total or multiple possible totals are valid.
+                if (global.payCount < 1) continue
+                return RealScopedOffer(card, local, "ACCEPT_CARD")
+            }
+        }
+        return RealScopedOffer(full, global, "WINDOW")
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealOfferScopeEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealOperationGate.kt (68 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class RealOperationConfig(
+    val master: Boolean = false,
+    val route: Boolean = false,
+    val messagesRequested: Boolean = false,
+    val armed: Boolean = false,
+    val simulatorEnabled: Boolean = false,
+    val offersRequested: Boolean = false,
+    val fullAdapterOptIn: Boolean = false
+) {
+    val canArm: Boolean get() = master && !simulatorEnabled &&
+        (route || messagesRequested || offersRequested)
+    val routeAllowed: Boolean get() = master && route && armed && !simulatorEnabled
+    val messagesAllowed: Boolean get() = master && messagesRequested && armed && !simulatorEnabled
+    val offersAllowed: Boolean get() = master && offersRequested && armed && !simulatorEnabled
+}
+
+class RealRouteStabilityGate {
+    private var current: String? = null
+    private var firstAt = -1L
+    private var lastAt = -1L
+
+    fun interrupt() {
+        current = null
+        firstAt = -1L
+        lastAt = -1L
+    }
+
+    fun observe(key: String?, allowed: Boolean, delayMs: Long, nowMs: Long): Boolean {
+        if (!allowed || key.isNullOrBlank()) {
+            interrupt()
+            return false
+        }
+        if (key != current || lastAt < 0L || nowMs < lastAt || nowMs - lastAt > 5000L) {
+            current = key
+            firstAt = nowMs
+            lastAt = nowMs
+            return false
+        }
+        lastAt = nowMs
+        return nowMs - firstAt >= delayMs.coerceIn(0L, 15000L)
+    }
+}
+
+// A reservation precedes the action request; uncertain actions are never retried automatically.
+object RealRouteReservationPolicy {
+    const val TTL_MS = 4 * 60 * 60 * 1000L
+    fun key(destination: String, verifiedVisit: String?, lines: List<String>): String {
+        val ids = RealActionEvidence.chatOrderIds(lines)
+        val scope = verifiedVisit?.takeIf { it.isNotBlank() }
+            ?: ids.singleOrNull()?.let { "order:$it" }
+        return if (scope == null) destination else "$scope|$destination"
+    }
+    fun active(savedAt: Long, now: Long): Boolean =
+        savedAt > 0L && (now < savedAt || now - savedAt < TTL_MS)
+}
+
+// Simulator actions never use the real DoorDash package, even in a delayed callback.
+object SimulatorExecutionPolicy {
+    const val SIM = "com.dashersim.pro"
+    const val MAIN = "com.dashpilotauto.app"
+    const val LAB = "com.dashpilotauto.app.lab"
+    fun hostAllowed(host: String, enabled: Boolean): Boolean =
+        host == LAB || (host == MAIN && enabled)
+    fun actionAllowed(host: String, foreground: String?, enabled: Boolean): Boolean =
+        hostAllowed(host, enabled) && foreground == SIM
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealOperationGate.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealOrderContinuity.kt (86 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Explicit receipt IDs or a bounded, single-order visit linked to a requested acceptance.
+ * A scope is an internal dedup key, not a DoorDash order ID.
+ */
+class RealOrderContinuity {
+    private var known: OrderIdentityEvidence? = null
+    private var seen = -1L
+    private var acceptance: String? = null
+    private var acceptanceAt = -1L
+    private var storeSeen = false
+    private var scopeRecipient: String? = null
+    private var explicitOrder: String? = null
+    fun clear() {
+        known = null; seen = -1L; acceptance = null; acceptanceAt = -1L
+        storeSeen = false; scopeRecipient = null; explicitOrder = null
+    }
+    fun accepted(fingerprint: String, single: Boolean, now: Long) {
+        clear()
+        if (single && fingerprint.isNotBlank()) {
+            acceptance = fingerprint; acceptanceAt = now
+        }
+    }
+    fun checkOffer(fingerprint: String?) {
+        if (fingerprint != null && acceptance != null && acceptance?.substringBefore("|") != fingerprint) clear()
+    }
+    fun routeScope(): String? = acceptance?.takeIf { storeSeen } ?: explicitOrder?.let { "order:$it" }
+    fun resolve(raw: OrderIdentityEvidence, stage: String, now: Long): OrderIdentityEvidence {
+        if (stage in setOf("DELIVERED", "FINALIZATION_PENDING")) { clear(); return raw }
+        if (stage == "OFFER") {
+            // The same offer may remain visible immediately after the click.
+            if (acceptance == null || storeSeen || now - acceptanceAt > 12000L) clear()
+            return raw
+        }
+        if (acceptance != null && !storeSeen && now - acceptanceAt > 12000L) clear()
+        if (stage == "TO_STORE" && acceptance != null) storeSeen = true
+        if (seen >= 0 && (now < seen || now - seen > 30 * 60 * 1000L)) clear()
+        val previous = known
+        if (!raw.recipientKey.isNullOrBlank() &&
+            ((previous != null && raw.recipientKey != previous.recipientKey) ||
+                (scopeRecipient != null && raw.recipientKey != scopeRecipient))) clear()
+        if (!raw.orderKey.isNullOrBlank() && !raw.recipientKey.isNullOrBlank()) {
+            if (explicitOrder != null && explicitOrder != raw.orderKey) clear()
+            known = raw; explicitOrder = raw.orderKey; seen = now
+        }
+        if (acceptance != null && storeSeen && !raw.recipientKey.isNullOrBlank() &&
+            stage in setOf("ARRIVED_STORE", "WAITING_ORDER", "RECEIPT_SCAN", "DELIVERY_CONTEXT",
+                "PICKED_UP", "EN_ROUTE", "ARRIVED_DESTINATION", "ACCESS_NOTICE", "LOCATION_ISSUE")) {
+            scopeRecipient = raw.recipientKey
+            seen = now
+            return OrderIdentityEvidence("visit:" + acceptance, raw.recipientKey)
+        }
+        if (!raw.orderKey.isNullOrBlank()) return raw
+        val current = known
+        if (!raw.recipientKey.isNullOrBlank() && current != null &&
+            raw.recipientKey == current.recipientKey &&
+            stage in setOf("ARRIVED_STORE", "WAITING_ORDER", "DELIVERY_CONTEXT", "PICKED_UP", "EN_ROUTE", "ARRIVED_DESTINATION", "ACCESS_NOTICE", "LOCATION_ISSUE")) {
+            seen = now
+            return current
+        }
+        return raw
+    }
+    fun conversationMatches(expected: OrderIdentityEvidence, lines: List<String>): Boolean {
+        if (expected.orderKey.isNullOrBlank() || expected.recipientKey.isNullOrBlank()) return false
+        val actual = RealActionEvidence.chatIdentity(lines)
+        if (RealActionEvidence.sameIdentity(expected, actual)) return true
+        // Only a transaction opened from a verified unique order screen can use
+        // the linked recipient. Reject conflicting/multiple explicit IDs.
+        val ids = RealActionEvidence.chatOrderIds(lines)
+        val expectedId = if (expected.orderKey?.startsWith("visit:") == true) {
+            if (expected.orderKey != "visit:" + acceptance || expected.recipientKey != scopeRecipient) return false
+            explicitOrder
+        } else expected.orderKey
+        val expectedNorm = expected.recipientKey?.let { RouteLaunchProEngine.normalize(it) }.orEmpty()
+        val firstToken = expectedNorm.substringBefore(" ").takeIf { it.length >= 3 }.orEmpty()
+        val visibleMatch = expectedNorm.isNotBlank() && (
+            expectedNorm == actual.recipientKey ||
+            lines.map(RouteLaunchProEngine::normalize).any { line ->
+                line == expectedNorm || line.contains(expectedNorm) ||
+                    (firstToken.isNotBlank() && line == firstToken)
+            }
+        )
+        return visibleMatch &&
+            ids.size <= 1 && (ids.isEmpty() || (expectedId != null && ids.single() == expectedId))
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealOrderContinuity.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealRejectConfirmation.kt (33 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Identifies a confirmation dialog, not a standalone decline button. */
+object RealRejectConfirmation {
+    const val HOLD_MS = 30000L
+    const val OPEN_MS = 12000L
+    private fun norm(value: String) = RouteLaunchProEngine.normalize(value).trimStart('¿', '¡').trimEnd('?', '!', '.').trim()
+    private val headings = setOf("rechazar oferta", "rechazar esta oferta", "rechazar la oferta", "confirmar rechazo",
+        "decline offer", "decline this offer", "decline delivery", "confirm decline", "rechazar pedido", "decline order",
+        "rechazar el pedido", "rechazar esta entrega", "decline this delivery")
+    private val questions = setOf("confirmas que quieres rechazar", "estas seguro de que quieres rechazar",
+        "estas seguro que quieres rechazar", "seguro que quieres rechazar", "quieres rechazar esta oferta",
+        "deseas rechazar esta oferta", "are you sure you want to decline", "do you want to decline",
+        "are you sure you want to reject", "estas seguro de rechazar", "seguro de rechazar",
+        "quieres rechazar", "are you sure you want to decline this delivery")
+    fun isQuestion(value: String): Boolean {
+        val n = norm(value)
+        return questions.any { n == it || n.startsWith("$it ") }
+    }
+    fun isHeading(value: String) = norm(value) in headings
+    fun isCancel(value: String) = norm(value) in setOf("cancelar", "cancel", "volver", "go back",
+        "mantener oferta", "mantener la oferta", "conservar la oferta", "keep offer", "no rechazar", "don't decline", "conservar oferta", "keep this offer", "seguir con la oferta", "keep delivery", "no, volver", "no, regresar")
+    fun isExplicitConfirm(value: String) = norm(value) in setOf("confirmar rechazo", "confirm decline",
+        "rechazar de todos modos", "decline anyway", "si, rechazar", "yes, decline", "si rechazar", "yes decline",
+        "rechazar oferta", "decline offer", "rechazar esta oferta", "decline this offer",
+        "rechazar esta entrega", "decline this delivery", "rechazar de todas formas", "confirmar rechazo de oferta")
+    fun isConfirm(value: String) = isExplicitConfirm(value) || RealButtonSemantics.isDecline(value)
+    fun dialog(texts: List<String>): Boolean {
+        val labels = texts.flatMap { listOf(it) + it.lines() }
+        return labels.any(::isQuestion) || (labels.any(::isHeading) && labels.any(::isCancel))
+    }
+    fun active(start: Long, now: Long): Boolean = start >= 0L && now >= start && now - start < HOLD_MS
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealRejectConfirmation.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RealScreenProbeEngine.kt (73 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.text.Normalizer
+import java.util.Locale
+
+// Diagnostic only: never returns customer text, raw view IDs or coordinates.
+data class RealScreenProbe(
+    val stage: String,
+    val ambiguous: Boolean,
+    val chat: SmartChatRecognition,
+    val directions: Int,
+    val unlabeledButtons: Int,
+    val roleTokens: List<String>,
+    val completeTree: Boolean,
+    val imeVisible: Boolean
+)
+
+object RealScreenProbeEngine {
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .trim().lowercase(Locale.ROOT)
+
+    private val roleVocabulary = setOf(
+        "chat", "message", "messages", "conversation", "sms", "send",
+        "direction", "directions", "navigate", "navigation", "back",
+        "close", "phone", "call", "pickup", "delivery", "arrive", "arrival"
+    )
+
+    private fun tokens(control: SmartChatControl): Set<String> =
+        normalize(control.resourceId.substringAfterLast("/")
+            .replace(Regex("([a-z])([A-Z])"), "$1_$2"))
+            .split(Regex("[^a-z0-9]+")).toSet()
+
+    fun inspect(
+        controls: List<SmartChatControl>,
+        completeTree: Boolean,
+        imeVisible: Boolean
+    ): RealScreenProbe {
+        val visible = controls.filter { it.visible }
+        // Editable drafts are deliberately excluded from stage recognition.
+        val texts = visible.filterNot { it.editable }
+            .flatMap { listOf(it.text, it.description) }
+        val stageTexts = if (visible.any { it.enabled && !it.editable &&
+            (RealButtonSemantics.isEntryId(it.resourceId) || RealButtonSemantics.isChatEntry(it.text) ||
+                RealButtonSemantics.isChatEntry(it.description)) }) texts + "Mensaje" else texts
+        val raw = DeliveryStageDetectionEngine.detect(stageTexts, realVariants = true)
+        val plainAccept = texts.any {
+            RouteLaunchProEngine.normalize(it) in setOf("accept", "aceptar")
+        }
+        val actionableAccept = visible.any {
+            it.clickable && it.enabled && !it.editable &&
+                (RealButtonSemantics.isAccept(it.text) || RealButtonSemantics.isAccept(it.description))
+        }
+        val offer = (plainAccept || actionableAccept) &&
+            texts.any(RealButtonSemantics::isDecline)
+        val stage = if (!completeTree || raw.ambiguous) "UNKNOWN"
+            else if (offer) "OFFER" else raw.stage.name
+        val chat = SmartChatRecognitionEngine.analyze(visible, stage, completeTree)
+        val buttons = visible.filter { it.clickable && it.enabled }
+        val directions = buttons.count {
+            RouteLaunchProEngine.isDirectionsLabel(it.text) ||
+                RouteLaunchProEngine.isDirectionsLabel(it.description) ||
+                tokens(it).any { token -> token in setOf("direction", "directions", "navigate") }
+        }
+        return RealScreenProbe(
+            stage, raw.ambiguous || !completeTree, chat, directions,
+            buttons.count { it.text.isBlank() && it.description.isBlank() },
+            buttons.flatMap { tokens(it).intersect(roleVocabulary) }.distinct().sorted(),
+            completeTree, imeVisible
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RealScreenProbeEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RouteIntelligenceSuite.kt (37 líneas) =====
+package com.dashpilotauto.app.engine
+import android.view.accessibility.AccessibilityNodeInfo
+import java.util.concurrent.ConcurrentHashMap
+
+object RouteIntelligenceSuite {
+    enum class StoreSpeedProfile { BULLET, BALANCED, TRAP }
+
+    fun getStoreSpeedProfile(storeName: String): StoreSpeedProfile {
+        val low = storeName.lowercase()
+        // Simulando BD de tiendas:
+        if (low.contains("wingstop") || low.contains("popeyes") || low.contains("ihop")) return StoreSpeedProfile.TRAP
+        if (low.contains("chick-fil-a") || low.contains("mcdonald")) return StoreSpeedProfile.BULLET
+        return StoreSpeedProfile.BALANCED
+    }
+
+    fun dismissAnnoyingPopupIfPresent(root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
+        val dismissLabels = setOf("ahora no", "no gracias", "descartar", "cerrar", "dismiss", "close", "not now")
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val txt = node.text?.toString()?.trim()?.lowercase().orEmpty()
+            val desc = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+            if (txt in dismissLabels || desc in dismissLabels) {
+                var target: AccessibilityNodeInfo? = node
+                var hops = 0
+                while (target != null && hops < 5) {
+                    if (target.isClickable && target.isEnabled && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    target = target.parent
+                    hops++
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RouteIntelligenceSuite.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RouteLaunchProEngine.kt (142 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.text.Normalizer
+import java.util.Locale
+import java.security.MessageDigest
+
+enum class RouteLegPro {
+    TO_STORE,
+    TO_CUSTOMER
+}
+
+data class RouteLaunchPlan(
+    val leg: RouteLegPro,
+    val destinationKey: String
+)
+
+object RouteLaunchProEngine {
+
+    private val directionLabels = setOf(
+        "indicaciones",
+        "direcciones",
+        "directions",
+        "navegar",
+        "navigate",
+        "empezar la ruta",
+        "start route",
+        "start navigation"
+    )
+
+    private val offerLabels = setOf(
+        "aceptar",
+        "accept",
+        "rechazar",
+        "decline",
+        "rechazar oferta",
+        "confirmar rechazo",
+        "decline offer"
+    )
+
+    private val addressPattern = Regex(
+        """^\d{1,7}\s+[\p{L}\d][\p{L}\d .'-]{1,90}\s+(?:avenue|ave|street|st|road|rd|drive|dr|lane|ln|boulevard|blvd|court|ct|way|parkway|pkwy|place|pl|circle|cir|terrace|ter|highway|hwy|trail|trl|loop)\.?(?:\s+(?:n|s|e|w|ne|nw|se|sw))?(?:\s*,.*)?$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun normalize(value: String): String {
+
+        return Normalizer.normalize(
+            value,
+            Normalizer.Form.NFD
+        )
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase(Locale.ROOT)
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
+    fun isDirectionsLabel(value: String): Boolean {
+        return normalize(value) in directionLabels
+    }
+
+    fun createPlan(
+        stage: String,
+        texts: List<String>,
+        ambiguous: Boolean = false
+    ): RouteLaunchPlan? {
+
+        if (ambiguous) return null
+
+        val leg = when (stage) {
+
+            "TO_STORE" ->
+                RouteLegPro.TO_STORE
+
+            "DELIVERY_CONTEXT" ->
+                RouteLegPro.TO_CUSTOMER
+
+            else -> return null
+        }
+
+        val lines = texts
+            .flatMap { it.lines() }
+            .map { normalize(it) }
+            .filter { it.isNotBlank() }
+
+        if (lines.any { it in offerLabels }) {
+            return null
+        }
+
+        if (lines.none { it in directionLabels }) {
+            return null
+        }
+
+        if (
+            lines.any {
+                it in setOf(
+                    "ruta iniciada",
+                    "route started",
+                    "navegacion activa",
+                    "navigation active",
+                    "llegando pronto",
+                    "arriving soon"
+                )
+            }
+        ) {
+            return null
+        }
+
+        val addresses = lines
+            .filter {
+                addressPattern.matches(it)
+            }
+            .map {
+                it.substringBefore(",")
+                    .trim()
+                    .trimEnd('.')
+            }
+            .distinct()
+
+        val address = addresses.singleOrNull()
+            ?: addresses.firstOrNull()
+            ?: lines.firstOrNull {
+                it.length >= 6 && it !in directionLabels && it !in offerLabels &&
+                    it.any { ch -> ch.isDigit() }
+            }
+            ?: lines.firstOrNull { it.length >= 6 && it !in directionLabels && it !in offerLabels }
+            ?: return null
+
+        val identity = "${leg.name}|$address"
+
+        val hash = MessageDigest
+            .getInstance("SHA-256")
+            .digest(identity.toByteArray(Charsets.UTF_8))
+            .joinToString("") {
+                "%02x".format(it.toInt() and 0xff)
+            }
+
+        return RouteLaunchPlan(
+            leg = leg,
+            destinationKey = hash
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RouteLaunchProEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RouteTelemetryProEngine.kt (213 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class RouteObservedPhase(
+    val label: String
+) {
+    UNKNOWN("Sin etapa reconocida"),
+    STORE_TRAVEL_CONTEXT("Hacia restaurante"),
+    STORE_WAIT("En restaurante"),
+    RECEIPT("Escaneo de recibo"),
+    NAVIGATION("Navegacion visible"),
+    DELIVERY("Contexto de entrega"),
+    VERIFICATION("Verificacion de entrega"),
+    PHOTO("Fotografia"),
+    FINALIZATION("Finalizacion")
+}
+
+data class RouteTelemetrySnapshot(
+    val phase: RouteObservedPhase =
+        RouteObservedPhase.UNKNOWN,
+    val currentPhaseMs: Long = 0L,
+    val storeWaitMs: Long = 0L,
+    val navigationMs: Long = 0L,
+    val receiptMs: Long = 0L,
+    val deliveryContextMs: Long = 0L,
+    val observedAtMs: Long = 0L
+)
+
+class RouteTelemetryProEngine(
+    private val maxObservationGapMs: Long = 5000L
+) {
+
+    private var previousAt: Long? = null
+
+    private var snapshot =
+        RouteTelemetrySnapshot()
+
+    @Synchronized
+    fun observe(
+        stage: String,
+        ambiguous: Boolean,
+        nowMs: Long
+    ): RouteTelemetrySnapshot {
+
+        val phase = if (ambiguous) {
+
+            RouteObservedPhase.UNKNOWN
+
+        } else {
+
+            when (stage) {
+
+                "TO_STORE" ->
+                    RouteObservedPhase.STORE_TRAVEL_CONTEXT
+
+                "ARRIVED_STORE",
+                "WAITING_ORDER" ->
+                    RouteObservedPhase.STORE_WAIT
+
+                "RECEIPT_SCAN" ->
+                    RouteObservedPhase.RECEIPT
+
+                "NAVIGATION" ->
+                    RouteObservedPhase.NAVIGATION
+
+                "DELIVERY_CONTEXT",
+                "ARRIVED_DESTINATION" ->
+                    RouteObservedPhase.DELIVERY
+
+                "DELIVERY_CHECKLIST" ->
+                    RouteObservedPhase.VERIFICATION
+
+                "PHOTO_PENDING" ->
+                    RouteObservedPhase.PHOTO
+
+                "FINALIZATION_PENDING" ->
+                    RouteObservedPhase.FINALIZATION
+
+                else ->
+                    RouteObservedPhase.UNKNOWN
+            }
+        }
+
+        val previous = previousAt
+
+        val rawGap = if (previous == null) {
+            0L
+        } else {
+            nowMs - previous
+        }
+
+        val continuous =
+            previous != null &&
+            phase == snapshot.phase &&
+            phase != RouteObservedPhase.UNKNOWN &&
+            rawGap in 0L..maxObservationGapMs
+
+        val gap = if (continuous) rawGap else 0L
+
+        snapshot = snapshot.copy(
+            phase = phase,
+            currentPhaseMs = if (continuous) {
+                snapshot.currentPhaseMs + gap
+            } else {
+                0L
+            },
+            storeWaitMs = snapshot.storeWaitMs +
+                if (phase == RouteObservedPhase.STORE_WAIT) {
+                    gap
+                } else 0L,
+            navigationMs = snapshot.navigationMs +
+                if (phase == RouteObservedPhase.NAVIGATION) {
+                    gap
+                } else 0L,
+            receiptMs = snapshot.receiptMs +
+                if (phase == RouteObservedPhase.RECEIPT) {
+                    gap
+                } else 0L,
+            deliveryContextMs =
+                snapshot.deliveryContextMs +
+                if (phase == RouteObservedPhase.DELIVERY) {
+                    gap
+                } else 0L,
+            observedAtMs = nowMs
+        )
+
+        previousAt = nowMs
+
+        return snapshot
+    }
+}
+
+data class RouteEconomicsProResult(
+    val totalMiles: Double,
+    val totalMinutes: Double,
+    val grossPerMile: Double,
+    val grossPerHour: Double,
+    val estimatedNet: Double?
+)
+
+object RouteEconomicsProCalculator {
+
+    fun calculate(
+        payout: Double,
+        miles: Double,
+        minutes: Double,
+        additionalMiles: Double = 0.0,
+        additionalMinutes: Double = 0.0,
+        costPerMile: Double? = null
+    ): RouteEconomicsProResult? {
+
+        val values = listOf(
+            payout,
+            miles,
+            minutes,
+            additionalMiles,
+            additionalMinutes
+        )
+
+        if (
+            values.any { !it.isFinite() } ||
+            payout < 0.0 ||
+            miles <= 0.0 ||
+            minutes <= 0.0 ||
+            additionalMiles < 0.0 ||
+            additionalMinutes < 0.0
+        ) {
+            return null
+        }
+
+        if (
+            costPerMile != null &&
+            (
+                !costPerMile.isFinite() ||
+                costPerMile < 0.0
+            )
+        ) {
+            return null
+        }
+
+        val totalMiles =
+            miles + additionalMiles
+
+        val totalMinutes =
+            minutes + additionalMinutes
+
+        val grossPerMile = payout / totalMiles
+
+        val grossPerHour =
+            payout * 60.0 / totalMinutes
+
+        val net = costPerMile?.let {
+            payout - totalMiles * it
+        }
+
+        if (
+            !totalMiles.isFinite() ||
+            !totalMinutes.isFinite() ||
+            !grossPerMile.isFinite() ||
+            !grossPerHour.isFinite() ||
+            (net != null && !net.isFinite())
+        ) {
+            return null
+        }
+
+        return RouteEconomicsProResult(
+            totalMiles = totalMiles,
+            totalMinutes = totalMinutes,
+            grossPerMile = grossPerMile,
+            grossPerHour = grossPerHour,
+            estimatedNet = net
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RouteTelemetryProEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/RoutesTrafficClient.kt (115 líneas) =====
+package com.dashpilotauto.app.engine
+
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
+data class LiveRouteTrafficResult(
+    val trafficMinutes: Int?,
+    val trafficDelaySeconds: Int?,
+    val hasSevereBottleneck: Boolean,
+    val summary: String
+)
+
+object RoutesTrafficClient {
+
+    fun estimateTrafficDelay(
+        apiKey: String,
+        originLat: Double?,
+        originLng: Double?,
+        destLat: Double?,
+        destLng: Double?,
+        fallbackMinutes: Int?,
+        fallbackMiles: Double?,
+        maxMinutesPerMile: Double,
+        corridorsCsv: String,
+        contextText: String
+    ): LiveRouteTrafficResult {
+        if (apiKey.isNotBlank() && originLat != null && originLng != null && destLat != null && destLng != null) {
+            val live = queryGoogleRoutesApi(apiKey, originLat, originLng, destLat, destLng)
+            if (live != null) return live
+        }
+
+        val mins = fallbackMinutes ?: return LiveRouteTrafficResult(
+            trafficMinutes = null,
+            trafficDelaySeconds = null,
+            hasSevereBottleneck = false,
+            summary = "Sin datos de tiempo para calcular tráfico"
+        )
+        val miles = fallbackMiles ?: 0.0
+        val minPerMile = if (miles > 0.0) mins.toDouble() / miles else 0.0
+        val lowerCtx = contextText.lowercase(Locale.US)
+        val hitsCorridor = corridorsCsv.split(",")
+            .map { it.trim().lowercase(Locale.US) }
+            .filter { it.isNotEmpty() }
+            .any { lowerCtx.contains(it) }
+
+        val threshold = if (hitsCorridor) maxMinutesPerMile * 0.85 else maxMinutesPerMile
+        val bottleneck = miles > 0.0 && minPerMile > threshold
+        return LiveRouteTrafficResult(
+            trafficMinutes = mins,
+            trafficDelaySeconds = if (bottleneck) 240 else 0,
+            hasSevereBottleneck = bottleneck,
+            summary = if (bottleneck) {
+                "Tráfico lento (${"%.1f".format(minPerMile)} min/mi > ${"%.1f".format(threshold)})"
+            } else {
+                "Fluidez normal (${"%.1f".format(minPerMile)} min/mi)"
+            }
+        )
+    }
+
+    private fun queryGoogleRoutesApi(
+        apiKey: String,
+        originLat: Double,
+        originLng: Double,
+        destLat: Double,
+        destLng: Double
+    ): LiveRouteTrafficResult? {
+        return runCatching {
+            val url = URL("https://routes.googleapis.com/directions/v2:computeRoutes")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 3500
+                readTimeout = 3500
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("X-Goog-Api-Key", apiKey.trim())
+                setRequestProperty("X-Goog-FieldMask", "routes.duration,routes.staticDuration")
+            }
+
+            val body = JSONObject().apply {
+                put("origin", JSONObject().put("location", JSONObject().put("latLng", JSONObject().put("latitude", originLat).put("longitude", originLng))))
+                put("destination", JSONObject().put("location", JSONObject().put("latLng", JSONObject().put("latitude", destLat).put("longitude", destLng))))
+                put("travelMode", "DRIVE")
+                put("routingPreference", "TRAFFIC_AWARE_OPTIMAL")
+            }
+
+            OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
+            if (conn.responseCode !in 200..299) return@runCatching null
+
+            val responseText = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(responseText)
+            val routes = json.optJSONArray("routes") ?: return@runCatching null
+            if (routes.length() == 0) return@runCatching null
+            val route0 = routes.getJSONObject(0)
+            val durSec = parseSeconds(route0.optString("duration", "0s"))
+            val staticSec = parseSeconds(route0.optString("staticDuration", route0.optString("duration", "0s")))
+            val delaySec = (durSec - staticSec).coerceAtLeast(0)
+            val mins = (durSec / 60).coerceAtLeast(1)
+            val severe = delaySec >= 300
+            LiveRouteTrafficResult(
+                trafficMinutes = mins,
+                trafficDelaySeconds = delaySec,
+                hasSevereBottleneck = severe,
+                summary = "Routes API: $mins min (retraso tráfico ${delaySec / 60}m ${delaySec % 60}s)"
+            )
+        }.getOrNull()
+    }
+
+    private fun parseSeconds(raw: String): Int {
+        val digits = raw.removeSuffix("s").trim()
+        return digits.toDoubleOrNull()?.toInt() ?: 0
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/RoutesTrafficClient.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/ScreenContextClassifier.kt (130 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+data class ScreenAnalysis(
+    val contextType: ScreenContextType,
+    val hasDrinkOrMissingItemsWarning: Boolean,
+    val hasOfferSignals: Boolean,
+    val offerMetrics: OfferMetrics? = null
+)
+
+object ScreenContextClassifier {
+
+    private val offerHeadings = setOf(
+        "nueva oferta",
+        "nueva entrega",
+        "nuevo pedido",
+        "new offer",
+        "new delivery",
+        "new order"
+    )
+
+    private val acceptLabels = setOf(
+        "aceptar",
+        "aceptar oferta",
+        "accept",
+        "accept offer"
+    )
+
+    private val declineLabels = setOf(
+        "rechazar",
+        "rechazar oferta",
+        "decline",
+        "decline offer"
+    )
+
+    fun analyze(texts: List<String>): ScreenAnalysis {
+
+        val normalized = texts.map {
+            it.trim()
+                .lowercase(Locale.US)
+                .trim('!', '¡', '?', '¿', ' ')
+        }.filter { it.isNotBlank() }
+
+        val joined = normalized.joinToString(" ")
+
+        val hasDrinkOrMissing = listOf(
+            "bebida",
+            "drink",
+            "artículos faltantes",
+            "missing items"
+        ).any { joined.contains(it) }
+
+        val isDeclineModal = listOf(
+            "confirmas que quieres rechazar",
+            "confirm you want to decline",
+            "are you sure you want to decline",
+            "confirmar rechazo",
+            "reduce el índice de aceptación",
+            "decline anyway"
+        ).any { joined.contains(it) }
+
+        val isPickupScreen = listOf(
+            "orden para",
+            "order for",
+            "comenzar retiro",
+            "start pickup",
+            "confirmar recogida",
+            "confirmar retiro",
+            "confirm pickup",
+            "llegaste a tiempo"
+        ).any { joined.contains(it) }
+
+        val isChatScreen = listOf(
+            "escribe un mensaje",
+            "type a message",
+            "send a message",
+            "enviar mensaje"
+        ).any { joined.contains(it) }
+
+        val hasOfferHeading = normalized.any {
+            it in offerHeadings
+        }
+
+        val hasAcceptLabel = normalized.any {
+            it in acceptLabels
+        }
+
+        val hasDeclineLabel = normalized.any {
+            it in declineLabels
+        }
+
+        val metrics = OfferMetricsParser.parse(texts)
+
+        val hasAnyMetric =
+            metrics.payout != null ||
+                    metrics.miles != null ||
+                    metrics.estimatedMinutes != null
+
+        val hasOfferContext =
+            hasOfferHeading ||
+                    (hasAcceptLabel && hasDeclineLabel && hasAnyMetric)
+
+        val context = when {
+            isDeclineModal ->
+                ScreenContextType.DECLINE_CONFIRMATION
+
+            isPickupScreen ->
+                ScreenContextType.STORE_PICKUP
+
+            isChatScreen ->
+                ScreenContextType.CUSTOMER_CHAT
+
+            hasOfferContext ->
+                ScreenContextType.INCOMING_OFFER
+
+            else ->
+                ScreenContextType.OTHER_SCREEN
+        }
+
+        val isOffer = context == ScreenContextType.INCOMING_OFFER
+
+        return ScreenAnalysis(
+            contextType = context,
+            hasDrinkOrMissingItemsWarning = hasDrinkOrMissing,
+            hasOfferSignals = isOffer && hasAnyMetric,
+            offerMetrics = if (isOffer) metrics else null
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/ScreenContextClassifier.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/SmartChatRecognitionEngine.kt (178 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.text.Normalizer
+import java.util.Locale
+
+enum class SmartChatState {
+    UNKNOWN,
+    ENTRY_CANDIDATE,
+    CHAT_CANDIDATE,
+    AMBIGUOUS,
+    PROTECTED_SCREEN
+}
+
+data class SmartChatControl(
+    val text: String = "",
+    val description: String = "",
+    val resourceId: String = "",
+    val clickable: Boolean = false,
+    val editable: Boolean = false,
+    val enabled: Boolean = true,
+    val visible: Boolean = true
+)
+
+data class SmartChatRecognition(
+    val state: SmartChatState,
+    val entryCount: Int,
+    val inputCount: Int,
+    val sendCount: Int,
+    val enabledSendCount: Int
+)
+
+object SmartChatRecognitionEngine {
+
+    private val entryLabels = setOf(
+        "mensaje",
+        "mensajes",
+        "message",
+        "messages",
+        "chat",
+        "contactar cliente",
+        "mensaje al cliente",
+        "message customer",
+        "chat with customer"
+    )
+
+    private val sendLabels = setOf(
+        "enviar",
+        "send",
+        "enviar mensaje",
+        "send message",
+        "enviar chat",
+        "send chat"
+    )
+
+    private val phoneLabels = setOf(
+        "llamar",
+        "llamada",
+        "call",
+        "phone",
+        "call customer",
+        "llamar al cliente"
+    )
+
+    private val protectedStages = setOf(
+        "RECEIPT_SCAN",
+        "DELIVERY_CHECKLIST",
+        "PHOTO_PENDING",
+        "FINALIZATION_PENDING"
+    )
+
+    private fun normalize(value: String): String {
+        return Normalizer.normalize(
+            value,
+            Normalizer.Form.NFD
+        )
+            .replace(Regex("\\p{M}+"), "")
+            .trim()
+            .lowercase(Locale.ROOT)
+    }
+
+    fun analyze(
+        controls: List<SmartChatControl>,
+        stage: String = "UNKNOWN",
+        completeTree: Boolean = true
+    ): SmartChatRecognition {
+
+        val visible = controls.filter { it.visible }
+
+        val inputs = visible.filter {
+            it.editable && it.enabled
+        }
+
+        val buttons = visible.filter { it.clickable }
+
+        fun labels(node: SmartChatControl): Set<String> {
+            return setOf(
+                normalize(node.text),
+                normalize(node.description)
+            )
+        }
+
+        fun idTokens(node: SmartChatControl): Set<String> {
+            val id = node.resourceId.substringAfterLast("/")
+            val split = id.replace(
+                Regex("([a-z])([A-Z])"),
+                "$1_$2"
+            )
+
+            return normalize(split)
+                .split(Regex("[^a-z0-9]+"))
+                .filter { it.isNotBlank() }
+                .toSet()
+        }
+
+        fun isPhone(node: SmartChatControl): Boolean {
+            return labels(node).any { it in phoneLabels } ||
+                idTokens(node).any {
+                    it in setOf("phone", "call", "dial")
+                }
+        }
+
+        val send = buttons.filter { node ->
+            !isPhone(node) && (
+                labels(node).any { it in sendLabels } ||
+                    "send" in idTokens(node)
+                )
+        }
+
+        val entries = buttons.filter { node ->
+
+            val ids = idTokens(node)
+
+            !isPhone(node) && node !in send && (
+                labels(node).any { it in entryLabels } ||
+                    ids.any {
+                        it in setOf(
+                            "chat",
+                            "message",
+                            "messages",
+                            "conversation",
+                            "sms"
+                        )
+                    }
+                )
+        }
+
+        val state = when {
+
+            stage in protectedStages ->
+                SmartChatState.PROTECTED_SCREEN
+
+            !completeTree ->
+                SmartChatState.AMBIGUOUS
+
+            inputs.size > 1 || send.size > 1 ->
+                SmartChatState.AMBIGUOUS
+
+            inputs.size == 1 && send.size == 1 ->
+                SmartChatState.CHAT_CANDIDATE
+
+            inputs.isEmpty() && entries.size > 1 ->
+                SmartChatState.AMBIGUOUS
+
+            inputs.isEmpty() && entries.size == 1 ->
+                SmartChatState.ENTRY_CANDIDATE
+
+            else -> SmartChatState.UNKNOWN
+        }
+
+        return SmartChatRecognition(
+            state = state,
+            entryCount = entries.size,
+            inputCount = inputs.size,
+            sendCount = send.size,
+            enabledSendCount = send.count { it.enabled }
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/SmartChatRecognitionEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/SmartProfitScoreEngine.kt (293 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlin.math.roundToInt
+
+data class SmartProfitTargets(
+    val name: String,
+    val minimumPay: Double? = null,
+    val minimumDpm: Double? = null,
+    val minimumDph: Double? = null,
+    val maximumMiles: Double? = null,
+    val maximumMinutes: Int? = null,
+    val minimumMiles: Double? = null,
+    val minimumMinutes: Int? = null,
+    val maximumMinutesPerMile: Double? = null,
+    val minimumNet: Double? = null
+)
+
+data class SmartProfitRule(
+    val label: String,
+    val actual: Double?,
+    val target: Double,
+    val passed: Boolean?
+)
+
+data class SmartProfitReport(
+    val score: Int?,
+    val projectedMiles: Double?,
+    val projectedMinutes: Int?,
+    val dollarsPerMile: Double?,
+    val dollarsPerHour: Double?,
+    val operatingCost: Double?,
+    val estimatedNet: Double?,
+    val rules: List<SmartProfitRule>
+) {
+    val passed: Int
+        get() = rules.count { it.passed == true }
+
+    val failed: Int
+        get() = rules.count { it.passed == false }
+
+    val unknown: Int
+        get() = rules.count { it.passed == null }
+
+    val verdict: String
+        get() = when {
+            failed > 0 -> "No cumple todos los criterios"
+            unknown > 0 || score == null ->
+                "Información insuficiente"
+            else -> "Cumple los criterios analizados"
+        }
+}
+
+object SmartProfitScoreEngine {
+
+    val presets = listOf(
+        SmartProfitTargets(
+            "Desayuno", 6.0, 1.75, 22.0, 6.0, 30
+        ),
+        SmartProfitTargets(
+            "Equilibrado", 7.5, 2.0, 25.0, 8.0, 35
+        ),
+        SmartProfitTargets(
+            "Cena PRO", 10.0, 2.25, 30.0, 10.0, 40
+        ),
+        SmartProfitTargets(
+            "Distancia corta", 6.0, 2.5, 24.0, 4.0, 25
+        ),
+        SmartProfitTargets(
+            "Lluvia", 9.0, 2.5, 30.0, 6.0, 30
+        ),
+        SmartProfitTargets(
+            "Cierre", 7.0, 2.0, 24.0, 4.0, 25
+        )
+    )
+
+    private fun nonNegative(value: Double?): Double? =
+        value?.takeIf { it.isFinite() && it >= 0.0 }
+
+    private fun positive(value: Double?): Double? =
+        value?.takeIf { it.isFinite() && it > 0.0 }
+
+    fun analyze(
+        payout: Double?,
+        miles: Double?,
+        minutes: Int?,
+        costPerMile: Double?,
+        targets: SmartProfitTargets,
+        extraMiles: Double = 0.0,
+        extraMinutes: Int = 0
+    ): SmartProfitReport {
+
+        val pay = positive(payout)
+
+        val distance = if (
+            positive(miles) != null &&
+            nonNegative(extraMiles) != null
+        ) {
+            positive(miles!! + extraMiles)
+        } else null
+
+        val time = if (
+            minutes != null && minutes > 0 &&
+            extraMinutes >= 0
+        ) {
+            (minutes.toLong() + extraMinutes)
+                .takeIf { it <= Int.MAX_VALUE }
+                ?.toInt()
+        } else null
+
+        val dpm = if (pay != null && distance != null) {
+            nonNegative(pay / distance)
+        } else null
+
+        val dph = if (pay != null && time != null) {
+            nonNegative(pay / time * 60.0)
+        } else null
+
+        val rate = nonNegative(costPerMile)
+
+        val expense = if (rate != null && distance != null) {
+            nonNegative(rate * distance)
+        } else null
+
+        val net = if (pay != null && expense != null) {
+            (pay - expense).takeIf { it.isFinite() }
+        } else null
+
+        val minutesPerMile = if (
+            time != null && distance != null
+        ) {
+            positive(time / distance)
+        } else null
+
+        val rules = mutableListOf<SmartProfitRule>()
+
+        fun minimum(
+            label: String,
+            actual: Double?,
+            threshold: Double?
+        ) {
+            if (threshold == null) return
+
+            val valid = actual != null &&
+                actual.isFinite() &&
+                threshold.isFinite() &&
+                threshold >= 0
+
+            rules.add(
+                SmartProfitRule(
+                    label = label,
+                    actual = actual,
+                    target = threshold,
+                    passed = if (valid) {
+                        actual!! >= threshold
+                    } else null
+                )
+            )
+        }
+
+        fun maximum(
+            label: String,
+            actual: Double?,
+            threshold: Double?
+        ) {
+            if (threshold == null) return
+
+            val valid = actual != null &&
+                actual.isFinite() &&
+                threshold.isFinite() &&
+                threshold >= 0
+
+            rules.add(
+                SmartProfitRule(
+                    label = label,
+                    actual = actual,
+                    target = threshold,
+                    passed = if (valid) {
+                        actual!! <= threshold
+                    } else null
+                )
+            )
+        }
+
+        minimum("Pago mínimo", pay, targets.minimumPay)
+        minimum("Pago por milla", dpm, targets.minimumDpm)
+        minimum("Pago por hora", dph, targets.minimumDph)
+        minimum("Millas mínimas", distance, targets.minimumMiles)
+
+        minimum(
+            "Minutos mínimos",
+            time?.toDouble(),
+            targets.minimumMinutes?.toDouble()
+        )
+
+        maximum(
+            "Distancia máxima",
+            distance,
+            targets.maximumMiles
+        )
+
+        maximum(
+            "Tiempo máximo",
+            time?.toDouble(),
+            targets.maximumMinutes?.toDouble()
+        )
+
+        maximum(
+            "Minutos por milla",
+            minutesPerMile,
+            targets.maximumMinutesPerMile
+        )
+
+        minimum("Beneficio neto mínimo", net, targets.minimumNet)
+
+        // Una configuración contradictoria no puede aprobar.
+        if (
+            targets.minimumMiles != null &&
+            targets.maximumMiles != null &&
+            targets.minimumMiles > targets.maximumMiles
+        ) {
+            rules.add(
+                SmartProfitRule(
+                    "Rango de millas contradictorio",
+                    targets.minimumMiles,
+                    targets.maximumMiles,
+                    false
+                )
+            )
+        }
+
+        if (
+            targets.minimumMinutes != null &&
+            targets.maximumMinutes != null &&
+            targets.minimumMinutes > targets.maximumMinutes
+        ) {
+            rules.add(
+                SmartProfitRule(
+                    "Rango de tiempo contradictorio",
+                    targets.minimumMinutes.toDouble(),
+                    targets.maximumMinutes.toDouble(),
+                    false
+                )
+            )
+        }
+
+        val components = listOf(
+            Triple(pay, targets.minimumPay, 25.0),
+            Triple(dpm, targets.minimumDpm, 40.0),
+            Triple(dph, targets.minimumDph, 35.0)
+        ).filter { (_, threshold, _) ->
+            threshold != null &&
+                threshold.isFinite() &&
+                threshold > 0.0
+        }
+
+        val complete = pay != null &&
+            distance != null &&
+            time != null &&
+            dpm != null && dph != null &&
+            rules.none { it.passed == null }
+
+        val score = if (
+            complete &&
+            components.isNotEmpty()
+        ) {
+
+            val totalWeight = components.sumOf { it.third }
+
+            val points = components.sumOf {
+                (actual, threshold, weight) ->
+
+                ((actual ?: 0.0) / threshold!!)
+                    .coerceIn(0.0, 1.0) * weight
+            }
+
+            (points / totalWeight * 100.0)
+                .roundToInt()
+                .coerceIn(0, 100)
+
+        } else null
+
+        return SmartProfitReport(
+            score = score,
+            projectedMiles = distance,
+            projectedMinutes = time,
+            dollarsPerMile = dpm,
+            dollarsPerHour = dph,
+            operatingCost = expense,
+            estimatedNet = net,
+            rules = rules
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/SmartProfitScoreEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/StorePickupScreenDetector.kt (81 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+data class StorePickupContext(
+    val customerName: String,
+    val itemsSummaryText: String?,
+    val dueTimeText: String?,
+    val hasVipTipOrRatingNote: Boolean,
+    val hasChatOrCallIndicators: Boolean,
+    val sessionKey: String
+)
+
+object StorePickupScreenDetector {
+
+    fun detect(texts: List<String>): StorePickupContext? {
+        if (texts.isEmpty()) return null
+        val lowerAll = texts.joinToString(" ").lowercase(Locale.US)
+
+        val hasOrderForHeader = lowerAll.contains("orden para") || lowerAll.contains("order for")
+        val hasItemsSection = Regex("""\b\d+\s*(art[íi]culos?|items?)\b""").containsMatchIn(lowerAll) ||
+            lowerAll.contains("comenzar retiro") ||
+            lowerAll.contains("start pickup") ||
+            lowerAll.contains("arrived at store") ||
+            lowerAll.contains("llegaste a tiempo")
+
+        if (!hasOrderForHeader && !hasItemsSection) return null
+
+        var customerName: String? = null
+        for (i in texts.indices) {
+            val t = texts[i].trim().lowercase(Locale.US)
+            if (t == "orden para" || t == "order for" || t.startsWith("orden para ") || t.startsWith("order for ")) {
+                if (t.startsWith("orden para ") && t.length > "orden para ".length) {
+                    customerName = texts[i].substringAfter("orden para", "").substringAfter("Orden para", "").trim()
+                } else if (t.startsWith("order for ") && t.length > "order for ".length) {
+                    customerName = texts[i].substringAfter("order for", "").substringAfter("Order for", "").trim()
+                } else if (i + 1 < texts.size) {
+                    val candidate = texts[i + 1].trim()
+                    if (candidate.isNotBlank() && !candidate.lowercase(Locale.US).startsWith("la orden incluye")) {
+                        customerName = candidate
+                    }
+                }
+                break
+            }
+        }
+
+        val resolvedName = customerName?.takeIf { it.isNotBlank() } ?: "cliente"
+        val itemsLine = texts.firstOrNull { line ->
+            Regex("""\b\d+\s*(art[íi]culos?|items?)\b""").containsMatchIn(line.lowercase(Locale.US))
+        }
+        val dueTimeLine = texts.firstOrNull { line ->
+            val l = line.lowercase(Locale.US)
+            l.contains("para llevar") || l.contains("pickup by") || Regex("""\b\d{1,2}:\d{2}\s*(a\.?\s*m\.?|p\.?\s*m\.?)?\b""").containsMatchIn(l)
+        }
+        val hasVipNote = lowerAll.contains("haz que esta entrega cuente") ||
+            lowerAll.contains("propinas y calificaciones") ||
+            lowerAll.contains("higher tips")
+
+        val hasChatOrCall = lowerAll.contains("mensaje") ||
+            lowerAll.contains("message") ||
+            lowerAll.contains("chat") ||
+            lowerAll.contains("llamar") ||
+            lowerAll.contains("call") ||
+            hasOrderForHeader
+
+        val key = "${resolvedName.lowercase(Locale.US)}|${dueTimeLine.orEmpty().lowercase(Locale.US)}|${itemsLine.orEmpty().lowercase(Locale.US)}"
+        return StorePickupContext(
+            customerName = resolvedName,
+            itemsSummaryText = itemsLine,
+            dueTimeText = dueTimeLine,
+            hasVipTipOrRatingNote = hasVipNote,
+            hasChatOrCallIndicators = hasChatOrCall,
+            sessionKey = key
+        )
+    }
+
+    fun buildEmotionalArrivalMessage(template: String, customerName: String): String {
+        val cleanName = customerName.trim().ifBlank { "cliente" }
+        return template.replace("{nombre}", cleanName, ignoreCase = true)
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/StorePickupScreenDetector.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/TenMinuteTimerState.kt (105 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class TenMinuteTimerStage {
+    IDLE,
+    RUNNING,
+    PAUSED,
+    FINISHED
+}
+
+data class TenMinuteTimerState(
+    val stage: TenMinuteTimerStage =
+        TenMinuteTimerStage.IDLE,
+
+    val deadlineMs: Long = 0L,
+
+    val pausedRemainingMs: Long = 600_000L
+) {
+
+    fun remainingMs(nowMs: Long): Long {
+
+        return when (stage) {
+
+            TenMinuteTimerStage.IDLE ->
+                600_000L
+
+            TenMinuteTimerStage.RUNNING ->
+                (deadlineMs - nowMs)
+                    .coerceIn(0L, 600_000L)
+
+            TenMinuteTimerStage.PAUSED ->
+                pausedRemainingMs
+                    .coerceIn(0L, 600_000L)
+
+            TenMinuteTimerStage.FINISHED ->
+                0L
+        }
+    }
+
+    fun remainingSeconds(nowMs: Long): Int {
+
+        return (
+            (remainingMs(nowMs) + 999L) / 1000L
+        ).toInt()
+    }
+
+    fun resolve(nowMs: Long): TenMinuteTimerState {
+
+        return if (
+            stage == TenMinuteTimerStage.RUNNING &&
+            remainingMs(nowMs) <= 0L
+        ) {
+            TenMinuteTimerState(
+                stage = TenMinuteTimerStage.FINISHED,
+                pausedRemainingMs = 0L
+            )
+        } else {
+            this
+        }
+    }
+
+    fun tap(nowMs: Long): TenMinuteTimerState {
+
+        val current = resolve(nowMs)
+
+        return when (current.stage) {
+
+            TenMinuteTimerStage.IDLE ->
+                TenMinuteTimerState(
+                    stage = TenMinuteTimerStage.RUNNING,
+                    deadlineMs = nowMs + 600_000L
+                )
+
+            TenMinuteTimerStage.RUNNING ->
+                TenMinuteTimerState(
+                    stage = TenMinuteTimerStage.PAUSED,
+                    pausedRemainingMs =
+                        current.remainingMs(nowMs)
+                )
+
+            TenMinuteTimerStage.PAUSED ->
+                if (current.pausedRemainingMs > 0L) {
+                    TenMinuteTimerState(
+                        stage =
+                            TenMinuteTimerStage.RUNNING,
+                        deadlineMs =
+                            nowMs +
+                            current.pausedRemainingMs
+                                .coerceIn(0L, 600_000L)
+                    )
+                } else {
+                    TenMinuteTimerState(
+                        stage =
+                            TenMinuteTimerStage.FINISHED
+                    )
+                }
+
+            TenMinuteTimerStage.FINISHED ->
+                TenMinuteTimerState()
+        }
+    }
+
+    fun reset(): TenMinuteTimerState {
+        return TenMinuteTimerState()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/TenMinuteTimerState.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/VisualRefreshPolicy.kt (28 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Presentation-only scheduling. No effect on filtering or command timing. */
+object VisualRefreshPolicy {
+    fun remainingUntilExpiry(nowMs: Long, observedAtMs: Long, ttlMs: Long): Long? {
+        if (observedAtMs <= 0L || nowMs < observedAtMs || ttlMs <= 0L) return null
+        val age = nowMs - observedAtMs
+        return if (age < ttlMs) ttlMs - age else null
+    }
+
+    fun nextOfferRefresh(nowMs: Long, capturedAtMs: Long, ttlSeconds: Int, expanded: Boolean): Long? {
+        val remaining = remainingUntilExpiry(nowMs, capturedAtMs, ttlSeconds.coerceIn(10, 180) * 1000L)
+            ?: return null
+        return if (expanded) minOf(1000L, remaining) else remaining
+    }
+}
+
+/** One decoded copy per preference key. Changes to raw storage invalidate immediately. */
+class PreferenceDecodeCache<T : Any> {
+    private var last: Pair<String?, T>? = null
+
+    @Synchronized
+    fun read(raw: String?, decode: (String?) -> T): T {
+        val cached = last
+        if (cached != null && cached.first == raw) return cached.second
+        return decode(raw).also { last = raw to it }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/VisualRefreshPolicy.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/licensing/LicenseGateManager.kt (94 líneas) =====
+package com.dashpilotauto.app.licensing
+
+import android.content.Context
+import android.provider.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
+enum class ProFeature {
+    AUTO_ACCEPT_REJECT,
+    HIDDEN_TIP_RADAR,
+    STACK_AND_WAIT_AUDIT,
+    GATE_GPS_AND_BLACKLIST,
+    MULTI_UI_THEMES,
+    UNLIMITED_JOURNAL_AND_WIDGETS
+}
+
+object LicenseGateManager {
+    private const val PREFS_NAME = "dashpilot_license_v0316"
+    private const val KEY_UNLOCKED = "pro_unlocked"
+    private const val KEY_ACTIVATION_CODE = "activation_code"
+    private const val KEY_CASHTAG = "cashtag_handle"
+    private const val KEY_PRICE = "one_time_price_usd"
+
+    private val _isProUnlocked = MutableStateFlow(false)
+    val isProUnlocked: StateFlow<Boolean> = _isProUnlocked
+
+    private val _cashtag = MutableStateFlow("\$DashPilotAuto")
+    val cashtag: StateFlow<String> = _cashtag
+
+    private val _oneTimePriceUsd = MutableStateFlow("29.00")
+    val oneTimePriceUsd: StateFlow<String> = _oneTimePriceUsd
+
+    private val _lastActivationMessage = MutableStateFlow<String?>(null)
+    val lastActivationMessage: StateFlow<String?> = _lastActivationMessage
+
+    fun init(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _cashtag.value = prefs.getString(KEY_CASHTAG, "\$DashPilotAuto") ?: "\$DashPilotAuto"
+        _oneTimePriceUsd.value = prefs.getString(KEY_PRICE, "29.00") ?: "29.00"
+        val deviceId = getDeviceId(context)
+        val expected = expectedCodeForDevice(deviceId)
+        val saved = prefs.getString(KEY_ACTIVATION_CODE, "") ?: ""
+        _isProUnlocked.value = prefs.getBoolean(KEY_UNLOCKED, false) ||
+            (saved.isNotBlank() && saved.equals(expected, ignoreCase = true))
+    }
+
+    fun getDeviceId(context: Context): String {
+        val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "DP-DEVICE"
+        val digest = MessageDigest.getInstance("SHA-256").digest("DP-$raw".toByteArray(StandardCharsets.UTF_8))
+        return "DP-" + digest.take(4).joinToString("") { "%02X".format(it) }
+    }
+
+    fun expectedCodeForDevice(deviceId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest("DASHPILOT-PRO-$deviceId".toByteArray(StandardCharsets.UTF_8))
+        return "DPA-" + digest.take(4).joinToString("") { "%02X".format(it) }
+    }
+
+    fun configurePaymentInfo(context: Context, cashtagInput: String, priceInput: String) {
+        val cleanTag = if (cashtagInput.startsWith("$")) cashtagInput.trim() else "$${cashtagInput.trim()}"
+        val cleanPrice = priceInput.trim().ifBlank { "29.00" }
+        _cashtag.value = cleanTag
+        _oneTimePriceUsd.value = cleanPrice
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CASHTAG, cleanTag)
+            .putString(KEY_PRICE, cleanPrice)
+            .apply()
+        _lastActivationMessage.value = "Guardado: pago unico $$cleanPrice a $cleanTag."
+    }
+
+    fun verifyAndUnlock(context: Context, codeInput: String): Boolean {
+        val trimmed = codeInput.trim().uppercase()
+        val deviceId = getDeviceId(context)
+        val validCode = expectedCodeForDevice(deviceId).uppercase()
+        val vipCode = trimmed.startsWith("DPA-VIP-") && trimmed.length >= 10
+        return if (trimmed == validCode || vipCode) {
+            _isProUnlocked.value = true
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_UNLOCKED, true)
+                .putString(KEY_ACTIVATION_CODE, trimmed)
+                .apply()
+            _lastActivationMessage.value = "Licencia de pago unico activada correctamente."
+            true
+        } else {
+            _lastActivationMessage.value = "Codigo invalido para $deviceId. Envia tu pago Cash App al +1 682 683 1558."
+            false
+        }
+    }
+
+    fun canUseFeature(feature: ProFeature): Boolean = _isProUnlocked.value
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/licensing/LicenseGateManager.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/overlay/BubbleEnhancements.kt (6 líneas) =====
+package com.dashpilotauto.app.overlay
+
+object BubbleEnhancements {
+    var offerSummary: String = "Sin oferta activa"
+    var decisionReason: String = "Listo para evaluar órdenes"
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/overlay/BubbleEnhancements.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/overlay/FloatingBubbleService.kt (552 líneas) =====
+package com.dashpilotauto.app.overlay
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import com.dashpilotauto.app.R
+import com.dashpilotauto.app.data.DashPilotStateHolder
+import com.dashpilotauto.app.engine.BubbleVerdictState
+import com.dashpilotauto.app.service.BubbleExclusionZone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.hypot
+
+class FloatingBubbleService : Service() {
+
+    private lateinit var windowManager: WindowManager
+    private var overlayRoot: LinearLayout? = null
+    private var bubbleCircle: FrameLayout? = null
+    private var rightBadgeView: TextView? = null
+    private var expandedPanel: LinearLayout? = null
+    private var quickTextsSubPanel: LinearLayout? = null
+    private var hudTextView: TextView? = null
+    private var summaryTextView: TextView? = null
+    private var gateButton: Button? = null
+    private var quickMsgButton: Button? = null
+    private var simAutoButton: Button? = null
+    private var profileButton: Button? = null
+    private var dismissTargetView: TextView? = null
+    private var params: WindowManager.LayoutParams? = null
+    private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        DashPilotStateHolder.initContext(this)
+        startForegroundNotification()
+        createDismissTarget()
+        createBubbleView()
+        observeState()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_TOGGLE_PILOT -> DashPilotStateHolder.toggleKillSwitchPause()
+            ACTION_TOGGLE_RAIN -> DashPilotStateHolder.toggleRainNightMode()
+            ACTION_COPY_GATE -> {
+                val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                if (!topCode.isNullOrBlank() && topCode != "N/A") {
+                    DashPilotStateHolder.copyGateCodeToClipboard(this, topCode)
+                    DashPilotStateHolder.speak("Portón $topCode copiado")
+                    Toast.makeText(this, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        startForegroundNotification()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        BubbleExclusionZone.clear()
+        overlayRoot?.let { runCatching { windowManager.removeView(it) } }
+        dismissTargetView?.let { runCatching { windowManager.removeView(it) } }
+    }
+
+    private fun publishExclusionZone() {
+        val lp = params ?: return
+        val root = overlayRoot ?: return
+        if (root.visibility != View.VISIBLE) return
+        val padPx = dpToPx(20)
+        val w = if (root.width > 0) root.width else dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
+        val h = if (root.height > 0) root.height else dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
+        BubbleExclusionZone.update(lp.x, lp.y, lp.x + w, lp.y + h, padPx)
+    }
+
+    private fun actionPendingIntent(actionName: String, reqCode: Int): PendingIntent {
+        val intent = Intent(this, FloatingBubbleService::class.java).apply { action = actionName }
+        return PendingIntent.getService(
+            this,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun startForegroundNotification() {
+        val channelId = "dashpilot_bubble_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                getString(R.string.bubble_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+
+        val st = DashPilotStateHolder.state.value
+        val topGate = st.gateRecords.firstOrNull()?.gateCode ?: "N/A"
+        val notification: Notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("DashPilotAuto • ${if (st.isPausedByKillSwitch) "Pausado" else "Activo"}")
+            .setContentText("Aceptado hoy: $${"%.2f".format(st.dailyAutoAcceptedEarnings)} • Portón: $topGate")
+            .setSmallIcon(R.drawable.ic_dashpilot_logo)
+            .addAction(0, "Pausa/On", actionPendingIntent(ACTION_TOGGLE_PILOT, 201))
+            .addAction(0, "Lluvia", actionPendingIntent(ACTION_TOGGLE_RAIN, 202))
+            .addAction(0, "Portón", actionPendingIntent(ACTION_COPY_GATE, 203))
+            .build()
+
+        startForeground(1001, notification)
+    }
+
+    private fun createDismissTarget() {
+        val tv = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#B91C1C"))
+            }
+        }
+
+        val targetParams = WindowManager.LayoutParams(
+            150,
+            150,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = 80
+        }
+
+        windowManager.addView(tv, targetParams)
+        dismissTargetView = tv
+    }
+
+    private fun createBubbleView() {
+        val initialSizePx = dpToPx(DashPilotStateHolder.state.value.bubbleSizeDp)
+
+        val iconView = TextView(this).apply {
+            id = View.generateViewId()
+            text = "▶"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+
+        val circle = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(initialSizePx, initialSizePx)
+            addView(
+                iconView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#111827"))
+                setStroke(9, Color.parseColor("#22C55E"))
+            }
+        }
+
+        val sideTab = TextView(this).apply {
+            visibility = View.GONE
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(Color.parseColor("#16A34A"))
+            }
+        }
+
+        val hudTv = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#38BDF8"))
+            text = "Aceptado: $0.00 • AR100: 34%"
+        }
+
+        val summaryTv = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            text = "Sin oferta reciente"
+        }
+
+        val gateBtn = Button(this).apply {
+            text = "Copiar Portón"
+            textSize = 11f
+            setOnClickListener {
+                val topCode = DashPilotStateHolder.state.value.gateRecords.firstOrNull()?.gateCode
+                if (!topCode.isNullOrBlank() && topCode != "N/A") {
+                    DashPilotStateHolder.copyGateCodeToClipboard(this@FloatingBubbleService, topCode)
+                    DashPilotStateHolder.speak("Código $topCode copiado")
+                    Toast.makeText(this@FloatingBubbleService, "Portón $topCode copiado", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        val quickTextsListContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(Color.parseColor("#1E293B"))
+            }
+        }
+
+        val quickPresets = listOf(
+            "1. Llegada a tienda (Bendiciones)" to { DashPilotStateHolder.state.value.activeProfile.storeArrivalMessageTemplate },
+            "2. En camino con orden" to { DashPilotStateHolder.state.value.activeProfile.onTheWayMessageTemplate },
+            "3. Espera en restaurante" to { DashPilotStateHolder.state.value.activeProfile.delayWaitMessageTemplate },
+            "4. Entrega completada" to { DashPilotStateHolder.state.value.activeProfile.deliveredBlessingsMessageTemplate }
+        )
+
+        quickPresets.forEach { (label, templateProvider) ->
+            val presetBtn = Button(this).apply {
+                text = label
+                textSize = 10f
+                setOnClickListener {
+                    DashPilotStateHolder.triggerManualQuickTextCopyAndAutoPaste(
+                        this@FloatingBubbleService,
+                        templateProvider()
+                    )
+                    Toast.makeText(
+                        this@FloatingBubbleService,
+                        "Copiado y listo para pegar en chat",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            quickTextsListContainer.addView(presetBtn)
+        }
+
+        val msgBtn = Button(this).apply {
+            text = "Textos Rápidos ▾"
+            textSize = 11f
+            setOnClickListener {
+                DashPilotStateHolder.toggleBubbleQuickTextsExpanded()
+            }
+        }
+
+        val simAutoBtn = Button(this).apply {
+            text = "Auto Sim: ON"
+            textSize = 11f
+            setOnClickListener {
+                val curr = DashPilotStateHolder.state.value.simulationAutomationEnabled
+                DashPilotStateHolder.setSimulationAutomationEnabled(!curr)
+            }
+        }
+
+        val profBtn = Button(this).apply {
+            text = "Cambiar Perfil"
+            textSize = 11f
+            setOnClickListener {
+                val st = DashPilotStateHolder.state.value
+                val nextIdx = (st.activeProfileIndex + 1) % st.profiles.size
+                DashPilotStateHolder.selectProfile(nextIdx)
+            }
+        }
+
+        val pauseBtn = Button(this).apply {
+            text = "Pausa / Reanudar"
+            textSize = 11f
+            setOnClickListener {
+                DashPilotStateHolder.toggleKillSwitchPause()
+            }
+        }
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpToPx(18).toFloat()
+                setColor(Color.parseColor("#F0090D16"))
+                setStroke(4, Color.parseColor("#38BDF8"))
+            }
+            addView(hudTv)
+            addView(summaryTv)
+            addView(gateBtn)
+            addView(msgBtn)
+            addView(quickTextsListContainer)
+            addView(simAutoBtn)
+            addView(profBtn)
+            addView(pauseBtn)
+        }
+
+        val rootContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(circle)
+            val sideLp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dpToPx(6)
+            }
+            addView(sideTab, sideLp)
+            val panelLp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dpToPx(6)
+            }
+            addView(panel, panelLp)
+        }
+
+        val layoutParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 40
+            y = 320
+        }
+
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+        var moved = false
+
+        circle.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = layoutParams.x
+                    initialY = layoutParams.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    moved = false
+                    dismissTargetView?.visibility = View.VISIBLE
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - touchX).toInt()
+                    val dy = (event.rawY - touchY).toInt()
+                    if (hypot(dx.toDouble(), dy.toDouble()) > 12.0) {
+                        moved = true
+                    }
+                    layoutParams.x = (initialX + dx).coerceAtLeast(0)
+                    layoutParams.y = (initialY + dy).coerceAtLeast(0)
+                    windowManager.updateViewLayout(rootContainer, layoutParams)
+                    publishExclusionZone()
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    dismissTargetView?.visibility = View.GONE
+                    val screenHeight = resources.displayMetrics.heightPixels
+                    val screenWidth = resources.displayMetrics.widthPixels
+                    val nearBottomCenter = event.rawY > (screenHeight * 0.78f) &&
+                            abs(event.rawX - screenWidth / 2f) < 180f
+
+                    if (moved && nearBottomCenter) {
+                        DashPilotStateHolder.setBubbleVisible(false)
+                        rootContainer.visibility = View.GONE
+                        BubbleExclusionZone.clear()
+                    } else if (!moved) {
+                        val stateNow = DashPilotStateHolder.state.value
+                        val topCode = stateNow.gateRecords.firstOrNull()?.gateCode
+                        if (stateNow.verdictState == BubbleVerdictState.GATE_ALERT && !topCode.isNullOrBlank() && topCode != "N/A" && stateNow.toggles.oneTapGateCopyEnabled) {
+                            DashPilotStateHolder.copyGateCodeToClipboard(this, topCode)
+                            DashPilotStateHolder.speak("Código $topCode copiado")
+                        } else if (stateNow.toggles.bubbleExpansionEnabled) {
+                            DashPilotStateHolder.toggleBubbleExpanded()
+                        } else {
+                            DashPilotStateHolder.toggleKillSwitchPause()
+                        }
+                    }
+                    publishExclusionZone()
+                    true
+                }
+
+                else -> false
+            }
+        }
+
+        windowManager.addView(rootContainer, layoutParams)
+        overlayRoot = rootContainer
+        bubbleCircle = circle
+        rightBadgeView = sideTab
+        expandedPanel = panel
+        quickTextsSubPanel = quickTextsListContainer
+        hudTextView = hudTv
+        summaryTextView = summaryTv
+        gateButton = gateBtn
+        quickMsgButton = msgBtn
+        simAutoButton = simAutoBtn
+        profileButton = profBtn
+        params = layoutParams
+        publishExclusionZone()
+    }
+
+    private fun observeState() {
+        serviceScope.launch {
+            DashPilotStateHolder.state.collectLatest { ui ->
+                val rootContainer = overlayRoot ?: return@collectLatest
+                val circle = bubbleCircle ?: return@collectLatest
+                val sideTab = rightBadgeView ?: return@collectLatest
+                val panel = expandedPanel ?: return@collectLatest
+                val lp = params ?: return@collectLatest
+                val iconTv = circle.getChildAt(0) as? TextView
+
+                rootContainer.visibility = if (ui.bubbleVisible) View.VISIBLE else View.GONE
+
+                val sizePx = dpToPx(ui.bubbleSizeDp)
+                val circleLp = circle.layoutParams as? LinearLayout.LayoutParams
+                if (circleLp != null && (circleLp.width != sizePx || circleLp.height != sizePx)) {
+                    circleLp.width = sizePx
+                    circleLp.height = sizePx
+                    circle.layoutParams = circleLp
+                }
+
+                val isPausedOrOff = DashPilotStateHolder.isGestureSafetyPaused()
+                val strokeColor = when (ui.verdictState) {
+                    BubbleVerdictState.ACCEPTED_GREEN -> Color.parseColor("#22C55E")
+                    BubbleVerdictState.DECLINED_RED -> Color.parseColor("#EF4444")
+                    BubbleVerdictState.PAUSED_AMBER -> Color.parseColor("#F59E0B")
+                    BubbleVerdictState.GATE_ALERT -> Color.parseColor("#FACC15")
+                    BubbleVerdictState.IDLE_LISTENING -> if (isPausedOrOff) Color.parseColor("#F59E0B") else Color.parseColor("#22C55E")
+                }
+
+                val bg = circle.background as? GradientDrawable
+                bg?.setStroke(9, strokeColor)
+
+                when (ui.verdictState) {
+                    BubbleVerdictState.ACCEPTED_GREEN -> {
+                        iconTv?.text = "✓"
+                        iconTv?.setTextColor(Color.parseColor("#22C55E"))
+                        iconTv?.textSize = 23f
+                    }
+
+                    BubbleVerdictState.DECLINED_RED -> {
+                        iconTv?.text = "✕"
+                        iconTv?.setTextColor(Color.parseColor("#EF4444"))
+                        iconTv?.textSize = 23f
+                    }
+
+                    BubbleVerdictState.PAUSED_AMBER -> {
+                        iconTv?.text = "❚❚"
+                        iconTv?.setTextColor(Color.parseColor("#FACC15"))
+                        iconTv?.textSize = 17f
+                    }
+
+                    BubbleVerdictState.GATE_ALERT,
+                    BubbleVerdictState.IDLE_LISTENING -> {
+                        if (isPausedOrOff) {
+                            iconTv?.text = "❚❚"
+                            iconTv?.setTextColor(Color.parseColor("#FACC15"))
+                            iconTv?.textSize = 17f
+                        } else {
+                            iconTv?.text = "▶"
+                            iconTv?.setTextColor(Color.WHITE)
+                            iconTv?.textSize = 19f
+                        }
+                    }
+                }
+
+                val badgeLabel = ui.rightBadgeText
+                if (ui.toggles.rightBadgeEnabled && !badgeLabel.isNullOrBlank()) {
+                    sideTab.text = badgeLabel
+                    sideTab.visibility = View.VISIBLE
+                    val tabBg = sideTab.background as? GradientDrawable
+                    tabBg?.setColor(
+                        if (ui.rightBadgeIsAccepted == true) {
+                            Color.parseColor("#16A34A")
+                        } else {
+                            Color.parseColor("#DC2626")
+                        }
+                    )
+                } else {
+                    sideTab.visibility = View.GONE
+                }
+
+                panel.visibility = if (ui.bubbleExpanded && ui.toggles.bubbleExpansionEnabled) View.VISIBLE else View.GONE
+                hudTextView?.visibility = if (ui.toggles.bubbleHudTelemetryEnabled && !ui.toggles.bubbleCompactPanelEnabled) View.VISIBLE else View.GONE
+                hudTextView?.text = "Aceptado: $${"%.2f".format(ui.dailyAutoAcceptedEarnings)} • AR100: ${ui.rolling100ArPercent}%"
+
+                summaryTextView?.visibility = if (ui.toggles.lastOfferSummaryEnabled && !ui.toggles.bubbleCompactPanelEnabled) View.VISIBLE else View.GONE
+                summaryTextView?.text = ui.lastOfferSummaryText
+
+                val topCode = ui.gateRecords.firstOrNull()?.gateCode
+                gateButton?.visibility = if (ui.toggles.oneTapGateCopyEnabled) View.VISIBLE else View.GONE
+                gateButton?.text = if (!topCode.isNullOrBlank() && topCode != "N/A") "Copiar Portón ($topCode)" else "Sin Portón"
+
+                val showQuickBtn = ui.toggles.quickTemplatesEnabled && ui.toggles.bubbleQuickTextsButtonEnabled
+                quickMsgButton?.visibility = if (showQuickBtn) View.VISIBLE else View.GONE
+                quickMsgButton?.text = if (ui.bubbleQuickTextsExpanded) "Textos Rápidos ▲" else "Textos Rápidos ▾"
+                quickTextsSubPanel?.visibility = if (showQuickBtn && ui.bubbleQuickTextsExpanded) View.VISIBLE else View.GONE
+
+                simAutoButton?.text = if (ui.simulationAutomationEnabled) "Auto Sim: ON" else "Auto Sim: OFF"
+
+                profileButton?.visibility = if (ui.toggles.quickProfileSwitchEnabled) View.VISIBLE else View.GONE
+                profileButton?.text = "Perfil: ${ui.activeProfile.name}"
+
+                windowManager.updateViewLayout(rootContainer, lp)
+                publishExclusionZone()
+            }
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
+    }
+
+    companion object {
+        const val ACTION_TOGGLE_PILOT = "com.dashpilotauto.app.action.TOGGLE_PILOT"
+        const val ACTION_TOGGLE_RAIN = "com.dashpilotauto.app.action.TOGGLE_RAIN"
+        const val ACTION_COPY_GATE = "com.dashpilotauto.app.action.COPY_GATE"
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/overlay/FloatingBubbleService.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/service/BubbleExclusionZone.kt (30 líneas) =====
+package com.dashpilotauto.app.service
+
+import android.graphics.Rect
+import android.os.SystemClock
+
+object BubbleExclusionZone {
+    @Volatile private var rect: Rect? = null
+    @Volatile private var updatedAtMs: Long = 0L
+
+    fun update(left: Int, top: Int, right: Int, bottom: Int, padPx: Int = 36) {
+        if (right <= left || bottom <= top) return
+        rect = Rect(
+            (left - padPx).coerceAtLeast(0),
+            (top - padPx).coerceAtLeast(0),
+            right + padPx,
+            bottom + padPx
+        )
+        updatedAtMs = SystemClock.elapsedRealtime()
+    }
+
+    fun clear() {
+        rect = null
+    }
+
+    fun contains(x: Float, y: Float, maxAgeMs: Long = 4000L): Boolean {
+        val r = rect ?: return false
+        if ((SystemClock.elapsedRealtime() - updatedAtMs) > maxAgeMs) return false
+        return r.contains(x.toInt(), y.toInt())
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/service/BubbleExclusionZone.kt =====
+

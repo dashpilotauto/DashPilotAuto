@@ -1,0 +1,834 @@
+package com.dashpilotauto.app.service
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import com.dashpilotauto.app.data.*
+import com.dashpilotauto.app.engine.*
+
+// For observation only: a semantic offer label may be nested inside its button.
+internal fun hasRealOfferActionAncestor(node: AccessibilityNodeInfo): Boolean {
+    if (node.packageName?.toString() != "com.doordash.driverapp" ||
+        node.isEditable || !node.isEnabled || !node.isVisibleToUser) return false
+    val labels = listOf(node.text?.toString().orEmpty(), node.contentDescription?.toString().orEmpty())
+    if (labels.none { RealButtonSemantics.isAccept(it) || RealButtonSemantics.isDecline(it) }) return false
+    var candidate: AccessibilityNodeInfo? = node
+    repeat(4) {
+        val current = candidate ?: return false
+        if (current.packageName?.toString() != "com.doordash.driverapp" ||
+            current.windowId != node.windowId || !current.isVisibleToUser || !current.isEnabled ||
+            current.parent == null) return false
+        if (current.isClickable && !current.isEditable) return true
+        candidate = current.parent
+    }
+    return false
+}
+
+/** Real-only adapter; no coordinates, no synthetic resource IDs, no automatic retries. */
+internal class VerifiedRealActionAdapter(private val service: AccessibilityService) {
+    private val context get() = service.applicationContext
+    private val pkg = "com.doordash.driverapp"
+    private val offerGate = RealRouteStabilityGate()
+    private val opening = RealChatOpeningPolicy()
+    private val visibleMessages = linkedSetOf<String>()
+    private val routeMessageSince = linkedMapOf<String, Long>()
+    private var job: ChatJob? = null
+    private var rejection: RejectJob? = null
+    private var lastCancelSignalSeen: Long = AppPrefs.cancelAutoAcceptSignal.value
+    private var canceledOfferKey: String = ""
+    private var acceptance: AcceptJob? = null
+    private data class AcceptJob(val at: Long, val record: OrderHistoryRecord, val merchantEvidence: String)
+    fun acceptancePending(now: Long): Boolean = acceptance?.let { now - it.at in 0L..15000L } == true
+    private fun saveObserved(record: OrderHistoryRecord, reason: String): Boolean {
+        val saved = AppPrefs.addObservedDecision(context, record.copy(reason = reason))
+        RealDiagnosticJournal.record(context, "REAL_HISTORY " + (if (saved) "SAVED" else "WRITE_FAILED") +
+            " accepted=" + record.accepted)
+        return saved
+    }
+    private val continuity = RealOrderContinuity()
+    fun identityFor(lines: List<String>, stage: String, now: Long): OrderIdentityEvidence {
+        val sourceStage = when (stage) {
+            "WAITING_ORDER" -> "ARRIVED_STORE"
+            "ARRIVED_DESTINATION", "EN_ROUTE", "ACCESS_NOTICE", "LOCATION_ISSUE" -> "DELIVERY_CONTEXT"
+            else -> stage
+        }
+        if (RealActionEvidence.chatOrderIds(lines).size > 1) {
+            continuity.clear()
+            return OrderIdentityEvidence(null, null)
+        }
+        return continuity.resolve(MultiOrderSessionEngine.extractEvidence(lines, sourceStage), stage, now)
+    }
+    fun routeScope(): String? = continuity.routeScope()
+    fun chatPending(now: Long) = job?.let { allowMessages() && now - it.started in 0L..30000L } == true
+
+    private data class ChatJob(val identity: OrderIdentityEvidence, val stage: AutoMessageProStage,
+        val body: String, val started: Long, val reservation: String, var wrote: Boolean = false,
+        var sent: Boolean = false, var imeRequested: Long = -1L,
+        var returnRequested: Boolean = false)
+    private data class RejectJob(val at: Long, val fingerprint: String, val metrics: RealOfferReadOnly, val record: OrderHistoryRecord,
+        var closedAt: Long = -1L,
+        var dialogAt: Long = -1L, var attempted: Boolean = false, var requestAccepted: Boolean = false)
+    fun rejectionPending(now: Long): Boolean = rejection?.let {
+        allowOffers() && AppPrefs.isAutoRejectStep1Enabled(context) && RealRejectConfirmation.active(it.at, now)
+    } == true
+    fun rejectionRemaining(now: Long): Long = rejection?.let {
+        (RealRejectConfirmation.HOLD_MS - (now - it.at)).coerceIn(0L, RealRejectConfirmation.HOLD_MS)
+    } ?: 0L
+    data class Result(val busy: Boolean = false, val offer: String = "", val message: String = "",
+        val metricProbe: RealOfferMetricProbe? = null, val metricScope: String = "")
+
+    fun interrupt() {
+        offerGate.interrupt()
+        AppPrefs.clearPendingActionCountdown()
+        job?.let { if (it.wrote || it.sent) opening.terminal(it.reservation, SystemClock.elapsedRealtime()) }
+        job = null
+        rejection = null
+        acceptance = null
+        continuity.clear()
+    }
+
+    private fun active(): Boolean = AppPrefs.isMasterAppActive(context) && !AppPrefs.isBotPaused(context)
+    private fun allowOffers() = active() && RealOperationSettings.state.value.offersAllowed
+    private fun allowMessages() = active() && RealOperationSettings.state.value.messagesAllowed &&
+        AppPrefs.isAutoMessagesMasterEnabled(context) && AppPrefs.isMsgAutoPressSendEnabled(context)
+    private fun norm(s: CharSequence?) = RouteLaunchProEngine.normalize(s?.toString().orEmpty())
+    private fun tree(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo>? {
+        if (root.packageName?.toString() != pkg) return null
+        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        var count = 0
+        while (queue.isNotEmpty() && count++ < 1000) {
+            val n = queue.removeFirst()
+            if (n.packageName?.toString() != pkg || n.windowId != root.windowId) continue
+            if (n.isVisibleToUser) nodes.add(n)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return if (queue.isEmpty()) nodes else null
+    }
+    private fun texts(nodes: List<AccessibilityNodeInfo>) = nodes.filterNot { it.isEditable }
+        .flatMap { listOf(it.text?.toString().orEmpty(), it.contentDescription?.toString().orEmpty()) }
+        .filter { it.isNotBlank() }
+    // Only a named toolbar/conversation header in a screen with a unique
+    // editor may supply an otherwise unlabeled recipient title.
+    private fun chatLines(nodes: List<AccessibilityNodeInfo>): List<String> {
+        val raw = texts(nodes)
+        if (nodes.count { it.isEditable && it.isEnabled } != 1) return raw
+        val titles = nodes.filter {
+            it.viewIdResourceName?.substringAfterLast("/") in setOf(
+                "toolbar_title", "chat_title", "conversation_title", "recipient_name", "customer_name")
+        }.mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotBlank() } }.distinct()
+        val outgoing = nodes.filter {
+            it.viewIdResourceName?.substringAfterLast("/") in setOf(
+                "outgoing_message_text", "sent_message_text", "message_sent_text")
+        }.mapNotNull { it.text?.toString()?.trim()?.takeIf { t -> t.isNotBlank() } }
+            .map { "sent: $it" }
+        return raw + titles.singleOrNull()?.let { listOf("Chat con $it") }.orEmpty() + outgoing
+    }
+    private fun controls(nodes: List<AccessibilityNodeInfo>) = nodes.map {
+        SmartChatControl(it.text?.toString().orEmpty(), it.contentDescription?.toString().orEmpty(),
+            it.viewIdResourceName.orEmpty(), it.isClickable || it.parent?.isClickable == true || hasRealOfferActionAncestor(it),
+            it.isEditable, it.isEnabled, it.isVisibleToUser)
+    }
+    private fun matchingLabel(node: AccessibilityNodeInfo, match: (String) -> Boolean): Boolean =
+        !node.isEditable && node.isEnabled && node.isVisibleToUser &&
+            (match(norm(node.text)) || match(norm(node.contentDescription)))
+
+    private fun buttonTargets(nodes: List<AccessibilityNodeInfo>, match: (String) -> Boolean) =
+        RealButtonSemantics.targets(nodes, { matchingLabel(it, match) }, { it.parent },
+            { it.isClickable && it.isVisibleToUser && it.isEnabled && !it.isEditable &&
+                it.packageName?.toString() == pkg })
+
+    private fun uniqueButton(nodes: List<AccessibilityNodeInfo>, match: (String) -> Boolean): AccessibilityNodeInfo? =
+        buttonTargets(nodes, match).singleOrNull()
+
+    private fun chatTargets(nodes: List<AccessibilityNodeInfo>, send: Boolean) =
+        RealButtonSemantics.targets(nodes, { n ->
+            val match: (String) -> Boolean = if (send) RealButtonSemantics::isChatSend else RealButtonSemantics::isChatEntry
+            val id = n.viewIdResourceName.orEmpty()
+            val role = if (send) RealButtonSemantics.isSendId(id) else RealButtonSemantics.isEntryId(id)
+            !n.isEditable && (matchingLabel(n, match) || role) &&
+                !listOf(norm(n.text), norm(n.contentDescription)).any { it in setOf("llamar", "call", "phone", "llamar al cliente", "call customer") }
+        }, { it.parent }, { it.isClickable && it.isVisibleToUser && !it.isEditable &&
+            it.packageName?.toString() == pkg })
+
+    fun verifiedProbe(root: AccessibilityNodeInfo, raw: RealScreenProbe): RealScreenProbe {
+        val nodes = tree(root) ?: return raw.copy(completeTree = false, ambiguous = true)
+        return dedupProbe(nodes, raw)
+    }
+    private fun dedupProbe(nodes: List<AccessibilityNodeInfo>, raw: RealScreenProbe): RealScreenProbe {
+        val input = nodes.count { it.isEditable && it.isEnabled }
+        val send = chatTargets(nodes, true)
+        val entry = chatTargets(nodes, false).filter { it.isEnabled }
+        val state = when {
+            raw.chat.state == SmartChatState.PROTECTED_SCREEN -> SmartChatState.PROTECTED_SCREEN
+            !raw.completeTree || input > 1 || send.size > 1 -> SmartChatState.AMBIGUOUS
+            input == 1 && send.size == 1 -> SmartChatState.CHAT_CANDIDATE
+            input == 0 && entry.size > 1 -> SmartChatState.AMBIGUOUS
+            input == 0 && entry.size == 1 -> SmartChatState.ENTRY_CANDIDATE
+            else -> SmartChatState.UNKNOWN
+        }
+        return raw.copy(chat = SmartChatRecognition(state, entry.size, input, send.size, send.count { it.isEnabled }))
+    }
+    private fun probe(nodes: List<AccessibilityNodeInfo>, ime: Boolean) =
+        dedupProbe(nodes, RealScreenProbeEngine.inspect(controls(nodes), true, ime))
+    private fun draft(field: AccessibilityNodeInfo?) =
+        if (field == null || field.isShowingHintText) "" else field.text?.toString().orEmpty()
+
+    private fun imeVisible(): Boolean = runCatching { service.windows.any {
+        if (it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) false
+        else android.graphics.Rect().let { rect -> it.getBoundsInScreen(rect); !rect.isEmpty }
+    } }.getOrDefault(false)
+
+    // Android can give focus to the IME instead of the conversation. In that
+    // case only dismiss the keyboard, never write or send in a background app.
+    fun recoverFocusedKeyboard(now: Long): Boolean {
+        val j = job ?: return false
+        if (!chatPending(now) || j.sent || j.imeRequested >= 0L || !imeVisible()) return false
+        val foreground = service.rootInActiveWindow ?: return false
+        val windows = service.windows
+        if (windows.none { it.id == foreground.windowId &&
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }) return false
+        val candidates = windows.filter {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }.mapNotNull { it.root }.filter { it.packageName?.toString() == pkg }
+        val real = candidates.singleOrNull() ?: return false
+        val nodes = tree(real) ?: return false
+        val report = probe(nodes, true)
+        if (!report.completeTree || report.ambiguous || report.chat.inputCount != 1 ||
+            report.chat.state == SmartChatState.PROTECTED_SCREEN ||
+            report.stage in setOf("OFFER", "RECEIPT_SCAN", "PHOTO_PENDING", "DELIVERY_CHECKLIST", "FINALIZATION_PENDING") ||
+            !continuity.conversationMatches(j.identity, chatLines(nodes)) || !allowMessages()) return false
+        if (service.rootInActiveWindow?.windowId != foreground.windowId || !imeVisible()) return false
+        j.imeRequested = now
+        val requested = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        RealDiagnosticJournal.record(context, "REAL_IME_FOCUSED_DISMISS requested=$requested")
+        return requested
+    }
+
+    private fun within(node: AccessibilityNodeInfo, target: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        repeat(64) {
+            val c = current ?: return false
+            if (c == target) return true
+            current = c.parent
+        }
+        return current != null // excessively deep ancestry: fail closed
+    }
+
+    private fun offerPair(nodes: List<AccessibilityNodeInfo>): Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>? {
+        val a = buttonTargets(nodes, RealButtonSemantics::isAccept).singleOrNull() ?: return null
+        val d = buttonTargets(nodes, RealButtonSemantics::isDecline).singleOrNull() ?: return null
+        if (a == d || within(a, d) || within(d, a)) return null
+        if (nodes.any { matchingLabel(it, RealButtonSemantics::isDecline) && within(it, a) } ||
+            nodes.any { matchingLabel(it, RealButtonSemantics::isAccept) && within(it, d) }) return null
+        return a to d
+    }
+
+    private fun scopedOffer(nodes: List<AccessibilityNodeInfo>): RealScopedOffer {
+        val full = texts(nodes)
+        val pair = offerPair(nodes) ?: return RealOfferScopeEngine.select(full, emptyList())
+        val available = nodes.toHashSet()
+        // Cache parent links once: avoid repeatedly querying the accessibility
+        // service while scanning multiple ancestor branches.
+        val parentByNode = nodes.associateWith { it.parent }
+        val childrenByParent = nodes.groupBy { parentByNode[it] }
+        fun branchNodes(branch: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+            val found = linkedSetOf<AccessibilityNodeInfo>()
+            val q = java.util.ArrayDeque<AccessibilityNodeInfo>()
+            q.add(branch)
+            while (q.isNotEmpty() && found.size < nodes.size) {
+                val n = q.removeFirst()
+                if (found.add(n)) childrenByParent[n]?.forEach { q.add(it) }
+            }
+            // Preserve tree traversal order for parser fingerprint and labels.
+            return nodes.filter { it in found }
+        }
+        val auxiliaries = mutableSetOf<AccessibilityNodeInfo>()
+        if (RealOfferReadOnlyEngine.inspect(full).payCount > 1) {
+            for (label in nodes.filter { n ->
+                listOf(n.text?.toString().orEmpty(), n.contentDescription?.toString().orEmpty())
+                    .any(RealOfferScopeEngine::isSeparateEarningsLabel)
+            }) {
+                var group: AccessibilityNodeInfo? = parentByNode[label]
+                repeat(3) {
+                    val candidate = group ?: return@repeat
+                    if (candidate !in available || parentByNode[candidate] == null) {
+                        group = null
+                        return@repeat
+                    }
+                    val children = branchNodes(candidate)
+                    if (pair.first !in children && pair.second !in children &&
+                        RealOfferScopeEngine.isSeparateEarningsGroup(texts(children))) {
+                        auxiliaries.addAll(children)
+                        group = null
+                    } else group = parentByNode[candidate]
+                }
+            }
+        }
+        val eligibleNodes = nodes.filterNot { it in auxiliaries }
+        val filteredFull = texts(eligibleNodes)
+        val ancestors = mutableListOf<List<String>>()
+        var current = parentByNode[pair.first]
+        // Search the current control ancestry, not generic resource IDs or screen coordinates.
+        repeat(12) {
+            val branch = current ?: return@repeat
+            if (branch !in available || parentByNode[branch] == null || branch.windowId != pair.first.windowId) {
+                current = null
+                return@repeat
+            }
+            val scoped = branchNodes(branch).filterNot { it in auxiliaries }
+            // Whole-window wrappers with only one visible child are not offer cards.
+            if (scoped.isNotEmpty() && scoped.size < nodes.size - 1) {
+                val candidateLines = texts(scoped)
+                ancestors.add(candidateLines)
+                if (RealOfferScopeEngine.select(filteredFull, ancestors).source == "ACCEPT_CARD") {
+                    current = null
+                    return@repeat
+                }
+            }
+            current = parentByNode[branch]
+        }
+        val selected = RealOfferScopeEngine.select(filteredFull, ancestors)
+        return if (selected.source == "WINDOW" && auxiliaries.isNotEmpty() &&
+            selected.probe.metrics != null) selected.copy(source = "EARNINGS_EXCLUDED") else selected
+    }
+
+    // Observation only, used by the bubble even when offers are not armed.
+    fun offerReading(root: AccessibilityNodeInfo): RealScopedOffer? =
+        tree(root)?.let { scopedOffer(it) }
+
+    private fun corroborate(scoped: RealScopedOffer): ParsedOffer? {
+        val metrics = scoped.probe.metrics ?: return null
+        val parsed = DoorDashParser.parseOffer(RealOfferReadOnlyEngine.offerLines(scoped.lines)) ?: return null
+        return parsed.takeIf { it.totalPayout == metrics.payout &&
+            it.totalMiles == metrics.miles && it.estimatedMinutes == metrics.minutes }
+    }
+    private fun click(root: AccessibilityNodeInfo, target: AccessibilityNodeInfo?, permitted: () -> Boolean,
+                      verify: ((List<AccessibilityNodeInfo>) -> Boolean)? = null): Boolean {
+        val current = service.rootInActiveWindow ?: return false
+        if (!permitted() || current.packageName?.toString() != pkg || current.windowId != root.windowId ||
+            target == null || !target.refresh() || target.windowId != current.windowId ||
+            target.packageName?.toString() != pkg || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
+        val freshNodes = tree(current) ?: return false
+        if (target !in freshNodes || (verify != null && !verify(freshNodes)) || !permitted()) return false
+        if (runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
+            return true
+        }
+        val rect = Rect()
+        runCatching { target.getBoundsInScreen(rect) }
+        if (rect.isEmpty || rect.width() <= 4 || rect.height() <= 4) return false
+        val cx = rect.exactCenterX().coerceAtLeast(1f)
+        val cy = rect.exactCenterY().coerceAtLeast(1f)
+        if (BubbleExclusionZone.contains(cx, cy)) return false
+        val path = Path().apply { moveTo(cx, cy) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 95L))
+            .build()
+        return runCatching { service.dispatchGesture(gesture, null, null) }.getOrDefault(false)
+    }
+    private fun offer(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
+                      scoped: RealScopedOffer, now: Long): Result {
+        if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
+        if (rejection != null) return Result(busy = true, offer = "Rechazo en comprobación")
+        val metrics = scoped.probe.metrics ?: return Result(offer = "Oferta incompleta: sin acción")
+        val parsed = corroborate(scoped) ?: return Result(offer = "Lectura no corroborada")
+        continuity.checkOffer(parsed.fingerprint)
+        val review = RealBasicOfferReviewEngine.review(metrics, AppPrefs.realBasicFilterSnapshot(context))
+        val stops = parsed.reportedStopsCount
+        val globalMetrics = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(lines))
+        if (globalMetrics.stopsCount != null && globalMetrics.stopsCount != stops ||
+            globalMetrics.ordersCount != null && globalMetrics.ordersCount !=
+                OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(scoped.lines)).ordersCount)
+            return Result(offer = "Paradas o pedidos fuera de tarjeta: sin acción")
+        val joined = lines.joinToString(" | ")
+        val fullLower = RouteLaunchProEngine.normalize(joined)
+        val stackCue = listOf("stacked", "varias entregas", "pedido doble", "orden doble", "double order")
+            .any { fullLower.contains(it) }
+        val addressList = AppPrefs.isAutoRejectBlacklistEnabled(context) && AppPrefs.blacklistFlow.value.isNotEmpty()
+        val merchantCandidate = parsed.merchantName.ifBlank { joined }
+        val blacklisted = AppPrefs.isStoreBlacklisted(context, merchantCandidate) ||
+            (addressList && AppPrefs.isAddressBlacklisted(context, joined))
+        val dpm = metrics.payout / metrics.miles
+        val mpm = metrics.minutes / metrics.miles
+        val perStop = metrics.payout / (stops ?: 1).coerceAtLeast(1)
+        val shopRejected = AutoclickPowerEngines.shouldRejectShopAndDeliver(context, metrics.payout, lines)
+        val addOnSniperHit = !blacklisted && !shopRejected &&
+            AutoclickPowerEngines.shouldSniperAcceptAddOn(context, metrics.payout, metrics.miles, lines)
+        val extra = blacklisted || shopRejected ||
+            (AppPrefs.isMinPerStopFilterEnabled(context) && (stops ?: 1) > 1 && perStop < AppPrefs.getMinPerStop(context)) ||
+            (AppPrefs.isStackSmartFilterEnabled(context) && (stops ?: 1) >= AppPrefs.getStackMinStopsTrigger(context) &&
+                (perStop < AppPrefs.getStackMinPerStop(context) || mpm * 0.9 > AppPrefs.getStackMaxMpm(context)))
+        val rescue = addOnSniperHit ||
+            (!blacklisted && !shopRejected && AppPrefs.isHighRateOverrideEnabled(context) && dpm >= AppPrefs.getHighRateOverrideDpm(context))
+        val action = RealActionEvidence.offerAction(review, extra, rescue, false,
+            AppPrefs.isAutoAcceptEnabled(context), AppPrefs.isAutoRejectStep1Enabled(context))
+            ?: return Result(offer = "Sin acción según filtros o interruptores")
+        // Solo bloquear en Capa 1 si la proyección de AR ya es visible y cae bajo el mínimo.
+        if (action == "DECLINE" && AppPrefs.isMinArFilterEnabled(context)) {
+            val projected = DoorDashParser.parseArProjection(lines)?.projectedAfterDeclinePercent
+            if (projected != null && projected in 0..100 && projected < AppPrefs.getMinAr(context))
+                return Result(offer = "AR protegido: rechazo manual")
+        }
+        val pair = offerPair(nodes)
+        if (pair == null) {
+            val al = nodes.count { matchingLabel(it, RealButtonSemantics::isAccept) }
+            val dl = nodes.count { matchingLabel(it, RealButtonSemantics::isDecline) }
+            val at = buttonTargets(nodes, RealButtonSemantics::isAccept).size
+            val dt = buttonTargets(nodes, RealButtonSemantics::isDecline).size
+            return Result(offer = "Botones de oferta no verificados: acceptLabels=$al acceptTargets=$at declineLabels=$dl declineTargets=$dt")
+        }
+        val (a, d) = pair
+        val fingerprint = parsed.fingerprint
+        val reservationKey = RealActionEvidence.offerReservationKey(fingerprint, lines)
+        val cancelNow = AppPrefs.cancelAutoAcceptSignal.value
+        if (cancelNow != lastCancelSignalSeen) {
+            lastCancelSignalSeen = cancelNow
+            canceledOfferKey = reservationKey
+            offerGate.interrupt()
+            AppPrefs.clearPendingActionCountdown()
+            return Result(offer = "Acción cancelada por usuario")
+        }
+        if (canceledOfferKey == reservationKey) {
+            return Result(offer = "Acción cancelada por usuario")
+        }
+        val voiceOn = AppPrefs.isAutoReadVoiceEnabled(context) && !AppPrefs.bubbleSilentAllFlow.value
+        val delay = if (action == "ACCEPT") {
+            if (AppPrefs.isAutoAcceptDelayEnabled(context)) AppPrefs.getAutoAcceptDelaySec(context) * 1000L else 0L
+        } else {
+            if (AppPrefs.isStep1DelayEnabled(context)) AppPrefs.getActionDelay(context) * 1000L else 0L
+        }
+        if (delay > 0L && !offerGate.observe("${root.windowId}|$reservationKey|$action", true, delay, now)) {
+            if (!voiceOn && !AppPrefs.pendingActionCountdownFlow.value.active) {
+                AppPrefs.startPendingActionCountdown(
+                    label = if (action == "ACCEPT") "Auto-Aceptar" else "Rechazar (Capa 1)",
+                    durationMs = delay,
+                    isAccept = action == "ACCEPT",
+                    isVoiceReading = false
+                )
+            }
+            return Result(offer = "Oferta verificada: esperando retraso")
+        }
+        offerGate.interrupt()
+        if (!voiceOn) AppPrefs.clearPendingActionCountdown()
+        var requested = false
+        val clicked = click(root, if (action == "ACCEPT") a else d, ::allowOffers) { fresh ->
+            val freshLines = texts(fresh)
+            val freshScoped = scopedOffer(fresh)
+            val freshGlobal = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(freshLines))
+            val f = RealScreenProbeEngine.inspect(controls(fresh), true, false)
+            f.stage == "OFFER" && !f.ambiguous && f.chat.inputCount == 0 &&
+                !imeVisible() && freshScoped.probe.metrics == metrics &&
+                corroborate(freshScoped)?.fingerprint == fingerprint &&
+                freshGlobal.stopsCount == globalMetrics.stopsCount &&
+                freshGlobal.ordersCount == globalMetrics.ordersCount &&
+                listOf("stacked", "varias entregas", "pedido doble", "orden doble", "double order")
+                    .any { RouteLaunchProEngine.normalize(freshLines.joinToString(" | ")).contains(it) } == stackCue &&
+                (!addressList || AppPrefs.isAddressBlacklisted(context, freshLines.joinToString(" | ")) ==
+                    AppPrefs.isAddressBlacklisted(context, joined)) &&
+                (action != "DECLINE" || !AppPrefs.isMinArFilterEnabled(context) ||
+                    DoorDashParser.parseArProjection(freshLines)?.projectedAfterDeclinePercent?.let {
+                        it !in 0..100 || it >= AppPrefs.getMinAr(context)
+                    } != false) &&
+                offerPair(fresh) == pair &&
+                RealActionEvidence.offerReservationKey(fingerprint, freshLines) == reservationKey &&
+                RealOperationSettings.reserveVerifiedAction(context, "offer", reservationKey, System.currentTimeMillis(), 120000L)
+                    .also { requested = it }
+        }
+        if (!requested) return Result(offer = "Oferta cambió o ya reservada; sin clic")
+        val record = OrderHistoryRecord(
+            id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
+            timestampMs = System.currentTimeMillis(),
+            merchant = parsed.merchantName.ifBlank { "Oferta DoorDash" },
+            address = "", payout = metrics.payout, miles = metrics.miles, minutes = metrics.minutes,
+            accepted = action == "ACCEPT", reason = "",
+            stopsCount = stops ?: 1, isShopAndDeliver = parsed.isShopAndDeliver
+        )
+        if (clicked && action == "DECLINE") rejection = RejectJob(now, fingerprint, metrics, record)
+        if (clicked && action == "ACCEPT") acceptance = AcceptJob(now, record, parsed.merchantName)
+        if (clicked && action == "ACCEPT") continuity.accepted(fingerprint + "|" + System.currentTimeMillis(),
+            RealActionEvidence.singleVisitVerified(stops, globalMetrics.ordersCount, parsed.isStacked || stackCue), now)
+        val status = if (clicked) "Solicitud $action ejecutada (sin confirmación)" else "Acción incierta; no reintentar"
+        if (clicked) DriverGamificationEngine.recordAutoClickAction(context, action == "ACCEPT")
+        RealDiagnosticJournal.record(context, "REAL_OFFER $action requested=$clicked")
+        return Result(busy = true, offer = status)
+    }
+
+    private fun confirmTarget(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+        val candidates = buttonTargets(nodes, RealRejectConfirmation::isConfirm)
+        val cancel = nodes.filter { matchingLabel(it, RealRejectConfirmation::isCancel) }
+        val accept = nodes.filter { matchingLabel(it, RealButtonSemantics::isAccept) }
+        val markers = nodes.filter { n ->
+            matchingLabel(n, RealRejectConfirmation::isQuestion) || matchingLabel(n, RealRejectConfirmation::isHeading)
+        }
+        fun valid(target: AccessibilityNodeInfo) = (cancel + accept).none { within(it, target) }
+        // If the underlying offer remains visible, require a distinct confirmation
+        // container without the original Accept button.
+        fun scoped(target: AccessibilityNodeInfo): Boolean {
+            var p: AccessibilityNodeInfo? = target
+            repeat(5) {
+                val scope = p ?: return false
+                if (scope.parent == null || scope !in nodes) return false
+                if (accept.none { within(it, scope) } &&
+                    markers.any { it != target && within(it, scope) } &&
+                    cancel.any { within(it, scope) } &&
+                    candidates.count { within(it, scope) } == 1) return true
+                p = scope.parent
+            }
+            return false
+        }
+        val safe = candidates.filter { valid(it) && (accept.isEmpty() || scoped(it)) }
+        return safe.singleOrNull()
+            ?: candidates.filter { valid(it) && matchingLabel(it, RealRejectConfirmation::isExplicitConfirm) }.singleOrNull()
+    }
+
+    private fun handleReject(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
+                             report: RealScreenProbe, now: Long): Result? {
+        val r = rejection ?: return null
+        fun end(reason: String): Result {
+            rejection = null
+            AppPrefs.clearPendingActionCountdown()
+            RealDiagnosticJournal.record(context, "REAL_REJECT_END " + reason)
+            return Result(busy = true, offer = reason)
+        }
+        val cancelNow = AppPrefs.cancelAutoAcceptSignal.value
+        if (cancelNow != lastCancelSignalSeen) {
+            lastCancelSignalSeen = cancelNow
+            return end("Confirmación cancelada por usuario")
+        }
+        if (!rejectionPending(now)) return end("Rechazo detenido o vencido")
+        if (report.stage == "OFFER") {
+            val currentScope = scopedOffer(nodes)
+            val current = currentScope.probe.metrics
+            val fingerprint = corroborate(currentScope)?.fingerprint
+            if ((current != null && current != r.metrics) ||
+                (fingerprint != null && fingerprint != r.fingerprint)) {
+                if (r.requestAccepted && !RealRejectConfirmation.dialog(lines) &&
+                    report.completeTree && !report.ambiguous && !report.imeVisible) {
+                    if (!saveObserved(r.record, "Rechazo observado: nueva oferta tras confirmación"))
+                        return Result(busy = true, offer = "Historial: error de escritura")
+                }
+                return end("Nueva oferta: rechazo anterior cerrado")
+            }
+        }
+        val dialog = RealRejectConfirmation.dialog(lines)
+        if (!dialog) {
+            if (r.dialogAt >= 0L) {
+                if (!r.requestAccepted) return end("Ventana de rechazo cerrada; resultado no verificado")
+                if (!RealDecisionHistoryPolicy.closedRejectScreen(report, lines)) {
+                    r.closedAt = -1L
+                    return Result(busy = true, offer = "Esperando pantalla posterior al rechazo")
+                }
+                if (r.closedAt < 0L) r.closedAt = now
+                if (now - r.closedAt < 500L) return Result(busy = true, offer = "Verificando cierre del rechazo")
+                if (!saveObserved(r.record, "Rechazo observado: confirmación y cierre de ventana"))
+                    return Result(busy = true, offer = "Historial: error de escritura")
+                return end("Rechazo observado; historial actualizado")
+            }
+            if (now - r.at >= RealRejectConfirmation.OPEN_MS) return end("Confirmación no identificada")
+            return Result(busy = true, offer = "Esperando ventana de confirmación")
+        }
+        if (report.ambiguous || !report.completeTree || report.imeVisible || report.chat.inputCount > 0)
+            return Result(busy = true, offer = "Confirmación: pantalla no verificada")
+        r.closedAt = -1L
+        if (r.dialogAt < 0L) {
+            r.dialogAt = now
+            RealDiagnosticJournal.record(context, "REAL_REJECT_DIALOG_VERIFIED")
+        }
+        if (r.attempted) return Result(busy = true, offer = if (r.requestAccepted) "Confirmación solicitada; esperando cierre" else "Confirmación incierta; no repetir")
+        if (!AppPrefs.isAutoRejectStep2Enabled(context))
+            return Result(busy = true, offer = "Confirmación manual configurada")
+        fun arPermits(freshLines: List<String>): Boolean {
+            if (!AppPrefs.isMinArFilterEnabled(context)) return true
+            val projected = DoorDashParser.parseArProjection(freshLines)?.projectedAfterDeclinePercent
+            return projected != null && projected in 0..100 && projected >= AppPrefs.getMinAr(context)
+        }
+        if (!arPermits(lines)) return Result(busy = true, offer = "AR protegido: confirmación manual")
+        val voiceOn = AppPrefs.isAutoReadVoiceEnabled(context) && !AppPrefs.bubbleSilentAllFlow.value
+        val delay = if (AppPrefs.isStep2DelayEnabled(context)) AppPrefs.getStep2Delay(context) * 1000L else 0L
+        val targetDelay = delay.coerceAtLeast(900L)
+        if (now - r.dialogAt < targetDelay) {
+            val rem = targetDelay - (now - r.dialogAt)
+            if (!AppPrefs.pendingActionCountdownFlow.value.active) {
+                AppPrefs.startPendingActionCountdown(
+                    label = if (voiceOn) "Voz · Confirmar rechazo" else "Confirmar rechazo (Capa 2)",
+                    durationMs = rem,
+                    isAccept = false,
+                    isVoiceReading = voiceOn
+                )
+            }
+            return Result(busy = true, offer = "Retraso de confirmación")
+        }
+        AppPrefs.clearPendingActionCountdown()
+        val target = confirmTarget(nodes)
+            ?: return Result(busy = true, offer = "Botón de confirmación ambiguo o no visible")
+        // No second request if the first one has an uncertain outcome.
+        val clicked = click(root, target, {
+            rejection === r && rejectionPending(SystemClock.elapsedRealtime()) &&
+                AppPrefs.isAutoRejectStep2Enabled(context)
+        }) { fresh ->
+            val f = texts(fresh)
+            val freshScope = scopedOffer(fresh)
+            val fingerprint = corroborate(freshScope)?.fingerprint
+            val freshReport = RealScreenProbeEngine.inspect(controls(fresh), true, false)
+            val newOffer = freshReport.stage == "OFFER" &&
+                ((freshScope.probe.metrics?.let { it != r.metrics } == true) ||
+                 (fingerprint != null && fingerprint != r.fingerprint))
+            !newOffer && !freshReport.ambiguous && freshReport.chat.inputCount == 0 &&
+                RealRejectConfirmation.dialog(f) && arPermits(f) && confirmTarget(fresh) == target &&
+                true.also { r.attempted = true }
+        }
+        if (!r.attempted) return Result(busy = true, offer = "Confirmación cambió; esperando nueva lectura")
+        r.requestAccepted = clicked
+        if (clicked) DriverGamificationEngine.recordAutoClickAction(context, false)
+        RealDiagnosticJournal.record(context, "REAL_REJECT_CONFIRM requested=$clicked")
+        return Result(busy = true, offer = if (clicked) "Confirmación solicitada; esperando cierre" else "Confirmación incierta; no repetir")
+    }
+
+    private fun classicStageEnabled(stage: AutoMessageProStage): Boolean = when (stage) {
+        AutoMessageProStage.ARRIVAL -> AppPrefs.isMsgArriveStoreEnabled(context)
+        AutoMessageProStage.PICKUP, AutoMessageProStage.ROUTE -> AppPrefs.isMsgAfterConfirmEnabled(context)
+        AutoMessageProStage.COMPLETED -> AppPrefs.isMsgBeforeDeliveryEnabled(context)
+        else -> false
+    }
+
+    private fun body(stage: AutoMessageProStage, identity: OrderIdentityEvidence): String? {
+        val rule = AutoMessageProSettings.read(context, stage)
+        if (!rule.enabled && !classicStageEnabled(stage)) return null
+        val classicTemplate = when (stage) {
+            AutoMessageProStage.ARRIVAL -> AppPrefs.getActiveTemplateForStage(context, MessageStage.ARRIVE_STORE)?.body
+            AutoMessageProStage.PICKUP, AutoMessageProStage.ROUTE -> AppPrefs.getActiveTemplateForStage(context, MessageStage.AFTER_CONFIRM_ORDER)?.body
+            AutoMessageProStage.COMPLETED -> AppPrefs.getActiveTemplateForStage(context, MessageStage.BEFORE_DELIVERY)?.body
+            else -> null
+        }
+        val raw = if (rule.templateId != null) {
+            AppPrefs.messageTemplates.value.firstOrNull { it.id == rule.templateId && it.enabled }?.body ?: return null
+        } else if (!classicTemplate.isNullOrBlank()) {
+            classicTemplate
+        } else {
+            if (stage == AutoMessageProStage.COMPLETED) "Hola, ya llegué a tu ubicación. Gracias."
+            else LabDeliveryRecognition.defaultBody(stage)
+        }
+        return DynamicMessageResolver.resolve(raw, AppPrefs.isDynamicVarsEnabled(context), identity.recipientKey, null)
+            .trim().takeIf { it.isNotBlank() && it.length <= 500 && '{' !in it && '}' !in it }
+    }
+
+    private fun handleChat(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>,
+                           lines: List<String>, report: RealScreenProbe, now: Long): Result? {
+        val j = job ?: return null
+        fun end(reason: String): Result {
+            if (j.wrote || j.sent) opening.terminal(j.reservation, now)
+            job = null
+            RealDiagnosticJournal.record(context, "REAL_CHAT_END stage=${j.stage.name} reason=$reason")
+            return Result(busy = true, message = reason)
+        }
+        if (j.returnRequested && report.chat.inputCount == 0 &&
+            report.chat.state == SmartChatState.ENTRY_CANDIDATE &&
+            RealActionEvidence.sameIdentity(j.identity, identityFor(lines, report.stage, now))) {
+            RealDiagnosticJournal.record(context, "REAL_RETURN_CONFIRMED stage=${j.stage.name}")
+            return end("Retorno al pedido confirmado")
+        }
+        if (!allowMessages() || body(j.stage, j.identity) != j.body || now - j.started > 30000L)
+            return end(if (j.sent) "Envío sin confirmación; no se repite" else "Transacción pausada o vencida")
+        if (!continuity.conversationMatches(j.identity, chatLines(nodes))) {
+            if (report.chat.inputCount > 0) return end("Chat no verificado: identidad insuficiente")
+            return Result(busy = true, message = "Esperando chat identificado")
+        }
+        if (!report.completeTree || report.ambiguous || report.stage in setOf("OFFER", "RECEIPT_SCAN", "PHOTO_PENDING", "DELIVERY_CHECKLIST", "FINALIZATION_PENDING"))
+            return end("Pantalla protegida")
+        val editors = nodes.filter { it.isEditable && it.isEnabled }
+        val field = editors.singleOrNull()
+        val send = chatTargets(nodes, true).filter { it.isEnabled }.singleOrNull()
+        if (report.imeVisible && !j.sent) {
+            if (j.imeRequested < 0L) {
+                val freshRoot = service.rootInActiveWindow
+                val fresh = freshRoot?.let { tree(it) }
+                if (freshRoot != null && freshRoot.windowId == root.windowId && fresh != null &&
+                    allowMessages() && imeVisible() &&
+                    continuity.conversationMatches(j.identity, chatLines(fresh))) {
+                    j.imeRequested = now
+                    service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                    RealDiagnosticJournal.record(context, "REAL_IME_DISMISS_REQUEST")
+                }
+            }
+            return Result(busy = true, message = "Esperando cierre del teclado")
+        }
+        if (j.returnRequested) return Result(busy = true, message = "Esperando retorno al pedido")
+        if (j.sent) {
+            // Require explicit outgoing semantics, not just the text in the editor.
+            val expected = norm(j.body)
+            val outgoing = chatLines(nodes).any { line ->
+                val n = norm(line)
+                n in setOf("tu: $expected", "you: $expected", "enviado: $expected", "sent: $expected") ||
+                    (expected.length >= 6 && (n == expected || n.contains(expected)))
+            }
+            if (outgoing && field != null && draft(field).isBlank()) {
+                val back = uniqueButton(nodes) { it in setOf("volver", "back", "cerrar chat", "close chat") }
+                val returned = if (back != null) click(root, back, ::allowMessages) { fresh ->
+                    continuity.conversationMatches(j.identity, chatLines(fresh))
+                } else {
+                    val active = service.rootInActiveWindow
+                    val fresh = active?.let { tree(it) }
+                    if (active != null && active.windowId == root.windowId && fresh != null &&
+                        allowMessages() && !imeVisible() &&
+                        continuity.conversationMatches(j.identity, chatLines(fresh)))
+                        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) else false
+                }
+                if (visibleMessages.size < 2048) visibleMessages.add(j.reservation)
+                RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
+                RealDiagnosticJournal.record(context, "REAL_MESSAGE_VISIBLE stage=${j.stage.name} returnRequested=$returned")
+                if (returned) {
+                    j.returnRequested = true
+                    return Result(busy = true, message = "Mensaje visible; verificando retorno")
+                }
+                return end("Mensaje visible; retorno manual necesario")
+            }
+            return Result(busy = true, message = "Esperando evidencia de mensaje saliente")
+        }
+        if (field == null || report.chat.inputCount != 1) return Result(busy = true, message = "Esperando editor único")
+        val actual = draft(field)
+        if (!j.wrote) {
+            if (chatLines(nodes).any { norm(it) in setOf("tu: ${norm(j.body)}", "you: ${norm(j.body)}", "enviado: ${norm(j.body)}", "sent: ${norm(j.body)}") }) {
+                j.sent = true
+                opening.terminal(j.reservation, now)
+                return Result(busy = true, message = "Mensaje ya visible; verificando cierre sin reenviar")
+            }
+            val guard = MessageDispatchGuard.evaluate(MessageDispatchEvidence(j.stage,
+                j.identity.orderKey, j.identity.orderKey, j.identity.recipientKey, j.identity.recipientKey,
+                true, true, true, true, true, true, false, actual.isBlank(),
+                j.stage in setOf(AutoMessageProStage.ACCESS, AutoMessageProStage.LOCATION), j.body))
+            if (!guard.allowed) {
+                opening.terminal(j.reservation, now)
+                return end(guard.reason)
+            }
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, j.body) }
+            val current = service.rootInActiveWindow ?: return end("Ventana cambió")
+            val fresh = tree(current) ?: return end("Ventana cambió")
+            if (!allowMessages() || imeVisible() || current.windowId != root.windowId ||
+                !continuity.conversationMatches(j.identity, chatLines(fresh)) ||
+                fresh.filter { it.isEditable && it.isEnabled }.singleOrNull() != field ||
+                !field.refresh() || !field.isVisibleToUser || draft(field).isNotBlank()) return end("Editor no disponible")
+            j.wrote = true
+            opening.terminal(j.reservation, now)
+            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+                return end("Escritura incierta; no repetir")
+            return Result(busy = true, message = "Borrador solicitado")
+        }
+        if (actual.isBlank()) return Result(busy = true, message = "Esperando borrador escrito")
+        if (actual != j.body) return end("Borrador cambió o no coincide")
+        if (send == null || report.chat.enabledSendCount != 1) return Result(busy = true, message = "Esperando botón Enviar único")
+        // Do not resend an already visible outgoing message with the same body.
+        if (chatLines(nodes).any { norm(it) in setOf("tu: ${norm(j.body)}", "you: ${norm(j.body)}", "enviado: ${norm(j.body)}", "sent: ${norm(j.body)}") })
+            return end("Mensaje ya visible; no duplicar")
+        var reserved = false
+        val clicked = click(root, send, ::allowMessages) { fresh ->
+            !imeVisible() && continuity.conversationMatches(j.identity, chatLines(fresh)) &&
+                draft(fresh.filter { it.isEditable && it.isEnabled }.singleOrNull()) == j.body &&
+                chatTargets(fresh, true).filter { it.isEnabled }.singleOrNull() == send &&
+                RealOperationSettings.reserveVerifiedAction(context, "message", j.reservation, System.currentTimeMillis(), 4 * 60 * 60 * 1000L)
+                    .also { reserved = it; j.sent = it }
+        }
+        if (!reserved) return Result(busy = true, message = "Envío no solicitado: control cambió o etapa reservada")
+        if (clicked) DriverGamificationEngine.recordAutoMessageSent(context)
+        RealDiagnosticJournal.record(context, "REAL_MESSAGE stage=${j.stage.name} requested=$clicked")
+        return Result(busy = true, message = if (clicked) "Envío solicitado, verificando" else "Envío incierto, no repetir")
+    }
+
+    fun tick(root: AccessibilityNodeInfo, preview: RealDeliveryPreview, ime: Boolean): Result {
+        val nodes = tree(root) ?: return Result(offer = "Árbol incompleto", message = "Árbol incompleto")
+        val lines = texts(nodes)
+        val report = probe(nodes, ime)
+        val now = SystemClock.elapsedRealtime()
+        if (!active()) { interrupt(); return Result() }
+        acceptance?.let { a ->
+            if (!acceptancePending(now)) {
+                acceptance = null
+                RealDiagnosticJournal.record(context, "REAL_HISTORY ACCEPT_UNVERIFIED")
+            } else if (RealDecisionHistoryPolicy.acceptedScreen(report, lines, a.merchantEvidence)) {
+                if (saveObserved(a.record, "Aceptación observada: pantalla de recogida")) acceptance = null
+            } else if (report.stage == "OFFER" && now - a.at > 5000L) {
+                // Keep the existing reservation; do not block a fresh offer indefinitely.
+                acceptance = null
+            }
+        }
+        handleChat(root, nodes, lines, report, now)?.let { return it }
+        handleReject(root, nodes, lines, report, now)?.let { return it }
+        if (RealRejectConfirmation.dialog(lines)) {
+            if (allowOffers() && AppPrefs.isAutoRejectStep2Enabled(context)) {
+                val dummyMetrics = RealOfferReadOnly(0.01, 0.1, 1)
+                val dummyRecord = OrderHistoryRecord(
+                    id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
+                    timestampMs = System.currentTimeMillis(),
+                    merchant = "Oferta DoorDash", address = "",
+                    payout = 0.0, miles = 0.0, minutes = 0, accepted = false, reason = "Rechazo Capa 2"
+                )
+                rejection = RejectJob(now, "manual_reject", dummyMetrics, dummyRecord)
+                handleReject(root, nodes, lines, report, now)?.let { return it }
+            }
+            return Result(busy = true, offer = "Confirmación manual: sin rechazo activo")
+        }
+        if (report.stage == "OFFER" && report.completeTree && !report.ambiguous && !ime && report.chat.inputCount == 0) {
+            val scoped = scopedOffer(nodes)
+            val metricProbe = scoped.probe
+            val result = offer(root, nodes, lines, scoped, now)
+            // A brief missing-field frame does not authorize action. Preserve the
+            // gate only until its existing 5s continuity limit, and require the
+            // same full fingerprint and fresh controls before any click.
+            val partial = metricProbe.metrics == null && !metricProbe.contradictory &&
+                result.offer == "Oferta incompleta: sin acción"
+            if (result.offer != "Oferta verificada: esperando retraso" && !partial) offerGate.interrupt()
+            return result.copy(metricProbe = metricProbe, metricScope = scoped.source)
+        }
+        offerGate.interrupt()
+        if (!allowMessages()) return Result(message = "Mensajería real desactivada")
+        var stage = preview.candidate ?: return Result()
+        if (preview.identity != "IDENTIFIED" || report.chat.state != SmartChatState.ENTRY_CANDIDATE ||
+            report.ambiguous || ime) return Result(message = "Etapa sin identidad o chat verificados")
+        val identity = identityFor(lines, report.stage, now)
+        if (identity.orderKey.isNullOrBlank() || identity.recipientKey.isNullOrBlank()) return Result(message = "Pedido/destinatario sin identidad")
+        val pickupKey = "${identity.orderKey}|${identity.recipientKey}|PICKUP"
+        if (stage == AutoMessageProStage.PICKUP && report.stage == "DELIVERY_CONTEXT" &&
+            preview.routeReady && RealOperationSettings.state.value.routeAllowed &&
+            (pickupKey in visibleMessages ||
+                RealOperationSettings.hasVisibleMessage(context, pickupKey, System.currentTimeMillis()) ||
+                !AutoMessageProSettings.read(context, AutoMessageProStage.PICKUP).enabled) &&
+            AutoMessageProSettings.read(context, AutoMessageProStage.ROUTE).enabled) {
+            stage = AutoMessageProStage.ROUTE
+            val since = routeMessageSince.getOrPut(pickupKey) { now }
+            if (routeMessageSince.size > 1024) routeMessageSince.clear()
+            if (now - since < AutoMessageProSettings.read(context, stage).delaySeconds * 1000L)
+                return Result(busy = true, message = "Retraso de mensaje en camino")
+        } else if (!preview.delayReady && preview.ruleEnabled) {
+            return Result(busy = true, message = "Retraso de mensaje pendiente")
+        }
+        if (stage == AutoMessageProStage.ACCESS && lines.map { norm(it) }.none {
+            it in setOf("falta codigo de acceso", "codigo de acceso no proporcionado", "access code missing", "no access code provided")
+        }) return Result(message = "No consta que falte el código de acceso")
+        val message = body(stage, identity) ?: return Result(message = "Plantilla o regla no válida")
+        val key = "${identity.orderKey}|${identity.recipientKey}|${stage.name}"
+        if (key in visibleMessages ||
+            RealOperationSettings.hasVisibleMessage(context, key, System.currentTimeMillis()) ||
+            RealOperationSettings.hasMessageReservation(context, key, System.currentTimeMillis()))
+            return Result(message = "Etapa ya enviada o reservada; no repetir")
+        if (!opening.canOpen(key, now)) return Result(message = "Chat: espera de recuperación o límite de intentos")
+        val entry = chatTargets(nodes, false).filter { it.isEnabled }.singleOrNull()
+        if (entry == null) return Result(message = "Botón de chat no verificado")
+        if (!click(root, entry, ::allowMessages) { fresh ->
+            val freshLines = texts(fresh)
+            val f = probe(fresh, false)
+            f.stage == report.stage && !f.ambiguous && f.chat.state == SmartChatState.ENTRY_CANDIDATE &&
+                RealActionEvidence.sameIdentity(identity, identityFor(freshLines, f.stage, now)) &&
+                chatTargets(fresh, false).filter { it.isEnabled }.singleOrNull() == entry &&
+                opening.recordOpen(key, now)
+        }) {
+            RealDiagnosticJournal.record(context, "REAL_CHAT_OPEN_NOT_ACCEPTED stage=${stage.name}")
+            return Result(message = "Chat no abierto; recuperación limitada con identidad verificada")
+        }
+        job = ChatJob(identity, stage, message, now, key)
+        return Result(busy = true, message = "Chat solicitado: ${stage.label}")
+    }
+}

@@ -1,0 +1,5366 @@
+RESPALDO PARTE 02 | ARCHIVOS: 37 | LÍNEAS: 5252
+================================================================
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/AutoAcceptRejectOptimizer.kt (152 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import com.dashpilotauto.app.service.BubbleExclusionZone
+
+object AutoAcceptRejectOptimizer {
+    @Volatile private var lastActionTimestampMs: Long = 0L
+    @Volatile private var lastHandledOfferFingerprint: String = ""
+    @Volatile private var lastHandledTimestampMs: Long = 0L
+
+    fun canDispatchAction(nowMs: Long = SystemClock.elapsedRealtime()): Boolean =
+        (nowMs - lastActionTimestampMs) >= 350L
+
+    fun markActionDispatched(nowMs: Long = SystemClock.elapsedRealtime()) {
+        lastActionTimestampMs = nowMs
+    }
+
+    fun shouldProcessOffer(fingerprint: String, nowMs: Long = SystemClock.elapsedRealtime()): Boolean {
+        val clean = fingerprint.trim()
+        if (clean.isEmpty()) return false
+        if (clean == lastHandledOfferFingerprint && (nowMs - lastHandledTimestampMs) < 3500L) return false
+        lastHandledOfferFingerprint = clean
+        lastHandledTimestampMs = nowMs
+        return true
+    }
+
+    fun resetOfferCycle() {
+        lastHandledOfferFingerprint = ""
+        lastHandledTimestampMs = 0L
+    }
+
+    fun findNodeByLabels(root: AccessibilityNodeInfo?, labels: List<String>): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val targets = labels.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            val visible = try { current.isVisibleToUser } catch (_: Exception) { true }
+            if (!visible) continue
+            val textVal = try { current.text?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
+            val descVal = try { current.contentDescription?.toString()?.trim()?.lowercase().orEmpty() } catch (_: Exception) { "" }
+            val matches = targets.any { t ->
+                textVal == t || descVal == t ||
+                        textVal.startsWith("$t ") || descVal.startsWith("$t ") ||
+                        (t.length >= 10 && (textVal.contains(t) || descVal.contains(t)))
+            }
+            if (matches) {
+                val r = Rect()
+                try { current.getBoundsInScreen(r) } catch (_: Exception) {}
+                if (r.isEmpty || !BubbleExclusionZone.contains(r.exactCenterX(), r.exactCenterY())) {
+                    return current
+                }
+            }
+            val count = try { current.childCount } catch (_: Exception) { 0 }
+            for (i in 0 until count) {
+                try { current.getChild(i)?.let { queue.add(it) } } catch (_: Exception) {}
+            }
+        }
+        return null
+    }
+
+    private fun dispatchTapAtLargestRect(service: AccessibilityService?, node: AccessibilityNodeInfo): Boolean {
+        if (service == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        var bestRect = Rect()
+        var targetNode: AccessibilityNodeInfo? = node
+        var hops = 0
+        while (targetNode != null && hops < 7) {
+            val r = Rect()
+            try { targetNode.getBoundsInScreen(r) } catch (_: Exception) {}
+            if (!r.isEmpty && r.width() > 4 && r.height() > 4 && (r.width() * r.height()) > (bestRect.width() * bestRect.height())) {
+                bestRect = r
+            }
+            targetNode = try { targetNode.parent } catch (_: Exception) { null }
+            hops++
+        }
+        if (bestRect.isEmpty || bestRect.width() <= 4 || bestRect.height() <= 4) return false
+
+        val cx = bestRect.exactCenterX().coerceAtLeast(1f)
+        val cy = bestRect.exactCenterY().coerceAtLeast(1f)
+        if (BubbleExclusionZone.contains(cx, cy)) return false
+
+        val path = Path().apply { moveTo(cx, cy) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 120L))
+            .build()
+        return try {
+            service.dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun triggerNodeOrGesture(service: AccessibilityService?, node: AccessibilityNodeInfo?): Boolean {
+        if (node == null) return false
+
+        var clickableNode: AccessibilityNodeInfo? = node
+        var hops = 0
+        while (clickableNode != null && hops < 6) {
+            val canClick = try { clickableNode.isClickable && clickableNode.isEnabled && clickableNode.isVisibleToUser } catch (_: Exception) { false }
+            if (canClick) {
+                val ok = try { clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
+                if (ok) {
+                    markActionDispatched()
+                    return true
+                }
+                break
+            }
+            clickableNode = try { clickableNode.parent } catch (_: Exception) { null }
+            hops++
+        }
+
+        val nodeEnabled = try { node.isEnabled && node.isVisibleToUser } catch (_: Exception) { false }
+        if (nodeEnabled) {
+            val ok = try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
+            if (ok) {
+                markActionDispatched()
+                return true
+            }
+        }
+
+        if (dispatchTapAtLargestRect(service, node)) {
+            markActionDispatched()
+            return true
+        }
+        return false
+    }
+
+    fun clickAcceptButton(root: AccessibilityNodeInfo?, service: AccessibilityService? = null): Boolean {
+        if (!canDispatchAction()) return false
+        return triggerNodeOrGesture(service, findNodeByLabels(root, listOf("aceptar", "accept")))
+    }
+
+    fun clickRejectStepOne(root: AccessibilityNodeInfo?, service: AccessibilityService? = null): Boolean {
+        if (!canDispatchAction()) return false
+        return triggerNodeOrGesture(service, findNodeByLabels(root, listOf("rechazar", "decline")))
+    }
+
+    fun clickRejectConfirmStepTwo(root: AccessibilityNodeInfo?, service: AccessibilityService? = null): Boolean {
+        if (!canDispatchAction()) return false
+        val confirmNode = findNodeByLabels(
+            root,
+            listOf("rechazar oferta", "confirmar rechazo", "decline offer", "confirm decline")
+        ) ?: return false
+        return triggerNodeOrGesture(service, confirmNode)
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/AutoAcceptRejectOptimizer.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/AutoPilotRulesEngine.kt (376 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import com.dashpilotauto.app.data.AppPrefs
+import com.dashpilotauto.app.data.MessageStage
+import com.dashpilotauto.app.util.DashPilotAdvancedStore
+import com.dashpilotauto.app.util.DashPilotVoiceCopilot
+import java.util.Locale
+
+enum class AutoPilotAction {
+    ACCEPT,
+    REJECT_STEP_1,
+    REJECT_STEP_2,
+    HOLD_FOR_VOICE,
+    HOLD_DOUBLE_CHECK,
+    IGNORE
+}
+
+data class OfferRuleInput(
+    val merchant: String,
+    val address: String,
+    val customerName: String = "",
+    val payout: Double,
+    val miles: Double,
+    val minutes: Int,
+    val stops: Int = 1,
+    val isAddOn: Boolean = false,
+    val isConfirmRejectScreen: Boolean = false
+)
+
+data class OfferRuleDecision(
+    val action: AutoPilotAction,
+    val reasonCode: String,
+    val detail: String,
+    val dollarsPerMile: Double,
+    val dollarsPerHour: Double,
+    val perStopPayout: Double,
+    val isBlacklistedStore: Boolean,
+    val isSniperMatch: Boolean,
+    val spokenSummaryEs: String
+)
+
+object AutoPilotRulesEngine {
+
+    private const val PREFS_NAME = "dashpilot_autopilot_rules_v3247"
+    private const val KEY_LAST_MSG_SIG = "last_stage_msg_sig"
+    private const val KEY_LAST_MSG_TS = "last_stage_msg_ts"
+    private const val KEY_LAST_READ_SIG = "last_read_offer_sig"
+    private const val KEY_LAST_READ_TS = "last_read_offer_ts"
+
+    fun isStoreBlacklisted(context: Context, merchant: String): Boolean {
+        val clean = merchant.trim()
+        if (clean.isBlank()) return false
+        val inCards = AppPrefs.blacklistedStoresFlow.value.any { card ->
+            card.enabled && (
+                    clean.contains(card.storeName, ignoreCase = true) ||
+                            card.storeName.contains(clean, ignoreCase = true)
+                    )
+        }
+        return inCards || DashPilotAdvancedStore.isMerchantBlocked(context, clean)
+    }
+
+    fun evaluate(context: Context, offer: OfferRuleInput): OfferRuleDecision {
+        val safeMiles = offer.miles.coerceAtLeast(0.1)
+        val safeMins = offer.minutes.coerceAtLeast(1)
+        val safeStops = offer.stops.coerceAtLeast(1)
+        val dpm = offer.payout / safeMiles
+        val dph = (offer.payout / safeMins.toDouble()) * 60.0
+        val perStop = offer.payout / safeStops.toDouble()
+
+        val blacklisted = AppPrefs.autoRejectBlacklistedStoresFlow.value &&
+                isStoreBlacklisted(context, offer.merchant)
+
+        val spoken = buildOrderSpeechEs(
+            merchant = offer.merchant,
+            payout = offer.payout,
+            miles = offer.miles,
+            minutes = offer.minutes,
+            stops = safeStops,
+            dpm = dpm,
+            blacklisted = blacklisted
+        )
+
+        if (!AppPrefs.masterAppActiveFlow.value || AppPrefs.botPausedFlow.value) {
+            return OfferRuleDecision(
+                action = AutoPilotAction.IGNORE,
+                reasonCode = "PAUSED",
+                detail = "Sistema maestro apagado o piloto en pausa.",
+                dollarsPerMile = dpm,
+                dollarsPerHour = dph,
+                perStopPayout = perStop,
+                isBlacklistedStore = blacklisted,
+                isSniperMatch = false,
+                spokenSummaryEs = spoken
+            )
+        }
+
+        val onlyRejectMode = DashPilotAdvancedStore.isOnlyAutoRejectMode(context)
+        val autoAcceptOn = AppPrefs.isAutoAcceptEnabled(context) && !onlyRejectMode
+        val autoReject1On = AppPrefs.isAutoRejectStep1Enabled(context)
+        val autoReject2On = AppPrefs.isAutoRejectStep2Enabled(context)
+
+        if (offer.isConfirmRejectScreen) {
+            return if (autoReject2On) {
+                OfferRuleDecision(
+                    action = AutoPilotAction.REJECT_STEP_2,
+                    reasonCode = "CONFIRM_REJECT",
+                    detail = "Confirmación automática de rechazo (Capa 2).",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = blacklisted,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            } else {
+                OfferRuleDecision(
+                    action = AutoPilotAction.IGNORE,
+                    reasonCode = "STEP2_OFF",
+                    detail = "Capa 2 desactivada; espera confirmación manual.",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = blacklisted,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            }
+        }
+
+        if (blacklisted) {
+            return if (autoReject1On) {
+                OfferRuleDecision(
+                    action = AutoPilotAction.REJECT_STEP_1,
+                    reasonCode = "STORE_BLACKLIST",
+                    detail = "Comercio en lista negra: ${offer.merchant}.",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = true,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            } else {
+                OfferRuleDecision(
+                    action = AutoPilotAction.HOLD_FOR_VOICE,
+                    reasonCode = "BLACKLIST_HOLD",
+                    detail = "Comercio en lista negra; Capa 1 apagada.",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = true,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            }
+        }
+
+        if (DashPilotAdvancedStore.isDynamicArFloorEnabled(context)) {
+            val currentAr = DashPilotAdvancedStore.getCurrentArPercent(context)
+            val floorAr = DashPilotAdvancedStore.getCriticalArThreshold(context)
+            if (currentAr <= floorAr && !autoAcceptOn) {
+                return OfferRuleDecision(
+                    action = AutoPilotAction.HOLD_FOR_VOICE,
+                    reasonCode = "AR_SHIELD",
+                    detail = "AR en $currentAr% (límite $floorAr%): bloqueo de auto-rechazo.",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = false,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            }
+        }
+
+        val sniperEnabled = DashPilotAdvancedStore.isFastSniperEnabled(context)
+        val sniperMinPay = DashPilotAdvancedStore.getFastSniperMinPayout(context).toDouble()
+        val sniperMinDpm = DashPilotAdvancedStore.getFastSniperMinDpm(context).toDouble()
+        val isSniper = sniperEnabled && (offer.payout >= sniperMinPay || dpm >= sniperMinDpm)
+        if (isSniper && autoAcceptOn) {
+            return OfferRuleDecision(
+                action = AutoPilotAction.ACCEPT,
+                reasonCode = "SNIPER_HIT",
+                detail = String.format(Locale.US, "Sniper: $%.2f • $%.2f/mi", offer.payout, dpm),
+                dollarsPerMile = dpm,
+                dollarsPerHour = dph,
+                perStopPayout = perStop,
+                isBlacklistedStore = false,
+                isSniperMatch = true,
+                spokenSummaryEs = spoken
+            )
+        }
+
+        if (offer.isAddOn && DashPilotAdvancedStore.isMidRouteAddOnEnabled(context)) {
+            val maxExtraMiles = DashPilotAdvancedStore.getAddOnMaxExtraMiles(context).toDouble()
+            if (autoAcceptOn && offer.miles <= maxExtraMiles && dpm >= AppPrefs.getMinDpm(context).toDouble()) {
+                return OfferRuleDecision(
+                    action = AutoPilotAction.ACCEPT,
+                    reasonCode = "ADDON_OK",
+                    detail = String.format(Locale.US, "Add-on válido (+%.1f mi, $%.2f/mi)", offer.miles, dpm),
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = false,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            }
+        }
+
+        val failures = mutableListOf<String>()
+        if (AppPrefs.isMinPayoutFilterEnabled(context) && offer.payout < AppPrefs.getMinPayout(context)) {
+            failures += "pago<${String.format(Locale.US, "%.2f", AppPrefs.getMinPayout(context))}"
+        }
+        if (AppPrefs.isMinDpmFilterEnabled(context) && dpm < AppPrefs.getMinDpm(context)) {
+            val overrideOk = AppPrefs.isHighRateOverrideEnabled(context) &&
+                    dpm >= AppPrefs.getHighRateOverrideDpm(context)
+            if (!overrideOk) failures += "$/mi<${String.format(Locale.US, "%.2f", AppPrefs.getMinDpm(context))}"
+        }
+        if (AppPrefs.isMaxMilesFilterEnabled(context) && offer.miles > AppPrefs.getMaxMiles(context)) {
+            failures += "mi>${String.format(Locale.US, "%.1f", AppPrefs.getMaxMiles(context))}"
+        }
+        if (AppPrefs.isMaxTimeFilterEnabled(context) && offer.minutes > AppPrefs.getMaxTime(context)) {
+            failures += "min>${AppPrefs.getMaxTime(context)}"
+        }
+        val mpm = offer.minutes.toDouble() / safeMiles
+        if (AppPrefs.isMaxMinPerMileEnabled(context) && mpm > AppPrefs.getMaxMinPerMile(context)) {
+            failures += "min/mi>${String.format(Locale.US, "%.1f", AppPrefs.getMaxMinPerMile(context))}"
+        }
+        if (safeStops >= 2 && AppPrefs.isMinPerStopFilterEnabled(context) && perStop < AppPrefs.getMinPerStop(context)) {
+            failures += "$/parada<${String.format(Locale.US, "%.2f", AppPrefs.getMinPerStop(context))}"
+        }
+
+        if (failures.isEmpty()) {
+            return if (autoAcceptOn) {
+                OfferRuleDecision(
+                    action = AutoPilotAction.ACCEPT,
+                    reasonCode = "FILTERS_PASS",
+                    detail = String.format(Locale.US, "Cumple filtros ($%.2f/mi • $%.0f/h)", dpm, dph),
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = false,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            } else {
+                OfferRuleDecision(
+                    action = AutoPilotAction.HOLD_FOR_VOICE,
+                    reasonCode = "ACCEPT_OFF",
+                    detail = "Cumple filtros; auto-aceptar desactivado.",
+                    dollarsPerMile = dpm,
+                    dollarsPerHour = dph,
+                    perStopPayout = perStop,
+                    isBlacklistedStore = false,
+                    isSniperMatch = false,
+                    spokenSummaryEs = spoken
+                )
+            }
+        }
+
+        if (!autoReject1On) {
+            return OfferRuleDecision(
+                action = AutoPilotAction.HOLD_FOR_VOICE,
+                reasonCode = "REJECT_OFF",
+                detail = "No cumple (${failures.joinToString(", ")}); auto-rechazo apagado.",
+                dollarsPerMile = dpm,
+                dollarsPerHour = dph,
+                perStopPayout = perStop,
+                isBlacklistedStore = false,
+                isSniperMatch = false,
+                spokenSummaryEs = spoken
+            )
+        }
+
+        if (DashPilotAdvancedStore.isDoubleCheckDelayEnabled(context)) {
+            return OfferRuleDecision(
+                action = AutoPilotAction.HOLD_DOUBLE_CHECK,
+                reasonCode = "DOUBLE_CHECK",
+                detail = "Esperando ${DashPilotAdvancedStore.getDoubleCheckDelaySec(context)}s antes de rechazar.",
+                dollarsPerMile = dpm,
+                dollarsPerHour = dph,
+                perStopPayout = perStop,
+                isBlacklistedStore = false,
+                isSniperMatch = false,
+                spokenSummaryEs = spoken
+            )
+        }
+
+        return OfferRuleDecision(
+            action = AutoPilotAction.REJECT_STEP_1,
+            reasonCode = "FILTERS_FAIL",
+            detail = "Rechazo: ${failures.joinToString(", ")}.",
+            dollarsPerMile = dpm,
+            dollarsPerHour = dph,
+            perStopPayout = perStop,
+            isBlacklistedStore = false,
+            isSniperMatch = false,
+            spokenSummaryEs = spoken
+        )
+    }
+
+    fun prepareStageAutoMessage(context: Context, stage: MessageStage, orderKey: String): String? {
+        if (!AppPrefs.isAutoMessagesMasterEnabled(context)) return null
+        val enabledForStage = when (stage) {
+            MessageStage.ARRIVE_STORE -> AppPrefs.isMsgArriveStoreEnabled(context)
+            MessageStage.AFTER_CONFIRM_ORDER -> AppPrefs.isMsgAfterConfirmEnabled(context)
+            MessageStage.BEFORE_DELIVERY -> AppPrefs.isMsgBeforeDeliveryEnabled(context)
+            MessageStage.QUICK_ONLY -> false
+        }
+        if (!enabledForStage) return null
+
+        val template = AppPrefs.messageTemplates.value.firstOrNull { it.enabled && it.stage == stage }
+            ?: return null
+
+        val sig = "${stage.name}|$orderKey"
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastSig = prefs.getString(KEY_LAST_MSG_SIG, "")
+        val lastTs = prefs.getLong(KEY_LAST_MSG_TS, 0L)
+        val now = System.currentTimeMillis()
+        if (sig == lastSig && (now - lastTs) < 45_000L) return null
+
+        prefs.edit()
+            .putString(KEY_LAST_MSG_SIG, sig)
+            .putLong(KEY_LAST_MSG_TS, now)
+            .apply()
+
+        val formatted = AppPrefs.formatMessageForCurrentContext(context, template.body)
+        AppPrefs.queueBubbleManualMessage(formatted)
+        return formatted
+    }
+
+    fun readOfferAloudIfEnabled(context: Context, decision: OfferRuleDecision, force: Boolean = false) {
+        if (AppPrefs.bubbleSilentAllFlow.value) return
+        if (!force && !AppPrefs.isAutoReadVoiceEnabled(context)) return
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastSig = prefs.getString(KEY_LAST_READ_SIG, "")
+        val lastTs = prefs.getLong(KEY_LAST_READ_TS, 0L)
+        if (!force && decision.spokenSummaryEs == lastSig && (now - lastTs) < 8_000L) return
+
+        prefs.edit()
+            .putString(KEY_LAST_READ_SIG, decision.spokenSummaryEs)
+            .putLong(KEY_LAST_READ_TS, now)
+            .apply()
+
+        DashPilotVoiceCopilot.speak(context, decision.spokenSummaryEs, force = force)
+    }
+
+    private fun buildOrderSpeechEs(
+        merchant: String,
+        payout: Double,
+        miles: Double,
+        minutes: Int,
+        stops: Int,
+        dpm: Double,
+        blacklisted: Boolean
+    ): String {
+        val store = merchant.ifBlank { "comercio" }
+        val prefix = if (blacklisted) "Alerta, tienda en lista negra. " else ""
+        val stopsPart = if (stops >= 2) "$stops paradas, " else ""
+        return String.format(
+            Locale("es", "US"),
+            "%sOrden de %s por %.2f dólares, %s%.1f millas, %d minutos, %.2f por milla.",
+            prefix,
+            store,
+            payout,
+            stopsPart,
+            miles,
+            minutes,
+            dpm
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/AutoPilotRulesEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BasicFilterSnapshot.kt (66 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class BasicFilterSnapshot(
+    val minimumPayout: Double? = null,
+    val minimumDpm: Double? = null,
+    val maximumMiles: Double? = null,
+    val maximumMinutes: Int? = null,
+    val maximumMinutesPerMile: Double? = null
+) {
+
+    fun applyTo(base: FilterProfile): FilterProfile {
+        return base.copy(
+            id = "saved_basic_filters",
+            name = "Filtros guardados",
+
+            minPayoutEnabled = minimumPayout != null,
+            minPayoutDollars = minimumPayout ?: 0.0,
+
+            minDollarsPerMileEnabled = minimumDpm != null,
+            minDollarsPerMile = minimumDpm ?: 0.0,
+
+            minDollarsPerHourEnabled = false,
+
+            milesRangeEnabled = maximumMiles != null,
+            minMiles = 0.0,
+            maxMiles = maximumMiles ?: base.maxMiles,
+
+            minutesRangeEnabled = maximumMinutes != null,
+            minMinutes = 1,
+            maxMinutes = maximumMinutes ?: base.maxMinutes,
+
+            maxMinutesPerMile =
+                maximumMinutesPerMile ?: base.maxMinutesPerMile,
+
+            bottleneckCorridors = "",
+
+            stackMinPayoutEnabled = false,
+            maxStopsEnabled = false,
+            rejectBadStackLegs = false,
+            rejectApartmentOrders = false,
+            apartmentExtraDollars = 0.0
+        )
+    }
+
+    fun applyTo(
+        base: IndependentFeatureToggles
+    ): IndependentFeatureToggles {
+        return base.copy(
+            bottleneckDetectorEnabled =
+                maximumMinutesPerMile != null,
+
+            bottleneckMaxMinPerMileEnabled =
+                maximumMinutesPerMile != null,
+
+            highValueOrderRescueEnabled = false,
+            instantUnicornEnabled = false,
+            hiddenTipDetectorEnabled = false,
+            homeReturnRescueEnabled = false,
+            safeHomeZoneEnabled = false,
+            perStopAuditorEnabled = false,
+            noTipShieldEnabled = false,
+            rainNightModeEnabled = false,
+            shopAndDeliverFilterEnabled = false
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BasicFilterSnapshot.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BatchHunterExtendedDoorDashModule.kt (115 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class CustomDoorDashFilterRule(
+    val id: Long,
+    val title: String,
+    val conditionSummary: String,
+    val minPay: Double,
+    val maxMiles: Double,
+    val enabled: Boolean = true
+)
+
+data class ExtendedDoorDashSettings(
+    val deliveryOnlyEnabled: Boolean = true,
+    val shopAndDeliverEnabled: Boolean = true,
+    val tapDelayMs: Long = 70L,
+    val scrollSpeedMs: Long = 180L,
+    val eventLimitMs: Long = 80L,
+    val soundAlertEnabled: Boolean = true,
+    val notificationAlertEnabled: Boolean = true
+)
+
+object BatchHunterExtendedDoorDashModule {
+    private const val PREFS_NAME = "dashpilot_bh_extended_v058"
+
+    private val _settings = MutableStateFlow(ExtendedDoorDashSettings())
+    val settings: StateFlow<ExtendedDoorDashSettings> = _settings
+
+    private val _customFilters = MutableStateFlow(
+        listOf(
+            CustomDoorDashFilterRule(
+                id = 1L,
+                title = "Default",
+                conditionSummary = "Cualquier condición rentable",
+                minPay = 6.0,
+                maxMiles = 8.0,
+                enabled = true
+            )
+        )
+    )
+    val customFilters: StateFlow<List<CustomDoorDashFilterRule>> = _customFilters
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _settings.value = ExtendedDoorDashSettings(
+            deliveryOnlyEnabled = prefs.getBoolean("delivery_only", true),
+            shopAndDeliverEnabled = prefs.getBoolean("shop_deliver", true),
+            tapDelayMs = prefs.getLong("tap_delay_ms", 70L).coerceIn(0L, 2000L),
+            scrollSpeedMs = prefs.getLong("scroll_speed_ms", 180L).coerceIn(40L, 2000L),
+            eventLimitMs = prefs.getLong("event_limit_ms", 80L).coerceIn(20L, 2000L),
+            soundAlertEnabled = prefs.getBoolean("sound_alert", true),
+            notificationAlertEnabled = prefs.getBoolean("notif_alert", true)
+        )
+    }
+
+    fun updateSettings(
+        context: Context,
+        deliveryOnlyEnabled: Boolean? = null,
+        shopAndDeliverEnabled: Boolean? = null,
+        tapDelayMs: Long? = null,
+        scrollSpeedMs: Long? = null,
+        eventLimitMs: Long? = null,
+        soundAlertEnabled: Boolean? = null,
+        notificationAlertEnabled: Boolean? = null
+    ) {
+        val cur = _settings.value
+        val next = cur.copy(
+            deliveryOnlyEnabled = deliveryOnlyEnabled ?: cur.deliveryOnlyEnabled,
+            shopAndDeliverEnabled = shopAndDeliverEnabled ?: cur.shopAndDeliverEnabled,
+            tapDelayMs = (tapDelayMs ?: cur.tapDelayMs).coerceIn(0L, 2000L),
+            scrollSpeedMs = (scrollSpeedMs ?: cur.scrollSpeedMs).coerceIn(40L, 2000L),
+            eventLimitMs = (eventLimitMs ?: cur.eventLimitMs).coerceIn(20L, 2000L),
+            soundAlertEnabled = soundAlertEnabled ?: cur.soundAlertEnabled,
+            notificationAlertEnabled = notificationAlertEnabled ?: cur.notificationAlertEnabled
+        )
+        _settings.value = next
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("delivery_only", next.deliveryOnlyEnabled)
+            .putBoolean("shop_deliver", next.shopAndDeliverEnabled)
+            .putLong("tap_delay_ms", next.tapDelayMs)
+            .putLong("scroll_speed_ms", next.scrollSpeedMs)
+            .putLong("event_limit_ms", next.eventLimitMs)
+            .putBoolean("sound_alert", next.soundAlertEnabled)
+            .putBoolean("notif_alert", next.notificationAlertEnabled)
+            .apply()
+    }
+
+    fun addCustomFilter(title: String, conditionSummary: String, minPay: Double, maxMiles: Double) {
+        val nextId = (_customFilters.value.maxOfOrNull { it.id } ?: 0L) + 1L
+        val rule = CustomDoorDashFilterRule(
+            id = nextId,
+            title = title.ifBlank { "Regla #$nextId" },
+            conditionSummary = conditionSummary.ifBlank { "Mín $${minPay} • Máx ${maxMiles} mi" },
+            minPay = minPay,
+            maxMiles = maxMiles,
+            enabled = true
+        )
+        _customFilters.value = _customFilters.value + rule
+    }
+
+    fun toggleCustomFilter(id: Long, enabled: Boolean) {
+        _customFilters.value = _customFilters.value.map {
+            if (it.id == id) it.copy(enabled = enabled) else it
+        }
+    }
+
+    fun removeCustomFilter(id: Long) {
+        if (_customFilters.value.size <= 1) return
+        _customFilters.value = _customFilters.value.filterNot { it.id == id }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BatchHunterExtendedDoorDashModule.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BatchHunterStyleDoorDashEngine.kt (102 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class BatchHunterAdaptedConfig(
+    val multiFilterMatchOr: Boolean = false,
+    val eventCooldownMs: Long = 350L,
+    val notifyWithoutAutoTap: Boolean = false,
+    val minPayDollars: Double = 7.0,
+    val maxDistanceMiles: Double = 8.0,
+    val maxStopsOrCustomers: Int = 2,
+    val zoneFilterText: String = "Cualquiera (DFW)"
+)
+
+object BatchHunterStyleDoorDashEngine {
+    private const val PREFS_NAME = "dashpilot_bh_adapted_v057"
+    private const val KEY_OR_MODE = "multi_filter_or"
+    private const val KEY_COOLDOWN = "event_cooldown_ms"
+    private const val KEY_NOTIFY_ONLY = "notify_without_auto_tap"
+    private const val KEY_MIN_PAY = "min_pay_dollars"
+    private const val KEY_MAX_MILES = "max_distance_miles"
+    private const val KEY_MAX_STOPS = "max_stops_customers"
+    private const val KEY_ZONE = "zone_filter_text"
+
+    private var lastEventTimestampMs: Long = 0L
+
+    private val _config = MutableStateFlow(BatchHunterAdaptedConfig())
+    val config: StateFlow<BatchHunterAdaptedConfig> = _config
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _config.value = BatchHunterAdaptedConfig(
+            multiFilterMatchOr = prefs.getBoolean(KEY_OR_MODE, false),
+            eventCooldownMs = prefs.getLong(KEY_COOLDOWN, 350L).coerceIn(80L, 3000L),
+            notifyWithoutAutoTap = prefs.getBoolean(KEY_NOTIFY_ONLY, false),
+            minPayDollars = prefs.getFloat(KEY_MIN_PAY, 7.0f).toDouble(),
+            maxDistanceMiles = prefs.getFloat(KEY_MAX_MILES, 8.0f).toDouble(),
+            maxStopsOrCustomers = prefs.getInt(KEY_MAX_STOPS, 2).coerceIn(1, 6),
+            zoneFilterText = prefs.getString(KEY_ZONE, "Cualquiera (DFW)") ?: "Cualquiera (DFW)"
+        )
+    }
+
+    fun update(
+        context: Context,
+        multiFilterMatchOr: Boolean? = null,
+        eventCooldownMs: Long? = null,
+        notifyWithoutAutoTap: Boolean? = null,
+        minPayDollars: Double? = null,
+        maxDistanceMiles: Double? = null,
+        maxStopsOrCustomers: Int? = null,
+        zoneFilterText: String? = null
+    ) {
+        val cur = _config.value
+        val next = cur.copy(
+            multiFilterMatchOr = multiFilterMatchOr ?: cur.multiFilterMatchOr,
+            eventCooldownMs = (eventCooldownMs ?: cur.eventCooldownMs).coerceIn(80L, 3000L),
+            notifyWithoutAutoTap = notifyWithoutAutoTap ?: cur.notifyWithoutAutoTap,
+            minPayDollars = (minPayDollars ?: cur.minPayDollars).coerceAtLeast(1.0),
+            maxDistanceMiles = (maxDistanceMiles ?: cur.maxDistanceMiles).coerceAtLeast(0.5),
+            maxStopsOrCustomers = (maxStopsOrCustomers ?: cur.maxStopsOrCustomers).coerceIn(1, 6),
+            zoneFilterText = zoneFilterText ?: cur.zoneFilterText
+        )
+        _config.value = next
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_OR_MODE, next.multiFilterMatchOr)
+            .putLong(KEY_COOLDOWN, next.eventCooldownMs)
+            .putBoolean(KEY_NOTIFY_ONLY, next.notifyWithoutAutoTap)
+            .putFloat(KEY_MIN_PAY, next.minPayDollars.toFloat())
+            .putFloat(KEY_MAX_MILES, next.maxDistanceMiles.toFloat())
+            .putInt(KEY_MAX_STOPS, next.maxStopsOrCustomers)
+            .putString(KEY_ZONE, next.zoneFilterText)
+            .apply()
+    }
+
+    fun canDispatchActionNow(): Boolean {
+        val now = System.currentTimeMillis()
+        val cooldown = _config.value.eventCooldownMs
+        if ((now - lastEventTimestampMs) < cooldown) return false
+        lastEventTimestampMs = now
+        return true
+    }
+
+    fun evaluateDoorDashOffer(
+        payout: Double,
+        miles: Double,
+        stops: Int,
+        zoneName: String
+    ): Boolean {
+        val cfg = _config.value
+        val payOk = payout >= cfg.minPayDollars
+        val distOk = miles <= cfg.maxDistanceMiles
+        val stopsOk = stops <= cfg.maxStopsOrCustomers
+        val zoneOk = cfg.zoneFilterText.startsWith("Cualquiera") ||
+            zoneName.contains(cfg.zoneFilterText, ignoreCase = true)
+
+        val checks = listOf(payOk, distOk, stopsOk, zoneOk)
+        return if (cfg.multiFilterMatchOr) checks.any { it } else checks.all { it }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BatchHunterStyleDoorDashEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleAdaptiveLayout.kt (69 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class BubbleAdaptiveLayout(
+    val panelWidthDp: Int,
+    val panelHeightDp: Int,
+    val vertical: Boolean
+) {
+
+    companion object {
+
+        fun calculate(
+            screenWidthDp: Int,
+            screenHeightDp: Int,
+            bubbleSizeDp: Int,
+            preferredPanelWidthDp: Int,
+            preferVertical: Boolean
+        ): BubbleAdaptiveLayout {
+
+            val screenWidth =
+                screenWidthDp.coerceAtLeast(180)
+
+            val screenHeight =
+                screenHeightDp.coerceAtLeast(180)
+
+            val bubbleWidth =
+                bubbleSizeDp.coerceIn(48, 92) + 16
+
+            val availableWidth =
+                screenWidth - 24
+
+            val horizontalSpace =
+                availableWidth - bubbleWidth - 6
+
+            val vertical =
+                preferVertical ||
+                    horizontalSpace < 220
+
+            val widthLimit = if (vertical) {
+                availableWidth
+            } else {
+                horizontalSpace
+            }
+
+            val panelWidth =
+                preferredPanelWidthDp
+                    .coerceIn(220, 380)
+                    .coerceAtMost(widthLimit)
+
+            val availableHeight = if (vertical) {
+                screenHeight - bubbleWidth - 75
+            } else {
+                screenHeight - 40
+            }
+
+            return BubbleAdaptiveLayout(
+                panelWidthDp =
+                    panelWidth.coerceIn(156, 380),
+
+                panelHeightDp =
+                    availableHeight.coerceIn(
+                        120,
+                        520
+                    ),
+
+                vertical = vertical
+            )
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleAdaptiveLayout.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleDisplayFreshness.kt (109 líneas) =====
+package com.dashpilotauto.app.engine
+
+import com.dashpilotauto.app.data.BubbleLiveOfferState
+import java.util.Locale
+
+enum class BubbleReadingStage(
+    val label: String
+) {
+    IDLE("SIN OFERTA ACTIVA"),
+    RECENT("LECTURA RECIENTE"),
+    STALE("LECTURA ANTIGUA"),
+    UNTIMED("LECTURA SIN FECHA"),
+    RESULT("ULTIMA EVALUACION"),
+    ROUTE("ETAPA DE RUTA"),
+    UNKNOWN("ESTADO NO IDENTIFICADO")
+}
+
+data class BubbleDisplayFreshness(
+    val stage: BubbleReadingStage,
+    val ageSeconds: Long? = null
+) {
+
+    val hideMetrics: Boolean
+        get() =
+            stage == BubbleReadingStage.STALE ||
+                stage == BubbleReadingStage.UNTIMED ||
+                stage == BubbleReadingStage.UNKNOWN
+
+    companion object {
+
+        fun isPendingPhase(phase: String): Boolean {
+
+            return when (
+                phase.trim().uppercase(Locale.US)
+            ) {
+                "ANTES",
+                "ANTES_CAPA_2" -> true
+
+                else -> false
+            }
+        }
+
+        fun evaluate(
+            state: BubbleLiveOfferState,
+            nowMs: Long,
+            ttlSeconds: Int = 45
+        ): BubbleDisplayFreshness {
+
+            if (!state.hasOffer) {
+                return BubbleDisplayFreshness(
+                    BubbleReadingStage.IDLE
+                )
+            }
+
+            val phase = state.phase
+                .trim()
+                .uppercase(Locale.US)
+
+            if (phase.startsWith("INDICACIONES_")) {
+                return BubbleDisplayFreshness(
+                    BubbleReadingStage.ROUTE
+                )
+            }
+
+            if (phase.startsWith("DESPUES")) {
+                return BubbleDisplayFreshness(
+                    BubbleReadingStage.RESULT
+                )
+            }
+
+            if (!isPendingPhase(phase)) {
+                return BubbleDisplayFreshness(
+                    BubbleReadingStage.UNKNOWN
+                )
+            }
+
+            if (
+                state.capturedAtMs <= 0 ||
+                nowMs < state.capturedAtMs
+            ) {
+                return BubbleDisplayFreshness(
+                    BubbleReadingStage.UNTIMED
+                )
+            }
+
+            val ageMs = nowMs - state.capturedAtMs
+            if (phase == "ANTES_CAPA_2" && state.verdict == "RECHAZO_REAL_PENDIENTE" &&
+                state.realRejectUntilMs > nowMs && state.realRejectUntilMs - nowMs <= 30000L) {
+                return BubbleDisplayFreshness(BubbleReadingStage.RECENT, ageMs / 1000L)
+            }
+
+            if (state.verdict == "RECHAZO_REAL_PENDIENTE") {
+                return BubbleDisplayFreshness(BubbleReadingStage.STALE, ageMs / 1000L)
+            }
+
+            val ttlMs =
+                ttlSeconds.coerceIn(10, 180) * 1000L
+
+            return BubbleDisplayFreshness(
+                stage = if (ageMs >= ttlMs) {
+                    BubbleReadingStage.STALE
+                } else {
+                    BubbleReadingStage.RECENT
+                },
+                ageSeconds = ageMs / 1000L
+            )
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleDisplayFreshness.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleHudConfig.kt (115 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+enum class CompactMetricMode(
+    val label: String
+) {
+    DISTANCE_TIME("Distancia y tiempo"),
+    DOLLARS_PER_MILE("Pago por milla"),
+    DOLLARS_PER_HOUR("Pago por hora"),
+    DISTANCE_ONLY("Solo distancia"),
+    PRICE_ONLY("Solo precio")
+}
+
+data class BubbleHudConfig(
+    val compactMode: CompactMetricMode =
+        CompactMetricMode.DISTANCE_TIME,
+
+    val showDistance: Boolean = true,
+    val showHourly: Boolean = true,
+    val showOperatingCost: Boolean = false,
+    val showEstimatedNet: Boolean = false,
+    val costPerMile: Double? = null
+) {
+
+    fun compactText(
+        telemetry: BubbleOfferTelemetry,
+        showTime: Boolean = true
+    ): String {
+
+        return when (compactMode) {
+
+            CompactMetricMode.DISTANCE_TIME -> {
+
+                val values = buildList {
+
+                    telemetry.miles?.let {
+                        add(
+                            String.format(
+                                Locale.US,
+                                "%.1fmi",
+                                it
+                            )
+                        )
+                    }
+
+                    if (showTime) {
+                        telemetry.minutes?.let {
+                            add("${it}m")
+                        }
+                    }
+                }
+
+                values.joinToString("·")
+                    .ifBlank { "Sin datos" }
+            }
+
+            CompactMetricMode.DOLLARS_PER_MILE ->
+                telemetry.dollarsPerMile?.let {
+                    String.format(
+                        Locale.US,
+                        "$%.2f/mi",
+                        it
+                    )
+                } ?: "Sin datos"
+
+            CompactMetricMode.DOLLARS_PER_HOUR ->
+                telemetry.dollarsPerHour?.let {
+                    String.format(
+                        Locale.US,
+                        "$%.2f/h",
+                        it
+                    )
+                } ?: "Sin datos"
+
+            CompactMetricMode.DISTANCE_ONLY ->
+                telemetry.miles?.let {
+                    String.format(
+                        Locale.US,
+                        "%.1fmi",
+                        it
+                    )
+                } ?: "Sin datos"
+
+            CompactMetricMode.PRICE_ONLY -> ""
+        }
+    }
+
+    fun economics(
+        telemetry: BubbleOfferTelemetry
+    ): OfferEconomics {
+
+        return OfferEconomicsEngine.calculate(
+            payout = telemetry.payout,
+            miles = telemetry.miles,
+            minutes = telemetry.minutes,
+            costPerMile = costPerMile?.takeIf {
+                it.isFinite() && it >= 0.0
+            }
+        )
+    }
+
+    companion object {
+
+        fun parseCost(text: String): Double? {
+
+            return text.trim()
+                .replace(",", ".")
+                .toDoubleOrNull()
+                ?.takeIf {
+                    it.isFinite() && it >= 0.0
+                }
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleHudConfig.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricBounceMotion.kt (94 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Fase 0f..1f: animación de entrada (squash, doble rebote, flotación e inclinación).
+ * Fase 1f..2f: animación continua fija (flotación elástica, rebote suave y onda de color).
+ */
+internal object BubbleMetricBounceMotion {
+    const val DURATION_MS = 2240
+    const val LOOP_DURATION_MS = 2600
+
+    private val times = floatArrayOf(0f, 0.065f, 0.19f, 0.32f, 0.43f, 0.57f, 0.72f, 0.86f, 1f)
+    private val liftCurve = floatArrayOf(0f, -0.24f, 1.15f, -0.12f, 0.82f, 0.25f, 0.62f, 0.14f, 0f)
+    private val stretchCurve = floatArrayOf(0f, -0.56f, 1.12f, -0.34f, 0.72f, 0.22f, 0.42f, 0.10f, 0f)
+    private val glowCurve = floatArrayOf(0f, 0.28f, 1f, 0.54f, 0.92f, 0.52f, 0.68f, 0.24f, 0f)
+    private val tiltCurve = floatArrayOf(0f, -0.45f, 1f, -0.75f, 0.60f, -0.35f, 0.28f, -0.10f, 0f)
+    private val colorCurve = floatArrayOf(0f, 0.35f, 1f, 0.25f, 0.90f, 0.30f, 0.65f, 0.15f, 0f)
+
+    fun phaseForMetric(phase: Float, compact: Boolean, hero: Boolean): Float {
+        if (phase > 1f) return phase
+        val delay = if (compact || hero) 0f else 0.065f
+        return ((phase - delay) / (1f - delay)).coerceIn(0f, 1f)
+    }
+
+    fun phaseForSlot(phase: Float, slotIndex: Int): Float {
+        if (phase > 1f) return phase
+        val delay = (slotIndex.coerceIn(0, 6) * 0.055f).coerceAtMost(0.33f)
+        return ((phase - delay) / (1f - delay)).coerceIn(0f, 1f)
+    }
+
+    fun lift(phase: Float, slotIndex: Int = 0): Float {
+        if (phase > 1f) {
+            val u = (phase - 1f).coerceIn(0f, 1f)
+            val angle = u * 2.0 * PI
+            val dir = if (slotIndex % 2 == 0) 1f else -1f
+            return ((sin(angle) * 0.58 + sin(angle * 2.0) * 0.18).toFloat()) * dir
+        }
+        return sample(phase, liftCurve)
+    }
+
+    fun stretch(phase: Float): Float {
+        if (phase > 1f) {
+            val u = (phase - 1f).coerceIn(0f, 1f)
+            val angle = u * 2.0 * PI
+            return (sin(angle * 2.0) * 0.34).toFloat()
+        }
+        return sample(phase, stretchCurve)
+    }
+
+    fun glow(phase: Float): Float {
+        if (phase > 1f) {
+            val u = (phase - 1f).coerceIn(0f, 1f)
+            val angle = u * 2.0 * PI
+            return ((1.0 - cos(angle)) * 0.42).toFloat().coerceIn(0f, 1f)
+        }
+        return sample(phase, glowCurve)
+    }
+
+    fun tilt(phase: Float, slotIndex: Int = 0): Float {
+        if (phase > 1f) {
+            val u = (phase - 1f).coerceIn(0f, 1f)
+            val angle = u * 2.0 * PI
+            val dir = if (slotIndex % 2 == 0) 1f else -1f
+            return (sin(angle) * 0.52).toFloat() * dir
+        }
+        return sample(phase, tiltCurve)
+    }
+
+    fun colorWave(phase: Float): Float {
+        if (phase > 1f) {
+            val u = (phase - 1f).coerceIn(0f, 1f)
+            val angle = u * 2.0 * PI
+            return ((1.0 - cos(angle)) * 0.5).toFloat().coerceIn(0f, 1f)
+        }
+        return sample(phase, colorCurve)
+    }
+
+    private fun sample(phase: Float, values: FloatArray): Float {
+        val t = phase.coerceIn(0f, 1f)
+        if (t <= 0f) return values.first()
+        if (t >= 1f) return values.last()
+        for (i in 1 until times.size) {
+            if (t <= times[i]) {
+                val x = (t - times[i - 1]) / (times[i] - times[i - 1])
+                val smooth = x * x * (3f - 2f * x)
+                return values[i - 1] + (values[i] - values[i - 1]) * smooth
+            }
+        }
+        return values.last()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricBounceMotion.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricMotionGate.kt (20 líneas) =====
+package com.dashpilotauto.app.engine
+
+/**
+ * Keeps decorative motion tied to a visible new reading, not to scan frequency.
+ * The value itself is always rendered immediately, even if motion is suppressed.
+ */
+internal class BubbleMetricMotionGate {
+    private var lastKey: Any? = null
+    private var lastStartMs: Long? = null
+
+    fun shouldAnimate(key: Any?, enabled: Boolean, nowMs: Long, forceReplay: Boolean = false): Boolean {
+        val changed = key != lastKey
+        lastKey = key
+        if (!enabled || key == null || (!changed && !forceReplay)) return false
+        val previous = lastStartMs
+        if (!forceReplay && previous != null && nowMs - previous in 0L until BubbleMetricBounceMotion.DURATION_MS.toLong()) return false
+        lastStartMs = nowMs
+        return true
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricMotionGate.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleOfferTelemetry.kt (59 líneas) =====
+package com.dashpilotauto.app.engine
+
+import com.dashpilotauto.app.data.BubbleLiveOfferState
+
+/**
+ * Telemetria de solo lectura para la interfaz flotante.
+ * La cobertura de datos no representa certeza de lectura.
+ */
+data class BubbleOfferTelemetry(
+    val payout: Double?,
+    val miles: Double?,
+    val minutes: Int?,
+    val dollarsPerMile: Double?,
+    val dollarsPerHour: Double?,
+    val minutesPerMile: Double?
+) {
+
+    val availableFields: Int
+        get() =
+            (if (payout != null) 1 else 0) +
+            (if (miles != null) 1 else 0) +
+            (if (minutes != null) 1 else 0)
+
+    val hasCompleteMetrics: Boolean
+        get() = availableFields == 3
+
+    companion object {
+
+        fun from(state: BubbleLiveOfferState): BubbleOfferTelemetry {
+
+            val payout = state.payout.takeIf {
+                state.hasOffer && it.isFinite() && it > 0.0
+            }
+
+            val miles = state.miles.takeIf {
+                state.hasOffer && it.isFinite() && it > 0.0
+            }
+
+            val minutes = state.minutes.takeIf {
+                state.hasOffer && it > 0
+            }
+
+            val economics = OfferEconomicsEngine.calculate(
+                payout = payout,
+                miles = miles,
+                minutes = minutes
+            )
+
+            return BubbleOfferTelemetry(
+                payout = payout,
+                miles = miles,
+                minutes = minutes,
+                dollarsPerMile = economics.grossDollarsPerMile,
+                dollarsPerHour = economics.grossDollarsPerHour,
+                minutesPerMile = economics.minutesPerMile
+            )
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleOfferTelemetry.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/BubbleRuntimeDiagnostics.kt (29 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class BubbleRuntimeInfo(
+    val design: String,
+    val nightMode: Boolean,
+    val privacyMode: Boolean,
+    val layout: BubbleAdaptiveLayout
+)
+
+object BubbleRuntimeDiagnostics {
+
+    private val _runtime =
+        MutableStateFlow<BubbleRuntimeInfo?>(null)
+
+    val runtime: StateFlow<BubbleRuntimeInfo?> =
+        _runtime.asStateFlow()
+
+    fun report(info: BubbleRuntimeInfo) {
+        _runtime.value = info
+    }
+
+    fun clear() {
+        _runtime.value = null
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/BubbleRuntimeDiagnostics.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/CommandCenterSummaryEngine.kt (178 líneas) =====
+package com.dashpilotauto.app.engine
+
+import com.dashpilotauto.app.data.OrderHistoryRecord
+import java.time.Instant
+import java.time.ZoneId
+
+data class CommandCenterSummary(
+    val acceptedCount: Int,
+    val rejectedCount: Int,
+    val acceptedPayout: Double,
+    val rejectedPayout: Double,
+    val acceptedKnownPayoutCount: Int,
+    val miles: Double?,
+    val dollarsPerMile: Double?,
+    val estimatedDollarsPerHour: Double?,
+    val mileageCoverageCount: Int,
+    val timeCoverageCount: Int
+) {
+
+    fun goalProgress(goal: Double): Float {
+
+        if (!goal.isFinite() || goal <= 0.0) {
+            return 0f
+        }
+
+        return (acceptedPayout / goal)
+            .coerceIn(0.0, 1.0)
+            .toFloat()
+    }
+
+    fun remainingGoal(goal: Double): Double? {
+
+        if (!goal.isFinite() || goal <= 0.0) {
+            return null
+        }
+
+        return (goal - acceptedPayout)
+            .coerceAtLeast(0.0)
+    }
+}
+
+object CommandCenterSummaryEngine {
+
+    fun calculate(
+        records: List<OrderHistoryRecord>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): CommandCenterSummary {
+
+        val localDate = Instant.ofEpochMilli(nowMs)
+            .atZone(zoneId)
+            .toLocalDate()
+
+        val startOfDay = localDate
+            .atStartOfDay(zoneId)
+            .toInstant()
+            .toEpochMilli()
+
+        val nextDay = localDate
+            .plusDays(1)
+            .atStartOfDay(zoneId)
+            .toInstant()
+            .toEpochMilli()
+
+        val todayRecords = records.filter {
+
+            it.timestampMs >= startOfDay &&
+                it.timestampMs < nextDay &&
+                it.timestampMs <= nowMs
+        }
+
+        val accepted =
+            todayRecords.filter { it.accepted }
+
+        val rejected =
+            todayRecords.filter { !it.accepted }
+
+        fun validPayout(value: Double): Boolean {
+            return value.isFinite() && value >= 0.0
+        }
+
+        val acceptedKnownPay = accepted.filter {
+            validPayout(it.payout)
+        }
+
+        val rejectedKnownPay = rejected.filter {
+            validPayout(it.payout)
+        }
+
+        val validMiles = accepted.filter {
+            it.miles.isFinite() &&
+                it.miles > 0.0
+        }
+
+        val mileageSample = acceptedKnownPay.filter {
+            it.miles.isFinite() &&
+                it.miles > 0.0
+        }
+
+        val timeSample = acceptedKnownPay.filter {
+            it.minutes > 0
+        }
+
+        val grossAccepted =
+            acceptedKnownPay.sumOf { it.payout }
+
+        val grossRejected =
+            rejectedKnownPay.sumOf { it.payout }
+
+        val totalMiles = validMiles
+            .takeIf { it.isNotEmpty() }
+            ?.sumOf { it.miles }
+
+        val sampleMiles =
+            mileageSample.sumOf { it.miles }
+
+        val sampleMinutes =
+            timeSample.sumOf {
+                it.minutes.toLong()
+            }
+
+        val dpm = if (sampleMiles > 0.0) {
+
+            (
+                mileageSample.sumOf { it.payout } /
+                    sampleMiles
+            ).takeIf { it.isFinite() }
+
+        } else {
+            null
+        }
+
+        val dph = if (sampleMinutes > 0L) {
+
+            (
+                timeSample.sumOf { it.payout } * 60.0 /
+                    sampleMinutes.toDouble()
+            ).takeIf { it.isFinite() }
+
+        } else {
+            null
+        }
+
+        return CommandCenterSummary(
+
+            acceptedCount = accepted.size,
+
+            rejectedCount = rejected.size,
+
+            acceptedPayout =
+                grossAccepted.takeIf {
+                    it.isFinite()
+                } ?: 0.0,
+
+            rejectedPayout =
+                grossRejected.takeIf {
+                    it.isFinite()
+                } ?: 0.0,
+
+            acceptedKnownPayoutCount =
+                acceptedKnownPay.size,
+
+            miles = totalMiles?.takeIf {
+                it.isFinite()
+            },
+
+            dollarsPerMile = dpm,
+
+            estimatedDollarsPerHour = dph,
+
+            mileageCoverageCount =
+                mileageSample.size,
+
+            timeCoverageCount =
+                timeSample.size
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/CommandCenterSummaryEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/DailyFinanceEngine.kt (84 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class DailyCostMode {
+    UNCONFIGURED,
+    MANUAL,
+    JOURNAL,
+    DISTANCE
+}
+
+data class DailyFinanceResult(
+    val gross: Double?,
+    val appliedCost: Double?,
+    val estimatedNet: Double?,
+    val marginPercent: Double?,
+    val mode: DailyCostMode
+)
+
+object DailyFinanceEngine {
+
+    private fun valid(value: Double?): Double? =
+        value?.takeIf { it.isFinite() && it >= 0.0 }
+
+    fun calculate(
+        acceptedPayout: Double,
+        acceptedCount: Int,
+        knownPayoutCount: Int,
+        miles: Double?,
+        mileageCoverageCount: Int,
+        mode: DailyCostMode,
+        manualExpenses: Double?,
+        journalExpenses: Double?,
+        costPerMile: Double?
+    ): DailyFinanceResult {
+
+        val gross = valid(acceptedPayout)
+            ?.takeIf {
+                acceptedCount >= 0 &&
+                    knownPayoutCount == acceptedCount
+            }
+
+        val cost = when (mode) {
+            DailyCostMode.UNCONFIGURED -> null
+            DailyCostMode.MANUAL -> valid(manualExpenses)
+            DailyCostMode.JOURNAL -> valid(journalExpenses)
+
+            DailyCostMode.DISTANCE -> {
+                val rate = valid(costPerMile)
+
+                val distance = when {
+                    acceptedCount == 0 -> 0.0
+                    mileageCoverageCount == acceptedCount ->
+                        valid(miles)
+                    else -> null
+                }
+
+                if (distance != null && rate != null) {
+                    valid(distance * rate)
+                } else {
+                    null
+                }
+            }
+        }
+
+        val net = if (gross != null && cost != null) {
+            (gross - cost).takeIf { it.isFinite() }
+        } else {
+            null
+        }
+
+        val margin = if (net != null && gross != null && gross > 0) {
+            (net / gross * 100.0).takeIf { it.isFinite() }
+        } else {
+            null
+        }
+
+        return DailyFinanceResult(
+            gross = gross,
+            appliedCost = cost,
+            estimatedNet = net,
+            marginPercent = margin,
+            mode = mode
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/DailyFinanceEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageDetectionEngine.kt (282 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.text.Normalizer
+import java.util.Locale
+
+enum class DeliveryObservedStage(val label: String) {
+    UNKNOWN("Sin etapa confirmada"),
+    ARRIVED_STORE("Llegada al restaurante"),
+    WAITING_ORDER("Esperando pedido"),
+    PICKED_UP("Pedido recogido"),
+    EN_ROUTE("En camino"),
+    ACCESS_NOTICE("Posible necesidad de acceso"),
+    LOCATION_ISSUE("Posible problema de ubicacion"),
+    DELIVERED("Entrega completada"),
+    ARRIVED_DESTINATION("Llegada al destino"),
+    TO_STORE("Trayecto hacia restaurante"),
+    NAVIGATION("Navegacion activa"),
+    RECEIPT_SCAN("Verificacion de recibo"),
+    DELIVERY_CONTEXT("Contexto de entrega al cliente"),
+    DELIVERY_CHECKLIST("Verificacion de entrega"),
+    PHOTO_PENDING("Proceso de fotografia"),
+    FINALIZATION_PENDING("Finalizacion pendiente")
+}
+
+data class DeliveryStageObservation(
+    val stage: DeliveryObservedStage,
+    val chatHint: Boolean,
+    val ambiguous: Boolean,
+    val candidates: Set<DeliveryObservedStage>
+)
+
+object DeliveryStageDetectionEngine {
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}"), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .trimEnd('.', '!', '?')
+
+    private val labels = mapOf(
+        DeliveryObservedStage.ARRIVED_STORE to setOf(
+            "llegaste a la tienda",
+            "ya llegaste al restaurante",
+            "you've arrived at the store",
+            "you have arrived at the restaurant"
+        ),
+        DeliveryObservedStage.WAITING_ORDER to setOf(
+            "pedido en preparacion",
+            "esperando el pedido",
+            "order is being prepared",
+            "waiting for order"
+        ),
+        DeliveryObservedStage.PICKED_UP to setOf(
+            "recogida confirmada",
+            "pedido recogido",
+            "pickup confirmed",
+            "order picked up"
+        ),
+        DeliveryObservedStage.EN_ROUTE to setOf(
+            "en camino al cliente",
+            "en camino al destino",
+            "on the way to customer",
+            "heading to customer"
+        ),
+        DeliveryObservedStage.ACCESS_NOTICE to setOf(
+            "se requiere codigo de acceso",
+            "codigo de acceso requerido",
+            "access code required",
+            "gate code required"
+        ),
+        DeliveryObservedStage.LOCATION_ISSUE to setOf(
+            "problema de ubicacion reportado",
+            "location issue reported"
+        ),
+        DeliveryObservedStage.DELIVERED to setOf(
+            "entrega completada",
+            "pedido entregado",
+            "delivery completed",
+            "order delivered"
+        ),
+        DeliveryObservedStage.ARRIVED_DESTINATION to setOf(
+            "llegaste al destino",
+            "has llegado al cliente",
+            "you've arrived at the customer", "you have arrived at the customer",
+            "you have arrived at your destination", "has llegado al destino", "llegaste a la ubicacion del cliente"
+        )
+    )
+
+    fun detect(texts: List<String>, realVariants: Boolean = false): DeliveryStageObservation {
+
+        val normalized = (if (realVariants) texts.flatMap { listOf(it) + it.lines() } else texts).map(::normalize).toSet()
+
+        val chat = normalized.any {
+            it in setOf(
+                "chat", "mensaje", "message",
+                "enviar mensaje", "send message",
+                "message customer", "mensaje al cliente",
+                "type a message", "escribir mensaje"
+            )
+        }
+
+        val offerScreen = if (realVariants) {
+            texts.any(RealButtonSemantics::isAccept) && texts.any(RealButtonSemantics::isDecline)
+        } else {
+            normalized.any { it in setOf("accept", "aceptar") } &&
+                normalized.any { it in setOf("decline", "rechazar") }
+        }
+
+        if (offerScreen) {
+            return DeliveryStageObservation(
+                DeliveryObservedStage.UNKNOWN,
+                false,
+                false,
+                emptySet()
+            )
+        }
+
+        // PRO: patrones observados en capturas de DoorDash.
+
+        fun exact(value: String): Boolean =
+            normalize(value) in normalized
+
+        fun prefix(value: String): Boolean {
+            val name = normalize(value)
+            return normalized.any {
+                it == name || it.startsWith(name + " ")
+            }
+        }
+
+        val pickupHeader =
+            prefix("recoger desde") ||
+            prefix("pick up from") || (realVariants && (prefix("pickup from") || prefix("recoger en")))
+
+        val arrivalButton =
+            exact("llegue a la tienda") ||
+            exact("arrived at store") || (realVariants && (exact("i arrived at the store") || exact("llegue al restaurante")))
+
+        val directions = normalized.any { RouteLaunchProEngine.isDirectionsLabel(it) }
+
+        val pickupOrderHeader =
+            prefix("orden para") ||
+            prefix("order for") || (realVariants && prefix("pedido para"))
+
+        val receiptButton =
+            exact("escanear recibo") ||
+            exact("scan receipt") || (realVariants && (exact("escanear el recibo") || exact("confirmar recogida") || exact("confirm pickup") || exact("confirmar orden") || exact("confirm order") || exact("confirmar pedido") || exact("confirmar retiro")))
+
+        val deliveryHeader =
+            prefix("entregar a") ||
+            prefix("deliver to") || (realVariants && (prefix("entrega para") || prefix("entrega a")))
+
+        val continueButton =
+            exact("continuar") ||
+            exact("continue")
+
+        val verifyDelivery =
+            exact("verificar que sea la orden correcta") ||
+            exact("verify correct order")
+
+        val photoInstruction =
+            exact("toma una foto de la ubicacion de entrega") ||
+            exact("take a photo of the delivery location")
+
+        val completeButton =
+            exact("completar entrega") ||
+            exact("complete delivery")
+
+        val cameraTitle =
+            exact("tomar foto") ||
+            exact("take photo")
+
+        val scanReceiptScreen =
+            exact("escanear el nombre del cliente") ||
+            exact("scan customer name")
+
+        val confirmedArrival =
+            exact("llegaste a tiempo") ||
+            exact("you arrived on time") || (realVariants && (prefix("llegaste a tiempo") || prefix("you arrived on time")))
+
+        val navigationScreen =
+            (
+                exact("llegando pronto") ||
+                exact("arriving soon") || (realVariants && (prefix("llegando a") || prefix("arriving at")))
+            ) &&
+            (
+                exact("salir") ||
+                exact("exit")
+            )
+
+        val realScreenStage = when {
+
+            scanReceiptScreen ->
+                DeliveryObservedStage.RECEIPT_SCAN
+
+            verifyDelivery && completeButton ->
+                DeliveryObservedStage.FINALIZATION_PENDING
+
+            verifyDelivery && photoInstruction ->
+                DeliveryObservedStage.DELIVERY_CHECKLIST
+
+            pickupHeader && arrivalButton && (directions || realVariants) ->
+                DeliveryObservedStage.TO_STORE
+
+            pickupOrderHeader &&
+                (receiptButton || (realVariants && confirmedArrival)) && (confirmedArrival || (realVariants && chat)) ->
+                DeliveryObservedStage.ARRIVED_STORE
+
+            realVariants && navigationScreen ->
+                DeliveryObservedStage.NAVIGATION
+
+            realVariants && deliveryHeader && continueButton && !navigationScreen &&
+                normalized.any { it in labels.getValue(DeliveryObservedStage.ARRIVED_DESTINATION) } ->
+                DeliveryObservedStage.ARRIVED_DESTINATION
+
+            deliveryHeader && continueButton && (directions || (realVariants && chat)) ->
+                DeliveryObservedStage.DELIVERY_CONTEXT
+
+            navigationScreen ->
+                DeliveryObservedStage.NAVIGATION
+
+            cameraTitle ->
+                DeliveryObservedStage.PHOTO_PENDING
+
+            else -> null
+        }
+
+        if (realScreenStage != null) {
+
+            val conflictingCompletion = normalized.any {
+                it in setOf(
+                    "delivery completed",
+                    "entrega completada",
+                    "order delivered",
+                    "pedido entregado"
+                )
+            }
+
+            if (conflictingCompletion) {
+                return DeliveryStageObservation(
+                    stage = DeliveryObservedStage.UNKNOWN,
+                    chatHint = chat,
+                    ambiguous = true,
+                    candidates = setOf(
+                        realScreenStage,
+                        DeliveryObservedStage.DELIVERED
+                    )
+                )
+            }
+
+            return DeliveryStageObservation(
+                stage = realScreenStage,
+                chatHint = chat,
+                ambiguous = false,
+                candidates = setOf(realScreenStage)
+            )
+        }
+
+        val matched = labels.filter { (_, markers) ->
+            normalized.any { it in markers }
+        }.keys.toMutableSet()
+
+        if (
+            DeliveryObservedStage.ARRIVED_STORE in matched &&
+            DeliveryObservedStage.WAITING_ORDER in matched
+        ) {
+            matched.remove(DeliveryObservedStage.ARRIVED_STORE)
+        }
+
+        return DeliveryStageObservation(
+            stage = if (matched.size == 1) {
+                matched.first()
+            } else {
+                DeliveryObservedStage.UNKNOWN
+            },
+            chatHint = chat,
+            ambiguous = matched.size > 1,
+            candidates = matched.toSet()
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageDetectionEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageRuntime.kt (54 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class DeliveryRuntimeSample(
+    val observation: DeliveryStageObservation,
+    val source: String,
+    val observedAtMs: Long
+)
+
+object DeliveryStageRuntime {
+
+    private val _sample =
+        MutableStateFlow<DeliveryRuntimeSample?>(null)
+
+    val sample = _sample.asStateFlow()
+
+    @Synchronized
+    fun observe(
+        texts: List<String>,
+        packageName: String,
+        nowMs: Long
+    ) {
+
+        val source = when (packageName) {
+            "com.doordash.driverapp" -> "DoorDash"
+            "com.dashersim.pro" -> "Simulador externo"
+            else -> return
+        }
+
+        val observation =
+            DeliveryStageDetectionEngine.detect(texts)
+
+        val previous = _sample.value
+
+        if (
+            previous != null &&
+            previous.source == source &&
+            previous.observation == observation &&
+            nowMs >= previous.observedAtMs &&
+            nowMs - previous.observedAtMs < 1000L
+        ) return
+
+        _sample.value = DeliveryRuntimeSample(
+            observation, source, nowMs
+        )
+    }
+
+    @Synchronized
+    fun clear() {
+        _sample.value = null
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageRuntime.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/DoorDashParser.kt (293 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import java.util.Locale
+import java.util.UUID
+
+object DoorDashParser {
+
+    private val currencyRegex = Regex("""\$\s*(\d+(?:\.\d{1,2})?)""")
+    private val clockTimeRegex = Regex("""\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)?\b""", RegexOption.IGNORE_CASE)
+    private val milesRegex = Regex("""(\d+(?:\.\d+)?)\s*(?:mi|miles?)\b""", RegexOption.IGNORE_CASE)
+    private val minutesRegex = Regex("""(\d+)\s*(?:min|mins?|minutes?)\b""", RegexOption.IGNORE_CASE)
+    private val stopsRegex = Regex("""(\d+)\s*(?:paradas?|stops?)\b""", RegexOption.IGNORE_CASE)
+    private val arPairRegex = Regex("""(\d{1,3})\s*%\s*(?:->|→|to|a)\s*(\d{1,3})\s*%""")
+    private val singleArRegex = Regex("""(\d{1,3})\s*%""")
+    private val gateHashStarRegex = Regex("""[#*]\s*[A-Za-z0-9]{2,8}#?""")
+    private val gateDigitRegex = Regex("""\b\d{3,8}#?\b""")
+    private val unitRegex = Regex(
+        """\b(?:apt|apartment|unit|bldg|building|suite|ste|edif|edificio)\s*#?\s*([A-Za-z0-9-]+)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    data class SpatialTextNode(
+        val text: String,
+        val rect: Rect
+    )
+
+    fun collectSpatialTexts(root: AccessibilityNodeInfo?): List<String> {
+        if (root == null) return emptyList()
+        val nodes = ArrayList<SpatialTextNode>(96)
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            try {
+                val visible = current.isVisibleToUser
+                val raw = (current.text?.toString() ?: current.contentDescription?.toString()).orEmpty().trim()
+                if (visible && raw.isNotEmpty()) {
+                    val r = Rect()
+                    current.getBoundsInScreen(r)
+                    if (!r.isEmpty) {
+                        nodes.add(SpatialTextNode(raw, r))
+                    }
+                }
+                val count = current.childCount
+                for (i in 0 until count) {
+                    current.getChild(i)?.let { queue.add(it) }
+                }
+            } catch (_: Exception) {}
+        }
+        if (nodes.isEmpty()) return emptyList()
+
+        val sorted = nodes.sortedWith(compareBy<SpatialTextNode> { it.rect.top / 36 }.thenBy { it.rect.left })
+        val merged = ArrayList<String>(sorted.size)
+        var lastBottom = Int.MIN_VALUE
+        val currentRow = ArrayList<String>()
+
+        for (item in sorted) {
+            if (lastBottom == Int.MIN_VALUE || kotlin.math.abs(item.rect.centerY() - lastBottom) <= 42) {
+                if (currentRow.none { it.equals(item.text, ignoreCase = true) }) {
+                    currentRow.add(item.text)
+                }
+                lastBottom = if (lastBottom == Int.MIN_VALUE) item.rect.centerY() else (lastBottom + item.rect.centerY()) / 2
+            } else {
+                merged.add(currentRow.joinToString(" "))
+                currentRow.clear()
+                currentRow.add(item.text)
+                lastBottom = item.rect.centerY()
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            merged.add(currentRow.joinToString(" "))
+        }
+        return merged
+    }
+
+    fun parseOffer(texts: List<String>): ParsedOffer? {
+        if (texts.isEmpty()) return null
+
+        val sanitizedTexts = texts
+            .map { line ->
+                clockTimeRegex.replace(line, " ")
+                    .replace(Regex("""\s{2,}"""), " ")
+                    .trim()
+            }
+            .filter { it.isNotEmpty() }
+
+        if (sanitizedTexts.isEmpty()) return null
+
+        val joined = sanitizedTexts.joinToString(" ")
+        val lower = joined.lowercase(Locale.US)
+
+        val excludedContexts = listOf(
+            "confirmas que quieres rechazar",
+            "confirm you want to decline",
+            "confirmar rechazo",
+            "orden para",
+            "order for",
+            "comenzar retiro",
+            "start pickup",
+            "escribe un mensaje",
+            "type a message"
+        )
+
+        if (excludedContexts.any { lower.contains(it) }) {
+            return null
+        }
+
+        // Fuente central de lectura de métricas.
+        val metrics = OfferMetricsParser.parse(sanitizedTexts)
+
+        val payout = metrics.payout
+        val miles = metrics.miles
+        val minutes = metrics.estimatedMinutes
+
+        if (payout == null && miles == null && minutes == null) {
+            return null
+        }
+
+        // Compatibilidad con el modelo anterior.
+        val stops = metrics.stopsCount ?: 1
+
+        val isStacked =
+            (metrics.ordersCount ?: 0) >= 2 ||
+                    lower.contains("stacked") ||
+                    lower.contains("varias entregas") ||
+                    lower.contains("pedido doble") ||
+                    lower.contains("orden doble") ||
+                    lower.contains("double order")
+
+        val hasApt =
+            unitRegex.containsMatchIn(joined) ||
+                    lower.contains("apartment") ||
+                    lower.contains("apartamento") ||
+                    lower.contains("bldg") ||
+                    lower.contains("building")
+
+        val merchantLabelRegex = Regex(
+            """^(?:tienda|restaurante|comercio|store|merchant|restaurant)\s*:\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        val merchant = sanitizedTexts
+            .firstNotNullOfOrNull { line ->
+                merchantLabelRegex.matchEntire(line)
+                    ?.groupValues?.getOrNull(1)
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+            }
+            .orEmpty()
+
+        val addressLabelRegex = Regex(
+            """^(?:dirección|direccion|address|delivery address)\s*:\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        val address = sanitizedTexts
+            .firstNotNullOfOrNull { line ->
+                addressLabelRegex.matchEntire(line)
+                    ?.groupValues?.getOrNull(1)
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+            }
+            .orEmpty()
+
+        val badge = sanitizedTexts.firstOrNull { line ->
+            val normalized = line.lowercase(Locale.US)
+
+            normalized.contains("platinum") ||
+                    normalized.contains("mucha demanda") ||
+                    normalized.contains("boost")
+        }
+
+        // No inventamos datos individuales de cada pedido.
+        val legs = if (metrics.ordersCount == 1 && !isStacked) {
+            listOf(
+                OfferLeg(
+                    merchantName = merchant.ifBlank { null },
+                    payout = payout,
+                    distanceMiles = miles,
+                    estimatedMinutes = minutes,
+                    isApartmentOrBuilding = hasApt
+                )
+            )
+        } else {
+            emptyList()
+        }
+
+        val fingerprintSource = listOf(
+            payout?.toString().orEmpty(),
+            miles?.toString().orEmpty(),
+            minutes?.toString().orEmpty(),
+            merchant.lowercase(Locale.US),
+            address.lowercase(Locale.US),
+            metrics.stopsCount?.toString().orEmpty(),
+            metrics.ordersCount?.toString().orEmpty()
+        ).joinToString("|")
+
+        val fingerprint = UUID.nameUUIDFromBytes(
+            fingerprintSource.toByteArray(Charsets.UTF_8)
+        ).toString().take(16)
+
+        return ParsedOffer(
+            fingerprint = fingerprint,
+            totalPayout = payout,
+            totalMiles = miles,
+            estimatedMinutes = minutes,
+            isStacked = isStacked,
+            legs = legs,
+            hasApartmentOrBuilding = hasApt,
+            rawTexts = texts,
+            merchantName = merchant,
+            addressLine = address,
+            stopsCount = stops,
+            badgeLabel = badge,
+            mapZoneTitle = "",
+            mapSurgeLabel = null,
+            reportedStopsCount = metrics.stopsCount,
+            reportedOrdersCount = metrics.ordersCount
+        )
+    }
+
+    fun parseArProjection(texts: List<String>): ArProjection? {
+        if (texts.isEmpty()) return null
+        val joined = texts.joinToString(" ")
+        val pair = arPairRegex.find(joined)
+        if (pair != null) {
+            val curr = pair.groupValues.getOrNull(1)?.toIntOrNull()
+            val proj = pair.groupValues.getOrNull(2)?.toIntOrNull()
+            return ArProjection(curr, proj, pair.value)
+        }
+        val lower = joined.lowercase(Locale.US)
+        if (lower.contains("no reduce el índice de aceptación") || lower.contains("won't lower your acceptance rate")) {
+            val single = singleArRegex.find(joined)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            return ArProjection(single, single, texts.firstOrNull { it.contains("%") } ?: "No reduce AR")
+        }
+        return null
+    }
+
+    fun extractDeliveryIntel(texts: List<String>): ExtractedDeliveryIntel {
+        if (texts.isEmpty()) {
+            return ExtractedDeliveryIntel(null, null, emptyList(), null, false)
+        }
+        val joined = texts.joinToString(" | ")
+        val lower = joined.lowercase(Locale.US)
+
+        val addressLine = texts.firstOrNull { line ->
+            val l = line.lowercase(Locale.US)
+            (l.contains(", tx") || Regex("""\b\d{2,5}\s+[A-Za-z0-9\s]+\b""").containsMatchIn(line)) &&
+                !l.contains("artículos") &&
+                !l.contains("para llevar")
+        }
+
+        val unitMatch = unitRegex.find(joined)?.value?.trim()
+        val hashCodes = gateHashStarRegex.findAll(joined).map { it.value.trim() }.toList()
+        val hasAccessContext = lower.contains("gate") || lower.contains("portón") || lower.contains("porton") ||
+            lower.contains("code") || lower.contains("código") || lower.contains("codigo") ||
+            lower.contains("pin") || lower.contains("callbox") || lower.contains("buzzer") ||
+            lower.contains("acceso") || lower.contains("keypad") || lower.contains("entry")
+
+        val digitCodes = if (hasAccessContext) {
+            gateDigitRegex.findAll(joined).map { it.value.trim() }.toList()
+        } else {
+            emptyList()
+        }
+
+        val allCodes = (hashCodes + digitCodes).distinct()
+        val isMaze = unitMatch != null ||
+            allCodes.isNotEmpty() ||
+            lower.contains("apt") ||
+            lower.contains("bldg") ||
+            lower.contains("building") ||
+            lower.contains("complejo") ||
+            lower.contains("gate") ||
+            lower.contains("portón")
+
+        val noteLine = texts.firstOrNull { line ->
+            val l = line.lowercase(Locale.US)
+            l.contains("gate") || l.contains("portón") || l.contains("porton") ||
+                l.contains("código") || l.contains("codigo") || l.contains("leave at") ||
+                l.contains("dejar en") || l.contains("apt") || l.contains("bldg") ||
+                l.contains("callbox") || l.contains("pin")
+        }
+
+        return ExtractedDeliveryIntel(
+            fullAddress = addressLine,
+            apartmentOrUnit = unitMatch,
+            gateCodes = allCodes,
+            deliveryNotes = noteLine,
+            isApartmentOrMazeBuilding = isMaze
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/DoorDashParser.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/DriverAnalyticsProEngine.kt (209 líneas) =====
+package com.dashpilotauto.app.engine
+
+import com.dashpilotauto.app.data.OrderHistoryRecord
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+
+data class AnalyticsDay(
+    val date: LocalDate,
+    val accepted: Int,
+    val rejected: Int,
+    val gross: Double?,
+    val knownPayments: Int
+)
+
+data class AnalyticsStore(
+    val merchant: String,
+    val accepted: Int,
+    val measuredOrders: Int,
+    val dollarsPerMile: Double
+)
+
+data class AnalyticsTimeSlot(
+    val label: String,
+    val accepted: Int,
+    val rejected: Int
+) {
+    val total: Int
+        get() = accepted + rejected
+}
+
+data class DriverAnalyticsReport(
+    val days: List<AnalyticsDay>,
+    val accepted: Int,
+    val rejected: Int,
+    val gross: Double?,
+    val rejectedValue: Double?,
+    val averagePayment: Double?,
+    val dollarsPerMile: Double?,
+    val acceptanceRate: Double?,
+    val stores: List<AnalyticsStore>,
+    val timeSlots: List<AnalyticsTimeSlot>,
+    val busiestSlot: AnalyticsTimeSlot?
+)
+
+object DriverAnalyticsProEngine {
+
+    private fun validPayment(record: OrderHistoryRecord): Boolean =
+        record.payout.isFinite() && record.payout > 0.0
+
+    private fun validDistance(record: OrderHistoryRecord): Boolean =
+        record.miles.isFinite() && record.miles > 0.0
+
+    private fun photoDate(
+        timeMs: Long,
+        zone: ZoneId
+    ): LocalDate =
+        Instant.ofEpochMilli(timeMs).atZone(zone).toLocalDate()
+
+    private fun gross(
+        records: List<OrderHistoryRecord>
+    ): Double? {
+        if (records.isEmpty()) return 0.0
+        if (!records.all(::validPayment)) return null
+
+        return records.sumOf { it.payout }
+            .takeIf { it.isFinite() }
+    }
+
+    private fun rate(
+        records: List<OrderHistoryRecord>
+    ): Double? {
+        if (records.isEmpty()) return null
+
+        val miles = records.sumOf { it.miles }
+        val pay = records.sumOf { it.payout }
+
+        if (!miles.isFinite() || miles <= 0.0 ||
+            !pay.isFinite()
+        ) return null
+
+        return (pay / miles).takeIf { it.isFinite() }
+    }
+
+    fun calculate(
+        records: List<OrderHistoryRecord>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): DriverAnalyticsReport {
+
+        val today = photoDate(nowMs, zoneId)
+        val firstDay = today.minusDays(6)
+
+        val recent = records.filter {
+            it.timestampMs <= nowMs &&
+                !photoDate(it.timestampMs, zoneId)
+                    .isBefore(firstDay)
+        }.distinctBy { it.id }
+
+        val accepted = recent.filter { it.accepted }
+        val rejected = recent.filterNot { it.accepted }
+
+        val days = (0L..6L).map { offset ->
+            val date = firstDay.plusDays(offset)
+            val daily = recent.filter {
+                photoDate(it.timestampMs, zoneId) == date
+            }
+
+            val dailyAccepted = daily.filter { it.accepted }
+
+            AnalyticsDay(
+                date = date,
+                accepted = dailyAccepted.size,
+                rejected = daily.count { !it.accepted },
+                gross = gross(dailyAccepted),
+                knownPayments = dailyAccepted.count(::validPayment)
+            )
+        }
+
+        val measured = accepted.filter {
+            validPayment(it) && validDistance(it)
+        }
+
+        val paidSamples = accepted.filter(::validPayment)
+
+        val average = if (paidSamples.isEmpty()) {
+            null
+        } else {
+            (paidSamples.sumOf { it.payout } / paidSamples.size)
+                .takeIf { it.isFinite() }
+        }
+
+        val stores = accepted
+            .filter {
+                it.merchant.isNotBlank() &&
+                    !setOf("orden", "unknown", "desconocido").contains(
+                        it.merchant.trim().lowercase(Locale.ROOT)
+                    )
+            }
+            .groupBy {
+                it.merchant.trim()
+                    .replace(Regex("\\s+"), " ")
+                    .lowercase(Locale.ROOT)
+            }
+            .mapNotNull { (_, storeOrders) ->
+                val usable = storeOrders.filter {
+                    validPayment(it) && validDistance(it)
+                }
+
+                val storeRate = rate(usable)
+                if (usable.size < 2 || storeRate == null) {
+                    null
+                } else {
+                    AnalyticsStore(
+                        merchant = storeOrders.first().merchant.trim(),
+                        accepted = storeOrders.size,
+                        measuredOrders = usable.size,
+                        dollarsPerMile = storeRate
+                    )
+                }
+            }
+            .sortedByDescending { it.dollarsPerMile }
+            .take(5)
+
+        val slots = listOf(
+            Triple(0, 5, "12 AM - 5 AM"),
+            Triple(5, 11, "5 AM - 11 AM"),
+            Triple(11, 14, "11 AM - 2 PM"),
+            Triple(14, 17, "2 PM - 5 PM"),
+            Triple(17, 21, "5 PM - 9 PM"),
+            Triple(21, 24, "9 PM - 12 AM")
+        ).map { (start, end, label) ->
+
+            val matching = recent.filter {
+                val hour = Instant.ofEpochMilli(it.timestampMs)
+                    .atZone(zoneId).hour
+                hour >= start && hour < end
+            }
+
+            AnalyticsTimeSlot(
+                label = label,
+                accepted = matching.count { it.accepted },
+                rejected = matching.count { !it.accepted }
+            )
+        }
+
+        return DriverAnalyticsReport(
+            days = days,
+            accepted = accepted.size,
+            rejected = rejected.size,
+            gross = gross(accepted),
+            rejectedValue = gross(rejected),
+            averagePayment = average,
+            dollarsPerMile = rate(measured),
+            acceptanceRate = if (recent.isEmpty()) {
+                null
+            } else {
+                accepted.size.toDouble() /
+                    recent.size.toDouble() * 100.0
+            },
+            stores = stores,
+            timeSlots = slots,
+            busiestSlot = slots
+                .maxByOrNull { it.total }
+                ?.takeIf { it.total > 0 }
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/DriverAnalyticsProEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/FilterEngine.kt (557 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Calendar
+import java.util.Locale
+
+object FilterEngine {
+
+    fun isWithinSchedule(
+        profile: FilterProfile,
+        hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    ): Boolean {
+        val start = profile.scheduleStartHour.coerceIn(0, 23)
+        val end = profile.scheduleEndHour.coerceIn(0, 23)
+        return if (start <= end) {
+            hourOfDay24 in start..end
+        } else {
+            hourOfDay24 >= start || hourOfDay24 <= end
+        }
+    }
+
+    fun isEndOfShiftWindow(
+        profile: FilterProfile,
+        hourOfDay24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    ): Boolean {
+        val end = profile.shiftEndHour.coerceIn(0, 23)
+        val prevHour = if (end == 0) 23 else end - 1
+        return hourOfDay24 == end || hourOfDay24 == prevHour
+    }
+
+    fun shouldAutoEnableFarming(
+        currentArPercent: Int?,
+        profile: FilterProfile,
+        toggles: IndependentFeatureToggles
+    ): Boolean? {
+        if (!toggles.autoArFarmingThresholdEnabled || currentArPercent == null) return null
+        return when {
+            currentArPercent < profile.arFarmingTriggerBelowPercent -> true
+            currentArPercent >= profile.arFarmingStopAtPercent -> false
+            else -> null
+        }
+    }
+
+    fun evaluateOffer(
+        offer: ParsedOffer,
+        profile: FilterProfile,
+        toggles: IndependentFeatureToggles = IndependentFeatureToggles(),
+        blacklistedAddresses: Set<String> = emptySet(),
+        historicalTipBoostByMerchant: Map<String, Double> = emptyMap(),
+        currentHour24: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    ): EvaluationResult {
+        val canAutoAccept = toggles.autoAcceptEnabled && profile.autoAcceptEnabled
+        val canAutoDecline = toggles.autoDeclineEnabled && profile.autoDeclineEnabled
+
+        val payout = offer.totalPayout
+        val miles = offer.totalMiles
+        val rawMinutes = offer.estimatedMinutes
+        val merchantLower = offer.merchantName.trim().lowercase(Locale.US)
+        val hayText = "${offer.merchantName} ${offer.addressLine} ${offer.rawTexts.joinToString(" ")}"
+            .lowercase(Locale.US)
+
+        val extraWaitMins = if (toggles.merchantWaitPenaltyEnabled) {
+            val slowList = profile.slowMerchantsList.split(",").map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }
+            if (slowList.any { hayText.contains(it) }) profile.slowMerchantExtraMinutes else 0
+        } else {
+            0
+        }
+
+        val deadheadMiles =
+            if (toggles.deadheadReturnEngineEnabled && miles != null) {
+                miles * profile.deadheadPenaltyFactor
+            } else {
+                0.0
+            }
+
+        val economics = OfferEconomicsEngine.calculate(
+            payout = payout,
+            miles = miles,
+            minutes = rawMinutes,
+            additionalMiles = deadheadMiles,
+            additionalMinutes = extraWaitMins,
+            costPerMile = if (toggles.vehicleCostDeductionEnabled) {
+                profile.vehicleCostPerMile
+            } else {
+                null
+            }
+        )
+
+        val invalidFields = buildList {
+
+            if (economics.grossPayout == null) {
+                add("Pago")
+            }
+
+            if (economics.offerMiles == null) {
+                add("Millas")
+            }
+
+            if (economics.offerMinutes == null) {
+                add("Tiempo")
+            }
+
+            if (
+                economics.offerMiles != null &&
+                economics.projectedMiles == null
+            ) {
+                add("Distancia ajustada")
+            }
+
+            if (
+                economics.offerMinutes != null &&
+                economics.projectedMinutes == null
+            ) {
+                add("Tiempo ajustado")
+            }
+
+            if (
+                toggles.vehicleCostDeductionEnabled &&
+                economics.estimatedNet == null
+            ) {
+                add("Costo o beneficio estimado")
+            }
+        }
+
+        if (invalidFields.isNotEmpty()) {
+            return EvaluationResult(
+                decision = DecisionAction.MANUAL_REVIEW,
+                reason = "Información insuficiente o inválida: " +
+                        invalidFields.joinToString(", "),
+                offer = offer
+            )
+        }
+
+        val effectiveMinutes = economics.projectedMinutes
+        val totalEffectiveMiles = economics.projectedMiles
+
+        val ratio = economics.projectedGrossDollarsPerMile
+        val hourly = economics.projectedGrossDollarsPerHour
+
+        val minPerMile =
+            if (
+                effectiveMinutes != null &&
+                totalEffectiveMiles != null &&
+                totalEffectiveMiles > 0.0
+            ) {
+                effectiveMinutes.toDouble() / totalEffectiveMiles
+            } else {
+                null
+            }
+
+        val hitBlacklist = blacklistedAddresses.firstOrNull { bad ->
+            val cleanBad = bad.trim().lowercase(Locale.US)
+            cleanBad.isNotEmpty() && (merchantLower.contains(cleanBad) || hayText.contains(cleanBad))
+        }
+        if (hitBlacklist != null) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Lista Negra Tienda ($hitBlacklist)",
+                offer = offer
+            )
+        }
+
+        if (toggles.merchantZoneFilterEnabled && profile.blockedMerchantsOrZones.isNotBlank()) {
+            val blockedTokens = profile.blockedMerchantsOrZones
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val matchedBlocked = blockedTokens.firstOrNull { hayText.contains(it) }
+            if (matchedBlocked != null) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Zona/Comercio Bloqueado ($matchedBlocked)",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.noTipShieldEnabled && payout != null) {
+            val estimatedTip = (payout - offer.estimatedBasePay).coerceAtLeast(0.0)
+            if (estimatedTip < profile.minEstimatedTipDollars) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla No-Tip Shield ($${"%.2f".format(estimatedTip)} < $${"%.2f".format(profile.minEstimatedTipDollars)})",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.perStopAuditorEnabled && (offer.isStacked || offer.stopsCount >= 2) && payout != null) {
+            val extraStops = (offer.stopsCount - 1).coerceAtLeast(1)
+            val minExpectedForStops = profile.minPayoutDollars + (extraStops * profile.minDollarsPerExtraStop)
+            if (payout < minExpectedForStops) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Auditor Stack (${offer.stopsCount} paradas • $${"%.2f".format(payout)} < $${"%.2f".format(minExpectedForStops)})",
+                    offer = offer
+                )
+            }
+        }
+
+        val isShopOrder = offer.isShopAndDeliver ||
+                listOf("dashmart", "7-eleven", "walgreens", "cvs", "dollar general", "target", "tom thumb", "kroger", "artículos", "items")
+                    .any { hayText.contains(it) }
+        if (toggles.shopAndDeliverFilterEnabled && isShopOrder) {
+            if (offer.shopItemsCount > profile.maxShopItems) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Shop & Deliver (${offer.shopItemsCount} > ${profile.maxShopItems} ítems)",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.endOfShiftStrictEnabled && isEndOfShiftWindow(profile, currentHour24)) {
+            if (miles != null && miles > profile.endOfShiftMaxMiles) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Cierre de Jornada (${"%.1f".format(miles)} > ${profile.endOfShiftMaxMiles} mi)",
+                    offer = offer
+                )
+            }
+        }
+
+        val zoneKey = profile.safeHomeZoneKeyword.trim().lowercase(Locale.US)
+        val goesToSafeHomeZone = zoneKey.isNotEmpty() && hayText.contains(zoneKey)
+
+        if (toggles.safeHomeZoneEnabled && zoneKey.isNotEmpty() && !goesToSafeHomeZone) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Zona Segura (${profile.safeHomeZoneKeyword})",
+                offer = offer
+            )
+        }
+
+        val bottleneckRuleActive = toggles.bottleneckDetectorEnabled && toggles.bottleneckMaxMinPerMileEnabled
+        if (bottleneckRuleActive && minPerMile != null) {
+            val corridors = profile.bottleneckCorridors
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val hitsCorridor = corridors.any { hayText.contains(it) }
+            val effectiveMaxMinPerMile = if (hitsCorridor) {
+                profile.maxMinutesPerMile * 0.85
+            } else {
+                profile.maxMinutesPerMile
+            }
+            if (minPerMile > effectiveMaxMinPerMile) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Cuello de Botella (${"%.1f".format(minPerMile)} > ${"%.1f".format(effectiveMaxMinPerMile)} min/mi)",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.deadheadReturnEngineEnabled && ratio != null && ratio < profile.minNetDollarsPerMile) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Millas Muertas ($${"%.2f".format(ratio)}/mi < $${"%.2f".format(profile.minNetDollarsPerMile)}/mi ajustado)",
+                offer = offer
+            )
+        }
+
+        var requiredPayout = 0.0
+        if (profile.minPayoutEnabled) {
+            requiredPayout = if ((offer.isStacked || offer.stopsCount >= 2) && profile.stackMinPayoutEnabled) {
+                maxOf(profile.minPayoutDollars, profile.minDollarsForStackedOrders)
+            } else {
+                profile.minPayoutDollars
+            }
+        } else if ((offer.isStacked || offer.stopsCount >= 2) && profile.stackMinPayoutEnabled) {
+            requiredPayout = profile.minDollarsForStackedOrders
+        }
+        if (offer.hasApartmentOrBuilding) requiredPayout += profile.apartmentExtraDollars
+        if (isShopOrder && toggles.shopAndDeliverFilterEnabled) requiredPayout += profile.shopExtraDollars
+        if (toggles.rainNightModeEnabled) requiredPayout += profile.rainNightExtraDollars
+
+        if (profile.requireBoostOrPlatinum && offer.badgeLabel.isNullOrBlank()) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Badge Platinum/Demanda",
+                offer = offer
+            )
+        }
+
+        if (profile.maxStopsEnabled && offer.stopsCount > profile.maxStops) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = "Regla Paradas Máx (${offer.stopsCount} > ${profile.maxStops})",
+                offer = offer
+            )
+        }
+
+        if (offer.hasApartmentOrBuilding && (profile.rejectApartmentOrders || toggles.rainNightModeEnabled)) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                reason = if (toggles.rainNightModeEnabled) "Regla Lluvia/Noche (Apartamento)" else "Regla Filtro Apartamento",
+                offer = offer
+            )
+        }
+
+
+        // DASHPILOT_PHASE_2_5B
+        val effectiveMinRatio =
+            if (toggles.rainNightModeEnabled) {
+                profile.minDollarsPerMile + 0.35
+            } else {
+                profile.minDollarsPerMile
+            }
+
+        val baseFailures = buildList {
+
+            if (
+                requiredPayout > 0.0 &&
+                payout != null &&
+                payout < requiredPayout
+            ) {
+                add("Pago mínimo: ${"%.2f".format(payout)} USD; requerido ${"%.2f".format(requiredPayout)} USD")
+            }
+
+            if (
+                profile.milesRangeEnabled &&
+                miles != null &&
+                (miles < profile.minMiles || miles > profile.maxMiles)
+            ) {
+                add("Rango millas: ${"%.1f".format(miles)} mi; permitido ${profile.minMiles}-${profile.maxMiles} mi")
+            }
+
+            if (
+                profile.minutesRangeEnabled &&
+                effectiveMinutes != null &&
+                (effectiveMinutes < profile.minMinutes ||
+                    effectiveMinutes > profile.maxMinutes)
+            ) {
+                add("Rango minutos: $effectiveMinutes min; permitido ${profile.minMinutes}-${profile.maxMinutes} min")
+            }
+
+            if (
+                profile.minDollarsPerMileEnabled &&
+                ratio != null &&
+                ratio < effectiveMinRatio
+            ) {
+                add("Pago por milla: ${"%.2f".format(ratio)} USD; mínimo ${"%.2f".format(effectiveMinRatio)} USD")
+            }
+
+            if (
+                profile.minDollarsPerHourEnabled &&
+                hourly != null &&
+                hourly < profile.minDollarsPerHour
+            ) {
+                add("Pago por hora: ${"%.2f".format(hourly)} USD; mínimo ${"%.2f".format(profile.minDollarsPerHour)} USD")
+            }
+        }
+
+        if (baseFailures.isNotEmpty()) {
+            return EvaluationResult(
+                decision = if (canAutoDecline) {
+                    DecisionAction.AUTO_DECLINE_DOUBLE_TAP
+                } else {
+                    DecisionAction.MANUAL_REVIEW
+                },
+                reason = baseFailures.joinToString(" • "),
+                offer = offer
+            )
+        }
+
+        if (offer.isStacked && profile.rejectBadStackLegs && profile.minDollarsPerMileEnabled) {
+            val badLeg = offer.legs.firstOrNull { leg ->
+                val legPay = leg.payout
+                val legMiles = leg.distanceMiles
+                if (legPay != null && legMiles != null && legMiles > 0.0) {
+                    (legPay / legMiles) < profile.minDollarsPerMile
+                } else {
+                    false
+                }
+            }
+            if (badLeg != null) {
+                return EvaluationResult(
+                    decision = if (canAutoDecline) DecisionAction.AUTO_DECLINE_DOUBLE_TAP else DecisionAction.MANUAL_REVIEW,
+                    reason = "Regla Tramo Débil en Stack",
+                    offer = offer
+                )
+            }
+        }
+
+        // Reglas especiales: solo después de los filtros obligatorios.
+        val isStrongHighValueOrder = toggles.highValueOrderRescueEnabled &&
+                payout != null &&
+                ratio != null &&
+                payout >= profile.highValueRescueMinPayout &&
+                ratio >= profile.highValueRescueMinDollarsPerMile &&
+                (hourly != null && hourly >= profile.highValueRescueMinDollarsPerHour)
+
+        if (isStrongHighValueOrder) {
+            return if (canAutoAccept) {
+                EvaluationResult(
+                    decision = DecisionAction.AUTO_ACCEPT,
+                    reason = "Rescate Orden Rentable ($${"%.2f".format(payout)} • $${"%.2f".format(ratio)}/mi)",
+                    offer = offer
+                )
+            } else {
+                EvaluationResult(
+                    decision = DecisionAction.MANUAL_REVIEW,
+                    reason = "Orden rentable detectada (auto-aceptar apagado)",
+                    offer = offer
+                )
+            }
+        }
+
+        if (toggles.instantUnicornEnabled && payout != null && ratio != null) {
+            if (payout >= profile.unicornMinPayout && ratio >= profile.unicornMinDollarsPerMile) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Regla Unicornio Élite ($${"%.2f".format(payout)} • $${"%.2f".format(ratio)}/mi)",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Unicornio detectado (auto-aceptar apagado)",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
+        val merchantKey = offer.merchantName.trim().lowercase(Locale.US)
+        val historicalBoost = historicalTipBoostByMerchant[merchantKey] ?: 0.0
+        val effectivePayoutForHiddenTip = (payout ?: 0.0) + historicalBoost
+        if (toggles.hiddenTipDetectorEnabled && payout != null && miles != null && miles <= 5.0) {
+            val hiddenMerchants = profile.hiddenTipMerchants
+                .split(",")
+                .map { it.trim().lowercase(Locale.US) }
+                .filter { it.isNotEmpty() }
+            val isHighTicketMerchant = hiddenMerchants.any { hayText.contains(it) } || historicalBoost >= 2.0
+            if (isHighTicketMerchant && effectivePayoutForHiddenTip >= profile.hiddenTipMinPayout && (ratio ?: 0.0) >= 1.65) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Regla Hidden Tip (${offer.merchantName} • $${"%.2f".format(payout)})",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Potencial Hidden Tip detectado",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
+        if (toggles.homeReturnRescueEnabled && goesToSafeHomeZone) {
+            val minHomeRatio = profile.homeReturnMinDollarsPerMile
+            if (ratio != null && ratio >= minHomeRatio && (payout ?: 0.0) >= (profile.minPayoutDollars * 0.75)) {
+                return if (canAutoAccept) {
+                    EvaluationResult(
+                        decision = DecisionAction.AUTO_ACCEPT,
+                        reason = "Regla Rescate Zona Segura (${profile.safeHomeZoneKeyword} • $${"%.2f".format(ratio)}/mi)",
+                        offer = offer
+                    )
+                } else {
+                    EvaluationResult(
+                        decision = DecisionAction.MANUAL_REVIEW,
+                        reason = "Cumple Rescate Zona Segura",
+                        offer = offer
+                    )
+                }
+            }
+        }
+
+        if (toggles.arFarmingModeEnabled && miles != null && miles <= 3.8 && (ratio ?: 0.0) >= 1.25) {
+            return if (canAutoAccept) {
+                EvaluationResult(
+                    decision = DecisionAction.AUTO_ACCEPT,
+                    reason = "Regla Farming AR (${"%.1f".format(miles)} mi)",
+                    offer = offer
+                )
+            } else {
+                EvaluationResult(
+                    decision = DecisionAction.MANUAL_REVIEW,
+                    reason = "Farming AR listo",
+                    offer = offer
+                )
+            }
+        }
+
+        return if (canAutoAccept) {
+            val ratioLabel = ratio?.let { "$${"%.2f".format(it)}/mi" } ?: "cumple filtros"
+            val netNote = if (toggles.vehicleCostDeductionEnabled && payout != null && miles != null) {
+                val netNote = economics.estimatedNet?.let {
+                    " • Neto est. \$${"%.2f".format(it)}"
+                }.orEmpty()
+            } else {
+                ""
+            }
+            EvaluationResult(
+                decision = DecisionAction.AUTO_ACCEPT,
+                reason = "Cumple perfil ($ratioLabel$netNote)",
+                offer = offer
+            )
+        } else {
+            EvaluationResult(
+                decision = DecisionAction.MANUAL_REVIEW,
+                reason = "Auto-aceptar desactivado",
+                offer = offer
+            )
+        }
+    }
+
+    fun evaluateDeclineArGate(
+        projection: ArProjection?,
+        profile: FilterProfile,
+        originalReason: String,
+        toggles: IndependentFeatureToggles = IndependentFeatureToggles()
+    ): EvaluationResult {
+        if (projection == null) {
+            return EvaluationResult(
+                decision = DecisionAction.AUTO_DECLINE_DOUBLE_TAP,
+                reason = "$originalReason • Sin lectura AR en pantalla",
+                offer = null
+            )
+        }
+
+        if (projection.staysSameOnDecline && profile.allowDeclineWhenArStaysSame) {
+            val curr = projection.currentPercent ?: 0
+            return EvaluationResult(
+                decision = DecisionAction.AUTO_DECLINE_DOUBLE_TAP,
+                reason = "$originalReason • No reduce índice ($curr%)",
+                offer = null
+            )
+        }
+
+        val projected = projection.projectedAfterDeclinePercent
+        if (profile.blockDeclineIfArDropsBelowFloor && projected != null && projected < profile.arFloorPercent) {
+            return EvaluationResult(
+                decision = DecisionAction.HOLD_PROTECTED_AR,
+                reason = "Protección AR: bajaría a $projected% (< ${profile.arFloorPercent}%)",
+                offer = null
+            )
+        }
+
+        if (toggles.arStreakShieldEnabled && projection.dropsOnDecline && projected != null && projected < profile.arTargetLevelPercent) {
+            return EvaluationResult(
+                decision = DecisionAction.HOLD_PROTECTED_AR,
+                reason = "Escudo Racha AR: protege meta ${profile.arTargetLevelPercent}% (bajaría a $projected%)",
+                offer = null
+            )
+        }
+
+        return EvaluationResult(
+            decision = DecisionAction.AUTO_DECLINE_DOUBLE_TAP,
+            reason = "$originalReason • AR ${projection.currentPercent ?: "?"}% -> ${projected ?: "?"}%",
+            offer = null
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/FilterEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/FlexToDoorDashAdapterEngine.kt (129 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+enum class BubbleVisibilityMode(val label: String) {
+    SHOW("Mostrar"),
+    ALWAYS_SHOW("Siempre Visible"),
+    HIDE("Ocultar")
+}
+
+data class DoorDashSubFilterTier(
+    val priority: Int,
+    val title: String,
+    val zoneHint: String,
+    val minPay: Double,
+    val minDollarsPerMile: Double,
+    val minDollarsPerHour: Double,
+    val maxMiles: Double,
+    val enabled: Boolean = true
+)
+
+data class DoorDashActivityLogEntry(
+    val id: Long,
+    val timestampLabel: String,
+    val merchantAndZone: String,
+    val payoutDollars: Double,
+    val distanceMiles: Double,
+    val durationMinutes: Int,
+    val outcomeLabel: String
+)
+
+object FlexToDoorDashAdapterEngine {
+    private const val PREFS_NAME = "dashpilot_flex_dd_adapter_v056"
+    private const val KEY_USE_SUBFILTERS = "use_subfilters_mode"
+    private const val KEY_IMMEDIATE_ACCEPT = "immediate_accept_enabled"
+    private const val KEY_VISIBILITY_MODE = "bubble_visibility_mode"
+
+    private val _useSubFilters = MutableStateFlow(true)
+    val useSubFilters: StateFlow<Boolean> = _useSubFilters
+
+    private val _immediateAcceptEnabled = MutableStateFlow(false)
+    val immediateAcceptEnabled: StateFlow<Boolean> = _immediateAcceptEnabled
+
+    private val _visibilityMode = MutableStateFlow(BubbleVisibilityMode.SHOW)
+    val visibilityMode: StateFlow<BubbleVisibilityMode> = _visibilityMode
+
+    private val _subFilterTiers = MutableStateFlow(
+        listOf(
+            DoorDashSubFilterTier(1, "Prioridad 1 • Alta Rentabilidad", "Plano / Dallas", 10.0, 2.20, 26.0, 7.5, true),
+            DoorDashSubFilterTier(2, "Prioridad 2 • Ritmo Rápido", "Richardson / Garland", 6.5, 1.80, 22.0, 5.0, true),
+            DoorDashSubFilterTier(3, "Prioridad 3 • Respaldo", "DFW General", 5.0, 1.50, 18.0, 10.0, true)
+        )
+    )
+    val subFilterTiers: StateFlow<List<DoorDashSubFilterTier>> = _subFilterTiers
+
+    private val _activityLogs = MutableStateFlow<List<DoorDashActivityLogEntry>>(emptyList())
+    val activityLogs: StateFlow<List<DoorDashActivityLogEntry>> = _activityLogs
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _useSubFilters.value = prefs.getBoolean(KEY_USE_SUBFILTERS, true)
+        _immediateAcceptEnabled.value = prefs.getBoolean(KEY_IMMEDIATE_ACCEPT, false)
+        val visRaw = prefs.getString(KEY_VISIBILITY_MODE, BubbleVisibilityMode.SHOW.name)
+        _visibilityMode.value = runCatching {
+            BubbleVisibilityMode.valueOf(visRaw ?: BubbleVisibilityMode.SHOW.name)
+        }.getOrDefault(BubbleVisibilityMode.SHOW)
+    }
+
+    fun setUseSubFilters(context: Context, enabled: Boolean) {
+        _useSubFilters.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_USE_SUBFILTERS, enabled).apply()
+    }
+
+    fun setImmediateAcceptEnabled(context: Context, enabled: Boolean) {
+        _immediateAcceptEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_IMMEDIATE_ACCEPT, enabled).apply()
+    }
+
+    fun setVisibilityMode(context: Context, mode: BubbleVisibilityMode) {
+        _visibilityMode.value = mode
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_VISIBILITY_MODE, mode.name).apply()
+    }
+
+    fun matchPriorityTier(payout: Double, miles: Double, minutes: Int): DoorDashSubFilterTier? {
+        if (!_useSubFilters.value) return null
+        val safeMiles = miles.coerceAtLeast(0.1)
+        val safeMins = minutes.coerceAtLeast(1)
+        val dpm = payout / safeMiles
+        val dph = (payout / safeMins) * 60.0
+        return _subFilterTiers.value
+            .filter { it.enabled }
+            .sortedBy { it.priority }
+            .firstOrNull { tier ->
+                payout >= tier.minPay &&
+                    dpm >= tier.minDollarsPerMile &&
+                    dph >= tier.minDollarsPerHour &&
+                    miles <= tier.maxMiles
+            }
+    }
+
+    fun logOfferActivity(
+        timestampLabel: String,
+        merchantAndZone: String,
+        payoutDollars: Double,
+        distanceMiles: Double,
+        durationMinutes: Int,
+        outcomeLabel: String
+    ) {
+        val entry = DoorDashActivityLogEntry(
+            id = System.currentTimeMillis(),
+            timestampLabel = timestampLabel,
+            merchantAndZone = merchantAndZone,
+            payoutDollars = payoutDollars,
+            distanceMiles = distanceMiles,
+            durationMinutes = durationMinutes,
+            outcomeLabel = outcomeLabel
+        )
+        _activityLogs.value = (listOf(entry) + _activityLogs.value).take(50)
+    }
+
+    fun clearLogs() {
+        _activityLogs.value = emptyList()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/FlexToDoorDashAdapterEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/GeoGateManager.kt (41 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class NearbyGateMatch(
+    val record: GateRecord,
+    val distanceMeters: Double
+)
+
+object GeoGateManager {
+
+    fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6_371_000.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = sin(dLat / 2.0).pow(2.0) +
+            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2.0).pow(2.0)
+        val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+        return r * c
+    }
+
+    fun findNearestWithinRadius(
+        currentLat: Double?,
+        currentLng: Double?,
+        records: List<GateRecord>,
+        radiusMeters: Double = 150.0
+    ): NearbyGateMatch? {
+        if (currentLat == null || currentLng == null) return null
+        return records
+            .filter { it.latitude != null && it.longitude != null && it.gateCode.isNotBlank() && it.gateCode != "N/A" }
+            .mapNotNull { rec ->
+                val d = distanceMeters(currentLat, currentLng, rec.latitude!!, rec.longitude!!)
+                if (d <= radiusMeters) NearbyGateMatch(rec, d) else null
+            }
+            .minByOrNull { it.distanceMeters }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/GeoGateManager.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/HumanizedGesturePolicy.kt (81 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlin.random.Random
+
+data class HumanGesturePlan(
+    val preActionDelayMs: Long,
+    val tapDurationMs: Long,
+    val jitterX: Float,
+    val jitterY: Float,
+    val allowed: Boolean,
+    val reason: String
+)
+
+object HumanizedGesturePolicy {
+    private var lastActionTimestampMs: Long = 0L
+    private var actionsInCurrentMinute: Int = 0
+    private var minuteWindowStartMs: Long = 0L
+
+    fun planAction(
+        nowMs: Long = System.currentTimeMillis(),
+        minActionsPerMinute: Int = 18,
+        minCooldownMs: Long = 900L,
+        userInteractingRecently: Boolean = false
+    ): HumanGesturePlan {
+        if (userInteractingRecently) {
+            return HumanGesturePlan(
+                preActionDelayMs = 0L,
+                tapDurationMs = 0L,
+                jitterX = 0f,
+                jitterY = 0f,
+                allowed = false,
+                reason = "PAUSED_USER_INTERACTION"
+            )
+        }
+
+        if (nowMs - minuteWindowStartMs >= 60_000L) {
+            minuteWindowStartMs = nowMs
+            actionsInCurrentMinute = 0
+        }
+
+        if (actionsInCurrentMinute >= minActionsPerMinute) {
+            return HumanGesturePlan(
+                preActionDelayMs = 0L,
+                tapDurationMs = 0L,
+                jitterX = 0f,
+                jitterY = 0f,
+                allowed = false,
+                reason = "RATE_LIMIT_REACHED"
+            )
+        }
+
+        val elapsedSinceLast = nowMs - lastActionTimestampMs
+        if (lastActionTimestampMs > 0L && elapsedSinceLast < minCooldownMs) {
+            return HumanGesturePlan(
+                preActionDelayMs = 0L,
+                tapDurationMs = 0L,
+                jitterX = 0f,
+                jitterY = 0f,
+                allowed = false,
+                reason = "COOLDOWN_ACTIVE"
+            )
+        }
+
+        lastActionTimestampMs = nowMs
+        actionsInCurrentMinute += 1
+
+        val delayMs = Random.nextLong(420L, 1180L)
+        val pressMs = Random.nextLong(55L, 125L)
+        val jx = Random.nextDouble(-6.0, 6.0).toFloat()
+        val jy = Random.nextDouble(-5.0, 5.0).toFloat()
+
+        return HumanGesturePlan(
+            preActionDelayMs = delayMs,
+            tapDurationMs = pressMs,
+            jitterX = jx,
+            jitterY = jy,
+            allowed = true,
+            reason = "HUMANIZED_OK"
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/HumanizedGesturePolicy.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/LabDeliveryRecognition.kt (124 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Exact identifiers belonging to the independent test app, never to DoorDash. */
+object LabDeliveryRecognition {
+    const val PACKAGE = "com.dashersim.pro"
+    const val LAB = "com.dashpilotauto.app.lab"
+
+    fun id(name: String) = "$PACKAGE:id/$name"
+
+    fun normalizeLabel(value: String): String =
+        RouteLaunchProEngine.normalize(value).trimEnd('.', '!', '?')
+
+    // Labels from the original Compose simulator, not guessed coordinates.
+    fun semanticLabels(role: String): Set<String> = when (role) {
+        "chat_entry" -> setOf("chat con el cliente", "mensaje al cliente", "message customer")
+        "chat_input" -> setOf("escribir mensaje al cliente", "escribe un mensaje al cliente", "type a message")
+        "send_message" -> setOf("enviar", "send", "enviar mensaje", "send message")
+        "hide_keyboard" -> setOf("ocultar teclado lab")
+        "chat_back" -> setOf("volver", "back")
+        "directions" -> setOf("indicaciones", "directions")
+        else -> emptySet()
+    }
+
+    fun isIdle(texts: List<String>): Boolean {
+        val labels = texts.flatMap { it.lines() }.map(::normalizeLabel).toSet()
+        return "lanzar orden ahora" in labels &&
+            labels.any { it in setOf("buscando ofertas", "dash en pausa") }
+    }
+
+    fun isPlaceholder(value: String): Boolean =
+        normalizeLabel(value) == "escribe un mensaje al cliente"
+
+    fun stage(ids: Set<String>, texts: List<String>): DeliveryStageObservation {
+        fun has(name: String) = id(name) in ids
+        val fallback = DeliveryStageDetectionEngine.detect(texts)
+        val normalized = texts.flatMap { it.lines() }.map(::normalizeLabel).toSet()
+        fun exact(vararg labels: String) = labels.any { it in normalized }
+        fun prefix(label: String) = normalized.any { it == label || it.startsWith("$label ") }
+        val chatInput = exact("escribir mensaje al cliente", "escribe un mensaje al cliente", "type a message")
+        val chatSend = exact("enviar", "send", "enviar mensaje", "send message")
+        val chatEntry = has("chat_entry") || exact("chat con el cliente", "mensaje al cliente", "message customer")
+        val routeButton = has("directions") || exact("indicaciones", "directions")
+        val storeRoute = routeButton && prefix("recoger desde") && exact("llegue a la tienda")
+        val deliveryRoute = routeButton && (prefix("entrega para") || prefix("entregar a")) &&
+            exact("llegue al destinatario", "continuar")
+        val waitScreen = prefix("orden para") && exact("comenzar retiro") && chatEntry
+        val navigation = exact("salir", "exit") && !routeButton &&
+            normalized.any { Regex("""^\d+\s+min(?:utos)?$""").matches(it) } &&
+            normalized.any { Regex("""^\d+(?:[.,]\d+)?\s*(?:mi|millas)$""").matches(it) }
+        val arrivedCustomer = !routeButton && prefix("entrega para") &&
+            exact("confirmar") && chatEntry && exact("dejalo en la puerta")
+        val access = normalized.any { it in setOf("se requiere codigo de acceso", "codigo de acceso requerido", "access code required", "gate code required") }
+        val location = normalized.any { it in setOf("problema de ubicacion reportado", "location issue reported") }
+        val stage = when {
+            exact("gestionar pedidos lab", "escenario lab de llegada") ->
+                return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, false, true, emptySet())
+            has("chat_input") || has("chat_back") || has("send_message") || (chatInput && chatSend) ->
+                DeliveryObservedStage.UNKNOWN
+            has("receipt_camera") || has("back_receipt") || has("receipt_success") || has("no_receipt") ||
+                exact("tomar foto del recibo", "captura el recibo con los detalles de la orden", "confirmar para llevar") ->
+                DeliveryObservedStage.RECEIPT_SCAN
+            has("real_camera") || has("take_photo") || has("cancel_photo") ->
+                DeliveryObservedStage.PHOTO_PENDING
+            has("complete_delivery") || has("retake_photo") || exact("completar entrega") ->
+                DeliveryObservedStage.FINALIZATION_PENDING
+            has("verify_order") -> DeliveryObservedStage.DELIVERY_CHECKLIST
+            has("finish_summary") -> DeliveryObservedStage.DELIVERED
+            has("launch_random") || has("launch_reference") || isIdle(texts) ->
+                DeliveryObservedStage.UNKNOWN
+            arrivedCustomer && access && location ->
+                return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, true, true, emptySet())
+            arrivedCustomer && access -> DeliveryObservedStage.ACCESS_NOTICE
+            arrivedCustomer && location -> DeliveryObservedStage.LOCATION_ISSUE
+            (has("arrived_store") && has("continue_delivery")) || (storeRoute && deliveryRoute) ->
+                return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, false, true, emptySet())
+            (has("directions") && has("continue_delivery")) || deliveryRoute -> DeliveryObservedStage.DELIVERY_CONTEXT
+            (has("directions") && has("arrived_store")) || storeRoute -> DeliveryObservedStage.TO_STORE
+            arrivedCustomer -> DeliveryObservedStage.ARRIVED_DESTINATION
+            navigation -> DeliveryObservedStage.NAVIGATION
+            waitScreen || (has("chat_entry") && (has("scan_receipt") || has("confirm_pickup") || has("store_problem"))) ->
+                if (fallback.stage == DeliveryObservedStage.WAITING_ORDER) fallback.stage
+                else DeliveryObservedStage.ARRIVED_STORE
+            else -> {
+                // An incident outside verified arrival is never an automatic send trigger.
+                if (fallback.stage == DeliveryObservedStage.ACCESS_NOTICE ||
+                    fallback.stage == DeliveryObservedStage.LOCATION_ISSUE)
+                    return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, chatEntry, true, emptySet())
+                return fallback
+            }
+        }
+        return DeliveryStageObservation(stage, chatEntry, false, setOf(stage))
+    }
+
+    fun chat(controls: List<SmartChatControl>, stage: String, completeTree: Boolean): SmartChatRecognition {
+        val visible = controls.filter { it.visible }
+        val entries = visible.filter { it.resourceId == id("chat_entry") && it.clickable && it.enabled }
+        val inputs = visible.filter { it.resourceId == id("chat_input") && it.editable && it.enabled }
+        val send = visible.filter { it.resourceId == id("send_message") && (it.clickable || !it.enabled) }
+        val state = when {
+            stage in setOf("RECEIPT_SCAN", "DELIVERY_CHECKLIST", "PHOTO_PENDING", "FINALIZATION_PENDING") ->
+                SmartChatState.PROTECTED_SCREEN
+            !completeTree || inputs.size > 1 || entries.size > 1 || send.size > 1 ->
+                SmartChatState.AMBIGUOUS
+            inputs.size == 1 && send.size == 1 && entries.isEmpty() -> SmartChatState.CHAT_CANDIDATE
+            entries.size == 1 && inputs.isEmpty() && send.isEmpty() -> SmartChatState.ENTRY_CANDIDATE
+            else -> SmartChatState.UNKNOWN
+        }
+        return SmartChatRecognition(state, entries.size, inputs.size, send.size, send.count { it.enabled })
+    }
+
+    // The last chat window is before final confirmation. Arrival is not inferred from navigation exit alone.
+    fun isFinalMessageWindow(stage: String): Boolean =
+        stage == DeliveryObservedStage.ARRIVED_DESTINATION.name
+
+    fun defaultBody(stage: AutoMessageProStage): String = when (stage) {
+        AutoMessageProStage.ARRIVAL -> "Hola, ya llegue al restaurante."
+        AutoMessageProStage.WAITING -> "Sigo esperando tu pedido. Gracias por tu paciencia."
+        AutoMessageProStage.PICKUP -> "Ya recogi tu pedido. Gracias."
+        AutoMessageProStage.ROUTE -> "Estoy en camino hacia tu ubicacion."
+        AutoMessageProStage.ACCESS -> "Podrias confirmar las instrucciones de acceso, por favor?"
+        AutoMessageProStage.LOCATION -> "Podrias confirmar la ubicacion de entrega, por favor?"
+        AutoMessageProStage.COMPLETED -> "Hola, ya llegue a tu ubicacion. Gracias por tu pedido."
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/LabDeliveryRecognition.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/LabDraftGate.kt (21 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Only used by the synthetic chat transaction. Exact draft equality is mandatory. */
+object LabDraftGate {
+    fun canDismissIme(
+        correctWindow: Boolean,
+        imeVisible: Boolean,
+        uniqueSend: Boolean,
+        entryAbsent: Boolean
+    ): Boolean = correctWindow && imeVisible && uniqueSend && entryAbsent
+
+    fun canSend(
+        editorPresent: Boolean,
+        observed: String?,
+        expected: String,
+        sendEnabled: Boolean,
+        backPresent: Boolean
+    ): Boolean =
+        editorPresent && expected.isNotBlank() && observed == expected &&
+            sendEnabled && backPresent
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/LabDraftGate.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/LabOrderLedger.kt (45 líneas) =====
+package com.dashpilotauto.app.engine
+
+/** Synthetic identities only; never infer a customer from a merchant or a previous screen. */
+data class LabOrderIdentity(val orderId: String, val recipient: String, val store: String) {
+    companion object {
+        fun read(lines: List<String>): LabOrderIdentity? {
+            val markers = lines.flatMap { it.lines() }.map { it.trim() }
+                .filter { it.startsWith("LAB pedido: ") }.distinct()
+            val marker = markers.singleOrNull() ?: return null
+            val parts = marker.removePrefix("LAB pedido: ").split(" | ")
+            if (parts.size != 3 || !Regex("""DD-\d{5}""").matches(parts[0]) ||
+                parts[1].isBlank() || parts[2].isBlank()) return null
+            return LabOrderIdentity(parts[0], parts[1], parts[2])
+        }
+    }
+}
+
+class LabOrderState {
+    val messageAttempts = mutableSetOf<AutoMessageProStage>()
+    val chatStarts = mutableMapOf<AutoMessageProStage, Int>()
+    val routeAttempts = mutableSetOf<String>()
+    var customerNavigation = false
+}
+
+/** Retains attempts for all observed synthetic orders in this service lifetime. */
+class LabOrderLedger {
+    private val records = mutableMapOf<String, Pair<LabOrderIdentity, LabOrderState>>()
+    var active: LabOrderIdentity? = null
+        private set
+    val state: LabOrderState?
+        get() = active?.let { records[it.orderId]?.second }
+
+    fun select(identity: LabOrderIdentity): Boolean {
+        val existing = records[identity.orderId]
+        if (existing != null && existing.first != identity) {
+            active = null
+            return false
+        }
+        if (existing == null) records[identity.orderId] = identity to LabOrderState()
+        active = identity
+        return true
+    }
+
+    fun deactivate() { active = null }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/LabOrderLedger.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/LabPersistentHistory.kt (113 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.security.MessageDigest
+
+/** A durable write must return true before an automatic action can be requested. */
+interface LabHistoryBackend {
+    fun read(key: String): String?
+    fun commit(key: String, value: String): Boolean
+}
+
+enum class LabHistoryEvent {
+    RESERVED, OBSERVED, SUPPRESSED, VISIBLE, RETURNED, UNCERTAIN, NAVIGATION_VISIBLE
+}
+
+data class LabHistorySnapshot(
+    val messageAttempts: Set<AutoMessageProStage>,
+    val routeAttempts: Set<String>,
+    val customerNavigation: Boolean
+)
+
+/** Synthetic order audit only. No addresses, customer names, message bodies or access codes stored. */
+class LabPersistentHistory(private val backend: LabHistoryBackend) {
+    private val stages = AutoMessageProStage.values()
+    private val legs = setOf("TO_STORE", "TO_CUSTOMER")
+
+    private fun digest(identity: LabOrderIdentity): String {
+        // Length prefixes make the binding unambiguous even if names contain punctuation.
+        val material = listOf(identity.orderId, identity.recipient, identity.store)
+            .joinToString("") { "${it.length}:$it" }
+        return MessageDigest.getInstance("SHA-256").digest(material.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun identityKey(identity: LabOrderIdentity) = "${identity.orderId}.identity"
+    private fun key(identity: LabOrderIdentity, action: String) = "${identity.orderId}.$action"
+    fun messageAction(stage: AutoMessageProStage) = "message.${stage.name}"
+    fun routeAction(leg: String) = "route.$leg"
+
+    private fun validIdentity(identity: LabOrderIdentity): Boolean =
+        Regex("""DD-\d{5}""").matches(identity.orderId) &&
+            identity.recipient.isNotBlank() && identity.store.isNotBlank()
+
+    private fun validAction(action: String): Boolean =
+        stages.any { messageAction(it) == action } || legs.any { routeAction(it) == action }
+
+    private fun events(raw: String?): List<LabHistoryEvent> {
+        if (raw == null) return emptyList()
+        require(raw.isNotEmpty())
+        return raw.split(";").map { entry ->
+            val fields = entry.split("@")
+            require(fields.size == 2 && (fields[1].toLongOrNull() ?: -1L) > 0L)
+            LabHistoryEvent.valueOf(fields[0])
+        }
+    }
+
+    private fun permitted(action: String, previous: LabHistoryEvent?, event: LabHistoryEvent): Boolean {
+        val route = action.startsWith("route.")
+        return when (previous) {
+            null -> event == LabHistoryEvent.RESERVED ||
+                (!route && event in setOf(LabHistoryEvent.OBSERVED, LabHistoryEvent.SUPPRESSED))
+            LabHistoryEvent.RESERVED -> event == LabHistoryEvent.UNCERTAIN ||
+                (route && event == LabHistoryEvent.NAVIGATION_VISIBLE) ||
+                (!route && event == LabHistoryEvent.VISIBLE)
+            LabHistoryEvent.VISIBLE -> !route && event == LabHistoryEvent.RETURNED
+            else -> false
+        }
+    }
+
+    private fun validatedEvents(action: String, raw: String?): List<LabHistoryEvent> {
+        val parsed = events(raw)
+        var previous: LabHistoryEvent? = null
+        for (event in parsed) {
+            require(permitted(action, previous, event))
+            previous = event
+        }
+        return parsed
+    }
+
+    fun open(identity: LabOrderIdentity): LabHistorySnapshot? = runCatching {
+        require(validIdentity(identity))
+        val binding = digest(identity)
+        val saved = backend.read(identityKey(identity))
+        if (saved == null) {
+            // A missing binding with old action records is inconsistent, not a new order.
+            require(stages.none { backend.read(key(identity, messageAction(it))) != null })
+            require(legs.none { backend.read(key(identity, routeAction(it))) != null })
+            require(backend.commit(identityKey(identity), binding))
+        } else require(saved == binding)
+        val messages = stages.filter {
+            val action = messageAction(it)
+            validatedEvents(action, backend.read(key(identity, action))).isNotEmpty()
+        }.toSet()
+        val routes = legs.associateWith {
+            val action = routeAction(it)
+            validatedEvents(action, backend.read(key(identity, action)))
+        }
+        LabHistorySnapshot(messages, routes.filterValues { it.isNotEmpty() }.keys,
+            LabHistoryEvent.NAVIGATION_VISIBLE in routes.getValue("TO_CUSTOMER"))
+    }.getOrNull()
+
+    @Synchronized
+    fun record(identity: LabOrderIdentity, action: String, event: LabHistoryEvent, nowMs: Long): Boolean =
+        runCatching {
+            require(validIdentity(identity) && validAction(action) && nowMs > 0L)
+            require(backend.read(identityKey(identity)) == digest(identity))
+            val key = key(identity, action)
+            val raw = backend.read(key)
+            val previous = validatedEvents(action, raw).lastOrNull()
+            require(permitted(action, previous, event))
+            val next = listOfNotNull(raw, "${event.name}@$nowMs").joinToString(";")
+            backend.commit(key, next)
+        }.getOrDefault(false)
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/LabPersistentHistory.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/LabStoreWaitClock.kt (44 líneas) =====
+package com.dashpilotauto.app.engine
+
+/**
+ * Monotonic clock for observed waiting in the independent LAB simulator.
+ * A gap, unknown screen or loss of focus invalidates continuity.
+ * Repeated observations at the same timestamp cannot add time.
+ */
+class LabStoreWaitClock(private val maxGapMs: Long = 5_000L) {
+    init { require(maxGapMs > 0L) }
+
+    private var startedAt: Long? = null
+    private var lastObservedAt: Long? = null
+
+    fun reset() {
+        startedAt = null
+        lastObservedAt = null
+    }
+
+    fun observe(nowMs: Long, verifiedWaiting: Boolean) {
+        if (!verifiedWaiting || nowMs < 0L) {
+            reset()
+            return
+        }
+        val last = lastObservedAt
+        if (last == null || nowMs < last || nowMs - last > maxGapMs) {
+            startedAt = nowMs
+        }
+        lastObservedAt = nowMs
+    }
+
+    fun elapsedMs(nowMs: Long): Long {
+        val first = startedAt ?: return 0L
+        val last = lastObservedAt ?: return 0L
+        if (nowMs < last || nowMs - last > maxGapMs) return 0L
+        // Never count time after the last verified observation.
+        return (last - first).coerceAtLeast(0L)
+    }
+
+    fun remainingMs(nowMs: Long, thresholdMs: Long): Long =
+        (thresholdMs.coerceAtLeast(1L) - elapsedMs(nowMs)).coerceAtLeast(0L)
+
+    fun ready(nowMs: Long, thresholdMs: Long): Boolean =
+        thresholdMs > 0L && elapsedMs(nowMs) >= thresholdMs
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/LabStoreWaitClock.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchGuard.kt (114 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class AutoMessageProStage(val label: String) {
+    ARRIVAL("Llegada al restaurante"),
+    WAITING("Demora en restaurante"),
+    PICKUP("Pedido recogido"),
+    ROUTE("En camino"),
+    ACCESS("Codigo de acceso"),
+    LOCATION("Problema de ubicacion"),
+    COMPLETED("Entrega completada")
+}
+
+data class AutoMessageStageRule(
+    val enabled: Boolean = false,
+    val delaySeconds: Int = 2,
+    val templateId: Long? = null
+)
+
+data class MessageDispatchEvidence(
+    val stage: AutoMessageProStage,
+    val expectedOrderKey: String?,
+    val observedOrderKey: String?,
+    val expectedRecipientKey: String?,
+    val observedRecipientKey: String?,
+    val stageVerified: Boolean,
+    val freshObservation: Boolean,
+    val chatVerified: Boolean,
+    val correctPackage: Boolean,
+    val ruleEnabled: Boolean,
+    val delaySatisfied: Boolean,
+    val alreadyAttempted: Boolean,
+    val draftEmpty: Boolean,
+    val incidentConfirmed: Boolean,
+    val message: String
+)
+
+data class MessageDispatchCheck(
+    val allowed: Boolean,
+    val reason: String
+)
+
+object MessageDispatchGuard {
+
+    fun evaluate(
+        evidence: MessageDispatchEvidence
+    ): MessageDispatchCheck {
+
+        val reason = when {
+
+            !evidence.ruleEnabled ->
+                "Etapa desactivada"
+
+            !evidence.correctPackage ->
+                "Aplicacion incorrecta"
+
+            evidence.expectedOrderKey.isNullOrBlank() ||
+                evidence.observedOrderKey.isNullOrBlank() ->
+                "Identidad de orden insuficiente"
+
+            evidence.expectedOrderKey !=
+                evidence.observedOrderKey ->
+                "La orden ha cambiado"
+
+            evidence.expectedRecipientKey.isNullOrBlank() ||
+                evidence.observedRecipientKey.isNullOrBlank() ->
+                "Destinatario no verificado"
+
+            evidence.expectedRecipientKey !=
+                evidence.observedRecipientKey ->
+                "El destinatario no coincide"
+
+            !evidence.stageVerified ->
+                "Etapa no verificada"
+
+            !evidence.freshObservation ->
+                "Observacion vencida"
+
+            !evidence.chatVerified ->
+                "Chat no verificado"
+
+            evidence.alreadyAttempted ->
+                "Intento anterior registrado"
+
+            !evidence.delaySatisfied ->
+                "Retraso todavia pendiente"
+
+            !evidence.draftEmpty ->
+                "Existe otro mensaje en el borrador"
+
+            (
+                evidence.stage == AutoMessageProStage.ACCESS ||
+                evidence.stage == AutoMessageProStage.LOCATION
+            ) && !evidence.incidentConfirmed ->
+                "La incidencia necesita confirmacion"
+
+            evidence.message.isBlank() ->
+                "Mensaje vacio"
+
+            evidence.message.length > 500 ->
+                "Mensaje demasiado largo"
+
+            '{' in evidence.message ||
+                '}' in evidence.message ->
+                "Variables sin resolver"
+
+            else -> null
+        }
+
+        return MessageDispatchCheck(
+            allowed = reason == null,
+            reason = reason ?: "Validaciones superadas"
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchGuard.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchTransactionEngine.kt (289 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class DispatchTransactionStatus {
+    PREPARED,
+    ATTEMPTED,
+    CONFIRMED,
+    UNCERTAIN,
+    CANCELLED
+}
+
+data class DispatchTransactionKey(
+    val orderKey: String,
+    val recipientKey: String,
+    val stage: String
+)
+
+data class DispatchTransactionToken(
+    val key: DispatchTransactionKey,
+    val transactionId: Long
+)
+
+data class DispatchConfirmationEvidence(
+    val key: DispatchTransactionKey,
+    val conversationKey: String,
+    val messageId: String,
+    val outgoing: Boolean,
+    val bodyMatches: Boolean,
+    val transportConfirmed: Boolean,
+    val observedAtMs: Long
+)
+
+class MessageDispatchTransactionEngine(
+    private val timeoutMs: Long = 15000L,
+    private val maxRecords: Int = 2048
+) {
+
+    private data class Record(
+        val token: DispatchTransactionToken,
+        val conversationKey: String,
+        val baselineMessageIds: Set<String>,
+        val createdAtMs: Long,
+        var attemptedAtMs: Long? = null,
+        var status: DispatchTransactionStatus =
+            DispatchTransactionStatus.PREPARED
+    )
+
+    private val records =
+        mutableMapOf<DispatchTransactionKey, Record>()
+
+    private var nextId = 0L
+
+    init {
+        require(timeoutMs > 0L)
+        require(maxRecords > 0)
+    }
+
+    @Synchronized
+    fun prepare(
+        key: DispatchTransactionKey,
+        conversationKey: String,
+        baselineMessageIds: Set<String>,
+        baselineVerified: Boolean,
+        guardAllowed: Boolean,
+        nowMs: Long
+    ): DispatchTransactionToken? {
+
+        if (!guardAllowed || !baselineVerified) {
+            return null
+        }
+
+        if (
+            key.orderKey.isBlank() ||
+            key.recipientKey.isBlank() ||
+            key.stage.isBlank() ||
+            conversationKey.isBlank()
+        ) {
+            return null
+        }
+
+        val previous = records[key]
+
+        if (
+            previous != null &&
+            previous.status !=
+                DispatchTransactionStatus.CANCELLED
+        ) {
+            return null
+        }
+
+        if (
+            previous == null &&
+            records.size >= maxRecords
+        ) {
+            return null
+        }
+
+        val token = DispatchTransactionToken(
+            key = key,
+            transactionId = ++nextId
+        )
+
+        records[key] = Record(
+            token = token,
+            conversationKey = conversationKey,
+            baselineMessageIds =
+                baselineMessageIds.toSet(),
+            createdAtMs = nowMs
+        )
+
+        return token
+    }
+
+    @Synchronized
+    fun markAttempted(
+        token: DispatchTransactionToken,
+        conversationKey: String,
+        freshGuardAllowed: Boolean,
+        nowMs: Long
+    ): Boolean {
+
+        val record = records[token.key]
+            ?: return false
+
+        if (
+            record.token != token ||
+            record.status !=
+                DispatchTransactionStatus.PREPARED
+        ) {
+            return false
+        }
+
+        if (
+            !freshGuardAllowed ||
+            conversationKey != record.conversationKey ||
+            nowMs < record.createdAtMs ||
+            nowMs - record.createdAtMs >= timeoutMs
+        ) {
+
+            record.status =
+                DispatchTransactionStatus.CANCELLED
+
+            return false
+        }
+
+        record.attemptedAtMs = nowMs
+
+        record.status =
+            DispatchTransactionStatus.ATTEMPTED
+
+        return true
+    }
+
+    @Synchronized
+    fun confirm(
+        token: DispatchTransactionToken,
+        evidence: DispatchConfirmationEvidence
+    ): Boolean {
+
+        val record = records[token.key]
+            ?: return false
+
+        if (record.token != token) {
+            return false
+        }
+
+        if (
+            record.status !=
+                DispatchTransactionStatus.ATTEMPTED &&
+            record.status !=
+                DispatchTransactionStatus.UNCERTAIN
+        ) {
+            return false
+        }
+
+        val attemptedAt = record.attemptedAtMs
+            ?: return false
+
+        val verified =
+            evidence.key == token.key &&
+            evidence.conversationKey ==
+                record.conversationKey &&
+            evidence.messageId.isNotBlank() &&
+            evidence.messageId !in
+                record.baselineMessageIds &&
+            evidence.outgoing &&
+            evidence.bodyMatches &&
+            evidence.transportConfirmed &&
+            evidence.observedAtMs >= attemptedAt
+
+        if (!verified) {
+            return false
+        }
+
+        record.status =
+            DispatchTransactionStatus.CONFIRMED
+
+        return true
+    }
+
+    @Synchronized
+    fun cancelBeforeSend(
+        token: DispatchTransactionToken
+    ): Boolean {
+
+        val record = records[token.key]
+            ?: return false
+
+        if (
+            record.token != token ||
+            record.status !=
+                DispatchTransactionStatus.PREPARED
+        ) {
+            return false
+        }
+
+        record.status =
+            DispatchTransactionStatus.CANCELLED
+
+        return true
+    }
+
+    @Synchronized
+    fun markUncertain(
+        token: DispatchTransactionToken
+    ): Boolean {
+
+        val record = records[token.key]
+            ?: return false
+
+        if (
+            record.token != token ||
+            record.status !=
+                DispatchTransactionStatus.ATTEMPTED
+        ) {
+            return false
+        }
+
+        record.status =
+            DispatchTransactionStatus.UNCERTAIN
+
+        return true
+    }
+
+    @Synchronized
+    fun expire(nowMs: Long) {
+
+        records.values.forEach { record ->
+
+            when (record.status) {
+
+                DispatchTransactionStatus.PREPARED -> {
+
+                    if (
+                        nowMs >= record.createdAtMs &&
+                        nowMs - record.createdAtMs >=
+                            timeoutMs
+                    ) {
+                        record.status =
+                            DispatchTransactionStatus.CANCELLED
+                    }
+                }
+
+                DispatchTransactionStatus.ATTEMPTED -> {
+
+                    val attemptedAt =
+                        record.attemptedAtMs
+
+                    if (
+                        attemptedAt != null &&
+                        nowMs >= attemptedAt &&
+                        nowMs - attemptedAt >= timeoutMs
+                    ) {
+                        record.status =
+                            DispatchTransactionStatus.UNCERTAIN
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+    }
+
+    @Synchronized
+    fun status(
+        key: DispatchTransactionKey
+    ): DispatchTransactionStatus? {
+        return records[key]?.status
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchTransactionEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/MessageStudioEngine.kt (115 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+data class MessageStudioValidation(
+    val errors: List<String>,
+    val hasVariables: Boolean
+) {
+    val valid: Boolean
+        get() = errors.isEmpty()
+}
+
+object MessageStudioEngine {
+
+    const val MAX_TITLE = 60
+    const val MAX_BODY = 500
+
+    private val variables =
+        Regex("""\{([^{}]+)\}""")
+
+    private val supportedVariables =
+        setOf("cliente", "tienda")
+
+    fun normalize(value: String): String =
+        value.trim()
+            .replace(Regex("""\s+"""), " ")
+            .lowercase(Locale.ROOT)
+
+    fun validate(
+        title: String,
+        body: String
+    ): MessageStudioValidation {
+
+        val errors = mutableListOf<String>()
+
+        if (title.isBlank()) {
+            errors.add("Escribe un título.")
+        }
+
+        if (title.length > MAX_TITLE) {
+            errors.add("Título demasiado largo.")
+        }
+
+        if (body.isBlank()) {
+            errors.add("El mensaje está vacío.")
+        }
+
+        if (body.length > MAX_BODY) {
+            errors.add("Máximo 500 caracteres por mensaje.")
+        }
+
+        if (body.any {
+            it.isISOControl() &&
+                it != '\n' && it != '\r' && it != '\t'
+        }) {
+            errors.add("El mensaje contiene caracteres inválidos.")
+        }
+
+        val matches = variables.findAll(body).toList()
+
+        val unknown = matches.map {
+            it.groupValues[1].lowercase(Locale.ROOT)
+        }.filterNot {
+            it in supportedVariables
+        }.distinct()
+
+        if (unknown.isNotEmpty()) {
+            errors.add(
+                "Variables no compatibles: " +
+                    unknown.joinToString(", ")
+            )
+        }
+
+        val leftovers = variables.replace(body, "")
+
+        if ('{' in leftovers || '}' in leftovers) {
+            errors.add("Hay una variable mal escrita.")
+        }
+
+        return MessageStudioValidation(
+            errors = errors,
+            hasVariables = matches.isNotEmpty()
+        )
+    }
+
+    fun preview(body: String): String {
+
+        // Datos ficticios usados exclusivamente en la vista previa.
+        return variables.replace(body) { match ->
+
+            when (match.groupValues[1].lowercase(Locale.ROOT)) {
+                "cliente" -> "Alex"
+                "tienda" -> "Panda Express"
+                else -> match.value
+            }
+        }.trim()
+    }
+
+    fun isDuplicate(
+        title: String,
+        body: String,
+        existing: List<Pair<String, String>>
+    ): Boolean {
+
+        val cleanTitle = normalize(title)
+        val cleanBody = normalize(body)
+
+        return existing.any {
+            (oldTitle, oldBody) ->
+
+            normalize(oldTitle) == cleanTitle ||
+                normalize(oldBody) == cleanBody
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/MessageStudioEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/MockOrderSimulator.kt (159 líneas) =====
+package com.dashpilotauto.app.engine
+
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+object MockOrderSimulator {
+
+    private data class MerchantSpec(
+        val name: String,
+        val address: String,
+        val zone: String,
+        val isGroceryOrConvenience: Boolean,
+        val basePay: Double
+    )
+
+    private val allMerchants = listOf(
+        MerchantSpec("Zalat Pizza", "1522 Greenville Ave, Dallas, TX", "Lower Greenville / Dallas", false, 3.00),
+        MerchantSpec("Pecan Lodge", "2702 Main St, Dallas, TX", "Deep Ellum / Dallas", false, 3.50),
+        MerchantSpec("Velvet Taco", "3012 N Henderson Ave, Dallas, TX", "Henderson / Knox", false, 3.00),
+        MerchantSpec("Cane Rosso", "2612 Commerce St, Dallas, TX", "Deep Ellum / Dallas", false, 3.00),
+        MerchantSpec("Loro Asian Smokehouse", "1812 Sylvan Ave, Dallas, TX", "West Dallas / Sylvan", false, 3.25),
+        MerchantSpec("Flower Child", "5450 W Lovers Ln, Dallas, TX", "Inwood / Lovers Ln", false, 3.00),
+        MerchantSpec("Wingstop", "7302 Gaston Ave, Dallas, TX", "Lakewood / Gaston", false, 2.75),
+        MerchantSpec("McDonald's", "4501 McKinney Ave, Dallas, TX", "Uptown / Knox", false, 2.50),
+        MerchantSpec("Chick-fil-A", "3900 Lemmon Ave, Dallas, TX", "Oak Lawn / Lemmon", false, 2.75),
+        MerchantSpec("DashMart Dallas", "2120 Irving Boulevard, Dallas, TX", "Design District / Irving Blvd", true, 3.50),
+        MerchantSpec("7-Eleven", "4200 Abrams Rd, Dallas, TX", "Lakewood / Abrams", true, 2.50),
+        MerchantSpec("Walgreens", "5500 Greenville Ave, Dallas, TX", "Lower Greenville / Dallas", true, 3.00),
+        MerchantSpec("CVS", "3105 Lemmon Ave, Dallas, TX", "Oak Lawn / Dallas", true, 3.00),
+        MerchantSpec("Dollar General", "6420 E Northwest Hwy, Dallas, TX", "Lake Highlands / Northwest Hwy", true, 2.75)
+    )
+
+    private enum class HousingPattern(val label: String, val isApt: Boolean, val stops: Int) {
+        SINGLE_HOUSE("Casa", false, 1),
+        SINGLE_APT("Apartamento", true, 1),
+        DOUBLE_HOUSE("Doble Casa", false, 2),
+        DOUBLE_APT("Doble Apartamento", true, 2),
+        MIXED_HOUSE_APT("Casa + Apartamento", true, 2)
+    }
+
+    fun generateNextOffer(index: Int, scenario: SimulationScenario = SimulationScenario.MIXED_DFW): ParsedOffer {
+        val rng = Random(System.nanoTime() + index * 9973L)
+        val merchant = allMerchants[(index + rng.nextInt(allMerchants.size)) % allMerchants.size]
+
+        val housing = when (scenario) {
+            SimulationScenario.MULTI_STACK -> {
+                val stackChoices = listOf(
+                    HousingPattern.DOUBLE_HOUSE,
+                    HousingPattern.DOUBLE_APT,
+                    HousingPattern.MIXED_HOUSE_APT
+                )
+                stackChoices[index % stackChoices.size]
+            }
+            else -> HousingPattern.entries[(index + rng.nextInt(HousingPattern.entries.size)) % HousingPattern.entries.size]
+        }
+
+        val isStacked = housing.stops >= 2
+        val miles = when (scenario) {
+            SimulationScenario.TRASH_RAIN -> rng.nextDouble(6.5, 19.5)
+            SimulationScenario.PLATINUM_STREAK,
+            SimulationScenario.HIDDEN_TIP_HUNTER -> rng.nextDouble(1.2, 6.8)
+            else -> rng.nextDouble(0.9, 15.5)
+        }
+        val roundedMiles = ((miles * 10.0).roundToInt() / 10.0).coerceAtLeast(0.5)
+
+        val paceMinPerMile = when (scenario) {
+            SimulationScenario.TRASH_RAIN -> rng.nextDouble(5.5, 9.5)
+            else -> rng.nextDouble(3.4, 7.2)
+        }
+        val minutes = (roundedMiles * paceMinPerMile).roundToInt().coerceIn(4, 52)
+
+        val payout = when (scenario) {
+            SimulationScenario.TRASH_RAIN -> {
+                val base = merchant.basePay + rng.nextDouble(0.25, 3.20)
+                minOf(base, roundedMiles * rng.nextDouble(0.65, 1.25))
+            }
+            SimulationScenario.PLATINUM_STREAK -> roundedMiles * rng.nextDouble(2.15, 3.40) + rng.nextDouble(1.5, 5.0)
+            SimulationScenario.HIDDEN_TIP_HUNTER -> {
+                val boost = if (merchant.isGroceryOrConvenience) 3.5 else 4.5
+                maxOf(profileSafeFloor(roundedMiles), roundedMiles * rng.nextDouble(2.0, 3.2) + boost)
+            }
+            SimulationScenario.MULTI_STACK -> roundedMiles * rng.nextDouble(1.35, 2.85) + rng.nextDouble(2.0, 7.5)
+            SimulationScenario.AR_SHIELD_TEST -> roundedMiles * rng.nextDouble(1.10, 1.65)
+            SimulationScenario.MIXED_DFW -> roundedMiles * rng.nextDouble(1.15, 3.10) + rng.nextDouble(0.5, 4.5)
+        }
+        val roundedPayout = ((payout * 100.0).roundToInt() / 100.0).coerceAtLeast(2.75)
+
+        val currAr = when (scenario) {
+            SimulationScenario.AR_SHIELD_TEST -> 26
+            SimulationScenario.PLATINUM_STREAK -> 78
+            else -> rng.nextInt(22, 85)
+        }
+        val arDrops = when (scenario) {
+            SimulationScenario.AR_SHIELD_TEST -> true
+            SimulationScenario.PLATINUM_STREAK -> false
+            else -> rng.nextBoolean()
+        }
+        val projAr = if (arDrops) (currAr - 1).coerceAtLeast(0) else currAr
+
+        val shopItems = if (merchant.isGroceryOrConvenience) rng.nextInt(1, 18) else 0
+        val destSuffix = when (housing) {
+            HousingPattern.SINGLE_HOUSE -> "Casa • 4820 Mockingbird Ln"
+            HousingPattern.SINGLE_APT -> "Apt 204 • 5910 Abrams Rd"
+            HousingPattern.DOUBLE_HOUSE -> "Doble Casa (2 entregas)"
+            HousingPattern.DOUBLE_APT -> "Doble Apt B12 y D305"
+            HousingPattern.MIXED_HOUSE_APT -> "Casa + Apt 108"
+        }
+
+        val legs = if (isStacked) {
+            val halfPay = ((roundedPayout / 2.0) * 100.0).roundToInt() / 100.0
+            val halfMiles = ((roundedMiles / 2.0) * 10.0).roundToInt() / 10.0
+            val halfMins = (minutes / 2).coerceAtLeast(2)
+            listOf(
+                OfferLeg(merchant.name, halfPay, halfMiles, halfMins, housing == HousingPattern.DOUBLE_APT),
+                OfferLeg(merchant.name, roundedPayout - halfPay, (roundedMiles - halfMiles).coerceAtLeast(0.3), halfMins, housing.isApt)
+            )
+        } else {
+            listOf(OfferLeg(merchant.name, roundedPayout, roundedMiles, minutes, housing.isApt))
+        }
+
+        val badge = when {
+            scenario == SimulationScenario.PLATINUM_STREAK -> "Platinum • Prioridad"
+            roundedPayout / roundedMiles >= 2.5 -> "Con mucha demanda +$1.50"
+            else -> null
+        }
+
+        return ParsedOffer(
+            fingerprint = "sim_${index}_${merchant.name}_${housing.name}_${roundedPayout}_${roundedMiles}",
+            totalPayout = roundedPayout,
+            totalMiles = roundedMiles,
+            estimatedMinutes = minutes,
+            isStacked = isStacked,
+            legs = legs,
+            hasApartmentOrBuilding = housing.isApt,
+            rawTexts = listOf(
+                merchant.name,
+                merchant.address,
+                destSuffix,
+                housing.label,
+                "$${"%.2f".format(roundedPayout)} incl. propinas",
+                "${roundedMiles} mi • $minutes min"
+            ),
+            merchantName = merchant.name,
+            addressLine = "${merchant.address} → $destSuffix",
+            stopsCount = housing.stops,
+            badgeLabel = badge,
+            isShopAndDeliver = merchant.isGroceryOrConvenience,
+            shopItemsCount = shopItems,
+            estimatedBasePay = merchant.basePay,
+            remainingSeconds = rng.nextInt(5, 42),
+            simulatedCurrentAr = currAr,
+            simulatedProjectedAr = projAr,
+            mapZoneTitle = merchant.zone,
+            mapSurgeLabel = badge
+        )
+    }
+
+    private fun profileSafeFloor(miles: Double): Double = (miles * 1.85).coerceAtLeast(7.50)
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/MockOrderSimulator.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/MultiOrderSessionEngine.kt (261 líneas) =====
+package com.dashpilotauto.app.engine
+
+import java.util.Locale
+
+enum class OrderIdentityState {
+    UNVERIFIED,
+    IDENTIFIED,
+    CONFLICT
+}
+
+data class OrderIdentityEvidence(
+    val orderKey: String?,
+    val recipientKey: String?
+)
+
+data class MultiOrderSessionResult(
+    val state: OrderIdentityState,
+    val activeSessions: Int
+)
+
+class MultiOrderSessionEngine(
+    private val expirationMs: Long = 4 * 60 * 60 * 1000L,
+    private val maxSessions: Int = 32
+) {
+
+    private data class Session(
+        val orderKey: String,
+        val recipientKey: String,
+        var stage: String,
+        var lastSeenMs: Long,
+        var conflict: Boolean = false
+    )
+
+    private val sessions =
+        linkedMapOf<String, Session>()
+
+    init {
+        require(expirationMs > 0)
+        require(maxSessions > 0)
+    }
+
+    @Synchronized
+    fun observe(
+        evidence: OrderIdentityEvidence,
+        stage: String,
+        nowMs: Long
+    ): MultiOrderSessionResult {
+
+        sessions.entries.removeAll {
+            nowMs >= it.value.lastSeenMs &&
+                nowMs - it.value.lastSeenMs >= expirationMs
+        }
+
+        val order = evidence.orderKey
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            .orEmpty()
+
+        val recipient = evidence.recipientKey
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            .orEmpty()
+
+        if (order.isBlank() || recipient.isBlank()) {
+            return MultiOrderSessionResult(
+                OrderIdentityState.UNVERIFIED,
+                sessions.size
+            )
+        }
+
+        val previous = sessions[order]
+
+        if (previous != null) {
+
+            if (
+                previous.conflict ||
+                previous.recipientKey != recipient
+            ) {
+                previous.conflict = true
+
+                return MultiOrderSessionResult(
+                    OrderIdentityState.CONFLICT,
+                    sessions.size
+                )
+            }
+
+            previous.stage = stage
+            previous.lastSeenMs = nowMs
+
+        } else {
+
+            if (sessions.size >= maxSessions) {
+                sessions.minByOrNull {
+                    it.value.lastSeenMs
+                }?.key?.let {
+                    sessions.remove(it)
+                }
+            }
+
+            sessions[order] = Session(
+                orderKey = order,
+                recipientKey = recipient,
+                stage = stage,
+                lastSeenMs = nowMs
+            )
+        }
+
+        return MultiOrderSessionResult(
+            OrderIdentityState.IDENTIFIED,
+            sessions.size
+        )
+    }
+
+    @Synchronized
+    fun clear() {
+        sessions.clear()
+    }
+
+    companion object {
+
+        private val supportedStages = setOf(
+            "ARRIVED_STORE",
+            "RECEIPT_SCAN",
+            "DELIVERY_CONTEXT",
+            "PICKED_UP"
+        )
+
+        private val orderPattern = Regex(
+            """^(?:order id|order number|id del pedido|numero de pedido|número de pedido)\s*[:#]\s*([a-z0-9-]{4,40})$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val receiptPattern = Regex(
+            """^#([a-z0-9-]{4,40})\s*[·•]\s*doordash$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val namePattern = Regex(
+            """^[\p{L}][\p{L}\p{M} .'-]{1,59}$"""
+        )
+
+        private val invalidNames = setOf(
+            "mensaje",
+            "message",
+            "cliente",
+            "customer",
+            "llamar",
+            "call",
+            "continuar",
+            "continue",
+            "indicaciones",
+            "directions",
+            "sin recibo",
+            "no receipt"
+        )
+
+        fun extractEvidence(
+            texts: List<String>,
+            stage: String
+        ): OrderIdentityEvidence {
+
+            if (stage !in supportedStages) {
+                return OrderIdentityEvidence(null, null)
+            }
+
+            val lines = texts
+                .flatMap { it.lines() }
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+
+            val ids = mutableSetOf<String>()
+            val names = mutableSetOf<String>()
+
+            val prefixes = when (stage) {
+
+                "RECEIPT_SCAN" -> listOf(
+                    "centrarse en",
+                    "focus on"
+                )
+
+                "DELIVERY_CONTEXT" -> listOf(
+                    "entregar a",
+                    "entrega para",
+                    "entrega a",
+                    "deliver to"
+                )
+
+                else -> listOf(
+                    "orden para",
+                    "pedido para",
+                    "order for"
+                )
+            }
+
+            for ((index, line) in lines.withIndex()) {
+
+                val orderMatch =
+                    orderPattern.matchEntire(line)
+
+                orderMatch?.groupValues?.getOrNull(1)
+                    ?.let {
+                        ids.add(it.lowercase(Locale.ROOT))
+                    }
+
+                if (stage in supportedStages) {
+
+                    receiptPattern.matchEntire(line)
+                        ?.groupValues?.getOrNull(1)
+                        ?.let {
+                            ids.add(
+                                it.lowercase(Locale.ROOT)
+                            )
+                        }
+                }
+
+                val lower =
+                    line.lowercase(Locale.ROOT)
+
+                for (prefix in prefixes) {
+
+                    val candidate = when {
+
+                        lower == prefix ->
+                            lines.getOrNull(index + 1)
+
+                        lower.startsWith("$prefix ") ->
+                            line.substring(prefix.length)
+                                .trim()
+
+                        else -> null
+                    }
+
+                    if (
+                        candidate != null &&
+                        namePattern.matches(candidate)
+                    ) {
+
+                        val key = candidate
+                            .trim()
+                            .lowercase(Locale.ROOT)
+                            .replace(
+                                Regex("\\s+"),
+                                " "
+                            )
+
+                        if (key !in invalidNames) {
+                            names.add(key)
+                        }
+                    }
+                }
+            }
+
+            val resolvedRecipient = names.singleOrNull()
+            val resolvedOrder = ids.singleOrNull() ?: resolvedRecipient?.let { "recipient:$it" }
+            return OrderIdentityEvidence(
+                orderKey = resolvedOrder,
+                recipientKey = resolvedRecipient
+            )
+        }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/MultiOrderSessionEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferConfidenceEngine.kt (125 líneas) =====
+package com.dashpilotauto.app.engine
+
+enum class OfferReadingStatus {
+    NOT_OFFER,
+    INCOMPLETE_OR_AMBIGUOUS,
+    CONFLICTING,
+    COMPLETE_UNVERIFIED
+}
+
+data class OfferConfidenceResult(
+    val context: ScreenContextType,
+    val status: OfferReadingStatus,
+    val metrics: OfferMetrics?,
+    val parsedOffer: ParsedOffer?,
+    val missingFields: List<String>,
+    val warnings: List<String>
+) {
+    val recognizedFields: Int
+        get() {
+            val data = metrics ?: return 0
+
+            return listOf(
+                data.payout,
+                data.miles,
+                data.estimatedMinutes
+            ).count { it != null }
+        }
+
+    // Porcentaje de campos disponibles, no probabilidad.
+    val coveragePercent: Int
+        get() = recognizedFields * 100 / 3
+
+    val canEvaluateFinancialMetrics: Boolean
+        get() = status == OfferReadingStatus.COMPLETE_UNVERIFIED
+}
+
+object OfferConfidenceEngine {
+
+    fun analyze(texts: List<String>): OfferConfidenceResult {
+
+        val screen = ScreenContextClassifier.analyze(texts)
+
+        if (screen.contextType != ScreenContextType.INCOMING_OFFER) {
+            return OfferConfidenceResult(
+                context = screen.contextType,
+                status = OfferReadingStatus.NOT_OFFER,
+                metrics = null,
+                parsedOffer = null,
+                missingFields = emptyList(),
+                warnings = listOf(
+                    "La pantalla no está clasificada como oferta."
+                )
+            )
+        }
+
+        val metrics = screen.offerMetrics
+            ?: OfferMetricsParser.parse(texts)
+
+        val parsed = DoorDashParser.parseOffer(texts)
+
+        val missing = metrics.missingFields
+
+        val hasConflict = parsed != null && (
+                parsed.totalPayout != metrics.payout ||
+                        parsed.totalMiles != metrics.miles ||
+                        parsed.estimatedMinutes != metrics.estimatedMinutes ||
+                        parsed.reportedStopsCount != metrics.stopsCount ||
+                        parsed.reportedOrdersCount != metrics.ordersCount
+                )
+
+        val status = when {
+
+            hasConflict ->
+                OfferReadingStatus.CONFLICTING
+
+            metrics.hasCompleteMetrics && parsed == null ->
+                OfferReadingStatus.CONFLICTING
+
+            !metrics.hasCompleteMetrics ->
+                OfferReadingStatus.INCOMPLETE_OR_AMBIGUOUS
+
+            else ->
+                OfferReadingStatus.COMPLETE_UNVERIFIED
+        }
+
+        val warnings = buildList {
+
+            if (missing.isNotEmpty()) {
+                add(
+                    "Campos ausentes o ambiguos: " +
+                            missing.joinToString(", ")
+                )
+            }
+
+            if (status == OfferReadingStatus.CONFLICTING) {
+                add("Inconsistencia entre los motores de lectura.")
+            }
+
+            if (metrics.stopsCount == null) {
+                add("Número de paradas desconocido.")
+            }
+
+            if (metrics.ordersCount == null) {
+                add("Número de pedidos desconocido.")
+            }
+
+            if (parsed?.merchantName.isNullOrBlank()) {
+                add("Comercio no identificado.")
+            }
+
+            if (parsed?.addressLine.isNullOrBlank()) {
+                add("Dirección no identificada.")
+            }
+        }
+
+        return OfferConfidenceResult(
+            context = screen.contextType,
+            status = status,
+            metrics = metrics,
+            parsedOffer = parsed,
+            missingFields = missing,
+            warnings = warnings
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferConfidenceEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferEconomicsEngine.kt (160 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class OfferEconomics(
+    val grossPayout: Double?,
+    val offerMiles: Double?,
+    val offerMinutes: Int?,
+    val grossDollarsPerMile: Double?,
+    val grossDollarsPerHour: Double?,
+    val minutesPerMile: Double?,
+    val projectedMiles: Double?,
+    val projectedMinutes: Int?,
+    val projectedGrossDollarsPerMile: Double?,
+    val projectedGrossDollarsPerHour: Double?,
+    val estimatedOperatingCost: Double?,
+    val estimatedNet: Double?,
+    val netDollarsPerMile: Double?,
+    val netDollarsPerHour: Double?
+)
+
+object OfferEconomicsEngine {
+
+    fun calculate(
+        payout: Double?,
+        miles: Double?,
+        minutes: Int?,
+        additionalMiles: Double = 0.0,
+        additionalMinutes: Int = 0,
+        costPerMile: Double? = null
+    ): OfferEconomics {
+
+        val safePayout = payout?.takeIf {
+            it.isFinite() && it >= 0.0
+        }
+
+        val safeMiles = miles?.takeIf {
+            it.isFinite() && it > 0.0
+        }
+
+        val safeMinutes = minutes?.takeIf {
+            it > 0
+        }
+
+        val safeCostPerMile = costPerMile?.takeIf {
+            it.isFinite() && it >= 0.0
+        }
+
+        val projectedMiles =
+            if (
+                safeMiles != null &&
+                additionalMiles.isFinite() &&
+                additionalMiles >= 0.0
+            ) {
+                (safeMiles + additionalMiles)
+                    .takeIf { it.isFinite() }
+            } else {
+                null
+            }
+
+        val projectedMinutes =
+            if (safeMinutes != null && additionalMinutes >= 0) {
+                (safeMinutes.toLong() + additionalMinutes.toLong())
+                    .takeIf { it <= Int.MAX_VALUE.toLong() }
+                    ?.toInt()
+            } else {
+                null
+            }
+
+        val operatingCost =
+            if (
+                projectedMiles != null &&
+                safeCostPerMile != null
+            ) {
+                (projectedMiles * safeCostPerMile)
+                    .takeIf { it.isFinite() }
+            } else {
+                null
+            }
+
+        val net =
+            if (safePayout != null && operatingCost != null) {
+                (safePayout - operatingCost)
+                    .takeIf { it.isFinite() }
+            } else {
+                null
+            }
+
+        return OfferEconomics(
+
+            grossPayout = safePayout,
+            offerMiles = safeMiles,
+            offerMinutes = safeMinutes,
+
+            grossDollarsPerMile = divide(
+                safePayout,
+                safeMiles
+            ),
+
+            grossDollarsPerHour = divide(
+                safePayout,
+                safeMinutes?.toDouble(),
+                60.0
+            ),
+
+            minutesPerMile = divide(
+                safeMinutes?.toDouble(),
+                safeMiles
+            ),
+
+            projectedMiles = projectedMiles,
+            projectedMinutes = projectedMinutes,
+
+            projectedGrossDollarsPerMile = divide(
+                safePayout,
+                projectedMiles
+            ),
+
+            projectedGrossDollarsPerHour = divide(
+                safePayout,
+                projectedMinutes?.toDouble(),
+                60.0
+            ),
+
+            estimatedOperatingCost = operatingCost,
+            estimatedNet = net,
+
+            netDollarsPerMile = divide(
+                net,
+                projectedMiles
+            ),
+
+            netDollarsPerHour = divide(
+                net,
+                projectedMinutes?.toDouble(),
+                60.0
+            )
+        )
+    }
+
+    private fun divide(
+        numerator: Double?,
+        denominator: Double?,
+        multiplier: Double = 1.0
+    ): Double? {
+
+        if (numerator == null || denominator == null) {
+            return null
+        }
+
+        if (
+            !numerator.isFinite() ||
+            !denominator.isFinite() ||
+            denominator <= 0.0
+        ) {
+            return null
+        }
+
+        return (numerator / denominator * multiplier)
+            .takeIf { it.isFinite() }
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferEconomicsEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferEvaluationEngine.kt (242 líneas) =====
+package com.dashpilotauto.app.engine
+
+import com.dashpilotauto.app.ui.SeparateMilesTimeFilterState
+
+import java.util.Locale
+
+data class DoorDashOfferSnapshot(
+    val merchantName: String,
+    val isStacked: Boolean,
+    val payoutDollars: Double,
+    val distanceMiles: Double,
+    val estimatedMinutes: Int,
+    val expectedStoreWaitMinutes: Int = 4,
+    val itemCount: Int = 1,
+    val estimatedTipDollars: Double? = null,
+    val currentArPercent: Int = 50,
+    val minArThreshold: Int = 20,
+    val maxArThreshold: Int = 100,
+    val returnToBaseMiles: Double = 0.0,
+    val nearGateMeters: Double? = null,
+    val blockedMerchants: Set<String> = emptySet(),
+    val whitelistedMerchants: Set<String> = emptySet(),
+    val minDollarsPerMile: Double = 1.75,
+    val minDollarsPerHour: Double = 22.0,
+    val maxMiles: Double = 14.0,
+    val maxTotalMinutes: Int = 45,
+    val safeConfirmRequired: Boolean = false,
+    val antiMisTapCooldownMs: Long = 750L,
+    val lastTapTimestampMs: Long = 0L,
+    val nowTimestampMs: Long = System.currentTimeMillis()
+)
+
+enum class OfferDecision {
+    AUTO_ACCEPT,
+    AUTO_REJECT,
+    NEEDS_CONFIRMATION,
+    SKIPPED_BASIC_MODE,
+    BLOCKED_ANTI_MISTAP
+}
+
+data class OfferEvaluationResult(
+    val decision: OfferDecision,
+    val dollarsPerMile: Double,
+    val realDollarsPerHour: Double,
+    val totalRealisticMinutes: Int,
+    val hiddenTipLikely: Boolean,
+    val reasonCode: String,
+    val detailedReason: String
+)
+
+object OfferEvaluationEngine {
+    fun parseOfferFromScreenTexts(rawLines: List<String>): DoorDashOfferSnapshot {
+        val joined = rawLines.joinToString(" | ")
+        val payoutMatch = Regex("""\$\s*([0-9]+(?:\.[0-9]{1,2})?)""").find(joined)
+        val payout = payoutMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+
+        val milesMatch = Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*(?:mi|miles|millas)\b""", RegexOption.IGNORE_CASE).find(joined)
+        val miles = milesMatch?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 1.0
+
+        val minsMatch = Regex("""([0-9]{1,3})\s*(?:min|mins|minutos)\b""", RegexOption.IGNORE_CASE).find(joined)
+        val mins = minsMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 15
+
+        val itemsMatch = Regex("""([0-9]{1,3})\s*(?:items?|art[ií]culos?)\b""", RegexOption.IGNORE_CASE).find(joined)
+        val items = itemsMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+
+        val isStacked = joined.contains("stack", ignoreCase = true) ||
+            joined.contains("2 orders", ignoreCase = true) ||
+            joined.contains("2 pedidos", ignoreCase = true) ||
+            joined.contains("batch", ignoreCase = true)
+
+        val merchant = rawLines.firstOrNull { line ->
+            val clean = line.trim()
+            clean.length >= 2 &&
+                !clean.startsWith("$") &&
+                !clean.contains("accept", ignoreCase = true) &&
+                !clean.contains("decline", ignoreCase = true) &&
+                !clean.contains("rechazar", ignoreCase = true) &&
+                !clean.contains("aceptar", ignoreCase = true)
+        }?.trim() ?: "Comercio DoorDash"
+
+        return DoorDashOfferSnapshot(
+            merchantName = merchant,
+            isStacked = isStacked,
+            payoutDollars = payout,
+            distanceMiles = miles.coerceAtLeast(0.1),
+            estimatedMinutes = mins.coerceAtLeast(1),
+            itemCount = items.coerceAtLeast(1)
+        )
+    }
+
+    fun evaluate(offer: DoorDashOfferSnapshot, proUnlocked: Boolean): OfferEvaluationResult {
+        val safeMiles = offer.distanceMiles.coerceAtLeast(0.1)
+        val totalMins = (offer.estimatedMinutes + offer.expectedStoreWaitMinutes).coerceAtLeast(1)
+        val dpm = offer.payoutDollars / safeMiles
+        val dph = (offer.payoutDollars / totalMins) * 60.0
+        val hiddenTip = offer.payoutDollars >= 12.0 && dpm >= 2.20 && offer.itemCount >= 4
+
+        if (offer.lastTapTimestampMs > 0L && (offer.nowTimestampMs - offer.lastTapTimestampMs) < offer.antiMisTapCooldownMs) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.BLOCKED_ANTI_MISTAP,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "ANTI_MISTAP_ACTIVE",
+                detailedReason = "Escudo anti-toque activo: espera breve entre acciones de pantalla."
+            )
+        }
+
+        if (offer.payoutDollars <= 0.0 || offer.distanceMiles <= 0.0) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.NEEDS_CONFIRMATION,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "INCOMPLETE_OCR_FIELDS",
+                detailedReason = "Lectura incompleta en pantalla: se requiere revision o confirmacion segura."
+            )
+        }
+
+        if (!proUnlocked) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.SKIPPED_BASIC_MODE,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "BASIC_MODE_LOCKED",
+                detailedReason = "Modo basico activo: activa la licencia de pago unico (Cash App) para automatizacion completa."
+            )
+        }
+
+        val isWhitelisted = offer.whitelistedMerchants.any {
+            it.isNotBlank() && offer.merchantName.contains(it.trim(), ignoreCase = true)
+        }
+
+        val isBlacklisted = !isWhitelisted && offer.blockedMerchants.any {
+            it.isNotBlank() && offer.merchantName.contains(it.trim(), ignoreCase = true)
+        }
+        if (isBlacklisted) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.AUTO_REJECT,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "MERCHANT_BLACKLIST",
+                detailedReason = String.format(Locale.US, "Rechazada: '%s' esta en lista negra.", offer.merchantName)
+            )
+        }
+
+        if (offer.distanceMiles > offer.maxMiles) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.AUTO_REJECT,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "MAX_MILES_EXCEEDED",
+                detailedReason = String.format(Locale.US, "Rechazada: %.1f mi supera el maximo de %.1f mi.", offer.distanceMiles, offer.maxMiles)
+            )
+        }
+
+        if (totalMins > offer.maxTotalMinutes) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.AUTO_REJECT,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "TOTAL_TIME_EXCEEDED",
+                detailedReason = "Rechazada: $totalMins min reales (incl. ${offer.expectedStoreWaitMinutes} min espera) superan ${offer.maxTotalMinutes} min."
+            )
+        }
+
+        if (offer.currentArPercent < offer.minArThreshold || offer.currentArPercent > offer.maxArThreshold) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.AUTO_REJECT,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "AR_OUT_OF_RANGE",
+                detailedReason = "Rechazada: AR ${offer.currentArPercent}% fuera del rango ${offer.minArThreshold}%-${offer.maxArThreshold}%."
+            )
+        }
+
+        val effectivePayout = (offer.payoutDollars - (offer.returnToBaseMiles * 0.35)).coerceAtLeast(0.0)
+        val effectiveDpm = effectivePayout / safeMiles
+
+        if (!isWhitelisted && (effectiveDpm < offer.minDollarsPerMile || dph < offer.minDollarsPerHour)) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.AUTO_REJECT,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "LOW_MARGIN_DPM_DPH",
+                detailedReason = String.format(
+                    Locale.US,
+                    "Rechazada: $%.2f/mi (neto retorno $%.2f/mi) y $%.2f/h bajo minimos ($%.2f/mi, $%.2f/h).",
+                    dpm, effectiveDpm, dph, offer.minDollarsPerMile, offer.minDollarsPerHour
+                )
+            )
+        }
+
+        if (offer.safeConfirmRequired) {
+            return OfferEvaluationResult(
+                decision = OfferDecision.NEEDS_CONFIRMATION,
+                dollarsPerMile = dpm,
+                realDollarsPerHour = dph,
+                totalRealisticMinutes = totalMins,
+                hiddenTipLikely = hiddenTip,
+                reasonCode = "SAFE_MODE_CONFIRM",
+                detailedReason = String.format(
+                    Locale.US,
+                    "Confirmacion segura: $%.2f • %.1f mi • %d min ($%.2f/mi, $%.2f/h).",
+                    offer.payoutDollars, offer.distanceMiles, totalMins, dpm, dph
+                )
+            )
+        }
+
+        val stackTag = if (offer.isStacked) " • Stack" else ""
+        val gateTag = offer.nearGateMeters?.let { String.format(Locale.US, " • Porton %.0fm", it) } ?: ""
+        val tipTag = if (hiddenTip) " • Propina oculta probable" else ""
+
+        return OfferEvaluationResult(
+            decision = OfferDecision.AUTO_ACCEPT,
+            dollarsPerMile = dpm,
+            realDollarsPerHour = dph,
+            totalRealisticMinutes = totalMins,
+            hiddenTipLikely = hiddenTip,
+            reasonCode = "PROFIT_CRITERIA_MET",
+            detailedReason = String.format(
+                Locale.US,
+                "Aceptada: $%.2f en %.1f mi (%d min) = $%.2f/mi y $%.2f/h%s%s%s.",
+                offer.payoutDollars, offer.distanceMiles, totalMins, dpm, dph, stackTag, gateTag, tipTag
+            )
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferEvaluationEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferLifecycleAndOptimizationEngine.kt (105 líneas) =====
+package com.dashpilotauto.app.engine
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
+
+data class ParsedOfferMetrics(
+    val payoutDollars: Double,
+    val distanceMiles: Double,
+    val estimatedMinutes: Int,
+    val dollarsPerMile: Double,
+    val dollarsPerHour: Double,
+    val isHighValueZoneDfw: Boolean,
+    val isApartmentLikely: Boolean,
+    val isStackedOffer: Boolean
+)
+
+object OfferLifecycleAndOptimizationEngine {
+    private const val PREFS_NAME = "dashpilot_lifecycle_opt_v054"
+    private const val KEY_AUTO_DISAPPEAR = "auto_disappear_enabled"
+    private const val KEY_DISAPPEAR_SEC = "auto_disappear_seconds"
+    private const val KEY_VOICE_ISOLATED_ENABLED = "voice_commands_isolated_enabled"
+
+    private val _autoDisappearEnabled = MutableStateFlow(true)
+    val autoDisappearEnabled: StateFlow<Boolean> = _autoDisappearEnabled
+
+    // Tiempo ajustable (en segundos) en que desaparece la orden simulada sin acción (40s por defecto)
+    private val _disappearAfterSeconds = MutableStateFlow(40)
+    val disappearAfterSeconds: StateFlow<Int> = _disappearAfterSeconds
+
+    private val _voiceIsolatedEnabled = MutableStateFlow(false)
+    val voiceIsolatedEnabled: StateFlow<Boolean> = _voiceIsolatedEnabled
+
+    fun init(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _autoDisappearEnabled.value = prefs.getBoolean(KEY_AUTO_DISAPPEAR, true)
+        _disappearAfterSeconds.value = prefs.getInt(KEY_DISAPPEAR_SEC, 40).coerceIn(5, 120)
+        _voiceIsolatedEnabled.value = prefs.getBoolean(KEY_VOICE_ISOLATED_ENABLED, false)
+    }
+
+    fun setAutoDisappearEnabled(context: Context, enabled: Boolean) {
+        _autoDisappearEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_DISAPPEAR, enabled)
+            .apply()
+    }
+
+    fun setDisappearAfterSeconds(context: Context, seconds: Int) {
+        val clamped = seconds.coerceIn(5, 120)
+        _disappearAfterSeconds.value = clamped
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_DISAPPEAR_SEC, clamped)
+            .apply()
+    }
+
+    fun setVoiceIsolatedEnabled(context: Context, enabled: Boolean) {
+        _voiceIsolatedEnabled.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_VOICE_ISOLATED_ENABLED, enabled)
+            .apply()
+    }
+
+    fun analyzeOfferText(
+        rawText: String,
+        fallbackPayout: Double = 0.0,
+        fallbackMiles: Double = 0.0,
+        fallbackMinutes: Int = 15,
+        extraBufferMinutes: Int = 2
+    ): ParsedOfferMetrics {
+        val clean = rawText.replace(",", ".")
+        val payoutMatch = Regex("""\$\s*([0-9]+(?:\.[0-9]{1,2})?)""").find(clean)
+        val payout = payoutMatch?.groupValues?.get(1)?.toDoubleOrNull() ?: fallbackPayout
+
+        val milesMatch = Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*(?:mi|miles?|millas?)""", RegexOption.IGNORE_CASE).find(clean)
+        val miles = (milesMatch?.groupValues?.get(1)?.toDoubleOrNull() ?: fallbackMiles).coerceAtLeast(0.1)
+
+        val minMatch = Regex("""([0-9]{1,3})\s*(?:min|mins?|minutos?)""", RegexOption.IGNORE_CASE).find(clean)
+        val mins = (minMatch?.groupValues?.get(1)?.toIntOrNull() ?: fallbackMinutes).coerceAtLeast(1)
+
+        val totalMins = (mins + extraBufferMinutes.coerceAtLeast(0)).coerceAtLeast(1)
+        val dpm = payout / miles
+        val dph = (payout / totalMins) * 60.0
+
+        val lower = rawText.lowercase(Locale.US)
+        val dfwZones = listOf("plano", "dallas", "garland", "carrollton", "richardson", "mckinney", "balch springs", "uptown", "knox", "lake highlands")
+        val highZone = dfwZones.any { lower.contains(it) }
+        val aptLikely = listOf("apt", "apt.", "unit", "bldg", "building", "#", "piso", "apartamento").any { lower.contains(it) }
+        val stacked = listOf("2 orders", "stacked", "batch", "dos entregas", "múltiple").any { lower.contains(it) }
+
+        return ParsedOfferMetrics(
+            payoutDollars = payout,
+            distanceMiles = miles,
+            estimatedMinutes = mins,
+            dollarsPerMile = dpm,
+            dollarsPerHour = dph,
+            isHighValueZoneDfw = highZone,
+            isApartmentLikely = aptLikely,
+            isStackedOffer = stacked
+        )
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferLifecycleAndOptimizationEngine.kt =====
+
+===== INICIO: app/src/main/java/com/dashpilotauto/app/engine/OfferMetricsParser.kt (121 líneas) =====
+package com.dashpilotauto.app.engine
+
+data class OfferMetrics(
+    val payout: Double?,
+    val miles: Double?,
+    val estimatedMinutes: Int?,
+    val stopsCount: Int?,
+    val ordersCount: Int?
+) {
+    private val economics = OfferEconomicsEngine.calculate(
+        payout = payout,
+        miles = miles,
+        minutes = estimatedMinutes
+    )
+
+    val dollarsPerMile: Double?
+        get() = economics.grossDollarsPerMile
+
+    val dollarsPerHour: Double?
+        get() = economics.grossDollarsPerHour
+
+    val missingFields: List<String>
+        get() = buildList {
+            if (payout == null) add("Pago")
+            if (miles == null) add("Millas")
+            if (estimatedMinutes == null) add("Tiempo")
+        }
+
+    val hasCompleteMetrics: Boolean
+        get() = missingFields.isEmpty()
+}
+
+object OfferMetricsParser {
+
+    private val payoutRegex = Regex(
+        """(?<![-\d])\$\s*(\d+(?:[.,]\d{1,2})?)(?![\d.,])"""
+    )
+
+    private val milesRegex = Regex(
+        """(?<![-\d.,:])(\d+(?:[.,]\d+)?)\s*(?:millas?|miles?|mi)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val minutesRegex = Regex(
+        """(?<![-\d.,:])(\d+)\s*(?:minutos?|minutes?|mins?|min)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val stopsRegex = Regex(
+        """(?<![-\d.,])(\d+)\s*(?:paradas?|stops?)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val ordersRegex = Regex(
+        """(?<![-\d.,])(\d+)\s*(?:pedidos?|orders?|órdenes|orden)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val excludedPayoutRegex = Regex(
+        """^\s*(?:propinas?|tips?|pago base|base pay|bonos?|bonus|peak pay)\b|este dash|this dash|ganancias de hoy|today's earnings""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun parse(rawTexts: List<String>): OfferMetrics {
+
+        val lines = rawTexts
+            .map {
+                it.replace('\u00A0', ' ')
+                    .replace('\u202F', ' ')
+                    .trim()
+            }
+            .filter { it.isNotBlank() }
+
+        val payoutLines = lines.filterNot {
+            excludedPayoutRegex.containsMatchIn(it)
+        }
+
+        return OfferMetrics(
+            payout = extractDecimal(payoutLines, payoutRegex),
+            miles = extractDecimal(lines, milesRegex),
+            estimatedMinutes = extractInteger(lines, minutesRegex),
+            stopsCount = extractInteger(lines, stopsRegex),
+            ordersCount = extractInteger(lines, ordersRegex)
+        )
+    }
+
+    private fun extractDecimal(
+        texts: List<String>,
+        regex: Regex
+    ): Double? {
+        return texts.asSequence()
+            .flatMap { regex.findAll(it) }
+            .mapNotNull { match ->
+                match.groupValues[1]
+                    .replace(',', '.')
+                    .toDoubleOrNull()
+                    ?.takeIf {
+                        it.isFinite() && it > 0.0
+                    }
+            }
+            .distinct()
+            .toList()
+            .singleOrNull()
+    }
+
+    private fun extractInteger(
+        texts: List<String>,
+        regex: Regex
+    ): Int? {
+        return texts.asSequence()
+            .flatMap { regex.findAll(it) }
+            .mapNotNull { match ->
+                match.groupValues[1]
+                    .toIntOrNull()
+                    ?.takeIf { it > 0 }
+            }
+            .distinct()
+            .toList()
+            .singleOrNull()
+    }
+}
+===== FIN: app/src/main/java/com/dashpilotauto/app/engine/OfferMetricsParser.kt =====
+

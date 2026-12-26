@@ -1,0 +1,406 @@
+PROYECTO: DashPilotAuto (RESPALDO LIMPIO)
+FECHA: 2026-12-24 05:34:46
+TOTAL ARCHIVOS: 182 | TOTAL LÍNEAS: 43046
+================================================================
+
+### ESTRUCTURA ###
+DashPilotAuto/
+├── build.gradle.kts
+├── gradle.properties
+├── settings.gradle.kts
+├── version.json
+├── app/
+  ├── build.gradle.kts
+  ├── src/
+    ├── lab/
+      ├── AndroidManifest.xml
+      ├── res/
+        ├── values/
+          ├── strings.xml
+    ├── main/
+      ├── AndroidManifest.xml
+      ├── java/
+        ├── com/
+          ├── dashpilotauto/
+            ├── app/
+              ├── MainActivity.kt
+              ├── data/
+                ├── AppPrefs.kt
+                ├── AutoMessageProSettings.kt
+                ├── BubbleLiveOfferState.kt
+                ├── CustomerModels.kt
+                ├── DashPilotHealthRuntime.kt
+                ├── DashPilotStateHolder.kt
+                ├── DashPilotStorage.kt
+                ├── MessageModels.kt
+                ├── OrderHistoryRecord.kt
+                ├── ProfessionalMessageLibrary.kt
+                ├── RealDiagnosticJournal.kt
+                ├── RealOperationSettings.kt
+                ├── RealWorkRuntime.kt
+                ├── RouteTelemetryProRuntime.kt
+                ├── SmartChatProRuntime.kt
+                ├── ThemeModels.kt
+              ├── domain/
+                ├── intelligence/
+                  ├── CommandCenterEngine.kt
+              ├── engine/
+                ├── AutoAcceptRejectOptimizer.kt
+                ├── AutoPilotRulesEngine.kt
+                ├── BasicFilterSnapshot.kt
+                ├── BatchHunterExtendedDoorDashModule.kt
+                ├── BatchHunterStyleDoorDashEngine.kt
+                ├── BubbleAdaptiveLayout.kt
+                ├── BubbleDisplayFreshness.kt
+                ├── BubbleHudConfig.kt
+                ├── BubbleMetricBounceMotion.kt
+                ├── BubbleMetricMotionGate.kt
+                ├── BubbleOfferTelemetry.kt
+                ├── BubbleRuntimeDiagnostics.kt
+                ├── CommandCenterSummaryEngine.kt
+                ├── DailyFinanceEngine.kt
+                ├── DeliveryStageDetectionEngine.kt
+                ├── DeliveryStageRuntime.kt
+                ├── DoorDashParser.kt
+                ├── DriverAnalyticsProEngine.kt
+                ├── FilterEngine.kt
+                ├── FlexToDoorDashAdapterEngine.kt
+                ├── GeoGateManager.kt
+                ├── HumanizedGesturePolicy.kt
+                ├── LabDeliveryRecognition.kt
+                ├── LabDraftGate.kt
+                ├── LabOrderLedger.kt
+                ├── LabPersistentHistory.kt
+                ├── LabStoreWaitClock.kt
+                ├── MessageDispatchGuard.kt
+                ├── MessageDispatchTransactionEngine.kt
+                ├── MessageStudioEngine.kt
+                ├── MockOrderSimulator.kt
+                ├── MultiOrderSessionEngine.kt
+                ├── OfferConfidenceEngine.kt
+                ├── OfferEconomicsEngine.kt
+                ├── OfferEvaluationEngine.kt
+                ├── OfferLifecycleAndOptimizationEngine.kt
+                ├── OfferMetricsParser.kt
+                ├── OfferModels.kt
+                ├── PriorityPresetAndDelayEngine.kt
+                ├── RealActionEvidence.kt
+                ├── RealBasicOfferReview.kt
+                ├── RealButtonSemantics.kt
+                ├── RealChatOpeningPolicy.kt
+                ├── RealDecisionHistoryPolicy.kt
+                ├── RealDeliveryPreviewEngine.kt
+                ├── RealOfferReadOnlyEngine.kt
+                ├── RealOfferScopeEngine.kt
+                ├── RealOperationGate.kt
+                ├── RealOrderContinuity.kt
+                ├── RealRejectConfirmation.kt
+                ├── RealScreenProbeEngine.kt
+                ├── RouteIntelligenceSuite.kt
+                ├── RouteLaunchProEngine.kt
+                ├── RouteTelemetryProEngine.kt
+                ├── RoutesTrafficClient.kt
+                ├── ScreenContextClassifier.kt
+                ├── SmartChatRecognitionEngine.kt
+                ├── SmartProfitScoreEngine.kt
+                ├── StorePickupScreenDetector.kt
+                ├── TenMinuteTimerState.kt
+                ├── VisualRefreshPolicy.kt
+              ├── licensing/
+                ├── LicenseGateManager.kt
+              ├── overlay/
+                ├── BubbleEnhancements.kt
+                ├── FloatingBubbleService.kt
+              ├── service/
+                ├── BubbleExclusionZone.kt
+                ├── DashPilotAccessibilityService.kt
+                ├── DashPilotNotificationListener.kt
+                ├── DeadTimeMonitor.kt
+                ├── DeliveryEvidenceManager.kt
+                ├── FloatingOfferBubbleService.kt
+                ├── VerifiedRealActionAdapter.kt
+                ├── VoiceCommandController.kt
+              ├── theme/
+                ├── DesignSystemThemeEngine.kt
+              ├── ui/
+                ├── AdvancedDoorDashSimulatorLab.kt
+                ├── AutoMessageStageConfigCard.kt
+                ├── BatchHunterHomeLayoutAndTour.kt
+                ├── BubbleTabSection.kt
+                ├── CommandCenterFinanceCard.kt
+                ├── CommandCenterProHome.kt
+                ├── ContactAndLicenseTabScreen.kt
+                ├── CustomersTabSection.kt
+                ├── DashPilotScreen.kt
+                ├── DeliveryIntelligenceCard.kt
+                ├── DiagnosticsProCard.kt
+                ├── DoorDashRealisticOfferCard.kt
+                ├── DriverAnalyticsProCard.kt
+                ├── DriverJournalTabScreen.kt
+                ├── FlexSubFiltersAndActivityCard.kt
+                ├── GateCrudSupport.kt
+                ├── HistoryTabSection.kt
+                ├── InicioTabControlPanel.kt
+                ├── Ios27MenuComponents.kt
+                ├── Ios27SettingsTheme.kt
+                ├── IosInicioActionsDeck.kt
+                ├── LiveNotificationTabScreen.kt
+                ├── MessageStudioProCard.kt
+                ├── MessagesTabSection.kt
+                ├── NativeDasherSimulator.kt
+                ├── PackagesTabSection.kt
+                ├── PresetsTimerAndSimulatorBridge.kt
+                ├── RealOperationControlCard.kt
+                ├── RealWorkReadinessCard.kt
+                ├── RouteIntelligenceHudCard.kt
+                ├── SeparateMilesTimeFilterTogglesCard.kt
+                ├── SingleMenuAndHeroCards.kt
+                ├── SmartChatBubbleStatusCard.kt
+                ├── SmartOfferLabCard.kt
+                ├── SmartProfitAnalysisCard.kt
+                ├── StoreBlacklistTabScreen.kt
+                ├── SystemPermissionsTabScreen.kt
+                ├── TabVisibilityManager.kt
+                ├── ThemedControls.kt
+                ├── ThemesTabSection.kt
+                ├── VoiceCommandControlCards.kt
+                ├── VoiceCommandTabScreen.kt
+                ├── VoiceModeSelectorAndBubbleCard.kt
+                ├── VoiceStudioProCard.kt
+                ├── WebStyleDasherSimulator.kt
+                ├── command/
+                  ├── CommandCenterHomeScreen.kt
+                ├── theme/
+                  ├── Color.kt
+                  ├── Theme.kt
+                  ├── Type.kt
+              ├── update/
+                ├── AppUpdateManager.kt
+                ├── UpdateDownloadReceiver.kt
+              ├── util/
+                ├── DashPilotAdvancedSuite.kt
+              ├── voice/
+                ├── VoiceCommandEngine.kt
+                ├── VoiceProConfig.kt
+                ├── VoiceProPreferences.kt
+              ├── widget/
+                ├── DashPilotAcceptedWidgetProvider.kt
+                ├── DashPilotGateWidgetProvider.kt
+                ├── DashPilotTelemetryWidgetProvider.kt
+                ├── WidgetEnhancementManager.kt
+      ├── res/
+        ├── drawable/
+          ├── ic_dashpilot_logo.xml
+          ├── ic_launcher_background.xml
+          ├── ic_launcher_foreground.xml
+        ├── layout/
+          ├── widget_accepted_orders.xml
+          ├── widget_gate_radar.xml
+          ├── widget_shift_telemetry.xml
+        ├── mipmap-anydpi-v26/
+          ├── ic_launcher.xml
+          ├── ic_launcher_round.xml
+        ├── values/
+          ├── colors.xml
+          ├── strings.xml
+          ├── themes.xml
+        ├── xml/
+          ├── accessibility_service_config.xml
+          ├── backup_rules.xml
+          ├── dashpilot_accepted_widget_info.xml
+          ├── dashpilot_gate_widget_info.xml
+          ├── dashpilot_telemetry_widget_info.xml
+          ├── data_extraction_rules.xml
+          ├── file_paths.xml
+          ├── widget_accepted_orders_info.xml
+          ├── widget_gate_radar_info.xml
+          ├── widget_shift_telemetry_info.xml
+├── gradle/
+  ├── gradle-daemon-jvm.properties
+  ├── libs.versions.toml
+  ├── wrapper/
+    ├── gradle-wrapper.properties
+
+### ÍNDICE DE ARCHIVOS ###
+001. build.gradle.kts (5 líneas)
+002. gradle.properties (4 líneas)
+003. settings.gradle.kts (24 líneas)
+004. version.json (9 líneas)
+005. app/build.gradle.kts (86 líneas)
+006. app/src/lab/AndroidManifest.xml (16 líneas)
+007. app/src/lab/res/values/strings.xml (4 líneas)
+008. app/src/main/AndroidManifest.xml (141 líneas)
+009. app/src/main/java/com/dashpilotauto/app/MainActivity.kt (122 líneas)
+010. app/src/main/java/com/dashpilotauto/app/data/AppPrefs.kt (1912 líneas)
+011. app/src/main/java/com/dashpilotauto/app/data/AutoMessageProSettings.kt (96 líneas)
+012. app/src/main/java/com/dashpilotauto/app/data/BubbleLiveOfferState.kt (25 líneas)
+013. app/src/main/java/com/dashpilotauto/app/data/CustomerModels.kt (166 líneas)
+014. app/src/main/java/com/dashpilotauto/app/data/DashPilotHealthRuntime.kt (33 líneas)
+015. app/src/main/java/com/dashpilotauto/app/data/DashPilotStateHolder.kt (1186 líneas)
+016. app/src/main/java/com/dashpilotauto/app/data/DashPilotStorage.kt (658 líneas)
+017. app/src/main/java/com/dashpilotauto/app/data/MessageModels.kt (162 líneas)
+018. app/src/main/java/com/dashpilotauto/app/data/OrderHistoryRecord.kt (69 líneas)
+019. app/src/main/java/com/dashpilotauto/app/data/ProfessionalMessageLibrary.kt (134 líneas)
+020. app/src/main/java/com/dashpilotauto/app/data/RealDiagnosticJournal.kt (31 líneas)
+021. app/src/main/java/com/dashpilotauto/app/data/RealOperationSettings.kt (206 líneas)
+022. app/src/main/java/com/dashpilotauto/app/data/RealWorkRuntime.kt (25 líneas)
+023. app/src/main/java/com/dashpilotauto/app/data/RouteTelemetryProRuntime.kt (62 líneas)
+024. app/src/main/java/com/dashpilotauto/app/data/SmartChatProRuntime.kt (74 líneas)
+025. app/src/main/java/com/dashpilotauto/app/data/ThemeModels.kt (105 líneas)
+026. app/src/main/java/com/dashpilotauto/app/domain/intelligence/CommandCenterEngine.kt (88 líneas)
+027. app/src/main/java/com/dashpilotauto/app/engine/AutoAcceptRejectOptimizer.kt (152 líneas)
+028. app/src/main/java/com/dashpilotauto/app/engine/AutoPilotRulesEngine.kt (376 líneas)
+029. app/src/main/java/com/dashpilotauto/app/engine/BasicFilterSnapshot.kt (66 líneas)
+030. app/src/main/java/com/dashpilotauto/app/engine/BatchHunterExtendedDoorDashModule.kt (115 líneas)
+031. app/src/main/java/com/dashpilotauto/app/engine/BatchHunterStyleDoorDashEngine.kt (102 líneas)
+032. app/src/main/java/com/dashpilotauto/app/engine/BubbleAdaptiveLayout.kt (69 líneas)
+033. app/src/main/java/com/dashpilotauto/app/engine/BubbleDisplayFreshness.kt (109 líneas)
+034. app/src/main/java/com/dashpilotauto/app/engine/BubbleHudConfig.kt (115 líneas)
+035. app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricBounceMotion.kt (94 líneas)
+036. app/src/main/java/com/dashpilotauto/app/engine/BubbleMetricMotionGate.kt (20 líneas)
+037. app/src/main/java/com/dashpilotauto/app/engine/BubbleOfferTelemetry.kt (59 líneas)
+038. app/src/main/java/com/dashpilotauto/app/engine/BubbleRuntimeDiagnostics.kt (29 líneas)
+039. app/src/main/java/com/dashpilotauto/app/engine/CommandCenterSummaryEngine.kt (178 líneas)
+040. app/src/main/java/com/dashpilotauto/app/engine/DailyFinanceEngine.kt (84 líneas)
+041. app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageDetectionEngine.kt (282 líneas)
+042. app/src/main/java/com/dashpilotauto/app/engine/DeliveryStageRuntime.kt (54 líneas)
+043. app/src/main/java/com/dashpilotauto/app/engine/DoorDashParser.kt (293 líneas)
+044. app/src/main/java/com/dashpilotauto/app/engine/DriverAnalyticsProEngine.kt (209 líneas)
+045. app/src/main/java/com/dashpilotauto/app/engine/FilterEngine.kt (557 líneas)
+046. app/src/main/java/com/dashpilotauto/app/engine/FlexToDoorDashAdapterEngine.kt (129 líneas)
+047. app/src/main/java/com/dashpilotauto/app/engine/GeoGateManager.kt (41 líneas)
+048. app/src/main/java/com/dashpilotauto/app/engine/HumanizedGesturePolicy.kt (81 líneas)
+049. app/src/main/java/com/dashpilotauto/app/engine/LabDeliveryRecognition.kt (124 líneas)
+050. app/src/main/java/com/dashpilotauto/app/engine/LabDraftGate.kt (21 líneas)
+051. app/src/main/java/com/dashpilotauto/app/engine/LabOrderLedger.kt (45 líneas)
+052. app/src/main/java/com/dashpilotauto/app/engine/LabPersistentHistory.kt (113 líneas)
+053. app/src/main/java/com/dashpilotauto/app/engine/LabStoreWaitClock.kt (44 líneas)
+054. app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchGuard.kt (114 líneas)
+055. app/src/main/java/com/dashpilotauto/app/engine/MessageDispatchTransactionEngine.kt (289 líneas)
+056. app/src/main/java/com/dashpilotauto/app/engine/MessageStudioEngine.kt (115 líneas)
+057. app/src/main/java/com/dashpilotauto/app/engine/MockOrderSimulator.kt (159 líneas)
+058. app/src/main/java/com/dashpilotauto/app/engine/MultiOrderSessionEngine.kt (261 líneas)
+059. app/src/main/java/com/dashpilotauto/app/engine/OfferConfidenceEngine.kt (125 líneas)
+060. app/src/main/java/com/dashpilotauto/app/engine/OfferEconomicsEngine.kt (160 líneas)
+061. app/src/main/java/com/dashpilotauto/app/engine/OfferEvaluationEngine.kt (242 líneas)
+062. app/src/main/java/com/dashpilotauto/app/engine/OfferLifecycleAndOptimizationEngine.kt (105 líneas)
+063. app/src/main/java/com/dashpilotauto/app/engine/OfferMetricsParser.kt (121 líneas)
+064. app/src/main/java/com/dashpilotauto/app/engine/OfferModels.kt (364 líneas)
+065. app/src/main/java/com/dashpilotauto/app/engine/PriorityPresetAndDelayEngine.kt (164 líneas)
+066. app/src/main/java/com/dashpilotauto/app/engine/RealActionEvidence.kt (43 líneas)
+067. app/src/main/java/com/dashpilotauto/app/engine/RealBasicOfferReview.kt (42 líneas)
+068. app/src/main/java/com/dashpilotauto/app/engine/RealButtonSemantics.kt (47 líneas)
+069. app/src/main/java/com/dashpilotauto/app/engine/RealChatOpeningPolicy.kt (23 líneas)
+070. app/src/main/java/com/dashpilotauto/app/engine/RealDecisionHistoryPolicy.kt (28 líneas)
+071. app/src/main/java/com/dashpilotauto/app/engine/RealDeliveryPreviewEngine.kt (186 líneas)
+072. app/src/main/java/com/dashpilotauto/app/engine/RealOfferReadOnlyEngine.kt (54 líneas)
+073. app/src/main/java/com/dashpilotauto/app/engine/RealOfferScopeEngine.kt (47 líneas)
+074. app/src/main/java/com/dashpilotauto/app/engine/RealOperationGate.kt (68 líneas)
+075. app/src/main/java/com/dashpilotauto/app/engine/RealOrderContinuity.kt (86 líneas)
+076. app/src/main/java/com/dashpilotauto/app/engine/RealRejectConfirmation.kt (33 líneas)
+077. app/src/main/java/com/dashpilotauto/app/engine/RealScreenProbeEngine.kt (73 líneas)
+078. app/src/main/java/com/dashpilotauto/app/engine/RouteIntelligenceSuite.kt (37 líneas)
+079. app/src/main/java/com/dashpilotauto/app/engine/RouteLaunchProEngine.kt (142 líneas)
+080. app/src/main/java/com/dashpilotauto/app/engine/RouteTelemetryProEngine.kt (213 líneas)
+081. app/src/main/java/com/dashpilotauto/app/engine/RoutesTrafficClient.kt (115 líneas)
+082. app/src/main/java/com/dashpilotauto/app/engine/ScreenContextClassifier.kt (130 líneas)
+083. app/src/main/java/com/dashpilotauto/app/engine/SmartChatRecognitionEngine.kt (178 líneas)
+084. app/src/main/java/com/dashpilotauto/app/engine/SmartProfitScoreEngine.kt (293 líneas)
+085. app/src/main/java/com/dashpilotauto/app/engine/StorePickupScreenDetector.kt (81 líneas)
+086. app/src/main/java/com/dashpilotauto/app/engine/TenMinuteTimerState.kt (105 líneas)
+087. app/src/main/java/com/dashpilotauto/app/engine/VisualRefreshPolicy.kt (28 líneas)
+088. app/src/main/java/com/dashpilotauto/app/licensing/LicenseGateManager.kt (94 líneas)
+089. app/src/main/java/com/dashpilotauto/app/overlay/BubbleEnhancements.kt (6 líneas)
+090. app/src/main/java/com/dashpilotauto/app/overlay/FloatingBubbleService.kt (552 líneas)
+091. app/src/main/java/com/dashpilotauto/app/service/BubbleExclusionZone.kt (30 líneas)
+092. app/src/main/java/com/dashpilotauto/app/service/DashPilotAccessibilityService.kt (3499 líneas)
+093. app/src/main/java/com/dashpilotauto/app/service/DashPilotNotificationListener.kt (76 líneas)
+094. app/src/main/java/com/dashpilotauto/app/service/DeadTimeMonitor.kt (78 líneas)
+095. app/src/main/java/com/dashpilotauto/app/service/DeliveryEvidenceManager.kt (191 líneas)
+096. app/src/main/java/com/dashpilotauto/app/service/FloatingOfferBubbleService.kt (3242 líneas)
+097. app/src/main/java/com/dashpilotauto/app/service/VerifiedRealActionAdapter.kt (827 líneas)
+098. app/src/main/java/com/dashpilotauto/app/service/VoiceCommandController.kt (299 líneas)
+099. app/src/main/java/com/dashpilotauto/app/theme/DesignSystemThemeEngine.kt (202 líneas)
+100. app/src/main/java/com/dashpilotauto/app/ui/AdvancedDoorDashSimulatorLab.kt (678 líneas)
+101. app/src/main/java/com/dashpilotauto/app/ui/AutoMessageStageConfigCard.kt (398 líneas)
+102. app/src/main/java/com/dashpilotauto/app/ui/BatchHunterHomeLayoutAndTour.kt (368 líneas)
+103. app/src/main/java/com/dashpilotauto/app/ui/BubbleTabSection.kt (1222 líneas)
+104. app/src/main/java/com/dashpilotauto/app/ui/CommandCenterFinanceCard.kt (248 líneas)
+105. app/src/main/java/com/dashpilotauto/app/ui/CommandCenterProHome.kt (508 líneas)
+106. app/src/main/java/com/dashpilotauto/app/ui/ContactAndLicenseTabScreen.kt (339 líneas)
+107. app/src/main/java/com/dashpilotauto/app/ui/CustomersTabSection.kt (263 líneas)
+108. app/src/main/java/com/dashpilotauto/app/ui/DashPilotScreen.kt (1998 líneas)
+109. app/src/main/java/com/dashpilotauto/app/ui/DeliveryIntelligenceCard.kt (225 líneas)
+110. app/src/main/java/com/dashpilotauto/app/ui/DiagnosticsProCard.kt (459 líneas)
+111. app/src/main/java/com/dashpilotauto/app/ui/DoorDashRealisticOfferCard.kt (242 líneas)
+112. app/src/main/java/com/dashpilotauto/app/ui/DriverAnalyticsProCard.kt (325 líneas)
+113. app/src/main/java/com/dashpilotauto/app/ui/DriverJournalTabScreen.kt (619 líneas)
+114. app/src/main/java/com/dashpilotauto/app/ui/FlexSubFiltersAndActivityCard.kt (179 líneas)
+115. app/src/main/java/com/dashpilotauto/app/ui/GateCrudSupport.kt (260 líneas)
+116. app/src/main/java/com/dashpilotauto/app/ui/HistoryTabSection.kt (1618 líneas)
+117. app/src/main/java/com/dashpilotauto/app/ui/InicioTabControlPanel.kt (166 líneas)
+118. app/src/main/java/com/dashpilotauto/app/ui/Ios27MenuComponents.kt (25 líneas)
+119. app/src/main/java/com/dashpilotauto/app/ui/Ios27SettingsTheme.kt (348 líneas)
+120. app/src/main/java/com/dashpilotauto/app/ui/IosInicioActionsDeck.kt (123 líneas)
+121. app/src/main/java/com/dashpilotauto/app/ui/LiveNotificationTabScreen.kt (300 líneas)
+122. app/src/main/java/com/dashpilotauto/app/ui/MessageStudioProCard.kt (436 líneas)
+123. app/src/main/java/com/dashpilotauto/app/ui/MessagesTabSection.kt (238 líneas)
+124. app/src/main/java/com/dashpilotauto/app/ui/NativeDasherSimulator.kt (356 líneas)
+125. app/src/main/java/com/dashpilotauto/app/ui/PackagesTabSection.kt (95 líneas)
+126. app/src/main/java/com/dashpilotauto/app/ui/PresetsTimerAndSimulatorBridge.kt (70 líneas)
+127. app/src/main/java/com/dashpilotauto/app/ui/RealOperationControlCard.kt (131 líneas)
+128. app/src/main/java/com/dashpilotauto/app/ui/RealWorkReadinessCard.kt (114 líneas)
+129. app/src/main/java/com/dashpilotauto/app/ui/RouteIntelligenceHudCard.kt (227 líneas)
+130. app/src/main/java/com/dashpilotauto/app/ui/SeparateMilesTimeFilterTogglesCard.kt (88 líneas)
+131. app/src/main/java/com/dashpilotauto/app/ui/SingleMenuAndHeroCards.kt (167 líneas)
+132. app/src/main/java/com/dashpilotauto/app/ui/SmartChatBubbleStatusCard.kt (355 líneas)
+133. app/src/main/java/com/dashpilotauto/app/ui/SmartOfferLabCard.kt (733 líneas)
+134. app/src/main/java/com/dashpilotauto/app/ui/SmartProfitAnalysisCard.kt (405 líneas)
+135. app/src/main/java/com/dashpilotauto/app/ui/StoreBlacklistTabScreen.kt (109 líneas)
+136. app/src/main/java/com/dashpilotauto/app/ui/SystemPermissionsTabScreen.kt (396 líneas)
+137. app/src/main/java/com/dashpilotauto/app/ui/TabVisibilityManager.kt (40 líneas)
+138. app/src/main/java/com/dashpilotauto/app/ui/ThemedControls.kt (86 líneas)
+139. app/src/main/java/com/dashpilotauto/app/ui/ThemesTabSection.kt (90 líneas)
+140. app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandControlCards.kt (21 líneas)
+141. app/src/main/java/com/dashpilotauto/app/ui/VoiceCommandTabScreen.kt (500 líneas)
+142. app/src/main/java/com/dashpilotauto/app/ui/VoiceModeSelectorAndBubbleCard.kt (400 líneas)
+143. app/src/main/java/com/dashpilotauto/app/ui/VoiceStudioProCard.kt (319 líneas)
+144. app/src/main/java/com/dashpilotauto/app/ui/WebStyleDasherSimulator.kt (50 líneas)
+145. app/src/main/java/com/dashpilotauto/app/ui/command/CommandCenterHomeScreen.kt (491 líneas)
+146. app/src/main/java/com/dashpilotauto/app/ui/theme/Color.kt (11 líneas)
+147. app/src/main/java/com/dashpilotauto/app/ui/theme/Theme.kt (14 líneas)
+148. app/src/main/java/com/dashpilotauto/app/ui/theme/Type.kt (34 líneas)
+149. app/src/main/java/com/dashpilotauto/app/update/AppUpdateManager.kt (609 líneas)
+150. app/src/main/java/com/dashpilotauto/app/update/UpdateDownloadReceiver.kt (24 líneas)
+151. app/src/main/java/com/dashpilotauto/app/util/DashPilotAdvancedSuite.kt (904 líneas)
+152. app/src/main/java/com/dashpilotauto/app/voice/VoiceCommandEngine.kt (764 líneas)
+153. app/src/main/java/com/dashpilotauto/app/voice/VoiceProConfig.kt (131 líneas)
+154. app/src/main/java/com/dashpilotauto/app/voice/VoiceProPreferences.kt (97 líneas)
+155. app/src/main/java/com/dashpilotauto/app/widget/DashPilotAcceptedWidgetProvider.kt (231 líneas)
+156. app/src/main/java/com/dashpilotauto/app/widget/DashPilotGateWidgetProvider.kt (139 líneas)
+157. app/src/main/java/com/dashpilotauto/app/widget/DashPilotTelemetryWidgetProvider.kt (148 líneas)
+158. app/src/main/java/com/dashpilotauto/app/widget/WidgetEnhancementManager.kt (103 líneas)
+159. app/src/main/res/drawable/ic_dashpilot_logo.xml (16 líneas)
+160. app/src/main/res/drawable/ic_launcher_background.xml (170 líneas)
+161. app/src/main/res/drawable/ic_launcher_foreground.xml (16 líneas)
+162. app/src/main/res/layout/widget_accepted_orders.xml (130 líneas)
+163. app/src/main/res/layout/widget_gate_radar.xml (60 líneas)
+164. app/src/main/res/layout/widget_shift_telemetry.xml (69 líneas)
+165. app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml (5 líneas)
+166. app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml (5 líneas)
+167. app/src/main/res/values/colors.xml (10 líneas)
+168. app/src/main/res/values/strings.xml (6 líneas)
+169. app/src/main/res/values/themes.xml (4 líneas)
+170. app/src/main/res/xml/accessibility_service_config.xml (9 líneas)
+171. app/src/main/res/xml/backup_rules.xml (5 líneas)
+172. app/src/main/res/xml/dashpilot_accepted_widget_info.xml (14 líneas)
+173. app/src/main/res/xml/dashpilot_gate_widget_info.xml (14 líneas)
+174. app/src/main/res/xml/dashpilot_telemetry_widget_info.xml (14 líneas)
+175. app/src/main/res/xml/data_extraction_rules.xml (11 líneas)
+176. app/src/main/res/xml/file_paths.xml (9 líneas)
+177. app/src/main/res/xml/widget_accepted_orders_info.xml (14 líneas)
+178. app/src/main/res/xml/widget_gate_radar_info.xml (14 líneas)
+179. app/src/main/res/xml/widget_shift_telemetry_info.xml (14 líneas)
+180. gradle/gradle-daemon-jvm.properties (12 líneas)
+181. gradle/libs.versions.toml (8 líneas)
+182. gradle/wrapper/gradle-wrapper.properties (9 líneas)

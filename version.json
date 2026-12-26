@@ -1,0 +1,9 @@
+{
+  "versionName": "3.25.2",
+  "tag": "v3.25.2",
+  "releasedAt": "2026-12-19T22:49:53Z",
+  "repo": "https://github.com/dashpilotauto/DashPilotAuto",
+  "versionCode": 32511,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.25.2/DashPilotAuto-v3.25.2.apk",
+  "changelog": "Edición local Fase 18.0: recuperación operativa autorizada, continuidad por pedido, chat con recuperación limitada, diagnóstico de rutas y temporizadores. Validación Android pendiente."
+}
