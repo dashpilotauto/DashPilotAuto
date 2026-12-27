@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.74",
-  "tag": "v2.0.74",
-  "releasedAt": "2026-12-27T09:36:43Z",
+  "versionName": "2.0.75",
+  "tag": "v2.0.75",
+  "releasedAt": "2026-12-27T09:40:19Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32590,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.74/DashPilotAuto-v2.0.74.apk",
-  "changelog": "v2.0.74: Fix: Paywall obligatorio al registrarse, cierre de burbuja en logout y configuraciones aisladas por usuario"
+  "versionCode": 32591,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.75/DashPilotAuto-v2.0.75.apk",
+  "changelog": "v2.0.75: Fase 13: Centro de Soporte y Tickets en Mi Cuenta y bandeja en vivo en /admin"
 }

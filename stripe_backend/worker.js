@@ -207,6 +207,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div class="tab" onclick="showTab('payments',this)">Pagos Stripe</div>
       <div class="tab" onclick="showTab('features',this)">Funciones por Pestaña</div>
       <div class="tab" onclick="showTab('audit',this)">Auditoría y Métricas</div>
+      <div class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">Soporte / Tickets</div>
     </div>
 
     <!-- TAB USUARIOS -->
@@ -266,6 +267,25 @@ const ADMIN_HTML = `<!DOCTYPE html>
           <thead><tr><th>Fecha</th><th>Tipo</th><th>Objetivo</th><th>Detalle</th></tr></thead>
           <tbody id="auditBody"></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- TAB SOPORTE / TICKETS -->
+    <div id="tab-tickets" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <h2 style="margin:0">Bandeja de Soporte y Tickets</h2>
+          <div class="row">
+            <select id="ticketStatusFilter" onchange="renderTickets()" style="width:160px">
+              <option value="all">Todos los estados</option>
+              <option value="open">Solo Abiertos</option>
+              <option value="answered">Respondidos</option>
+              <option value="closed">Cerrados</option>
+            </select>
+            <button class="blue" onclick="loadTickets()">Actualizar Tickets</button>
+          </div>
+        </div>
+        <div id="ticketsList">Cargando tickets...</div>
       </div>
     </div>
 
@@ -592,6 +612,7 @@ function showTab(name, el) {
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); }
   if (name === "audit") loadAuditMetrics();
+  if (name === "tickets") loadTickets();
   el.classList.add("active");
   if (name === "alerts") loadAlerts();
 }
@@ -627,7 +648,7 @@ async function loadData() {
     $("cfgRefHours").value = CACHE.config.referral_reward_hours || "24";
     $("bTitle").value = CACHE.config.login_banner_title || "";
     $("bText").value = CACHE.config.login_banner_text || "";
-    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts();
+    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts(); loadTickets();
     $("sSeason").textContent = "Temporada " + (CACHE.config.season_number || "1");
     $("cfgShop6h").value = CACHE.config.shop_6h_diamonds || "200";
     $("cfgShop24h").value = CACHE.config.shop_24h_diamonds || "500";
@@ -1346,6 +1367,67 @@ async function loadAlerts() {
   }
 }
 
+let CACHE_TICKETS = [];
+async function loadTickets() {
+  const box = $("ticketsList");
+  try {
+    const d = await api("/admin/tickets");
+    CACHE_TICKETS = d.tickets || [];
+    const openCount = CACHE_TICKETS.filter(t => t.status === "open").length;
+    const btn = $("ticketsTabBtn");
+    if (btn) btn.textContent = openCount > 0 ? ("Soporte / Tickets (" + openCount + ")") : "Soporte / Tickets";
+    renderTickets();
+  } catch (e) {
+    if (box) box.innerHTML = '<p style="color:#f87171">Error cargando tickets: ' + (e.message || e) + '</p>';
+  }
+}
+
+function renderTickets() {
+  const box = $("ticketsList");
+  if (!box) return;
+  const f = $("ticketStatusFilter") ? $("ticketStatusFilter").value : "all";
+  const list = CACHE_TICKETS.filter(t => f === "all" || t.status === f);
+  if (!list.length) {
+    box.innerHTML = '<p style="color:#94a3b8">No hay tickets en este estado.</p>';
+    return;
+  }
+  box.innerHTML = list.map(t => {
+    const badge = t.status === "open"
+      ? '<span class="badge warn">ABIERTO</span>'
+      : (t.status === "answered" ? '<span class="badge ok">RESPONDIDO</span>' : '<span class="badge gray">CERRADO</span>');
+    const meta = [t.username || "", t.email || "", t.app_version ? ("v" + t.app_version) : "", t.device_id || ""].filter(Boolean).join(" • ");
+    const dt = new Date(Number(t.created_at_ms || 0)).toLocaleString();
+    const safeReply = String(t.admin_reply || "").replace(/"/g, "&quot;");
+    return '<div style="border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;background:#081020">'
+      + '<div class="row" style="justify-content:space-between">'
+      + '<div><b>#' + t.id + ' — ' + t.subject + '</b> ' + badge + '</div>'
+      + '<small style="color:#94a3b8">' + dt + '</small>'
+      + '</div>'
+      + '<div style="font-size:12px;color:#38bdf8;margin-top:4px">' + meta + '</div>'
+      + '<div style="margin-top:8px;color:#e2e8f0;font-size:13px">' + t.message + '</div>'
+      + '<div class="row" style="margin-top:10px">'
+      + '<input id="tkReply_' + t.id + '" value="' + safeReply + '" placeholder="Escribe la respuesta para el conductor..." style="flex:1;min-width:220px">'
+      + '<button onclick="replyTicket(' + t.id + ', \'answered\')">Responder</button>'
+      + '<button class="gray" onclick="replyTicket(' + t.id + ', \'closed\')">Cerrar</button>'
+      + '<button class="red" onclick="deleteTicket(' + t.id + ')">Borrar</button>'
+      + '</div>'
+      + '</div>';
+  }).join("");
+}
+
+async function replyTicket(id, status) {
+  const inp = $("tkReply_" + id);
+  const reply = inp ? inp.value.trim() : "";
+  await api("/admin/reply-ticket", { id, status, reply });
+  loadTickets();
+}
+
+async function deleteTicket(id) {
+  if (!confirm("¿Eliminar este ticket?")) return;
+  await api("/admin/delete-ticket", { id });
+  loadTickets();
+}
+
 async function resolveAlert(id) {
   await api("/admin/resolve-alert", { id: id });
   loadAlerts();
@@ -1503,6 +1585,21 @@ async function ensureSecuritySchema(db) {
       user_id INTEGER NOT NULL,
       note TEXT NOT NULL,
       created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS support_tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT DEFAULT '',
+      email TEXT NOT NULL,
+      device_id TEXT DEFAULT '',
+      app_version TEXT DEFAULT '',
+      subject TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT DEFAULT 'open',
+      admin_reply TEXT DEFAULT '',
+      created_at_ms INTEGER NOT NULL,
+      updated_at_ms INTEGER NOT NULL
     )`).run();
   } catch (_) {}
 }
@@ -2004,6 +2101,33 @@ export default {
     }
 
     // Historial de facturas / pagos del usuario
+    if (request.method === "POST" && url.pathname === "/support/ticket") {
+      await ensureSecuritySchema(env.DB);
+      const b = await request.json().catch(() => ({}));
+      const email = String(b.email || "").trim().toLowerCase();
+      const username = String(b.username || "").trim();
+      const deviceId = String(b.deviceId || "").trim();
+      const appVersion = String(b.appVersion || "").trim().slice(0, 32);
+      const subject = String(b.subject || "").trim().slice(0, 120);
+      const message = String(b.message || "").trim().slice(0, 1000);
+      if (!email || !subject || !message) return json({ error: "Completa asunto y mensaje." }, 400);
+      const now = Date.now();
+      await env.DB.prepare(
+        "INSERT INTO support_tickets (username, email, device_id, app_version, subject, message, status, admin_reply, created_at_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, 'open', '', ?, ?)"
+      ).bind(username, email, deviceId, appVersion, subject, message, now, now).run();
+      return json({ ok: true, message: "Ticket enviado a soporte." });
+    }
+
+    if (request.method === "GET" && url.pathname === "/support/my-tickets") {
+      await ensureSecuritySchema(env.DB);
+      const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
+      if (!email) return json({ ok: true, tickets: [] });
+      const rows = (await env.DB.prepare(
+        "SELECT id, subject, message, status, admin_reply, created_at_ms, updated_at_ms FROM support_tickets WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 30"
+      ).bind(email).all()).results || [];
+      return json({ ok: true, tickets: rows });
+    }
+
     if (request.method === "POST" && url.pathname === "/user/backup-settings") {
       await ensureSecuritySchema(env.DB);
       const b = await request.json().catch(() => ({}));
@@ -2438,6 +2562,31 @@ export default {
         await ensureSecuritySchema(env.DB);
         const b = await request.json();
         await env.DB.prepare("DELETE FROM app_features WHERE id = ?").bind(Number(b.id)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/tickets") {
+        await ensureSecuritySchema(env.DB);
+        const rows = (await env.DB.prepare(
+          "SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, id DESC LIMIT 100"
+        ).all()).results || [];
+        return json({ ok: true, tickets: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/reply-ticket") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const id = Number(b.id || 0);
+        const status = String(b.status || "answered");
+        const reply = String(b.reply || "").trim().slice(0, 1000);
+        await env.DB.prepare(
+          "UPDATE support_tickets SET admin_reply = ?, status = ?, updated_at_ms = ? WHERE id = ?"
+        ).bind(reply, status, Date.now(), id).run();
+        await logAdminAction("user", "Ticket #" + id, "Estado: " + status + (reply ? (" | " + reply.slice(0, 100)) : ""));
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-ticket") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        await env.DB.prepare("DELETE FROM support_tickets WHERE id = ?").bind(Number(b.id || 0)).run();
         return json({ ok: true });
       }
       if (request.method === "GET" && url.pathname === "/admin/user-notes") {

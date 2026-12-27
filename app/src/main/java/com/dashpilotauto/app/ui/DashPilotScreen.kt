@@ -957,7 +957,17 @@ fun DashPilotScreen(
                                 item { RouteIntelligenceProPanel() }
                             }
                             ProPage.PAGOS -> item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
-                            ProPage.CUENTA -> item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
+                            ProPage.CUENTA -> {
+                                item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
+                                item(key = "support_tickets_card") {
+                                    SupportTicketsCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
+                            }
                             ProPage.RANKED -> item { com.dashpilotauto.app.billing.RankedScreen(scrollable = false) }
                             ProPage.VOICE -> {
                                 item { VoiceStudioProCard() }
