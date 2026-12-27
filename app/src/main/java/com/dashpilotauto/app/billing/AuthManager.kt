@@ -153,7 +153,10 @@ object AuthManager {
         if (!cur.isLoggedIn) return
         scope.launch {
             runCatching {
-                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&sessionToken=${java.net.URLEncoder.encode(cur.sessionToken, "UTF-8")}"
+                val pendingAc = AutoclickTelemetry.peekPending(context)
+                val appVer = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
+                val devModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
+                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&sessionToken=${java.net.URLEncoder.encode(cur.sessionToken, "UTF-8")}&appVersion=${java.net.URLEncoder.encode(appVer, "UTF-8")}&deviceModel=${java.net.URLEncoder.encode(devModel, "UTF-8")}&dAccept=${pendingAc.accept}&dReject=${pendingAc.reject}&dNav=${pendingAc.nav}&dMsg=${pendingAc.msg}"
                 val conn = (URL("$BACKEND_BASE_URL/sync-profile?$q").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
@@ -175,6 +178,7 @@ object AuthManager {
                 if (code !in 200..299) return@runCatching
                 val json = JSONObject(body)
                 if (!json.optBoolean("ok", false)) return@runCatching
+                AutoclickTelemetry.commitSent(context, pendingAc)
 
                 val isBlocked = json.optBoolean("isBlocked", false)
                 val blockedUntil = json.optLong("blockedUntilMs", 0L)

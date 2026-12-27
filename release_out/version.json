@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.58",
-  "tag": "v2.0.58",
-  "releasedAt": "2026-12-27T05:18:55Z",
+  "versionName": "2.0.59",
+  "tag": "v2.0.59",
+  "releasedAt": "2026-12-27T05:37:02Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32574,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.58/DashPilotAuto-v2.0.58.apk",
-  "changelog": "v2.0.58: Hardening: android:packageNames en accessibility_service_config.xml (solo DoorDash y Sim) + auditoría completa limpia"
+  "versionCode": 32575,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.59/DashPilotAuto-v2.0.59.apk",
+  "changelog": "v2.0.59: Fase 6: Presencia en vivo, sesiones, 4 contadores de autoclick (solo admin) y blindaje anti-clic tardío"
 }

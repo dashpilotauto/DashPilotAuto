@@ -471,8 +471,14 @@ function renderUsers() {
       ? ' <span class="badge" style="background:#065f46;color:#6ee7b7">● En línea</span>'
       : (diffSec > 45 ? ' <span class="badge" style="background:#1e293b;color:#94a3b8">Hace ' + Math.max(1, Math.floor(diffSec / 60)) + 'm</span>' : '');
     const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<br><span class="badge warn">OTP: ' + u.reset_code + '</span>' : '';
+    const sessStartStr = Number(u.session_started_ms || 0) > 0 ? new Date(Number(u.session_started_ms)).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "-";
+    const sessMin = Math.floor(Number(u.session_duration_ms || 0) / 60000);
+    const dailyMin = Math.floor(Number(u.daily_online_ms || 0) / 60000);
+    const devInfo = [u.app_version ? "v" + u.app_version : "", u.device_model || ""].filter(Boolean).join(" • ");
+    const acLine = '<br><small style="color:#38bdf8">🤖 ✓' + (u.autoclick_accept||0) + ' • ✕' + (u.autoclick_reject||0) + ' • 🧭' + (u.autoclick_nav||0) + ' • 💬' + (u.autoclick_msg||0) + '</small>';
+    const sessLine = '<br><small style="color:#94a3b8">⏱ Inicio: ' + sessStartStr + ' • Sesión: ' + sessMin + 'm • Hoy: ' + dailyMin + 'm' + (devInfo ? ' • ' + devInfo : '') + '</small>';
     return \`<tr>
-      <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
+      <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${onlineTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small>\${sessLine}\${acLine}</td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
       <td><span class="badge rank">\${(u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce"))}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
       <td><code>\${u.referral_code || "-"}</code><br><small>Invitados: \${u.referral_count || 0}</small></td>
@@ -818,6 +824,16 @@ async function ensureSecuritySchema(db) {
     )`).run();
   } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN last_seen_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN session_started_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN session_duration_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN daily_online_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN daily_online_day TEXT DEFAULT ''").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN app_version TEXT DEFAULT ''").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN device_model TEXT DEFAULT ''").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_accept INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_reject INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT ''").run(); } catch (_) {}
 }
 
@@ -939,7 +955,28 @@ export default {
       }
       const tempBlocked = Number(user.blocked_until_ms || 0) > Date.now();
       const isMainAdmin = user.role === "admin";
-      try { await env.DB.prepare("UPDATE users SET last_seen_ms = ? WHERE id = ?").bind(Date.now(), user.id).run(); } catch (_) {}
+      try {
+        const nowMs = Date.now();
+        const prevSeen = Number(user.last_seen_ms || 0);
+        const prevStart = Number(user.session_started_ms || 0);
+        const gapMs = prevSeen > 0 ? (nowMs - prevSeen) : 999999;
+        const isNewSession = (prevSeen <= 0 || gapMs > 120000);
+        const sessStart = isNewSession ? nowMs : (prevStart > 0 ? prevStart : prevSeen);
+        const sessDur = isNewSession ? 0 : Math.max(0, nowMs - sessStart);
+        const todayStr = new Date(nowMs).toISOString().slice(0, 10);
+        const prevDaily = (user.daily_online_day === todayStr) ? Number(user.daily_online_ms || 0) : 0;
+        const deltaOnline = isNewSession ? 0 : Math.min(gapMs, 60000);
+        const nextDaily = prevDaily + deltaOnline;
+        const appVer = (url.searchParams.get("appVersion") || user.app_version || "").trim().slice(0, 32);
+        const devModel = (url.searchParams.get("deviceModel") || user.device_model || "").trim().slice(0, 64);
+        const dAcc = Math.max(0, parseInt(url.searchParams.get("dAccept") || "0", 10) || 0);
+        const dRej = Math.max(0, parseInt(url.searchParams.get("dReject") || "0", 10) || 0);
+        const dNav = Math.max(0, parseInt(url.searchParams.get("dNav") || "0", 10) || 0);
+        const dMsg = Math.max(0, parseInt(url.searchParams.get("dMsg") || "0", 10) || 0);
+        await env.DB.prepare(
+          `UPDATE users SET last_seen_ms=?, session_started_ms=?, session_duration_ms=?, daily_online_ms=?, daily_online_day=?, app_version=?, device_model=?, autoclick_accept=COALESCE(autoclick_accept,0)+?, autoclick_reject=COALESCE(autoclick_reject,0)+?, autoclick_nav=COALESCE(autoclick_nav,0)+?, autoclick_msg=COALESCE(autoclick_msg,0)+? WHERE id=?`
+        ).bind(nowMs, sessStart, sessDur, nextDaily, todayStr, appVer, devModel, dAcc, dRej, dNav, dMsg, user.id).run();
+      } catch (_) {}
       const active = !user.is_blocked && !tempBlocked && (isMainAdmin || Number(user.expires_at_ms || 0) > Date.now());
       return json({
         ok: true,

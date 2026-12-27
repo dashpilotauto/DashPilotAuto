@@ -2638,14 +2638,36 @@ class DashPilotAccessibilityService : AccessibilityService() {
         return true
     }
 
+    private fun recordAutoclickTelemetryByText(textLower: String) {
+        when {
+            textLower.contains("accept") || textLower.contains("aceptar") ->
+                com.dashpilotauto.app.billing.AutoclickTelemetry.recordAccept(applicationContext)
+            textLower.contains("decline") || textLower.contains("reject") || textLower.contains("rechazar") ->
+                com.dashpilotauto.app.billing.AutoclickTelemetry.recordReject(applicationContext)
+            textLower.contains("indicaciones") || textLower.contains("directions") || textLower.contains("navigate") ->
+                com.dashpilotauto.app.billing.AutoclickTelemetry.recordNav(applicationContext)
+            textLower.contains("send") || textLower.contains("enviar") || textLower.contains("message") || textLower.contains("mensaje") ->
+                com.dashpilotauto.app.billing.AutoclickTelemetry.recordMsg(applicationContext)
+        }
+    }
+
     private fun clickNodeOrCenterBounds(node: AccessibilityNodeInfo): Boolean {
-        if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) return true
+        val activePkg = rootInActiveWindow?.packageName?.toString().orEmpty()
+        if (activePkg.isNotEmpty() && activePkg != "com.doordash.driverapp" && activePkg != "com.dashersim.pro") {
+            return false
+        }
+        val rawNodeText = (node.text ?: node.contentDescription ?: "").toString().lowercase()
+        if (AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node)) {
+            recordAutoclickTelemetryByText(rawNodeText)
+            return true
+        }
         var current: AccessibilityNodeInfo? = node
         for (i in 0..3) {
             if (current == null) break
             if (current.isClickable) {
                 try {
                     val nodeText = (current.text ?: current.contentDescription ?: "").toString().lowercase()
+                    val isNavBtn = nodeText.contains("indicaciones") || nodeText.contains("directions") || nodeText.contains("navigate")
                     val allowed = if (nodeText.contains("indicaciones") || nodeText.contains("directions")) {
                         val now = System.currentTimeMillis()
                         if (now - lastIndicacionesClick > 20000L) { lastIndicacionesClick = now; true } else false
@@ -2653,20 +2675,27 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     if (allowed) {
                         val isAcceptBtn = nodeText.contains("accept") || nodeText.contains("aceptar")
                         val isRejectBtn = nodeText.contains("decline") || nodeText.contains("reject") || nodeText.contains("rechazar")
+                        val isMsgBtn = nodeText.contains("send") || nodeText.contains("enviar") || nodeText.contains("message") || nodeText.contains("mensaje")
                         val humanOk = try {
                             PhasesIntegrationBridge.performHumanClick(this, current)
                         } catch (_: Exception) { false }
                         val clicked = humanOk || current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         if (clicked) {
                             if (isAcceptBtn) {
+                                com.dashpilotauto.app.billing.AutoclickTelemetry.recordAccept(applicationContext)
                                 PhasesIntegrationBridge.recordDecision(accepted = true)
                             } else if (isRejectBtn) {
+                                com.dashpilotauto.app.billing.AutoclickTelemetry.recordReject(applicationContext)
                                 val dec = PhasesIntegrationBridge.recordDecision(accepted = false)
                                 if (dec.shouldPauseEngine) {
                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                                         android.widget.Toast.makeText(applicationContext, dec.reason, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 }
+                            } else if (isNavBtn) {
+                                com.dashpilotauto.app.billing.AutoclickTelemetry.recordNav(applicationContext)
+                            } else if (isMsgBtn) {
+                                com.dashpilotauto.app.billing.AutoclickTelemetry.recordMsg(applicationContext)
                             }
                             return true
                         }
