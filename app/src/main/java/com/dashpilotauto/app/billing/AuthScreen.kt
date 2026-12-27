@@ -90,18 +90,34 @@ import kotlinx.coroutines.delay
 fun GlobalAnnouncementDialog() {
     val context = LocalContext.current
     val cfg by AuthManager.remoteConfig.collectAsState()
+    val auth by AuthManager.state.collectAsState()
+    val lic by LicenseManager.state.collectAsState()
     val ann = cfg.activeAnnouncement ?: return
+
+    val shouldShow = when (ann.target.lowercase()) {
+        "admins" -> auth.isMainAdmin
+        "pro" -> lic.isUnlocked || auth.isMainAdmin
+        "free" -> !lic.isUnlocked && !auth.isMainAdmin
+        else -> true
+    }
+    if (!shouldShow) return
+
+    val accentColor = when (ann.style.lowercase()) {
+        "urgent" -> Color(0xFFEF4444)
+        "promo" -> Color(0xFFF59E0B)
+        else -> Color(0xFF22C55E)
+    }
 
     AlertDialog(
         onDismissRequest = { AuthManager.dismissAnnouncement(context, ann.id) },
         containerColor = Color(0xFF0F172A),
-        titleContentColor = Color(0xFF38BDF8),
+        titleContentColor = accentColor,
         textContentColor = Color(0xFFE2E8F0),
         icon = {
             Icon(
                 imageVector = Icons.Rounded.Campaign,
                 contentDescription = null,
-                tint = Color(0xFF22C55E),
+                tint = accentColor,
                 modifier = Modifier.size(34.dp)
             )
         },

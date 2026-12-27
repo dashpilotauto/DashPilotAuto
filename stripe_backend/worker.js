@@ -233,7 +233,10 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
           <h2 style="margin:0">Centro de Alertas en Vivo (Anti-Trampa / Seguridad)</h2>
-          <button class="blue" onclick="loadAlerts()">Actualizar Alertas</button>
+          <div class="row">
+            <button class="amber" onclick="resolveAllAlerts()">✓ Resolver Todas</button>
+            <button class="blue" onclick="loadAlerts()">Actualizar Alertas</button>
+          </div>
         </div>
         <div id="alertsList">Cargando alertas...</div>
       </div>
@@ -247,6 +250,20 @@ const ADMIN_HTML = `<!DOCTYPE html>
         <div class="row" style="flex-direction:column;align-items:stretch">
           <input id="aTitle" placeholder="Título del anuncio">
           <textarea id="aMsg" rows="3" placeholder="Mensaje que aparecerá en cualquier pantalla de la app..."></textarea>
+          <div class="row" style="flex-wrap:wrap;gap:8px">
+            <select id="aTarget" style="width:170px">
+              <option value="global">Audiencia: Todos</option>
+              <option value="free">Solo Usuarios FREE</option>
+              <option value="pro">Solo Usuarios PRO/ELITE</option>
+              <option value="admins">Solo Admins</option>
+            </select>
+            <select id="aStyle" style="width:160px">
+              <option value="info">Estilo: Info (Verde)</option>
+              <option value="promo">Estilo: Promo (Dorado)</option>
+              <option value="urgent">Estilo: Urgente (Rojo)</option>
+            </select>
+            <input id="aExpHours" type="number" value="0" min="0" style="width:185px" placeholder="Expira en horas (0=sin fin)">
+          </div>
           <div class="row">
             <input id="aUrl" placeholder="URL opcional al tocar (ej. https://wa.me/16826831558)" style="flex:1">
             <button onclick="saveAnnouncement()">Publicar / Guardar Anuncio</button>
@@ -1009,9 +1026,17 @@ function resetAnnForm() { $("aId").value = ""; $("aTitle").value = ""; $("aMsg")
 async function saveAnnouncement() {
   const id = Number($("aId").value || 0);
   const title = $("aTitle").value.trim(), message = $("aMsg").value.trim(), actionUrl = $("aUrl").value.trim();
+  const target = $("aTarget") ? $("aTarget").value : "global";
+  const style = $("aStyle") ? $("aStyle").value : "info";
+  const expiresHours = $("aExpHours") ? Number($("aExpHours").value || 0) : 0;
   if (!title || !message) return alert("Escribe título y mensaje.");
-  await api("/admin/announcement", { id, title, message, actionUrl, active: true });
+  await api("/admin/announcement", { id, title, message, actionUrl, target, style, expiresHours, active: true });
   resetAnnForm(); loadData();
+}
+async function resolveAllAlerts() {
+  if (!confirm("¿Marcar todas las alertas pendientes como resueltas?")) return;
+  await api("/admin/resolve-all-alerts", {});
+  loadAlerts();
 }
 async function delAnn(id) { if (confirm("¿Borrar anuncio?")) { await api("/admin/announcement", { deleteId: id }); loadData(); } }
 async function clearAnnouncements() { await api("/admin/announcement", { clearAll: true }); loadData(); }
@@ -1167,6 +1192,8 @@ async function ensureSecuritySchema(db) {
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_reject INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE announcements ADD COLUMN style TEXT DEFAULT 'info'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE announcements ADD COLUMN expires_at_ms INTEGER DEFAULT 0").run(); } catch (_) {}
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS roulette_prizes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1271,7 +1298,7 @@ export default {
       await ensureSecuritySchema(env.DB);
       const config = await getConfigMap(env);
       const ann = env.DB
-        ? await env.DB.prepare("SELECT id, title, message, action_url, created_at_ms FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 1").first()
+        ? await env.DB.prepare("SELECT id, title, message, target, action_url, style, expires_at_ms, created_at_ms FROM announcements WHERE active = 1 AND (expires_at_ms = 0 OR expires_at_ms > ?) ORDER BY id DESC LIMIT 1").bind(Date.now()).first()
         : null;
       const feats = env.DB
         ? ((await env.DB.prepare("SELECT id, tab_key, feature_key, title, description, enabled, min_tier, badge, config_json, sort_order FROM app_features ORDER BY tab_key ASC, sort_order ASC, id ASC").all()).results || [])
@@ -1906,7 +1933,8 @@ export default {
       }
 
       if (request.method === "POST" && url.pathname === "/admin/announcement") {
-        const { id = 0, deleteId = 0, title = "", message = "", actionUrl = "", clearAll = false } = await request.json();
+        await ensureSecuritySchema(env.DB);
+        const { id = 0, deleteId = 0, title = "", message = "", actionUrl = "", target = "global", style = "info", expiresHours = 0, clearAll = false } = await request.json();
         if (deleteId > 0) {
           await env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(deleteId).run();
           return json({ ok: true });
@@ -1915,11 +1943,12 @@ export default {
           await env.DB.prepare("UPDATE announcements SET active = 0").run();
           return json({ ok: true });
         }
+        const expMs = Number(expiresHours || 0) > 0 ? (Date.now() + Number(expiresHours) * 3600000) : 0;
         if (id > 0) {
-          await env.DB.prepare("UPDATE announcements SET title=?, message=?, action_url=?, active=1 WHERE id=?").bind(title, message, actionUrl, id).run();
+          await env.DB.prepare("UPDATE announcements SET title=?, message=?, target=?, action_url=?, style=?, expires_at_ms=?, active=1 WHERE id=?").bind(title, message, target, actionUrl, style, expMs, id).run();
         } else if (title && message) {
           await env.DB.prepare("UPDATE announcements SET active = 0").run();
-          await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, active, created_at_ms) VALUES (?, ?, 'global', ?, 1, ?)").bind(title, message, actionUrl, Date.now()).run();
+          await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, style, expires_at_ms, active, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, 1, ?)").bind(title, message, target, actionUrl, style, expMs, Date.now()).run();
         }
         return json({ ok: true });
       }
@@ -1990,6 +2019,11 @@ export default {
         await ensureSecuritySchema(env.DB);
         const b = await request.json().catch(() => ({}));
         await env.DB.prepare("UPDATE security_alerts SET resolved = 1 WHERE id = ?").bind(Number(b.id || 0)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/resolve-all-alerts") {
+        await ensureSecuritySchema(env.DB);
+        await env.DB.prepare("UPDATE security_alerts SET resolved = 1 WHERE resolved = 0").run();
         return json({ ok: true });
       }
       if (request.method === "POST" && url.pathname === "/admin/quick-ban") {

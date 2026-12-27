@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.67",
-  "tag": "v2.0.67",
-  "releasedAt": "2026-12-27T06:22:48Z",
+  "versionName": "2.0.70",
+  "tag": "v2.0.70",
+  "releasedAt": "2026-12-27T06:35:26Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32583,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.67/DashPilotAuto-v2.0.67.apk",
-  "changelog": "v2.0.67: Privacidad Ranked, Pagos Recientes aislados por cuenta y Premios de Ruleta administrados desde /admin"
+  "versionCode": 32586,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.70/DashPilotAuto-v2.0.70.apk",
+  "changelog": "v2.0.70: Fase 9: Anuncios PRO segmentados por plan con estilos y expiración + Resolver Todas en Centro de Alertas"
 }

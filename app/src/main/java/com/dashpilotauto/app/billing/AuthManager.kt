@@ -17,7 +17,9 @@ data class GlobalAnnouncement(
     val id: Int,
     val title: String,
     val message: String,
-    val actionUrl: String = ""
+    val actionUrl: String = "",
+    val target: String = "global",
+    val style: String = "info"
 )
 
 data class AppRemoteConfig(
@@ -135,7 +137,9 @@ object AuthManager {
                             id = annId,
                             title = annObj.optString("title", "Anuncio"),
                             message = annObj.optString("message", ""),
-                            actionUrl = annObj.optString("action_url", "")
+                            actionUrl = annObj.optString("action_url", ""),
+                            target = annObj.optString("target", "global"),
+                            style = annObj.optString("style", "info")
                         )
                     } else null
                 } else null
