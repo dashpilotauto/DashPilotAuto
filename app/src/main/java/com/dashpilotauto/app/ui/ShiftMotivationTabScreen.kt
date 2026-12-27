@@ -228,44 +228,7 @@ private fun ChestAndRouletteSection(theme: AppThemeStyle, state: com.dashpilotau
             }
         }
 
-        // Configurar premios propios
-        Card(colors = CardDefaults.cardColors(containerColor = theme.cardSurface), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Personalizar Premios de Ruleta/Cofre", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                state.prizes.forEach { prize ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${prize.emoji} ${prize.title} (+${prize.bonusXp} XP)", color = theme.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        if (state.prizes.size > 2) {
-                            TextButton(onClick = { ShiftMotivationEngine.deletePrize(context, prize.id) }) {
-                                Text("Quitar", color = Color(0xFFF87171), fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(value = newPrizeTitle, onValueChange = { newPrizeTitle = it }, label = { Text("Nuevo premio (ej. Helado gratis)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = newPrizeEmoji, onValueChange = { newPrizeEmoji = it }, label = { Text("Emoji") }, singleLine = true, modifier = Modifier.weight(0.7f))
-                    OutlinedTextField(value = newPrizeXp, onValueChange = { newPrizeXp = it }, label = { Text("Bono XP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = newPrizeBoost, onValueChange = { newPrizeBoost = it }, label = { Text("x2 (min)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Button(
-                    onClick = {
-                        if (newPrizeTitle.isNotBlank()) {
-                            ShiftMotivationEngine.addCustomPrize(
-                                context,
-                                newPrizeTitle,
-                                newPrizeEmoji,
-                                newPrizeXp.toIntOrNull() ?: 100,
-                                newPrizeBoost.toIntOrNull() ?: 0
-                            )
-                            newPrizeTitle = ""
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Agregar Premio a la Ruleta", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-            }
-        }
+
     }
 }
 

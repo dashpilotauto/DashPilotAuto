@@ -21,7 +21,8 @@ data class RankedDriver(
     val xpPoints: Int,
     val userLevel: Int = 1,
     val diamonds: Int = 0,
-    val rankTier: String
+    val rankTier: String,
+    val isVerified: Boolean = false
 )
 
 data class RankedUiState(
@@ -97,7 +98,8 @@ object RankedManager {
                                 xpPoints = o.optInt("xpPoints", 0),
                                 userLevel = o.optInt("userLevel", 1),
                                 diamonds = o.optInt("diamonds", 0),
-                                rankTier = o.optString("rankTier", "Bronce I")
+                                rankTier = o.optString("rankTier", "Bronce I"),
+                                isVerified = o.optBoolean("isVerified", false)
                             )
                         )
                     }

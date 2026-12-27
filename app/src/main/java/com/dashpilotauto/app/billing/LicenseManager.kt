@@ -100,8 +100,16 @@ object LicenseManager {
         }
     }
 
+    fun clearPaymentHistory() {
+        _paymentHistory.value = emptyList()
+    }
+
     fun fetchMyPayments(context: Context) {
-        val email = AuthManager.state.value.email
+        val email = AuthManager.state.value.email.trim()
+        if (email.isBlank()) {
+            _paymentHistory.value = emptyList()
+            return
+        }
         val devId = getDeviceId(context)
         scope.launch {
             runCatching {

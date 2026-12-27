@@ -123,6 +123,7 @@ object AuthManager {
                 val json = JSONObject(raw)
                 RemoteFeatureManager.updateFromJson(json.optJSONArray("features"), context)
                 RemoteFeatureManager.updateActiveSeason(json.optJSONObject("activeSeason"))
+                com.dashpilotauto.app.engine.ShiftMotivationEngine.syncRemotePrizes(context, json.optJSONArray("roulettePrizes"))
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val dismissedId = prefs.getInt("dismissed_ann_id", -1)
 
@@ -471,6 +472,7 @@ object AuthManager {
             .remove("isVerified")
             .remove("sessionToken")
             .apply()
+        LicenseManager.clearPaymentHistory()
         _state.value = AuthUiState(
             isLoggedIn = false,
             deviceId = getDeviceId(context),

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MilitaryTech
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -275,9 +276,17 @@ fun RankedScreen(scrollable: Boolean = true) {
                             ) {
                                 Icon(Icons.Rounded.MilitaryTech, contentDescription = null, tint = medalColor, modifier = Modifier.size(26.dp))
                                 Text("#${d.position}", color = medalColor, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                                Text(d.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(String.format(Locale.US, "$%.0f", d.totalEarnings), color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                                Text(d.rankTier, color = rankColor(d.rankTier), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(d.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (d.isVerified) {
+                                        Icon(Icons.Rounded.Verified, contentDescription = "Verificado", tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp))
+                                    }
+                                }
+                                Text("Nv.${d.userLevel}", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                if (auth.isMainAdmin) {
+                                    Text(String.format(Locale.US, "$%.0f", d.totalEarnings), color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                    Text(d.rankTier, color = rankColor(d.rankTier), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -304,14 +313,25 @@ fun RankedScreen(scrollable: Boolean = true) {
                                     modifier = Modifier.width(34.dp)
                                 )
                                 Column {
-                                    Text(d.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(d.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (d.isVerified) {
+                                            Icon(Icons.Rounded.Verified, contentDescription = "Verificado", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
+                                        }
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(d.rankTier, color = tierCol, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text("• Nv.${d.userLevel} • 💎 ${d.diamonds} • ${d.acceptedOrders} ord", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                        if (auth.isMainAdmin) {
+                                            Text(d.rankTier, color = tierCol, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("• Nv.${d.userLevel} • 💎 ${d.diamonds} • ${d.acceptedOrders} ord", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                        } else {
+                                            Text("Nivel ${d.userLevel}", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
                                 }
                             }
-                            Text(String.format(Locale.US, "$%.2f", d.totalEarnings), color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            if (auth.isMainAdmin) {
+                                Text(String.format(Locale.US, "$%.2f", d.totalEarnings), color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            }
                         }
                     }
                 }

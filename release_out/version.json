@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.65",
-  "tag": "v2.0.65",
-  "releasedAt": "2026-12-27T06:10:32Z",
+  "versionName": "2.0.67",
+  "tag": "v2.0.67",
+  "releasedAt": "2026-12-27T06:22:48Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32581,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.65/DashPilotAuto-v2.0.65.apk",
-  "changelog": "v2.0.65: Feat: Tiendas y Horarios Más Rentables en Asistente de Órdenes + Exportador Fiscal CSV (IRS) en Historial"
+  "versionCode": 32583,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.67/DashPilotAuto-v2.0.67.apk",
+  "changelog": "v2.0.67: Privacidad Ranked, Pagos Recientes aislados por cuenta y Premios de Ruleta administrados desde /admin"
 }

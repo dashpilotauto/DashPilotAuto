@@ -397,6 +397,30 @@ object ShiftMotivationEngine {
     }
 
     @Synchronized
+    fun syncRemotePrizes(context: Context, array: JSONArray?) {
+        if (array == null || array.length() == 0) return
+        init(context)
+        val parsed = mutableListOf<MotivationPrize>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            val title = o.optString("title", "").trim()
+            if (title.isBlank()) continue
+            parsed.add(
+                MotivationPrize(
+                    id = "remote_${o.optInt("id", i)}",
+                    title = title,
+                    emoji = o.optString("emoji", "🎁").ifBlank { "🎁" },
+                    bonusXp = o.optInt("bonus_xp", 100).coerceIn(0, 5000),
+                    boostMinutes = o.optInt("boost_minutes", 0).coerceIn(0, 180)
+                )
+            )
+        }
+        if (parsed.size >= 2) {
+            persist(context, _state.value.copy(prizes = parsed))
+        }
+    }
+
+    @Synchronized
     fun deletePrize(context: Context, prizeId: String) {
         init(context)
         val cur = _state.value

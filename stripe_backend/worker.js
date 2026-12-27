@@ -308,6 +308,39 @@ const ADMIN_HTML = `<!DOCTYPE html>
       </div>
 
       <div class="card">
+        <h2>Premios de Ruleta y Cofres (Control Global)</h2>
+        <input type="hidden" id="prId" value="">
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <select id="prEmoji" style="width:90px">
+            <option value="🎁">🎁</option>
+            <option value="💎">💎</option>
+            <option value="⚡">⚡</option>
+            <option value="🔥">🔥</option>
+            <option value="🏆">🏆</option>
+            <option value="👑">👑</option>
+            <option value="💵">💵</option>
+            <option value="🚀">🚀</option>
+            <option value="🎯">🎯</option>
+            <option value="☕">☕</option>
+            <option value="🍕">🍕</option>
+            <option value="🌟">🌟</option>
+          </select>
+          <input id="prTitle" placeholder="Nombre del premio (ej. Bono +200 XP)" style="flex:2;min-width:180px">
+          <input id="prXp" type="number" value="100" style="width:95px" placeholder="Bono XP">
+          <input id="prBoost" type="number" value="0" style="width:100px" placeholder="x2 (min)">
+          <input id="prOrder" type="number" value="1" style="width:75px" placeholder="Orden">
+          <button onclick="savePrize()">Guardar Premio</button>
+          <button class="blue" onclick="resetPrizeForm()">Limpiar</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Ícono</th><th>Premio</th><th>Bono XP</th><th>Boost x2</th><th>Acciones</th></tr></thead>
+            <tbody id="prBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>Tienda de Diamantes (Precios en 💎)</h2>
         <div class="row">
           <div><label>+6 horas PRO (💎)</label><input id="cfgShop6h" type="number" value="200" style="width:120px"></div>
@@ -488,7 +521,7 @@ function showTab(name, el) {
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
-  if (name === "ranked") loadSeasons();
+  if (name === "ranked") { loadSeasons(); loadPrizes(); }
   el.classList.add("active");
   if (name === "alerts") loadAlerts();
 }
@@ -513,6 +546,7 @@ async function loadData() {
     $("panel").style.display = "block";
     $("msg").textContent = "Conectado correctamente.";
     loadSeasons().catch(() => {});
+    loadPrizes().catch(() => {});
     $("sUsers").textContent = CACHE.users.length;
     $("sActive").textContent = CACHE.users.filter(u => !u.is_blocked && !(u.blocked_until_ms > Date.now()) && (u.role === "admin" || u.expires_at_ms > Date.now())).length;
     $("sAdmins").textContent = CACHE.users.filter(u => u.role === "admin").length;
@@ -585,6 +619,61 @@ function renderRanked() {
     <td>\${u.accepted_orders||0} ord • \${u.xp_points||0} XP</td>
     <td><button class="blue" onclick="openEdit(\${u.id})">Editar</button></td>
   </tr>\`).join("");
+}
+
+let CACHE_PRIZES = [];
+async function loadPrizes() {
+  const data = await api("/admin/prizes");
+  CACHE_PRIZES = data.prizes || [];
+  $("prBody").innerHTML = CACHE_PRIZES.map(p => '<tr>'
+    + '<td style="font-size:20px">' + (p.emoji || '🎁') + '</td>'
+    + '<td><b>' + p.title + '</b></td>'
+    + '<td>+' + Number(p.bonus_xp || 0) + ' XP</td>'
+    + '<td>' + (Number(p.boost_minutes || 0) > 0 ? (p.boost_minutes + ' min') : '-') + '</td>'
+    + '<td class="row"><button class="blue" onclick="editPrize(' + p.id + ')">Editar</button><button class="red" onclick="deletePrize(' + p.id + ')">Borrar</button></td>'
+    + '</tr>').join("");
+}
+function editPrize(id) {
+  const p = CACHE_PRIZES.find(x => x.id === id);
+  if (!p) return;
+  $("prId").value = p.id;
+  $("prEmoji").value = p.emoji || "🎁";
+  $("prTitle").value = p.title || "";
+  $("prXp").value = p.bonus_xp || 0;
+  $("prBoost").value = p.boost_minutes || 0;
+  $("prOrder").value = p.sort_order || 0;
+}
+function resetPrizeForm() {
+  $("prId").value = ""; $("prEmoji").value = "🎁"; $("prTitle").value = "";
+  $("prXp").value = 100; $("prBoost").value = 0; $("prOrder").value = 1;
+}
+async function savePrize() {
+  const payload = {
+    id: $("prId").value ? Number($("prId").value) : null,
+    emoji: $("prEmoji").value || "🎁",
+    title: $("prTitle").value.trim(),
+    bonus_xp: Number($("prXp").value || 0),
+    boost_minutes: Number($("prBoost").value || 0),
+    sort_order: Number($("prOrder").value || 0)
+  };
+  if (!payload.title) return alert("Escribe un nombre para el premio.");
+  try {
+    await api("/admin/prize", payload);
+    resetPrizeForm();
+    await loadPrizes();
+    alert("Premio guardado.");
+  } catch (e) {
+    alert("Error al guardar premio: " + (e.message || e));
+  }
+}
+async function deletePrize(id) {
+  if (!confirm("¿Eliminar este premio de la ruleta?")) return;
+  try {
+    await api("/admin/delete-prize", { id });
+    await loadPrizes();
+  } catch (e) {
+    alert("Error al eliminar premio: " + (e.message || e));
+  }
 }
 
 let CACHE_SEASONS = [];
@@ -1079,6 +1168,29 @@ async function ensureSecuritySchema(db) {
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
   try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS roulette_prizes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      emoji TEXT DEFAULT '🎁',
+      bonus_xp INTEGER DEFAULT 100,
+      boost_minutes INTEGER DEFAULT 0,
+      sort_order INTEGER DEFAULT 0
+    )`).run();
+    const pc = await db.prepare("SELECT COUNT(*) AS c FROM roulette_prizes").first();
+    if (!pc || Number(pc.c || 0) === 0) {
+      const defaults = [
+        ["Bono Rápido +100 XP", "⚡", 100, 0, 1],
+        ["Impulso XP x2 (20m)", "🔥", 50, 20, 2],
+        ["Cofre Dorado +250 XP", "🏆", 250, 0, 3],
+        ["Descanso Café", "☕", 75, 10, 4]
+      ];
+      for (const d of defaults) {
+        await db.prepare("INSERT INTO roulette_prizes (title, emoji, bonus_xp, boost_minutes, sort_order) VALUES (?,?,?,?,?)")
+          .bind(d[0], d[1], d[2], d[3], d[4]).run();
+      }
+    }
+  } catch (_) {}
+  try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS seasons (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -1172,14 +1284,17 @@ export default {
         features: feats,
         activeSeason: env.DB
           ? await env.DB.prepare("SELECT id, name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds FROM seasons WHERE status = 'active' ORDER BY id DESC LIMIT 1").first()
-          : null
+          : null,
+        roulettePrizes: env.DB
+          ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
+          : []
       });
     }
 
     // Leaderboard mostrando ID de usuario (username)
     if (request.method === "GET" && url.pathname === "/leaderboard") {
       const rows = (await env.DB.prepare(
-        `SELECT id, username, total_earnings, accepted_orders, xp_points, user_level, diamonds, rank_tier
+        `SELECT id, username, total_earnings, accepted_orders, xp_points, user_level, diamonds, rank_tier, is_verified
          FROM users WHERE is_blocked = 0
          ORDER BY total_earnings DESC, xp_points DESC LIMIT 50`
       ).all()).results || [];
@@ -1191,7 +1306,8 @@ export default {
         xpPoints: Number(r.xp_points || 0),
         userLevel: Number(r.user_level || 1),
         diamonds: Number(r.diamonds || 0),
-        rankTier: r.rank_tier || computeRankTier(r.xp_points, r.total_earnings)
+        rankTier: r.rank_tier || computeRankTier(r.xp_points, r.total_earnings),
+        isVerified: Boolean(r.is_verified)
       }));
       return json({ leaderboard });
     }
@@ -1633,8 +1749,8 @@ export default {
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const deviceId = (url.searchParams.get("deviceId") || "").trim();
       const rows = email
-        ? (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE LOWER(user_email) = ? OR device_id = ? ORDER BY id DESC LIMIT 30").bind(email, deviceId).all()).results || []
-        : (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE device_id = ? ORDER BY id DESC LIMIT 30").bind(deviceId).all()).results || [];
+        ? (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE LOWER(user_email) = ? ORDER BY id DESC LIMIT 30").bind(email).all()).results || []
+        : [];
       return json({ payments: rows });
     }
 
@@ -1884,6 +2000,31 @@ export default {
         if (uid) {
           await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?").bind(reason, uid, uid, uid).run();
         }
+        return json({ ok: true });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/prizes") {
+        await ensureSecuritySchema(env.DB);
+        const rows = (await env.DB.prepare("SELECT * FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [];
+        return json({ ok: true, prizes: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/prize") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        if (b.id) {
+          await env.DB.prepare(
+            "UPDATE roulette_prizes SET title=?, emoji=?, bonus_xp=?, boost_minutes=?, sort_order=? WHERE id=?"
+          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), Number(b.sort_order || 0), Number(b.id)).run();
+        } else {
+          await env.DB.prepare(
+            "INSERT INTO roulette_prizes (title, emoji, bonus_xp, boost_minutes, sort_order) VALUES (?,?,?,?,?)"
+          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), Number(b.sort_order || 0)).run();
+        }
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-prize") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        await env.DB.prepare("DELETE FROM roulette_prizes WHERE id = ?").bind(Number(b.id)).run();
         return json({ ok: true });
       }
       if (request.method === "GET" && url.pathname === "/admin/seasons") {
