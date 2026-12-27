@@ -5,5 +5,5 @@
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
   "versionCode": 32511,
   "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.25.2/DashPilotAuto-v3.25.2.apk",
-  "changelog": "v2.0.53: Fase 5 conectada: Widgets Samsung con datos reales de turno, pausa, regreso a casa y SOS"
+  "changelog": "v2.0.54: Seguridad reforzada: AccountBlockedScreen apaga burbuja y piloto + onRetrySync conectado"
 }

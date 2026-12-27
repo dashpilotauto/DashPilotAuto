@@ -637,12 +637,20 @@ fun DashPilotScreen(
         }
     }
     val isTempBlockedNow = authUi.tempBlockedUntilMs > System.currentTimeMillis()
+    LaunchedEffect(authUi.isPermanentlyBlocked, isTempBlockedNow) {
+        if (authUi.isPermanentlyBlocked || isTempBlockedNow) {
+            com.dashpilotauto.app.data.DashPilotStateHolder.setAutoPilotEnabled(false)
+            try {
+                context.stopService(android.content.Intent(context, com.dashpilotauto.app.service.FloatingOfferBubbleService::class.java))
+            } catch (_: Exception) {}
+        }
+    }
     if (authUi.isPermanentlyBlocked || isTempBlockedNow) {
         com.dashpilotauto.app.billing.AccountBlockedScreen(
             isPermanent = authUi.isPermanentlyBlocked,
             blockedUntilMs = authUi.tempBlockedUntilMs,
             reason = authUi.banReason.ifBlank { authUi.error ?: "" },
-            onRetrySync = {  },
+            onRetrySync = { com.dashpilotauto.app.billing.AuthManager.syncProfileInBackground(context) },
             onLogout = { com.dashpilotauto.app.billing.AuthManager.logout(context) }
         )
         return
