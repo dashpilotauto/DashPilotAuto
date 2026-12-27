@@ -1,4 +1,7 @@
 package com.dashpilotauto.app
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import com.dashpilotauto.app.widget.ShiftControlWidget
 import com.dashpilotauto.app.widget.QuickModeWidget
 import com.dashpilotauto.app.engine.PhasesIntegrationBridge
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        try { syncSamsungWidgets() } catch (_: Exception) {}
         AppPrefs.init(applicationContext)
         AppPrefs.rolloverDailyExpensesIfNewDay(applicationContext)
         if (!Settings.canDrawOverlays(this) && AppPrefs.isBubbleEnabled(applicationContext)) {
@@ -134,27 +138,52 @@ class MainActivity : ComponentActivity() {
         handleWidgetAction(intent)
     }
 
+    private fun syncSamsungWidgets() {
+        val st = DashPilotStateHolder.state.value
+        val active = st.autoPilotEnabled && !st.isPausedByKillSwitch
+        PhasesIntegrationBridge.refreshAllWidgets(
+            context = this,
+            grossEarned = st.dashEarningsDollars,
+            totalMiles = st.totalAcceptedMiles,
+            elapsedMinutes = 60.0,
+            dailyGoal = 200.0,
+            isShiftActive = active
+        )
+    }
+
     private fun handleWidgetAction(intent: Intent?) {
         when (intent?.action) {
             ShiftControlWidget.ACTION_TOGGLE_SHIFT -> {
-                Toast.makeText(this, "DashPilotAuto: Turno alternado desde Widget", Toast.LENGTH_SHORT).show()
-                PhasesIntegrationBridge.refreshAllWidgets(
-                    context = this,
-                    grossEarned = 0.0,
-                    totalMiles = 0.0,
-                    elapsedMinutes = 60.0,
-                    dailyGoal = 200.0,
-                    isShiftActive = true
-                )
+                val nextEnabled = !DashPilotStateHolder.state.value.autoPilotEnabled
+                DashPilotStateHolder.setAutoPilotEnabled(nextEnabled)
+                syncSamsungWidgets()
+                Toast.makeText(
+                    this,
+                    if (nextEnabled) "DashPilotAuto: Piloto ACTIVO" else "DashPilotAuto: Piloto DETENIDO",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             QuickModeWidget.ACTION_QUICK_PAUSE -> {
-                Toast.makeText(this, "DashPilotAuto: Motor en pausa (Widget)", Toast.LENGTH_SHORT).show()
+                DashPilotStateHolder.toggleKillSwitchPause()
+                syncSamsungWidgets()
+                val paused = DashPilotStateHolder.state.value.isPausedByKillSwitch
+                Toast.makeText(
+                    this,
+                    if (paused) "DashPilotAuto: Motor en PAUSA" else "DashPilotAuto: Motor REANUDADO",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             QuickModeWidget.ACTION_QUICK_HOME -> {
+                DashPilotStateHolder.speak("Modo regreso a casa activado")
+                syncSamsungWidgets()
                 Toast.makeText(this, "DashPilotAuto: Modo Regreso a Casa activado", Toast.LENGTH_SHORT).show()
             }
             QuickModeWidget.ACTION_QUICK_PANIC -> {
-                Toast.makeText(this, "SOS DashPilotAuto activado", Toast.LENGTH_LONG).show()
+                val msg = com.dashpilotauto.app.engine.VoiceCommandEngine.defaultPanicMessage()
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Alerta SOS", msg))
+                DashPilotStateHolder.speak("Alerta de emergencia copiada")
+                Toast.makeText(this, "SOS DashPilotAuto: mensaje de emergencia copiado", Toast.LENGTH_LONG).show()
             }
         }
     }
