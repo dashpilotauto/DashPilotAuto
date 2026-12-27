@@ -466,7 +466,10 @@ const ADMIN_HTML = `<!DOCTYPE html>
       </div>
 
       <div class="card" style="overflow-x:auto">
-        <h2>Historial de Pagos Stripe</h2>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Historial de Pagos Stripe</h2>
+          <button onclick="exportPaymentsCsv()">Exportar CSV</button>
+        </div>
         <table>
           <thead><tr><th>Fecha</th><th>Correo / Device</th><th>Plan</th><th>Monto</th><th>Horas</th></tr></thead>
           <tbody id="pBody"></tbody>
@@ -559,6 +562,14 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div><label>Código de Referido</label><input id="eRefCode" style="width:100%"></div>
       <div><label>Cantidad de Referidos</label><input id="eRefCount" type="number" style="width:100%"></div>
       <div><label>Cuenta Verificada (Insignia Azul)</label><select id="eVerified" style="width:100%"><option value="0">No</option><option value="1">Sí (Verificado ✓)</option></select></div>
+    </div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+      <label style="font-size:12px;color:#38bdf8;margin-bottom:6px">Notas de Soporte / Historial del Conductor</label>
+      <div class="row" style="margin-bottom:8px">
+        <input id="eNewNote" placeholder="Escribe una nota interna (ej. pidió reembolso, cambio de equipo...)" style="flex:1">
+        <button class="blue" type="button" onclick="addUserNote()">+ Nota</button>
+      </div>
+      <div id="eNotesList" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
     </div>
     <div class="row" style="margin-top:16px;justify-content:flex-end">
       <button class="gray" onclick="closeEdit()">Cancelar</button>
@@ -814,7 +825,7 @@ function exportAuditCsv() {
       esc(r.details)
     ].join(","));
   });
-  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([lines.join("\\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   const tag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -1105,6 +1116,70 @@ function openEdit(id) {
   $("eRefCount").value = u.referral_count || 0;
   $("eVerified").value = u.is_verified ? "1" : "0";
   $("editModal").style.display = "flex";
+  loadUserNotes(u.id);
+}
+
+async function loadUserNotes(userId) {
+  const box = $("eNotesList");
+  if (!box) return;
+  box.innerHTML = '<small style="color:#94a3b8">Cargando notas...</small>';
+  try {
+    const d = await api("/admin/user-notes?userId=" + encodeURIComponent(userId));
+    const list = d.notes || [];
+    if (!list.length) {
+      box.innerHTML = '<small style="color:#64748b">Sin notas registradas para este conductor.</small>';
+      return;
+    }
+    box.innerHTML = list.map(n =>
+      '<div style="background:#081020;border:1px solid #1e293b;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px">'
+      + '<div><div style="font-size:12px;color:#e2e8f0">' + n.note + '</div>'
+      + '<small style="color:#64748b">' + new Date(Number(n.created_at_ms || 0)).toLocaleString() + '</small></div>'
+      + '<button class="red" type="button" style="padding:4px 8px;font-size:11px" onclick="deleteUserNote(' + n.id + ',' + userId + ')">✕</button>'
+      + '</div>'
+    ).join("");
+  } catch (e) {
+    box.innerHTML = '<small style="color:#f87171">Error cargando notas.</small>';
+  }
+}
+
+async function addUserNote() {
+  const userId = Number($("eId").value || 0);
+  const note = ($("eNewNote").value || "").trim();
+  if (!userId || !note) return;
+  await api("/admin/user-note", { userId, note });
+  $("eNewNote").value = "";
+  loadUserNotes(userId);
+}
+
+async function deleteUserNote(id, userId) {
+  if (!confirm("¿Eliminar esta nota de soporte?")) return;
+  await api("/admin/delete-user-note", { id });
+  loadUserNotes(userId);
+}
+
+function exportPaymentsCsv() {
+  const rows = CACHE.payments || [];
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const lines = ["Fecha,Correo,DeviceId,Plan,MontoUSD,Horas"];
+  rows.forEach(p => {
+    lines.push([
+      esc(new Date(Number(p.created_at_ms || 0)).toISOString()),
+      esc(p.user_email || ""),
+      esc(p.device_id || ""),
+      esc(p.plan_id || ""),
+      esc((Number(p.amount_cents || 0) / 100).toFixed(2)),
+      esc(p.duration_hours || 0)
+    ].join(","));
+  });
+  const blob = new Blob([lines.join("\\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "DashPilot_Pagos_" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 function closeEdit() { $("editModal").style.display = "none"; }
 
@@ -1422,6 +1497,14 @@ async function ensureSecuritySchema(db) {
     }
   } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT ''").run(); } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS user_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      note TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
 }
 
 export default {
@@ -2131,6 +2214,7 @@ export default {
         const prev = targetDev ? ((await env.LICENSES_KV.get(`dev:${targetDev}`, { type: "json" })) || {}) : {};
         const expiresAtMs = Math.max(Date.now(), prev.expiresAtMs || 0) + Number(hours) * 3600000;
         await syncKvAndDb(env, { deviceId: targetDev, email, tier, expiresAtMs, trialUsed: true, isTrial: false, isBlocked: false });
+        await logAdminAction("user", email || targetDev, "Otorgó +" + Number(hours) + "h (" + tier + ")");
         return json({ ok: true, expiresAtMs });
       }
 
@@ -2354,6 +2438,28 @@ export default {
         await ensureSecuritySchema(env.DB);
         const b = await request.json();
         await env.DB.prepare("DELETE FROM app_features WHERE id = ?").bind(Number(b.id)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/user-notes") {
+        await ensureSecuritySchema(env.DB);
+        const uid = Number(url.searchParams.get("userId") || 0);
+        const rows = (await env.DB.prepare("SELECT * FROM user_notes WHERE user_id = ? ORDER BY id DESC LIMIT 50").bind(uid).all()).results || [];
+        return json({ ok: true, notes: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/user-note") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const uid = Number(b.userId || 0);
+        const note = String(b.note || "").trim().slice(0, 500);
+        if (!uid || !note) return json({ error: "Usuario y nota requeridos" }, 400);
+        await env.DB.prepare("INSERT INTO user_notes (user_id, note, created_at_ms) VALUES (?, ?, ?)").bind(uid, note, Date.now()).run();
+        await logAdminAction("user", "User #" + uid, "Nota soporte: " + note.slice(0, 120));
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-user-note") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        await env.DB.prepare("DELETE FROM user_notes WHERE id = ?").bind(Number(b.id || 0)).run();
         return json({ ok: true });
       }
       if (request.method === "POST" && url.pathname === "/admin/config") {

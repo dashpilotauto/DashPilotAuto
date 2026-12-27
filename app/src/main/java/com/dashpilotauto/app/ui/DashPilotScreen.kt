@@ -693,6 +693,7 @@ fun DashPilotScreen(
     val totalMiles = remember(accepted) { accepted.sumOf { it.miles } }
 
     fun open(target: ProPage) { search = ""; area = target.area; page = target }
+    RenewalWarningDialog(onOpenPayments = { open(ProPage.PAGOS) })
     fun back() {
         if (search.isNotEmpty()) search = ""
         else if (page != null) page = null
