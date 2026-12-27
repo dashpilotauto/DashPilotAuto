@@ -464,6 +464,12 @@ object AuthManager {
     }
 
     fun logout(context: Context) {
+        val prevEmail = _state.value.email
+        runCatching {
+            context.stopService(android.content.Intent(context, com.dashpilotauto.app.service.FloatingOfferBubbleService::class.java))
+        }
+        UserProfileIsolation.saveAndClearLocalProfile(context, prevEmail)
+        LicenseManager.clearLocalLicense(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .remove("username")
             .remove("email")
@@ -497,6 +503,8 @@ object AuthManager {
         isVerified: Boolean = false,
         sessionToken: String = ""
     ) {
+        UserProfileIsolation.restoreOrResetLocalProfile(context, email)
+
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString("username", username)

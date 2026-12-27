@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.73",
-  "tag": "v2.0.73",
-  "releasedAt": "2026-12-27T09:24:41Z",
+  "versionName": "2.0.74",
+  "tag": "v2.0.74",
+  "releasedAt": "2026-12-27T09:36:43Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32589,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.73/DashPilotAuto-v2.0.73.apk",
-  "changelog": "v2.0.73: Fase 11 Parte 2: Aviso automático de renovación (<24h) con acceso directo a Pagos PRO y Soporte WhatsApp"
+  "versionCode": 32590,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.74/DashPilotAuto-v2.0.74.apk",
+  "changelog": "v2.0.74: Fix: Paywall obligatorio al registrarse, cierre de burbuja en logout y configuraciones aisladas por usuario"
 }

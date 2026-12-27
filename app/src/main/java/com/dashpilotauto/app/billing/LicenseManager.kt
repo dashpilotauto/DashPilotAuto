@@ -100,6 +100,16 @@ object LicenseManager {
         }
     }
 
+    fun clearLocalLicense(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        _state.value = LicenseUiState(
+            deviceId = getDeviceId(context),
+            isOwner = false,
+            activeTier = LicenseTier.NONE,
+            expiresAtMs = 0L
+        )
+    }
+
     fun clearPaymentHistory() {
         _paymentHistory.value = emptyList()
     }
