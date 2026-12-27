@@ -474,7 +474,7 @@ function renderUsers() {
     return \`<tr>
       <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
       <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
-      <td><span class="badge rank">\${u.rank_tier || "Bronce"}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
+      <td><span class="badge rank">\${(u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce"))}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
       <td><code>\${u.referral_code || "-"}</code><br><small>Invitados: \${u.referral_count || 0}</small></td>
       <td>\${badge}</td>
       <td class="row">
@@ -491,7 +491,7 @@ function renderRanked() {
   $("rBody").innerHTML = sorted.map((u, i) => \`<tr>
     <td><b>#\${i+1}</b></td>
     <td><b>\${u.username || "DP-" + u.id}</b></td>
-    <td><span class="badge rank">\${u.rank_tier || "Bronce"}</span></td>
+    <td><span class="badge rank">\${(u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce"))}</span></td>
     <td>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</td>
     <td><b>$\${Number(u.total_earnings||0).toFixed(2)}</b></td>
     <td>\${u.accepted_orders||0} ord • \${u.xp_points||0} XP</td>
