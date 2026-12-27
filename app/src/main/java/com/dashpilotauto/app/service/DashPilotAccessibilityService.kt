@@ -736,9 +736,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val allowedPackages = setOf(
+            "com.doordash.driverapp",
+            "com.dashersim.pro"
+        )
         val evPkg = event?.packageName?.toString().orEmpty()
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
-        if (evPkg == packageName || rootPkg == packageName || evPkg == "com.dashpilotauto.app" || rootPkg == "com.dashpilotauto.app") {
+        if (evPkg !in allowedPackages && rootPkg !in allowedPackages) {
+            return
+        }
+        if (rootPkg.isNotEmpty() && rootPkg !in allowedPackages) {
             return
         }
         try {

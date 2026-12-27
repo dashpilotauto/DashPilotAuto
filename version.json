@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.56",
-  "tag": "v2.0.56",
-  "releasedAt": "2026-12-27T05:00:08Z",
+  "versionName": "2.0.57",
+  "tag": "v2.0.57",
+  "releasedAt": "2026-12-27T05:10:45Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32572,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.56/DashPilotAuto-v2.0.56.apk",
-  "changelog": "v2.0.56: Fix: DashPilotAccessibilityService ignora com.dashpilotauto.app para no pulsar Cerrar sesión"
+  "versionCode": 32573,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.57/DashPilotAuto-v2.0.57.apk",
+  "changelog": "v2.0.57: Fix crítico: lista blanca estricta en Accesibilidad (solo DoorDash y Sim) para evitar pulsaciones en el sistema"
 }
