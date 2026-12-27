@@ -1,4 +1,10 @@
 package com.dashpilotauto.app.ui
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import com.dashpilotauto.app.theme.ThemePresetsPro
+import com.dashpilotauto.app.theme.ProThemePreset
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,5 +92,57 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
                 }
             }
         }
-    }
+    
+        // Fase 4: 4 Temas PRO (AMOLED, Carbon, Daylight, Glass)
+        var selectedProPreset by remember { mutableStateOf(ProThemePreset.AMOLED) }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Temas PRO (AMOLED / Carbon / Daylight / Glass)",
+                    color = selectedTheme.textPrimary,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp
+                )
+                ThemePresetsPro.allPalettes().forEach { palette ->
+                    val active = selectedProPreset == palette.preset
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = palette.surface),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                if (active) 2.dp else 1.dp,
+                                if (active) palette.accent else palette.cardBorder,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable { selectedProPreset = palette.preset }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(modifier = Modifier.size(16.dp).background(palette.accent, CircleShape))
+                                Text(palette.preset.displayName, color = palette.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            Text(
+                                if (active) "ACTIVO" else "Usar",
+                                color = palette.accent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+}
 }

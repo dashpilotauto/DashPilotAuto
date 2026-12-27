@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.service
 
+import com.dashpilotauto.app.engine.PhasesIntegrationBridge
+
 import com.dashpilotauto.app.engine.AutoMessageProStage as ProStage
 import com.dashpilotauto.app.engine.MessageDispatchEvidence as ProEvidence
 import com.dashpilotauto.app.engine.MessageDispatchGuard as ProGuard
@@ -734,6 +736,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        try {
+            PhasesIntegrationBridge.onAccessibilityTick(this, rootInActiveWindow)
+        } catch (_: Exception) {}
+
         if (!com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
             return
         }

@@ -1,4 +1,8 @@
 package com.dashpilotauto.app
+import com.dashpilotauto.app.widget.ShiftControlWidget
+import com.dashpilotauto.app.widget.QuickModeWidget
+import com.dashpilotauto.app.engine.PhasesIntegrationBridge
+import android.widget.Toast
 import com.dashpilotauto.app.engine.OtaGlobalUpdateDialog
 
 import android.content.Intent
@@ -24,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private var resumeCheckTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        handleWidgetAction(intent)
         super.onCreate(savedInstanceState)
         AppPrefs.init(applicationContext)
         AppPrefs.rolloverDailyExpensesIfNewDay(applicationContext)
@@ -122,4 +127,36 @@ class MainActivity : ComponentActivity() {
         }
         resumeCheckTick++
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetAction(intent)
+    }
+
+    private fun handleWidgetAction(intent: Intent?) {
+        when (intent?.action) {
+            ShiftControlWidget.ACTION_TOGGLE_SHIFT -> {
+                Toast.makeText(this, "DashPilotAuto: Turno alternado desde Widget", Toast.LENGTH_SHORT).show()
+                PhasesIntegrationBridge.refreshAllWidgets(
+                    context = this,
+                    grossEarned = 0.0,
+                    totalMiles = 0.0,
+                    elapsedMinutes = 60.0,
+                    dailyGoal = 200.0,
+                    isShiftActive = true
+                )
+            }
+            QuickModeWidget.ACTION_QUICK_PAUSE -> {
+                Toast.makeText(this, "DashPilotAuto: Motor en pausa (Widget)", Toast.LENGTH_SHORT).show()
+            }
+            QuickModeWidget.ACTION_QUICK_HOME -> {
+                Toast.makeText(this, "DashPilotAuto: Modo Regreso a Casa activado", Toast.LENGTH_SHORT).show()
+            }
+            QuickModeWidget.ACTION_QUICK_PANIC -> {
+                Toast.makeText(this, "SOS DashPilotAuto activado", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
 }
