@@ -874,7 +874,10 @@ fun DashPilotScreen(
                                 SavedBubbleReadsCard(theme, bubbleState, snapshots,
                                     { AppPrefs.saveCurrentBubbleSnapshot(context) }, { AppPrefs.clearSavedBubbleSnapshots(context) })
                             }
-                            ProPage.BUBBLE -> item { BubbleTabSection(theme) }
+                            ProPage.BUBBLE -> {
+                                item { BubbleTabSection(theme) }
+                                item { RouteIntelligenceProPanel() }
+                            }
                             ProPage.PAGOS -> item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
                             ProPage.CUENTA -> item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
                             ProPage.RANKED -> item { com.dashpilotauto.app.billing.RankedScreen(scrollable = false) }

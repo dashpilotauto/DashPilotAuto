@@ -1,5 +1,6 @@
 package com.dashpilotauto.app.service
 
+
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.view.animation.DecelerateInterpolator
@@ -914,7 +915,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         pause5mRemainingSec -= 1
                         if (pause5mRemainingSec == 0) {
                             AppPrefs.setBotPaused(applicationContext, false)
-                            if (effectiveVoiceOn) DashPilotStateHolder.speak("Pausa de 5 minutos terminada, piloto activo")
+                            if (effectiveVoiceOn && com.dashpilotauto.app.engine.VoiceCommandEngine.shouldSpeakOutLoud(this@FloatingOfferBubbleService, true)) DashPilotStateHolder.speak("Pausa de 5 minutos terminada, piloto activo")
                         }
                     }
                 }
