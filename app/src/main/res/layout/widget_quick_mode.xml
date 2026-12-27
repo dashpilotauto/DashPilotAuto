@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_quick_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#E60A0F1C"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="8dp">
+
+    <Button
+        android:id="@+id/btnQuickPause"
+        android:layout_width="0dp"
+        android:layout_height="38dp"
+        android:layout_weight="1"
+        android:backgroundTint="#1E293B"
+        android:text="Pausa"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp" />
+
+    <Button
+        android:id="@+id/btnQuickHome"
+        android:layout_width="0dp"
+        android:layout_height="38dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:backgroundTint="#0284C7"
+        android:text="A Casa"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp" />
+
+    <Button
+        android:id="@+id/btnQuickPanic"
+        android:layout_width="0dp"
+        android:layout_height="38dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:backgroundTint="#DC2626"
+        android:text="SOS"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp" />
+</LinearLayout>

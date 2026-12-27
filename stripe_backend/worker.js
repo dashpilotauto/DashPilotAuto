@@ -885,8 +885,8 @@ export default {
         "INSERT INTO security_alerts (user_id, device_id, alert_type, severity, details, resolved, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)"
       ).bind(uid, did, atype, sev, det, Date.now()).run();
       if (b.autoBlock === true && uid && uid !== "UNKNOWN") {
-        await env.DB.prepare("UPDATE users SET is_banned = 1, ban_reason = ? WHERE user_id = ?")
-          .bind(atype + ": " + det, uid).run();
+        await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?")
+          .bind(atype + ": " + det, uid, uid, uid).run();
       }
       return json({ ok: true });
     }
@@ -1537,7 +1537,7 @@ export default {
         const uid = String(b.userId || "").trim();
         const reason = String(b.reason || "Bloqueo por seguridad / Anti-Trampa").trim();
         if (uid) {
-          await env.DB.prepare("UPDATE users SET is_banned = 1, ban_reason = ? WHERE user_id = ?").bind(reason, uid).run();
+          await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?").bind(reason, uid, uid, uid).run();
         }
         return json({ ok: true });
       }
