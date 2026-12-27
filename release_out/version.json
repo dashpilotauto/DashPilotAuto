@@ -1,8 +1,9 @@
 {
-  "versionName": "3.24.7",
-  "versionCode": 32470,
-  "downloadUrl": "[https://github.com/dashpilotauto/DashPilotAuto/releases/download/$](https://github.com/dashpilotauto/DashPilotAuto/releases/download/$){TAG}/DashPilotAuto-v3.24.7.apk",
-  "apkUrl": "[https://github.com/dashpilotauto/DashPilotAuto/releases/download/$](https://github.com/dashpilotauto/DashPilotAuto/releases/download/$){TAG}/DashPilotAuto-v3.24.7.apk",
-  "releaseNotes": "v3.24.7: Arbitraje de toque manual, exclusión geométrica de burbuja, temporizador de autoaceptar con cancelación, parser espacial y máquina de etapas de mensajes por orden.",
-  "changelog": "v3.24.7: Arbitraje de toque manual, exclusión geométrica de burbuja, temporizador de autoaceptar con cancelación, parser espacial y máquina de etapas de mensajes por orden."
+  "versionName": "3.25.2",
+  "tag": "v3.25.2",
+  "releasedAt": "2026-12-19T22:49:53Z",
+  "repo": "https://github.com/dashpilotauto/DashPilotAuto",
+  "versionCode": 32511,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.25.2/DashPilotAuto-v3.25.2.apk",
+  "changelog": "v2.0.48: Fases 1-5 completas (Seguridad/Alertas, Autoclick Élite, GPS/Voz/IRS, Temas PRO/Micro-HUD y Widgets Samsung)."
 }
