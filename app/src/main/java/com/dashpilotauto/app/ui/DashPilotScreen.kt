@@ -967,6 +967,14 @@ fun DashPilotScreen(
                             ProPage.PAGOS -> item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
                             ProPage.CUENTA -> {
                                 item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
+                                item(key = "referral_program_card") {
+                                    ReferralProgramCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
                                 item(key = "support_tickets_card") {
                                     SupportTicketsCard(
                                         cardSurface = theme.cardSurface,

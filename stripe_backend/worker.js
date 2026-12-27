@@ -466,6 +466,14 @@ const ADMIN_HTML = `<!DOCTYPE html>
           <button onclick="saveConfig()" style="margin-top:16px">Guardar Configuración</button>
         </div>
       </div>
+
+      <div class="card" style="overflow-x:auto">
+        <h2>Top Invitadores (Ranking de Referidos)</h2>
+        <table>
+          <thead><tr><th>#</th><th>ID Usuario</th><th>Código</th><th>Invitados</th><th>Plan Actual</th></tr></thead>
+          <tbody id="refRankBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- TAB PAGOS -->
@@ -648,7 +656,7 @@ async function loadData() {
     $("cfgRefHours").value = CACHE.config.referral_reward_hours || "24";
     $("bTitle").value = CACHE.config.login_banner_title || "";
     $("bText").value = CACHE.config.login_banner_text || "";
-    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts(); loadTickets();
+    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts(); loadTickets(); renderRefRanking();
     $("sSeason").textContent = "Temporada " + (CACHE.config.season_number || "1");
     $("cfgShop6h").value = CACHE.config.shop_6h_diamonds || "200";
     $("cfgShop24h").value = CACHE.config.shop_24h_diamonds || "500";
@@ -700,6 +708,28 @@ function renderUsers() {
       </td>
     </tr>\`;
   }).join("");
+}
+
+function renderRefRanking() {
+  const tb = $("refRankBody");
+  if (!tb) return;
+  const top = [...(CACHE.users || [])]
+    .filter(u => Number(u.referral_count || 0) > 0)
+    .sort((a, b) => Number(b.referral_count || 0) - Number(a.referral_count || 0))
+    .slice(0, 30);
+  if (!top.length) {
+    tb.innerHTML = '<tr><td colspan="5" style="color:#94a3b8;text-align:center">Aún no hay referidos registrados.</td></tr>';
+    return;
+  }
+  tb.innerHTML = top.map((u, i) =>
+    '<tr>'
+    + '<td><b>#' + (i + 1) + '</b></td>'
+    + '<td><b>' + (u.username || ("DP-" + u.id)) + '</b><br><small style="color:#94a3b8">' + (u.email || "") + '</small></td>'
+    + '<td><code>' + (u.referral_code || "-") + '</code></td>'
+    + '<td><span class="badge ok">' + Number(u.referral_count || 0) + ' invitados</span></td>'
+    + '<td><b>' + String(u.tier || "none").toUpperCase() + '</b></td>'
+    + '</tr>'
+  ).join("");
 }
 
 function renderRanked() {
@@ -2104,6 +2134,19 @@ export default {
     }
 
     // Historial de facturas / pagos del usuario
+    if (request.method === "GET" && url.pathname === "/my-referrals") {
+      const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+      if (!code) return json({ ok: true, referrals: [] });
+      const rows = (await env.DB.prepare(
+        "SELECT id, username, created_at_ms FROM users WHERE UPPER(referred_by) = ? ORDER BY id DESC LIMIT 50"
+      ).bind(code).all()).results || [];
+      const referrals = rows.map(r => ({
+        username: (r.username && r.username.trim()) ? r.username.trim() : ("DP-" + String(r.id).padStart(4, "0")),
+        createdAtMs: Number(r.created_at_ms || 0)
+      }));
+      return json({ ok: true, referrals });
+    }
+
     if (request.method === "POST" && url.pathname === "/support/ticket") {
       await ensureSecuritySchema(env.DB);
       const b = await request.json().catch(() => ({}));
