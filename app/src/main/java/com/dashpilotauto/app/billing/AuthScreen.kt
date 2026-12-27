@@ -16,6 +16,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +80,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.dashpilotauto.app.R
+import com.dashpilotauto.app.BuildConfig
+import android.widget.Toast
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -164,6 +170,9 @@ fun AuthScreen(scrollable: Boolean = true) {
     val context = LocalContext.current
     val auth by AuthManager.state.collectAsState()
     val cfg by AuthManager.remoteConfig.collectAsState()
+    val license by LicenseManager.state.collectAsState()
+    val brandRed = Color(0xFFB91C1C)
+    var showDeviceId by remember(auth.email) { mutableStateOf(false) }
 
     var isRegisterMode by remember { mutableStateOf(false) }
     var usernameInput by remember { mutableStateOf("") }
@@ -187,7 +196,7 @@ fun AuthScreen(scrollable: Boolean = true) {
     }
     var tipIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        AuthManager.init(context)
+        // The app root owns initialization; entering Mi Cuenta must not reset the session.
         while (true) {
             delay(4200L)
             tipIndex = (tipIndex + 1) % tips.size
@@ -206,10 +215,10 @@ fun AuthScreen(scrollable: Boolean = true) {
     )
 
     val bgBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF060B17), Color(0xFF0D172A), Color(0xFF070C18))
+        colors = listOf(Color(0xFF230B10), Color(0xFF111827), Color(0xFF070C18))
     )
-    val accent = Color(0xFF22C55E)
-    val cyan = Color(0xFF38BDF8)
+    val accent = Color(0xFFF87171)
+    val cyan = Color(0xFFFCA5A5)
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = accent,
         unfocusedBorderColor = Color(0xFF334155),
@@ -228,23 +237,14 @@ fun AuthScreen(scrollable: Boolean = true) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Logo dinámico
-        Box(
-            modifier = Modifier
-                .size(78.dp)
-                .scale(logoScale)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(accent, cyan)))
-                .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bolt,
-                contentDescription = "DashPilotAuto",
-                tint = Color(0xFF04111F),
-                modifier = Modifier.size(44.dp)
-            )
-        }
+        // Same official mark as the adaptive launcher.
+        Image(
+            painter = painterResource(R.drawable.ic_dashpilot_logo),
+            contentDescription = "DashPilotAuto",
+            modifier = Modifier.size(84.dp).scale(logoScale)
+                .clip(RoundedCornerShape(22.dp))
+                .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(22.dp))
+        )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -338,7 +338,49 @@ fun AuthScreen(scrollable: Boolean = true) {
                     }
                 }
                 Text("Nivel ${auth.userLevel}  •  💎 ${auth.diamonds} Diamantes" + if (auth.isMainAdmin) "  •  ADMIN PRINCIPAL" else "", color = cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("ID Dispositivo: ${auth.deviceId}", color = Color(0xFF64748B), fontSize = 11.sp)
+                Text(auth.name.ifBlank { auth.displayId }, color = Color.White, fontWeight = FontWeight.Medium)
+                Text(auth.email, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                val planLabel = if (auth.isMainAdmin) "Administrador" else license.activeTier.displayName
+                val planStatus = if (auth.isMainAdmin || license.isUnlocked) "Activo" else "Sin acceso vigente"
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF192033), RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("Mi membresía", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    Text("$planLabel · $planStatus", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (!auth.isMainAdmin && license.expiresAtMs > 0L && license.expiresAtMs < Long.MAX_VALUE) {
+                        val expiry = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(license.expiresAtMs))
+                        Text("Vence: $expiry", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Órdenes registradas", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                            Text(auth.acceptedOrders.toString(), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("XP acumulada", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                            Text(auth.xpPoints.toString(), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text("Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                TextButton(onClick = { showDeviceId = !showDeviceId }) {
+                    Text(if (showDeviceId) "Ocultar ID de dispositivo" else "Mostrar ID de dispositivo", color = accent)
+                }
+                if (showDeviceId) {
+                    Text(auth.deviceId, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Información de soporte",
+                            "DashPilotAuto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ID: ${auth.displayId}"))
+                        Toast.makeText(context, "Información de soporte copiada", Toast.LENGTH_SHORT).show()
+                    },
+                    border = BorderStroke(1.dp, accent),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Copiar información de soporte") }
 
                 if (auth.referralCode.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
@@ -383,6 +425,8 @@ fun AuthScreen(scrollable: Boolean = true) {
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("Código Referido", auth.referralCode))
@@ -397,14 +441,19 @@ fun AuthScreen(scrollable: Boolean = true) {
                             Button(
                                 onClick = {
                                     val msg = Uri.encode("Descarga DashPilotAuto PRO aquí: https://github.com/dashpilotauto/DashPilotAuto/releases/latest\n\nUsa mi código ${auth.referralCode} al registrarte y gana +${cfg.referralRewardHours} horas gratis.")
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=$msg")))
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, Uri.decode(msg))
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(share, "Compartir invitación")) }
+                                        .onFailure { Toast.makeText(context, "No se pudo abrir el menú Compartir.", Toast.LENGTH_SHORT).show() }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = accent),
+                                colors = ButtonDefaults.buttonColors(containerColor = brandRed, contentColor = Color.White),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Invitar", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Invitar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -412,6 +461,8 @@ fun AuthScreen(scrollable: Boolean = true) {
 
                 Spacer(Modifier.height(4.dp))
                 OutlinedButton(
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
                     onClick = { showEditProfileDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -429,13 +480,15 @@ fun AuthScreen(scrollable: Boolean = true) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
+                            AuthManager.syncProfileInBackground(context)
                             LicenseManager.refreshFromServer(context)
                             AuthManager.fetchAppConfig(context)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        enabled = !license.isLoading,
+                        colors = ButtonDefaults.buttonColors(containerColor = brandRed, contentColor = Color.White),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Sincronizar", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(if (license.isLoading) "Verificando..." else "Sincronizar", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     var showLogoutConfirm by remember { mutableStateOf(false) }
                     if (showLogoutConfirm) {
@@ -455,6 +508,8 @@ fun AuthScreen(scrollable: Boolean = true) {
                         )
                     }
                     OutlinedButton(
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
                         onClick = { showLogoutConfirm = true },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -475,28 +530,28 @@ fun AuthScreen(scrollable: Boolean = true) {
                 Button(
                     onClick = { isRegisterMode = false },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (!isRegisterMode) accent else Color.Transparent
+                        containerColor = if (!isRegisterMode) brandRed else Color(0xFF25151D)
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         "Iniciar Sesión",
-                        color = if (!isRegisterMode) Color.Black else Color(0xFF94A3B8),
+                        color = if (!isRegisterMode) Color.White else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Button(
                     onClick = { isRegisterMode = true },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isRegisterMode) accent else Color.Transparent
+                        containerColor = if (isRegisterMode) brandRed else Color(0xFF25151D)
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         "Crear Cuenta",
-                        color = if (isRegisterMode) Color.Black else Color(0xFF94A3B8),
+                        color = if (isRegisterMode) Color.White else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -595,19 +650,19 @@ fun AuthScreen(scrollable: Boolean = true) {
                             AuthManager.login(context, email, password)
                         }
                     },
-                    enabled = !auth.isLoading,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    enabled = !auth.isLoading && email.isNotBlank() && password.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = brandRed, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
                     if (auth.isLoading) {
-                        CircularProgressIndicator(color = Color.Black, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     } else {
                         Text(
                             text = if (isRegisterMode) "Crear cuenta y continuar" else "Entrar a DashPilotAuto",
-                            color = Color.Black,
+                            color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp
                         )
@@ -631,18 +686,21 @@ fun AuthScreen(scrollable: Boolean = true) {
 
         // Botón de soporte directo por WhatsApp (+16826831558)
         OutlinedButton(
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
             onClick = {
                 val msg = Uri.encode("Hola, necesito ayuda con mi cuenta en DashPilotAuto PRO.")
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg")))
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/16826831558?text=$msg"))) }
+                    .onFailure { Toast.makeText(context, "No se pudo abrir el enlace de soporte.", Toast.LENGTH_SHORT).show() }
             },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = Color(0xFF25D366), modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("¿Problemas? Soporte directo WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+            Text("¿Problemas? Soporte directo WhatsApp", color = accent, fontWeight = FontWeight.Bold)
         }
 
         auth.error?.let {
@@ -760,11 +818,12 @@ private fun PasswordResetDialog(initialId: String, onDismiss: () -> Unit) {
     var stepTwo by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var isErr by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         containerColor = Color(0xFF0F172A),
-        titleContentColor = Color(0xFF38BDF8),
+        titleContentColor = Color(0xFFFCA5A5),
         textContentColor = Color.White,
         title = { Text("Recuperar contraseña", fontWeight = FontWeight.Bold) },
         text = {
@@ -805,7 +864,7 @@ private fun PasswordResetDialog(initialId: String, onDismiss: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Pedir código por WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                        Text("Pedir código por WhatsApp", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
                     }
                 }
                 if (msg.isNotBlank()) {
@@ -815,28 +874,32 @@ private fun PasswordResetDialog(initialId: String, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
+                enabled = !busy && identifier.isNotBlank() && (!stepTwo || (otpCode.length == 6 && newPass.isNotBlank())),
                 onClick = {
+                    busy = true
                     if (!stepTwo) {
                         AuthManager.requestPasswordReset(identifier) { ok, res ->
+                            busy = false
                             isErr = !ok
                             msg = res
                             if (ok) stepTwo = true
                         }
                     } else {
                         AuthManager.confirmPasswordReset(identifier, otpCode, newPass) { ok, res ->
+                            busy = false
                             isErr = !ok
                             msg = res
                             if (ok) onDismiss()
                         }
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
             ) {
-                Text(if (!stepTwo) "Generar código" else "Cambiar contraseña", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text(if (!stepTwo) "Generar código" else "Cambiar contraseña", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !busy) {
                 Text("Cerrar", color = Color(0xFF94A3B8))
             }
         }
@@ -853,11 +916,12 @@ private fun EditProfileDialog(auth: AuthUiState, onDismiss: () -> Unit) {
     var newPass by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var isErr by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         containerColor = Color(0xFF0F172A),
-        titleContentColor = Color(0xFF38BDF8),
+        titleContentColor = Color(0xFFFCA5A5),
         textContentColor = Color.White,
         title = { Text("Editar Perfil (${auth.displayId})", fontWeight = FontWeight.Bold) },
         text = {
@@ -879,7 +943,7 @@ private fun EditProfileDialog(auth: AuthUiState, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = curPass,
                     onValueChange = { curPass = it },
-                    label = { Text("Contraseña actual (solo si cambias)") },
+                    label = { Text("Contraseña actual (requerida)") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -899,20 +963,23 @@ private fun EditProfileDialog(auth: AuthUiState, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
+                enabled = !busy && curPass.isNotBlank(),
                 onClick = {
+                    busy = true
                     AuthManager.updateProfile(context, name, phone, curPass, newPass) { ok, res ->
+                        busy = false
                         isErr = !ok
                         msg = res
                         if (ok) onDismiss()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C), contentColor = Color.White)
             ) {
-                Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !busy) {
                 Text("Cancelar", color = Color(0xFF94A3B8))
             }
         }

@@ -72,11 +72,13 @@ function generateReferralCode(seed) {
 
 
 function generateSessionToken() {
-  return "st_" + Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 12);
+  return "st_" + crypto.randomUUID();
 }
 
 function generateOtpCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= 4294800000);
+  return String(100000 + buf[0] % 900000);
 }
 
 function generateUsername() {
@@ -289,22 +291,47 @@ const ADMIN_HTML = `<!DOCTYPE html>
     .main-area{padding:14px}
     .grid2{grid-template-columns:1fr}
   }
+/* Identidad visual DashPilotAuto */
+:root{--bg:#121317;--card:#1c1e24;--border:#353740;--muted:#b3b5bf;--accent:#ef4444}
+body,.main-area{background:#121317}
+.sidebar,.login-box,.modal{background:#191b21;border-color:#353740}
+.brand-logo,.sb-logo{background:#b91c1c;border:none;box-shadow:none}
+.login-btn,button:not(.gray):not(.blue):not(.amber):not(.tab):not(.eye-btn){background:#b91c1c;color:white;border-color:#dc2626}
+button.blue{background:#343741;color:#fff;border:1px solid #50535c}
+.tab{width:100%;text-align:left;background:transparent;color:#c6c8d0;border:1px solid transparent;box-shadow:none}
+.tab.active{background:#451c23;border-color:#a52b37;color:#fff}
+.card,.stat{background:#1c1e24;border-color:#353740;box-shadow:none}
+.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.topbar{gap:12px;flex-wrap:wrap}
+input,select,textarea{background:#14161a;border-color:#454751;color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fca5a5;outline-offset:3px}
+button:disabled{opacity:.55;cursor:wait}
+#syncStatus{font-size:12px;color:#c6c8d0}
+#currentSection{font-size:22px;font-weight:800;margin:0;color:#fff}
+.user-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.user-tools input{flex:1;min-width:180px!important}
+.user-pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#userCount{margin-right:auto;color:var(--muted);font-size:13px}
+.card h2{letter-spacing:0;font-size:17px;color:#f8fafc}
+tbody tr:hover{background:#ffffff08}
+@media(max-width:900px){.tab{width:auto;flex:1 1 130px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.main-area{min-width:0;width:100%}.row{flex-wrap:wrap}.user-tools>*{max-width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="toastBox"></div>
 
-<!-- PANTALLA DE ACCESO ADMIN PRO v3 -->
+<!-- PANTALLA DE ACCESO ADMIN PRO -->
 <div id="loginGate" class="login-gate">
   <div class="login-box">
-    <div class="brand-logo"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dpG" x1="0" y1="0" x2="64" y2="64"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 4L56 14V30C56 46 45 56 32 60C19 56 8 46 8 30V14L32 4Z" stroke="url(#dpG)" stroke-width="4" fill="rgba(56,189,248,0.12)"/><path d="M35 16L21 35H31L29 48L43 29H33L35 16Z" fill="url(#dpG)"/></svg></div>
+    <div class="brand-logo"><svg width="44" height="44" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><rect width="108" height="108" rx="18" fill="#B91C1C"/><path d="M26,34h36c13,0 21,8 21,20s-8,20 -21,20H26V34zM39,45v18h22c5.5,0 9,-3.5 9,-9s-3.5,-9 -9,-9H39z" fill="#FFFFFF"/><path d="M26,81h56v7H26z" fill="#FACC15"/></svg></div>
     <h1>DashPilotAuto</h1>
-    <p class="login-sub">Command Center • Panel Administrativo PRO v3</p>
+    <p class="login-sub">Administración • Gestión de usuarios y servicios</p>
     <div class="key-wrap">
-      <input id="key" type="password" placeholder="Ingresa tu ADMIN_KEY" onkeydown="if(event.key==='Enter')loadData()">
+      <input id="key" autocomplete="off" aria-label="Clave administrativa" type="password" placeholder="Ingresa tu ADMIN_KEY" onkeydown="if(event.key==='Enter')loadData()">
       <button type="button" class="eye-btn" onclick="toggleKeyVis()" title="Mostrar/Ocultar">👁</button>
     </div>
-    <button class="login-btn" onclick="loadData()">Iniciar Sesión en Command Center</button>
+    <button class="login-btn" onclick="loadData()">Acceder al panel</button>
     <p id="msg" style="color:#94a3b8;font-size:13px;margin:12px 0 0;min-height:18px"></p>
     <div class="sec-pill"><span class="live-dot"></span> Conexión Cifrada • Cloudflare Edge</div>
   </div>
@@ -314,22 +341,22 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <div id="panel" class="app-shell">
   <aside class="sidebar">
     <div class="sb-brand">
-      <div class="sb-logo"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dpG" x1="0" y1="0" x2="64" y2="64"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 4L56 14V30C56 46 45 56 32 60C19 56 8 46 8 30V14L32 4Z" stroke="url(#dpG)" stroke-width="4" fill="rgba(56,189,248,0.12)"/><path d="M35 16L21 35H31L29 48L43 29H33L35 16Z" fill="url(#dpG)"/></svg></div>
+      <div class="sb-logo"><svg width="44" height="44" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><rect width="108" height="108" rx="18" fill="#B91C1C"/><path d="M26,34h36c13,0 21,8 21,20s-8,20 -21,20H26V34zM39,45v18h22c5.5,0 9,-3.5 9,-9s-3.5,-9 -9,-9H39z" fill="#FFFFFF"/><path d="M26,81h56v7H26z" fill="#FACC15"/></svg></div>
       <div>
         <div class="sb-title">DashPilotAuto</div>
         <div class="sb-ver">ADMIN PRO v3</div>
       </div>
     </div>
     <nav class="tabs">
-      <div class="tab active" onclick="showTab('users',this)">👥 Usuarios y Control</div>
-      <div class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</div>
-      <div class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">💬 Soporte / Tickets</div>
-      <div class="tab" onclick="showTab('audit',this)">📊 Auditoría y Métricas</div>
-      <div class="tab" onclick="showTab('announcements',this)">📢 Anuncios y Banners</div>
-      <div class="tab" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</div>
-      <div class="tab" onclick="showTab('payments',this)">💳 Pagos y Cupones</div>
-      <div class="tab" onclick="showTab('features',this)">🧩 Funciones por Pestaña</div>
-      <div class="tab" onclick="showTab('config',this)">🎁 Referidos y Config</div>
+      <button type="button" class="tab active" onclick="showTab('users',this)">👥 Usuarios y Control</button>
+      <button type="button" class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</button>
+      <button type="button" class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">💬 Soporte / Tickets</button>
+      <button type="button" class="tab" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
+      <button type="button" class="tab" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
+      <button type="button" class="tab" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
+      <button type="button" class="tab" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
+      <button type="button" class="tab" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
+      <button type="button" class="tab" onclick="showTab('config',this)">🎁 Referidos y Config</button>
     </nav>
     <div class="sb-footer">
       <button class="blue" onclick="loadData()">↻ Sincronizar Todo</button>
@@ -340,20 +367,21 @@ const ADMIN_HTML = `<!DOCTYPE html>
   <main class="main-area">
     <header class="topbar">
       <div class="row">
-        <span class="live-pill"><span class="live-dot"></span> Sistema en Vivo</span>
+        <h1 id="currentSection">Usuarios y control</h1><span id="syncStatus" role="status" aria-live="polite">Sin sincronizar</span>
         <span id="topClock" style="color:var(--muted);font-size:12px;font-weight:600"></span>
       </div>
       <div class="row">
-        <button class="gray" onclick="exportUsersCsv()">⬇ Exportar Usuarios CSV</button>
+        <button class="gray" onclick="exportUsersCsv()">Exportar filtro CSV</button>
         <button class="blue" onclick="loadData()">↻ Actualizar</button>
       </div>
     </header>
 
     <div class="stats">
-      <div class="stat"><span>👥 Usuarios Totales</span><b id="sUsers">0</b></div>
-      <div class="stat"><span>✅ Licencias Activas</span><b id="sActive">0</b></div>
-      <div class="stat"><span>👑 Admins Principales</span><b id="sAdmins">0</b></div>
-      <div class="stat"><span>🎁 Premio Referido</span><b id="sRefHours">24h</b></div>
+      <div class="stat"><span>Usuarios cargados</span><b id="sUsers">0</b></div>
+      <div class="stat"><span>Licencias activas</span><b id="sActive">0</b></div>
+      <div class="stat"><span>Administradores</span><b id="sAdmins">0</b></div>
+      <div class="stat"><span>Premio referido</span><b id="sRefHours">24h</b></div>
+      <div class="stat"><span>Vencen en 48 h</span><b id="sExpiring">0</b></div><div class="stat"><span>Bloqueados</span><b id="sBlocked">0</b></div>
     </div>
 
     <!-- TAB USUARIOS -->
@@ -363,7 +391,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
         <div class="row">
           <input id="cUser" placeholder="ID Usuario (ej. DP-1050)" style="width:160px">
           <input id="cEmail" placeholder="Correo electrónico" style="flex:1;min-width:170px">
-          <input id="cPass" placeholder="Contraseña (mín 6)" style="width:145px">
+          <input id="cPass" type="password" autocomplete="new-password" placeholder="Contraseña (8+, A, 1)" style="width:145px">
           <input id="cName" placeholder="Nombre" style="width:130px">
           <select id="cTier"><option value="none">Sin plan</option><option value="pro">PRO</option><option value="basic">BÁSICO</option><option value="elite">ÉLITE</option></select>
           <input id="cHours" type="number" value="0" style="width:80px" placeholder="Horas">
@@ -374,12 +402,18 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div class="card" style="overflow-x:auto">
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
           <h2 style="margin:0">Usuarios registrados</h2>
-          <input id="searchUser" placeholder="Buscar ID, correo, nombre o deviceId..." oninput="renderUsers()" style="min-width:260px">
+          </div>
+        <p style="color:var(--muted);font-size:12px">Vista de los últimos 300 usuarios como máximo. Los filtros y exportaciones usan esta selección.</p>
+        <div class="user-tools">
+          <input id="searchUser" aria-label="Buscar usuario" placeholder="ID, correo, nombre, dispositivo…" oninput="resetUserPage()">
+          <select id="userStatusFilter" aria-label="Estado" onchange="resetUserPage()"><option value="all">Todos los estados</option><option value="active">Activos</option><option value="blocked">Bloqueados</option><option value="expiring">Vencen en 48 h</option><option value="inactive">Sin licencia</option><option value="online">En línea</option></select>
+          <select id="userSort" aria-label="Orden" onchange="resetUserPage()"><option value="recent">Registro reciente</option><option value="seen">Última actividad</option><option value="expiry">Próximo vencimiento</option><option value="xp">Mayor XP</option></select>
+          <select id="userPageSize" aria-label="Filas por página" onchange="resetUserPage()"><option>25</option><option>50</option><option>100</option></select>
         </div>
         <table>
           <thead><tr><th>ID / Usuario</th><th>Plan / Expira</th><th>Rango / Nivel / Diamantes</th><th>Referidos</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody id="uBody"></tbody>
-        </table>
+        </table><div class="user-pager"><span id="userCount" aria-live="polite"></span><button class="gray" id="prevUsers" onclick="changeUserPage(-1)">Anterior</button><button class="gray" id="nextUsers" onclick="changeUserPage(1)">Siguiente</button></div>
       </div>
     </div>
 
@@ -753,7 +787,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div><label>Correo</label><input id="eEmail" style="width:100%"></div>
       <div><label>Nombre</label><input id="eName" style="width:100%"></div>
       <div><label>Teléfono</label><input id="ePhone" style="width:100%"></div>
-      <div><label>Nueva Contraseña (opcional)</label><input id="ePass" placeholder="Vacío = sin cambios" style="width:100%"></div>
+      <div><label>Nueva Contraseña (opcional)</label><input id="ePass" type="password" autocomplete="new-password" placeholder="Vacío = sin cambios" style="width:100%"></div>
       <div><label>Device ID</label><input id="eDevice" style="width:100%"></div>
       <div><label>Plan (Tier)</label>
         <select id="eTier" style="width:100%"><option value="none">NONE</option><option value="basic">BASIC</option><option value="pro">PRO</option><option value="elite">ELITE</option></select>
@@ -762,9 +796,9 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div><label>Bloqueo Permanente</label>
         <select id="eBlocked" style="width:100%"><option value="0">No</option><option value="1">Sí (Permanente)</option></select>
       </div>
-      <div><label>Bloqueo Temporal (Horas, 0=quitar)</label><input id="eBlockHours" type="number" value="0" style="width:100%"></div>
-      <div><label>Rango (16 Jerarquías)</label><select id="eRank" style="width:100%"></select></div>
-      <div><label>Nivel (1 - 100)</label><input id="eLevel" type="number" min="1" max="100" style="width:100%"></div>
+      <div><label>Bloqueo Temporal (Horas, 0=quitar)</label><input id="eBlockHours" type="number" min="0" max="8760" placeholder="Vacío = sin cambio" style="width:100%"></div>
+      <div><label>Rango (calculado a partir de XP)</label><select disabled id="eRank" style="width:100%"></select></div>
+      <div><label>Nivel (calculado a partir de XP)</label><input readonly id="eLevel" type="number" min="1" max="100" style="width:100%"></div>
       <div><label>Diamantes</label><input id="eDiamonds" type="number" min="0" style="width:100%"></div>
       <div><label>Ganancias Totales ($)</label><input id="eEarnings" type="number" step="0.01" style="width:100%"></div>
       <div><label>Órdenes Aceptadas</label><input id="eOrders" type="number" style="width:100%"></div>
@@ -793,7 +827,18 @@ const $ = id => document.getElementById(id);
 const RANKS = ${JSON.stringify(RANKS_16)};
 $("eRank").innerHTML = RANKS.map(r => \`<option value="\${r}">\${r}</option>\`).join("");
 let CACHE = { users: [], payments: [], announcements: [], config: {} };
-if (localStorage.dp_admin_key) $("key").value = localStorage.dp_admin_key;
+try { localStorage.removeItem("dp_admin_key"); } catch (_) {}
+let adminKey = "";
+let updating = false;
+const pendingWrites = new Set();
+const safeText = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function csvCell(v) {
+  let str = String(v ?? "");
+  if (["=", "+", "-", "@"].includes(str.trimStart()[0])) str = "'" + str;
+  return '"' + str.replace(/"/g, '""') + '"';
+}
+window.addEventListener("unhandledrejection", e => { showToast("Error: " + String(e.reason?.message || e.reason), "err"); });
+
 
 function showTab(name, el) {
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
@@ -804,34 +849,48 @@ function showTab(name, el) {
   if (name === "audit") loadAuditMetrics();
   if (name === "tickets") loadTickets();
   el.classList.add("active");
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t === el)));
+  $("currentSection").textContent = el.textContent.trim();
   if (name === "alerts") loadAlerts();
 }
 
 async function api(path, body) {
-  const key = String($("key").value || "").trim();
-  $("key").value = key;
-  if (key) localStorage.dp_admin_key = key;
-  const res = await fetch(path, {
-    method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "x-admin-key": key },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  const raw = await res.text();
-  let data = {};
-  try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
-  if (!res.ok) throw new Error(data.error || (res.status === 401 ? "ADMIN_KEY inválida o no configurada en el Worker" : "Error " + res.status));
-  return data;
+  const key = adminKey || String($("key").value || "").trim();
+  if (!key) throw new Error("Ingresa tu clave administrativa.");
+  const mutation = body !== undefined;
+  const fingerprint = path + JSON.stringify(body ?? null);
+  if (mutation && pendingWrites.has(fingerprint)) throw new Error("Operación ya en curso.");
+  if (mutation) pendingWrites.add(fingerprint);
+  try {
+    const res = await fetch(path, {
+      method: mutation ? "POST" : "GET", cache: "no-store",
+      headers: { "Content-Type": "application/json", "x-admin-key": key },
+      body: mutation ? JSON.stringify(body) : undefined
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.error) throw new Error(data?.error || (res.status === 401 ? "Clave administrativa inválida" : "Respuesta inválida: " + res.status));
+    if (mutation) showToast("Cambios guardados.", "ok");
+    return data;
+  } finally { if (mutation) pendingWrites.delete(fingerprint); }
 }
 
 async function loadData() {
+  if (updating) return;
+  updating = true;
+  const loginKey = $("key").value.trim();
+  $("key").disabled = true;
   try {
+    $("syncStatus").textContent = "Sincronizando…";
     $("msg").textContent = "Cargando...";
     CACHE = await api("/admin/dashboard");
-    $("loginGate").style.display = "none"; $("panel").classList.add("visible"); showToast("Conectado a Command Center PRO v3", "ok");
+    if (!adminKey) { adminKey = loginKey; $("key").value = ""; showToast("Sesión iniciada", "ok"); }
+    $("loginGate").style.display = "none"; $("panel").classList.add("visible");
     $("msg").textContent = "Conectado correctamente.";
     loadSeasons().catch(() => {});
     loadPrizes().catch(() => {});
     $("sUsers").textContent = CACHE.users.length;
+    $("sBlocked").textContent = CACHE.users.filter(isBlocked).length;
+    $("sExpiring").textContent = CACHE.users.filter(isExpiring).length;
     $("sActive").textContent = CACHE.users.filter(u => !u.is_blocked && !(u.blocked_until_ms > Date.now()) && (u.role === "admin" || u.expires_at_ms > Date.now())).length;
     $("sAdmins").textContent = CACHE.users.filter(u => u.role === "admin").length;
     $("sRefHours").textContent = (CACHE.config.referral_reward_hours || "24") + "h";
@@ -843,19 +902,34 @@ async function loadData() {
     $("cfgShop6h").value = CACHE.config.shop_6h_diamonds || "200";
     $("cfgShop24h").value = CACHE.config.shop_24h_diamonds || "500";
     $("cfgShop72h").value = CACHE.config.shop_72h_diamonds || "1200";
+    $("syncStatus").textContent = "Actualizado " + new Date().toLocaleTimeString();
   } catch (e) {
     $("msg").textContent = "Error: " + e.message;
-  }
+    $("syncStatus").textContent = "Error de sincronización";
+    showToast(e.message, "err");
+  } finally { updating = false; $("key").disabled = false; }
 }
 
+let userPage=0;
+const isBlocked = u => Boolean(u.is_blocked) || Number(u.blocked_until_ms || 0)>Date.now();
+const isActive = u => !isBlocked(u) && (u.role === "admin" || Number(u.expires_at_ms)>Date.now());
+const isExpiring = u => u.role !== "admin" && isActive(u) && Number(u.expires_at_ms)-Date.now()<=172800000;
+function filteredUsers(){
+  const q=$("searchUser").value.trim().toLowerCase(), status=$("userStatusFilter").value, sort=$("userSort").value;
+  const list=CACHE.users.filter(u => [u.username,u.email,u.name,u.device_id].some(x=>String(x||"").toLowerCase().includes(q)) &&
+    (status==="all" || (status==="active"&&isActive(u)) || (status==="blocked"&&isBlocked(u)) || (status==="expiring"&&isExpiring(u)) || (status==="inactive"&&!isBlocked(u)&&!isActive(u)) || (status==="online"&&Date.now()-Number(u.last_seen_ms||0)>=0&&Date.now()-Number(u.last_seen_ms||0)<=45000)));
+  const expiry=u=>Number(u.expires_at_ms)>Date.now()?Number(u.expires_at_ms):Number.MAX_SAFE_INTEGER;
+  return list.sort((a,b)=>sort==="seen"?Number(b.last_seen_ms||0)-Number(a.last_seen_ms||0):sort==="expiry"?expiry(a)-expiry(b):sort==="xp"?Number(b.xp_points||0)-Number(a.xp_points||0):Number(b.id)-Number(a.id));
+}
+function resetUserPage(){ userPage=0; renderUsers(); }
+function changeUserPage(delta){ userPage+=delta; renderUsers(); }
 function renderUsers() {
-  const q = ($("searchUser").value || "").toLowerCase();
-  const list = CACHE.users.filter(u =>
-    (u.username || "").toLowerCase().includes(q) ||
-    (u.email || "").toLowerCase().includes(q) ||
-    (u.name || "").toLowerCase().includes(q) ||
-    (u.device_id || "").toLowerCase().includes(q)
-  );
+  const all=filteredUsers(), size=Number($("userPageSize").value)||25;
+  userPage=Math.max(0,Math.min(userPage,Math.ceil(all.length/size)-1));
+  const list=all.slice(userPage*size,(userPage+1)*size);
+  $("userCount").textContent=all.length ? (userPage*size+1)+"–"+Math.min(all.length,(userPage+1)*size)+" de "+all.length : "Sin resultados";
+  $("prevUsers").disabled=userPage===0;
+  $("nextUsers").disabled=(userPage+1)*size>=all.length;
   $("uBody").innerHTML = list.map(u => {
     const tempBlk = Number(u.blocked_until_ms || 0) > Date.now();
     const active = !u.is_blocked && !tempBlk && (u.role === "admin" || u.expires_at_ms > Date.now());
@@ -870,23 +944,23 @@ function renderUsers() {
     const onlineTag = (diffSec >= 0 && diffSec <= 45)
       ? ' <span class="badge" style="background:#065f46;color:#6ee7b7">● En línea</span>'
       : (diffSec > 45 ? ' <span class="badge" style="background:#1e293b;color:#94a3b8">Hace ' + Math.max(1, Math.floor(diffSec / 60)) + 'm</span>' : '');
-    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<br><span class="badge warn">OTP: ' + u.reset_code + '</span>' : '';
+    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<details><summary>Recuperación pendiente</summary><span class="badge warn">OTP: ' + safeText(u.reset_code) + '</span></details>' : '';
     const sessStartStr = Number(u.session_started_ms || 0) > 0 ? new Date(Number(u.session_started_ms)).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "-";
     const sessMin = Math.floor(Number(u.session_duration_ms || 0) / 60000);
     const dailyMin = Math.floor(Number(u.daily_online_ms || 0) / 60000);
     const devInfo = [u.app_version ? "v" + u.app_version : "", u.device_model || ""].filter(Boolean).join(" • ");
-    const acLine = '<br><small style="color:#38bdf8">🤖 ✓' + (u.autoclick_accept||0) + ' • ✕' + (u.autoclick_reject||0) + ' • 🧭' + (u.autoclick_nav||0) + ' • 💬' + (u.autoclick_msg||0) + '</small>';
-    const sessLine = '<br><small style="color:#94a3b8">⏱ Inicio: ' + sessStartStr + ' • Sesión: ' + sessMin + 'm • Hoy: ' + dailyMin + 'm' + (devInfo ? ' • ' + devInfo : '') + '</small>';
+    const acLine = '<br><small style="color:#38bdf8">🤖 ✓' + Number((u.autoclick_accept||0)) + ' • ✕' + Number((u.autoclick_reject||0)) + ' • 🧭' + Number((u.autoclick_nav||0)) + ' • 💬' + Number((u.autoclick_msg||0)) + '</small>';
+    const sessLine = '<br><small style="color:#94a3b8">⏱ Inicio: ' + sessStartStr + ' • Sesión: ' + sessMin + 'm • Hoy: ' + dailyMin + 'm' + (devInfo ? ' • ' + safeText(devInfo) : '') + '</small>';
     return \`<tr>
-      <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${onlineTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small>\${sessLine}\${acLine}</td>
-      <td><b>\${(u.tier || "none").toUpperCase()}</b><br><small>\${exp}</small></td>
-      <td><span class="badge rank">\${(u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce"))}</span><br><small>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</small></td>
-      <td><code>\${u.referral_code || "-"}</code><br><small>Invitados: \${u.referral_count || 0}</small></td>
+      <td><b>\${safeText(u.username || "DP-" + u.id)}</b>\${roleTag}\${verTag}\${onlineTag}\${otpTag}<br><small>\${safeText(u.email)}</small><br><small style="color:#64748b">\${safeText(u.device_id || "-")}</small>\${sessLine}\${acLine}</td>
+      <td><b>\${safeText((u.tier || "none").toUpperCase())}</b><br><small>\${exp}</small></td>
+      <td><span class="badge rank">\${safeText((u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce")))}</span><br><small>Nv.\${Number(u.user_level||1)} • 💎 \${Number(u.diamonds||0)}</small></td>
+      <td><code>\${safeText(u.referral_code || "-")}</code><br><small>Invitados: \${Number(u.referral_count || 0)}</small></td>
       <td>\${badge}</td>
       <td class="row">
-        <button class="blue" onclick="openEdit(\${u.id})">Editar</button>
-        <button onclick="quickGrant('\${u.email}','\${u.device_id}',24)">+24h</button>
-        <button class="red" onclick="deleteUser('\${u.email}','\${u.device_id}')">Borrar</button>
+        <button class="blue" onclick="openEdit(\${Number(u.id)})">Editar</button>
+        <button onclick="quickGrantById(\${Number(u.id)},24)">+24h</button>
+        <button class="red" onclick="deleteUserById(\${Number(u.id)})">Borrar</button>
       </td>
     </tr>\`;
   }).join("");
@@ -906,10 +980,10 @@ function renderRefRanking() {
   tb.innerHTML = top.map((u, i) =>
     '<tr>'
     + '<td><b>#' + (i + 1) + '</b></td>'
-    + '<td><b>' + (u.username || ("DP-" + u.id)) + '</b><br><small style="color:#94a3b8">' + (u.email || "") + '</small></td>'
-    + '<td><code>' + (u.referral_code || "-") + '</code></td>'
+    + '<td><b>' + safeText((u.username || ("DP-" + u.id))) + '</b><br><small style="color:#94a3b8">' + safeText((u.email || "")) + '</small></td>'
+    + '<td><code>' + safeText((u.referral_code || "-")) + '</code></td>'
     + '<td><span class="badge ok">' + Number(u.referral_count || 0) + ' invitados</span></td>'
-    + '<td><b>' + String(u.tier || "none").toUpperCase() + '</b></td>'
+    + '<td><b>' + safeText(String(u.tier || "none").toUpperCase()) + '</b></td>'
     + '</tr>'
   ).join("");
 }
@@ -918,12 +992,12 @@ function renderRanked() {
   const sorted = [...CACHE.users].sort((a,b) => (b.total_earnings||0) - (a.total_earnings||0));
   $("rBody").innerHTML = sorted.map((u, i) => \`<tr>
     <td><b>#\${i+1}</b></td>
-    <td><b>\${u.username || "DP-" + u.id}</b></td>
-    <td><span class="badge rank">\${(u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce"))}</span></td>
-    <td>Nv.\${u.user_level||1} • 💎 \${u.diamonds||0}</td>
+    <td><b>\${safeText(u.username || "DP-" + u.id)}</b></td>
+    <td><span class="badge rank">\${safeText((u.rank_tier === "Leyenda" ? "Cósmico" : (u.rank_tier || "Bronce")))}</span></td>
+    <td>Nv.\${Number(u.user_level||1)} • 💎 \${Number(u.diamonds||0)}</td>
     <td><b>$\${Number(u.total_earnings||0).toFixed(2)}</b></td>
-    <td>\${u.accepted_orders||0} ord • \${u.xp_points||0} XP</td>
-    <td><button class="blue" onclick="openEdit(\${u.id})">Editar</button></td>
+    <td>\${Number(u.accepted_orders||0)} ord • \${Number(u.xp_points||0)} XP</td>
+    <td><button class="blue" onclick="openEdit(\${Number(u.id)})">Editar</button></td>
   </tr>\`).join("");
 }
 
@@ -948,11 +1022,11 @@ async function loadPrizes() {
   const data = await api("/admin/prizes");
   CACHE_PRIZES = data.prizes || [];
   $("prBody").innerHTML = CACHE_PRIZES.map(p => '<tr>'
-    + '<td style="font-size:20px">' + (p.emoji || '🎁') + '</td>'
-    + '<td><b>' + p.title + '</b></td>'
-    + '<td><span class="badge rank">' + formatPrizeReward(p) + '</span></td>'
+    + '<td style="font-size:20px">' + safeText((p.emoji || '🎁')) + '</td>'
+    + '<td><b>' + safeText(p.title) + '</b></td>'
+    + '<td><span class="badge rank">' + safeText(formatPrizeReward(p)) + '</span></td>'
     + '<td>Orden #' + Number(p.sort_order || 0) + '</td>'
-    + '<td class="row"><button class="blue" onclick="editPrize(' + p.id + ')">Editar</button><button class="red" onclick="deletePrize(' + p.id + ')">Borrar</button></td>'
+    + '<td class="row"><button class="blue" onclick="editPrize(' + Number(p.id) + ')">Editar</button><button class="red" onclick="deletePrize(' + Number(p.id) + ')">Borrar</button></td>'
     + '</tr>').join("");
 }
 function editPrize(id) {
@@ -1064,9 +1138,9 @@ function renderAuditLogs() {
     const dt = new Date(Number(r.created_at_ms || 0)).toLocaleString();
     return '<tr>'
       + '<td style="white-space:nowrap">' + dt + '</td>'
-      + '<td><b>' + (r.action_type || '-') + '</b></td>'
-      + '<td>' + (r.target || '-') + '</td>'
-      + '<td>' + (r.details || '-') + '</td>'
+      + '<td><b>' + safeText((r.action_type || '-')) + '</b></td>'
+      + '<td>' + safeText((r.target || '-')) + '</td>'
+      + '<td>' + safeText((r.details || '-')) + '</td>'
       + '</tr>';
   }).join("");
 }
@@ -1079,7 +1153,7 @@ function exportAuditCsv() {
     if (q && !(String(r.action_type || "") + " " + String(r.target || "") + " " + String(r.details || "")).toLowerCase().includes(q)) return false;
     return true;
   });
-  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const esc = csvCell;
   const lines = ["Fecha,Tipo,Objetivo,Detalle"];
   rows.forEach(r => {
     lines.push([
@@ -1111,20 +1185,20 @@ async function loadSeasons() {
     let winnersHtml = "";
     try {
       const w = JSON.parse(s.winners_json || "[]");
-      if (w.length) winnersHtml = '<br><small style="color:#fbbf24">' + w.map((x, i) => '#' + (i+1) + ' ' + x.username + ' ($' + Number(x.earnings||0).toFixed(0) + ')').join(' • ') + '</small>';
+      if (w.length) winnersHtml = '<br><small style="color:#fbbf24">' + w.map((x, i) => '#' + (i+1) + ' ' + safeText(x.username) + ' ($' + Number(x.earnings||0).toFixed(0) + ')').join(' • ') + '</small>';
     } catch (_) {}
     const stBadge = s.status === "active"
       ? '<span class="badge ok">ACTIVA</span>'
       : (s.status === "scheduled" ? '<span class="badge adm">PROGRAMADA</span>' : '<span class="badge off">CERRADA</span>');
     const closeBtn = s.status !== "closed"
-      ? '<button class="amber" onclick="closeSeasonById(' + s.id + ')">🏆 Cerrar y Premiar</button>'
+      ? '<button class="amber" onclick="closeSeasonById(' + Number(s.id) + ')">🏆 Cerrar y Premiar</button>'
       : '';
     return '<tr>'
-      + '<td><b>' + s.name + '</b></td>'
-      + '<td><small>' + (s.start_date || '-') + ' → ' + (s.end_date || 'Abierta') + '</small></td>'
-      + '<td><small>🥇 +' + s.prize1_hours + 'h / ' + s.prize1_diamonds + '💎<br>🥈 +' + s.prize2_hours + 'h / ' + s.prize2_diamonds + '💎<br>🥉 +' + s.prize3_hours + 'h / ' + s.prize3_diamonds + '💎</small></td>'
+      + '<td><b>' + safeText(s.name) + '</b></td>'
+      + '<td><small>' + safeText((s.start_date || '-')) + ' → ' + safeText((s.end_date || 'Abierta')) + '</small></td>'
+      + '<td><small>🥇 +' + Number(s.prize1_hours) + 'h / ' + Number(s.prize1_diamonds) + '💎<br>🥈 +' + Number(s.prize2_hours) + 'h / ' + Number(s.prize2_diamonds) + '💎<br>🥉 +' + Number(s.prize3_hours) + 'h / ' + Number(s.prize3_diamonds) + '💎</small></td>'
       + '<td>' + stBadge + winnersHtml + '</td>'
-      + '<td class="row"><button class="blue" onclick="editSeason(' + s.id + ')">Editar</button>' + closeBtn + '<button class="red" onclick="deleteSeason(' + s.id + ')">Borrar</button></td>'
+      + '<td class="row"><button class="blue" onclick="editSeason(' + Number(s.id) + ')">Editar</button>' + closeBtn + '<button class="red" onclick="deleteSeason(' + Number(s.id) + ')">Borrar</button></td>'
       + '</tr>';
   }).join("");
 }
@@ -1200,14 +1274,14 @@ async function loadFeatures() {
   const data = await api("/admin/features");
   CACHE_FEATURES = data.features || [];
   $("fBody").innerHTML = CACHE_FEATURES.map(f => \`<tr>
-    <td><b>\${f.tab_key}</b><br><small style="color:#94a3b8">#\${f.sort_order||0}</small></td>
-    <td><b>\${f.title}</b> <code>\${f.feature_key}</code><br><small style="color:#94a3b8">\${f.description||""}</small></td>
-    <td><span class="badge adm">\${(f.min_tier||"free").toUpperCase()}</span> \${f.badge ? '<span class="badge rank">' + f.badge + '</span>' : ''}</td>
+    <td><b>\${safeText(f.tab_key)}</b><br><small style="color:#94a3b8">#\${Number(f.sort_order||0)}</small></td>
+    <td><b>\${safeText(f.title)}</b> <code>\${safeText(f.feature_key)}</code><br><small style="color:#94a3b8">\${safeText(f.description||"")}</small></td>
+    <td><span class="badge adm">\${safeText((f.min_tier||"free").toUpperCase())}</span> \${f.badge ? '<span class="badge rank">' + safeText(f.badge) + '</span>' : ''}</td>
     <td>\${f.enabled ? '<span class="badge ok">ACTIVA</span>' : '<span class="badge off">APAGADA</span>'}</td>
     <td class="row">
-      <button class="blue" onclick="editFeature(\${f.id})">Editar</button>
-      <button onclick="toggleFeature(\${f.id}, \${f.enabled ? 0 : 1})">\${f.enabled ? "Apagar" : "Activar"}</button>
-      <button class="red" onclick="deleteFeature(\${f.id})">Borrar</button>
+      <button class="blue" onclick="editFeature(\${Number(f.id)})">Editar</button>
+      <button onclick="toggleFeature(\${Number(f.id)}, \${f.enabled ? 0 : 1})">\${f.enabled ? "Apagar" : "Activar"}</button>
+      <button class="red" onclick="deleteFeature(\${Number(f.id)})">Borrar</button>
     </td>
   </tr>\`).join("");
 }
@@ -1266,12 +1340,12 @@ async function deleteFeature(id) {
 function renderAnnouncements() {
   $("aBody").innerHTML = (CACHE.announcements || []).map(a => \`<tr>
     <td>\${new Date(a.created_at_ms).toLocaleString()}</td>
-    <td><b>\${a.title}</b></td>
-    <td>\${a.message}</td>
+    <td><b>\${safeText(a.title)}</b></td>
+    <td>\${safeText(a.message)}</td>
     <td>\${a.active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">INACTIVO</span>'}</td>
     <td class="row">
-      <button class="blue" onclick="editAnn(\${a.id})">Editar</button>
-      <button class="red" onclick="delAnn(\${a.id})">Borrar</button>
+      <button class="blue" onclick="editAnn(\${Number(a.id)})">Editar</button>
+      <button class="red" onclick="delAnn(\${Number(a.id)})">Borrar</button>
     </td>
   </tr>\`).join("");
 }
@@ -1281,10 +1355,10 @@ function renderAnnouncements() {
 function renderMissions() {
   $("mBody").innerHTML = (CACHE.missions || []).map(function(m) {
     return "<tr>" +
-      "<td><b>" + m.title + "</b><br><small>" + (m.description || "") + "</small></td>" +
-      "<td>" + m.target_orders + " órdenes</td>" +
-      "<td>+" + m.reward_xp + " XP • +" + m.reward_diamonds + " 💎</td>" +
-      "<td><button class='red' onclick='deleteMission(" + m.id + ")'>Borrar</button></td>" +
+      "<td><b>" + safeText(m.title) + "</b><br><small>" + safeText((m.description || "")) + "</small></td>" +
+      "<td>" + Number(m.target_orders) + " órdenes</td>" +
+      "<td>+" + Number(m.reward_xp) + " XP • +" + Number(m.reward_diamonds) + " 💎</td>" +
+      "<td><button class='red' onclick='deleteMission(" + Number(m.id) + ")'>Borrar</button></td>" +
       "</tr>";
   }).join("");
 }
@@ -1339,11 +1413,11 @@ function renderCoupons() {
   $("cpBody").innerHTML = (CACHE.coupons || []).map(function(c) {
     const exp = c.expires_at_ms > 0 ? new Date(c.expires_at_ms).toLocaleDateString() : "Sin límite";
     return "<tr>" +
-      "<td><b><code>" + c.code + "</code></b></td>" +
-      "<td><span class='badge ok'>" + formatCouponBenefit(c) + "</span></td>" +
-      "<td>" + c.used_count + " / " + c.max_uses + "</td>" +
+      "<td><b><code>" + safeText(c.code) + "</code></b></td>" +
+      "<td><span class='badge ok'>" + safeText(formatCouponBenefit(c)) + "</span></td>" +
+      "<td>" + Number(c.used_count) + " / " + Number(c.max_uses) + "</td>" +
       "<td>" + exp + "</td>" +
-      "<td><button class='red' onclick='deleteCoupon(" + c.id + ")'>Borrar</button></td>" +
+      "<td><button class='red' onclick='deleteCoupon(" + Number(c.id) + ")'>Borrar</button></td>" +
       "</tr>";
   }).join("");
 }
@@ -1368,10 +1442,10 @@ async function deleteCoupon(deleteId) {
 function renderPayments() {
   $("pBody").innerHTML = (CACHE.payments || []).map(p => \`<tr>
     <td>\${new Date(p.created_at_ms).toLocaleString()}</td>
-    <td>\${p.user_email || ""}<br><code>\${p.device_id}</code></td>
-    <td>\${p.plan_id}</td>
+    <td>\${safeText(p.user_email || "")}<br><code>\${safeText(p.device_id)}</code></td>
+    <td>\${safeText(p.plan_id)}</td>
     <td>$\${(p.amount_cents/100).toFixed(2)}</td>
-    <td>\${p.duration_hours}h</td>
+    <td>\${Number(p.duration_hours)}h</td>
   </tr>\`).join("");
 }
 
@@ -1389,7 +1463,7 @@ function openEdit(id) {
   $("eTier").value = u.tier || "none";
   $("eAddHours").value = 0;
   $("eBlocked").value = u.is_blocked ? "1" : "0";
-  $("eBlockHours").value = 0;
+  $("eBlockHours").value = "";
   $("eRank").value = RANKS.includes(u.rank_tier) ? u.rank_tier : "Bronce";
   $("eLevel").value = u.user_level || 1;
   $("eDiamonds").value = u.diamonds || 0;
@@ -1409,6 +1483,7 @@ async function loadUserNotes(userId) {
   box.innerHTML = '<small style="color:#94a3b8">Cargando notas...</small>';
   try {
     const d = await api("/admin/user-notes?userId=" + encodeURIComponent(userId));
+    if (Number($("eId").value) !== Number(userId)) return;
     const list = d.notes || [];
     if (!list.length) {
       box.innerHTML = '<small style="color:#64748b">Sin notas registradas para este conductor.</small>';
@@ -1416,9 +1491,9 @@ async function loadUserNotes(userId) {
     }
     box.innerHTML = list.map(n =>
       '<div style="background:#081020;border:1px solid #1e293b;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px">'
-      + '<div><div style="font-size:12px;color:#e2e8f0">' + n.note + '</div>'
+      + '<div><div style="font-size:12px;color:#e2e8f0">' + safeText(n.note) + '</div>'
       + '<small style="color:#64748b">' + new Date(Number(n.created_at_ms || 0)).toLocaleString() + '</small></div>'
-      + '<button class="red" type="button" style="padding:4px 8px;font-size:11px" onclick="deleteUserNote(' + n.id + ',' + userId + ')">✕</button>'
+      + '<button class="red" type="button" style="padding:4px 8px;font-size:11px" onclick="deleteUserNote(' + Number(n.id) + ',' + Number(userId) + ')">✕</button>'
       + '</div>'
     ).join("");
   } catch (e) {
@@ -1443,7 +1518,7 @@ async function deleteUserNote(id, userId) {
 
 function exportPaymentsCsv() {
   const rows = CACHE.payments || [];
-  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const esc = csvCell;
   const lines = ["Fecha,Correo,DeviceId,Plan,MontoUSD,Horas"];
   rows.forEach(p => {
     lines.push([
@@ -1480,7 +1555,7 @@ async function saveEditUser() {
     tier: $("eTier").value,
     addHours: Number($("eAddHours").value || 0),
     isBlocked: $("eBlocked").value === "1",
-    blockHours: Number($("eBlockHours").value || 0),
+    blockHours: $("eBlockHours").value === "" ? null : Number($("eBlockHours").value),
     rankTier: $("eRank").value,
     userLevel: Number($("eLevel").value || 1),
     diamonds: Number($("eDiamonds").value || 0),
@@ -1497,7 +1572,7 @@ async function saveEditUser() {
 async function createUser() {
   const email = $("cEmail").value.trim();
   const password = $("cPass").value.trim();
-  if (!email || password.length < 6) return alert("Correo válido y contraseña de al menos 6 caracteres.");
+  if (!email || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return alert("Correo válido y contraseña de 8 caracteres, mayúscula y número.");
   await api("/admin/create-user", {
     username: $("cUser").value.trim(), email, password,
     name: $("cName").value.trim(), tier: $("cTier").value, hours: Number($("cHours").value || 0)
@@ -1506,8 +1581,18 @@ async function createUser() {
   loadData();
 }
 
-async function quickGrant(email, deviceId, hours) { await api("/admin/grant", { email, deviceId, tier: "pro", hours }); loadData(); }
-async function deleteUser(email, deviceId) { if (confirm("¿Eliminar definitivamente a " + email + "?")) { await api("/admin/delete-user", { email, deviceId }); loadData(); } }
+async function quickGrantById(id,hours) {
+  const u=CACHE.users.find(x=>Number(x.id)===id);
+  if (!u || !confirm("¿Otorgar "+hours+" horas PRO a "+u.email+"?")) return;
+  await api("/admin/grant",{email:u.email,deviceId:u.device_id||"",tier:"pro",hours});
+  await loadData();
+}
+async function deleteUserById(id) {
+  const u=CACHE.users.find(x=>Number(x.id)===id);
+  if (!u || !confirm("¿Eliminar definitivamente a "+u.email+"?")) return;
+  await api("/admin/delete-user",{email:u.email,deviceId:u.device_id||""});
+  await loadData();
+}
 
 function editAnn(id) {
   const a = (CACHE.announcements || []).find(x => x.id === id);
@@ -1641,7 +1726,7 @@ async function loadTickets() {
     if (btn) btn.textContent = openCount > 0 ? ("Soporte / Tickets (" + openCount + ")") : "Soporte / Tickets";
     renderTickets();
   } catch (e) {
-    if (box) box.innerHTML = '<p style="color:#f87171">Error cargando tickets: ' + (e.message || e) + '</p>';
+    if (box) box.innerHTML = '<p style="color:#f87171">Error cargando tickets: ' + safeText((e.message || e)) + '</p>';
   }
 }
 
@@ -1660,19 +1745,19 @@ function renderTickets() {
       : (t.status === "answered" ? '<span class="badge ok">RESPONDIDO</span>' : '<span class="badge gray">CERRADO</span>');
     const meta = [t.username || "", t.email || "", t.app_version ? ("v" + t.app_version) : "", t.device_id || ""].filter(Boolean).join(" • ");
     const dt = new Date(Number(t.created_at_ms || 0)).toLocaleString();
-    const safeReply = String(t.admin_reply || "").replace(/"/g, "&quot;");
+    const safeReply = safeText(t.admin_reply);
     return '<div style="border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;background:#081020">'
       + '<div class="row" style="justify-content:space-between">'
-      + '<div><b>#' + t.id + ' — ' + t.subject + '</b> ' + badge + '</div>'
+      + '<div><b>#' + Number(t.id) + ' — ' + safeText(t.subject) + '</b> ' + badge + '</div>'
       + '<small style="color:#94a3b8">' + dt + '</small>'
       + '</div>'
-      + '<div style="font-size:12px;color:#38bdf8;margin-top:4px">' + meta + '</div>'
-      + '<div style="margin-top:8px;color:#e2e8f0;font-size:13px">' + t.message + '</div>'
+      + '<div style="font-size:12px;color:#38bdf8;margin-top:4px">' + safeText(meta) + '</div>'
+      + '<div style="margin-top:8px;color:#e2e8f0;font-size:13px">' + safeText(t.message) + '</div>'
       + '<div class="row" style="margin-top:10px">'
-      + '<input id="tkReply_' + t.id + '" value="' + safeReply + '" placeholder="Escribe la respuesta para el conductor..." style="flex:1;min-width:220px">'
-      + '<button onclick="replyTicketAnswered(' + t.id + ')">Responder</button>'
-      + '<button class="gray" onclick="replyTicketClosed(' + t.id + ')">Cerrar</button>'
-      + '<button class="red" onclick="deleteTicket(' + t.id + ')">Borrar</button>'
+      + '<input id="tkReply_' + Number(t.id) + '" value="' + safeReply + '" placeholder="Escribe la respuesta para el conductor..." style="flex:1;min-width:220px">'
+      + '<button onclick="replyTicketAnswered(' + Number(t.id) + ')">Responder</button>'
+      + '<button class="gray" onclick="replyTicketClosed(' + Number(t.id) + ')">Cerrar</button>'
+      + '<button class="red" onclick="deleteTicket(' + Number(t.id) + ')">Borrar</button>'
       + '</div>'
       + '</div>';
   }).join("");
@@ -1708,7 +1793,7 @@ async function quickBanAlert(userId, reason) {
 }
 
 setInterval(function() {
-  if ($("panel") && $("panel").style.display !== "none") loadAlerts();
+  if (adminKey && $("panel").classList.contains("visible") && !document.hidden) loadAlerts();
 }, 20000);
 
 async function saveConfig() {
@@ -1727,11 +1812,10 @@ function toggleKeyVis() {
 }
 
 function logoutAdmin() {
-  localStorage.removeItem("dp_admin_key");
+  adminKey = "";
   $("key").value = "";
-  $("panel").classList.remove("visible");
-  $("loginGate").style.display = "flex";
-  $("msg").textContent = "Sesión cerrada.";
+  try { localStorage.removeItem("dp_admin_key"); } catch (_) {}
+  location.reload();
 }
 
 function showToast(text, kind) {
@@ -1745,9 +1829,9 @@ function showToast(text, kind) {
 }
 
 function exportUsersCsv() {
-  const rows = CACHE.users || [];
+  const rows = filteredUsers();
   if (!rows.length) return showToast("No hay usuarios para exportar.", "err");
-  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const esc = csvCell;
   const lines = ["ID,Correo,Nombre,Rol,Plan,Rango,Nivel,Diamantes,Ganancias,Referidos,Bloqueado"];
   rows.forEach(u => {
     lines.push([
@@ -1944,10 +2028,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const json = (data, status = 200) =>
-      new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+      new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
     if (request.method === "GET" && url.pathname === "/admin") {
-      return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } });
     }
 
     if (request.method === "GET" && url.pathname === "/plans") {
@@ -2249,6 +2333,8 @@ export default {
         : await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first();
       if (!user) return json({ error: "Usuario no encontrado." }, 404);
 
+      if (!currentPassword || await hashPassword(currentPassword) !== user.password_hash) return json({ error: "La contraseña actual es incorrecta o falta." }, 401);
+      if (user.is_blocked || Number(user.blocked_until_ms || 0) > Date.now()) return json({ error: "Cuenta suspendida." }, 403);
       const cleanName = name.trim();
       const cleanPhone = phone.replace(/[^0-9+]/g, "");
       const phoneDigits = cleanPhone.replace(/[^0-9]/g, "");
@@ -2262,9 +2348,6 @@ export default {
 
       let passHash = user.password_hash;
       if (newPassword) {
-        if (!currentPassword) return json({ error: "Ingresa tu contraseña actual para cambiarla." }, 400);
-        const curHash = await hashPassword(currentPassword);
-        if (curHash !== user.password_hash) return json({ error: "La contraseña actual es incorrecta." }, 401);
         const passOk = newPassword.length >= 8 && /[A-Z]/.test(newPassword) && /[0-9]/.test(newPassword);
         if (!passOk) return json({ error: "Nueva contraseña: mínimo 8 caracteres, 1 mayúscula y 1 número." }, 400);
         passHash = await hashPassword(newPassword);
@@ -2700,7 +2783,9 @@ export default {
       }
 
       if (request.method === "GET" && (url.pathname === "/admin/dashboard" || url.pathname === "/admin/users")) {
-        const users = (await env.DB.prepare("SELECT * FROM users ORDER BY id DESC LIMIT 300").all()).results || [];
+        const rawUsers = (await env.DB.prepare("SELECT * FROM users ORDER BY id DESC LIMIT 300").all()).results || [];
+        const fields = "id username email name phone device_id tier expires_at_ms trial_used is_blocked blocked_until_ms total_earnings accepted_orders xp_points user_level diamonds rank_tier referral_code referral_count role is_verified last_seen_ms session_started_ms session_duration_ms daily_online_ms app_version device_model autoclick_accept autoclick_reject autoclick_nav autoclick_msg reset_code reset_expires_ms created_at_ms".split(" ");
+        const users = rawUsers.map(u => Object.fromEntries(fields.filter(k => k in u).map(k => [k, u[k]])));
         const payments = (await env.DB.prepare("SELECT * FROM payments ORDER BY id DESC LIMIT 100").all()).results || [];
         const announcements = (await env.DB.prepare("SELECT * FROM announcements ORDER BY id DESC LIMIT 30").all()).results || [];
         const coupons = (await env.DB.prepare("SELECT * FROM coupons ORDER BY id DESC LIMIT 100").all()).results || [];
@@ -2711,7 +2796,8 @@ export default {
 
       if (request.method === "POST" && url.pathname === "/admin/create-user") {
         const { username = "", email, password, name = "", phone = "", deviceId = "", tier = "none", hours = 0 } = await request.json();
-        if (!email || !password || password.length < 6) return json({ error: "Correo y contraseña (mín 6) requeridos." }, 400);
+        if (typeof email !== "string" || !email.includes("@") || typeof password !== "string" || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return json({ error: "Correo y contraseña de 8 caracteres, mayúscula y número requeridos." }, 400);
+        if (!["none","basic","pro","elite"].includes(tier) || !Number.isFinite(Number(hours)) || Number(hours) < 0 || Number(hours) > 8760) return json({error:"Plan u horas inválidos."},400);
         const cleanEmail = email.trim().toLowerCase();
         const cleanUser = (username.trim() || generateUsername()).toUpperCase();
         const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ? OR UPPER(username) = ?").bind(cleanEmail, cleanUser).first();
@@ -2730,6 +2816,7 @@ export default {
         if (deviceId && expiresAtMs > 0) {
           await syncKvAndDb(env, { deviceId: deviceId.trim(), email: cleanEmail, tier: activeTier, expiresAtMs, trialUsed: false, isTrial: false, isBlocked: false });
         }
+        await logAdminAction("user", cleanEmail, "Cuenta creada");
         return json({ ok: true, username: cleanUser, email: cleanEmail });
       }
 
@@ -2738,10 +2825,14 @@ export default {
         const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(b.id).first();
         if (!u) return json({ error: "Usuario no encontrado" }, 404);
 
+        if (b.password && (typeof b.password !== "string" || b.password.length < 8 || !/[A-Z]/.test(b.password) || !/[0-9]/.test(b.password))) return json({error:"Contraseña: mínimo 8 caracteres, mayúscula y número."},400);
+        if (!["user","admin"].includes(b.role) || !["none","basic","pro","elite"].includes(b.tier) || typeof b.email !== "string" || !b.email.includes("@")) return json({error:"Rol, plan o correo inválido."},400);
         const newPassHash = b.password ? await hashPassword(b.password) : u.password_hash;
         const baseExp = Math.max(Date.now(), Number(u.expires_at_ms || 0));
         const newExp = Number(b.addHours || 0) !== 0 ? Math.max(0, baseExp + Number(b.addHours) * 3600000) : Number(u.expires_at_ms || 0);
-        const blockedUntilMs = Number(b.blockHours || 0) > 0 ? Date.now() + Number(b.blockHours) * 3600000 : 0;
+        if (b.blockHours != null && (!Number.isFinite(Number(b.blockHours)) || Number(b.blockHours) < 0 || Number(b.blockHours) > 8760)) return json({ error: "Bloqueo temporal inválido." }, 400);
+        if (!Number.isFinite(Number(b.addHours || 0)) || Math.abs(Number(b.addHours || 0)) > 8760) return json({ error: "Horas inválidas." }, 400);
+        const blockedUntilMs = b.blockHours == null ? Number(u.blocked_until_ms || 0) : (Number(b.blockHours) > 0 ? Date.now() + Number(b.blockHours) * 3600000 : 0);
 
         await env.DB.prepare(
           `UPDATE users SET username=?, role=?, email=?, password_hash=?, name=?, phone=?, device_id=?, tier=?, expires_at_ms=?, is_blocked=?, blocked_until_ms=?, total_earnings=?, accepted_orders=?, xp_points=?, user_level=?, diamonds=?, rank_tier=?, referral_code=?, referral_count=?, is_verified=? WHERE id=?`
@@ -2761,27 +2852,33 @@ export default {
             trialUsed: !!u.trial_used, isTrial: false, isBlocked: !!b.isBlocked, blockedUntilMs
           });
         }
+        await logAdminAction("user", b.email, "Cuenta editada");
         return json({ ok: true });
       }
 
       if (request.method === "POST" && url.pathname === "/admin/grant") {
         const { email = "", deviceId = "", tier = "pro", hours = 24 } = await request.json();
-        let targetDev = deviceId;
-        if (!targetDev && email) {
-          const u = await env.DB.prepare("SELECT device_id FROM users WHERE email = ?").bind(email.toLowerCase()).first();
-          targetDev = u?.device_id || "";
-        }
+        const n = Number(hours);
+        if (!Number.isFinite(n) || n <= 0 || n > 8760 || !["basic","pro","elite"].includes(tier)) return json({error:"Plan u horas inválidos."},400);
+        const u = email ? await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first() : null;
+        if (!u || (deviceId && deviceId !== u.device_id)) return json({error:"Usuario o dispositivo no coincide."},404);
+        if (u.is_blocked || Number(u.blocked_until_ms || 0) > Date.now()) return json({error:"Desbloquea primero la cuenta de forma explícita."},409);
+        const targetDev = u.device_id || "";
         const prev = targetDev ? ((await env.LICENSES_KV.get(`dev:${targetDev}`, { type: "json" })) || {}) : {};
-        const expiresAtMs = Math.max(Date.now(), prev.expiresAtMs || 0) + Number(hours) * 3600000;
-        await syncKvAndDb(env, { deviceId: targetDev, email, tier, expiresAtMs, trialUsed: true, isTrial: false, isBlocked: false });
+        if (prev.blocked && (!prev.blockedUntilMs || prev.blockedUntilMs > Date.now())) return json({error:"Licencia bloqueada; revisa el estado."},409);
+        const expiresAtMs = Math.max(Date.now(), Number(u.expires_at_ms || 0), Number(prev.expiresAtMs || 0)) + n * 3600000;
+        await syncKvAndDb(env, { deviceId: targetDev, email: u.email, tier, expiresAtMs, trialUsed: true, isTrial: false, isBlocked: false });
         await logAdminAction("user", email || targetDev, "Otorgó +" + Number(hours) + "h (" + tier + ")");
         return json({ ok: true, expiresAtMs });
       }
 
       if (request.method === "POST" && url.pathname === "/admin/delete-user") {
         const { email = "", deviceId = "" } = await request.json();
-        if (email) await env.DB.prepare("DELETE FROM users WHERE email = ?").bind(email.toLowerCase()).run();
-        if (deviceId) await env.LICENSES_KV.delete(`dev:${deviceId}`);
+        const u = email ? await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first() : null;
+        if (!u || (deviceId && deviceId !== u.device_id)) return json({ error: "Usuario o dispositivo no coincide." },404);
+        await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id).run();
+        if (u.device_id) await env.LICENSES_KV.delete(`dev:${u.device_id}`);
+        await logAdminAction("user", u.email, "Cuenta eliminada");
         return json({ ok: true });
       }
 
@@ -3064,6 +3161,7 @@ export default {
         }
         return json({ ok: true });
       }
+      return json({error:"Operación administrativa desconocida."},404);
     }
 
     return json({ ok: true, service: "DashPilotAuto PRO v2 API" });
