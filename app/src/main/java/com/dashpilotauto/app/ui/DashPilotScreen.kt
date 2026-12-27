@@ -889,7 +889,17 @@ fun DashPilotScreen(
                                 item { FiltersAndArTypedSection(theme) }
                             }
                             ProPage.STORES -> item { StoreBlacklistTabScreen(theme) }
-                            ProPage.ORDER_ASSIST -> item { OrderAssistantTabScreen(theme) }
+                            ProPage.ORDER_ASSIST -> {
+                                item(key = "personal_profitability_card") {
+                                    PersonalProfitabilityCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
+                                item { OrderAssistantTabScreen(theme) }
+                            }
                             ProPage.PROMOS -> item { PromosTabScreen(theme) }
                             ProPage.OFFER_LAB -> item { SmartOfferLabCard(theme) }
                             ProPage.ROUTES -> {
@@ -909,6 +919,14 @@ fun DashPilotScreen(
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
                             ProPage.PROTECTION -> item { DriverProtectionTabScreen(theme) }
                             ProPage.HISTORY -> {
+                                item(key = "tax_csv_exporter_card") {
+                                    TaxCsvExporterCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
                                 item { HistoryTabSection(theme) }
                                 item { NetTelemetryBridgeCard(theme, acceptedSum, expenses, totalMiles) { open(ProPage.GATES) } }
                             }
