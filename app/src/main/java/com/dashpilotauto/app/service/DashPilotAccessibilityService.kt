@@ -2638,7 +2638,27 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         val now = System.currentTimeMillis()
                         if (now - lastIndicacionesClick > 20000L) { lastIndicacionesClick = now; true } else false
                     } else true
-                    if (allowed && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    if (allowed) {
+                        val isAcceptBtn = nodeText.contains("accept") || nodeText.contains("aceptar")
+                        val isRejectBtn = nodeText.contains("decline") || nodeText.contains("reject") || nodeText.contains("rechazar")
+                        val humanOk = try {
+                            PhasesIntegrationBridge.performHumanClick(this, current)
+                        } catch (_: Exception) { false }
+                        val clicked = humanOk || current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        if (clicked) {
+                            if (isAcceptBtn) {
+                                PhasesIntegrationBridge.recordDecision(accepted = true)
+                            } else if (isRejectBtn) {
+                                val dec = PhasesIntegrationBridge.recordDecision(accepted = false)
+                                if (dec.shouldPauseEngine) {
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        android.widget.Toast.makeText(applicationContext, dec.reason, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            return true
+                        }
+                    }
                 } catch (_: Exception) {}
             }
             current = current.parent

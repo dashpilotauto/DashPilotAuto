@@ -5,5 +5,5 @@
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
   "versionCode": 32511,
   "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.25.2/DashPilotAuto-v3.25.2.apk",
-  "changelog": "v2.0.49: Fase 1 cerrada (is_blocked + rangos) y base Fases 2-5"
+  "changelog": "v2.0.50: Fase 2 conectada: firma humana y auto-pausa en DashPilotAccessibilityService"
 }
