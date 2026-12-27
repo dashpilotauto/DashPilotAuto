@@ -198,6 +198,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div class="tab" onclick="showTab('ranked',this)">Ranked, Niveles y Diamantes</div>
       <div class="tab" onclick="showTab('config',this)">Referidos y Config</div>
       <div class="tab" onclick="showTab('payments',this)">Pagos Stripe</div>
+      <div class="tab" onclick="showTab('features',this)">Funciones por Pestaña</div>
     </div>
 
     <!-- TAB USUARIOS -->
@@ -356,6 +357,59 @@ const ADMIN_HTML = `<!DOCTYPE html>
         </table>
       </div>
     </div>
+
+    <!-- TAB FUNCIONES POR PESTAÑA -->
+    <div id="tab-features" class="section">
+      <div class="card">
+        <h2>Crear / Editar Función de Pestaña</h2>
+        <input type="hidden" id="fId" value="">
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <select id="fTab" style="width:170px">
+            <option value="FILTERS">FILTERS (Filtros y AR)</option>
+            <option value="BUBBLE">BUBBLE (Burbuja)</option>
+            <option value="VOICE">VOICE (Voz)</option>
+            <option value="ROUTES">ROUTES (Rutas)</option>
+            <option value="HISTORY">HISTORY (Historial)</option>
+            <option value="STORES">STORES (Restaurantes)</option>
+            <option value="ORDER_ASSIST">ORDER_ASSIST (Asistente)</option>
+            <option value="PROMOS">PROMOS (Promociones)</option>
+            <option value="MESSAGES">MESSAGES (Mensajes)</option>
+            <option value="GATES">GATES (Portones)</option>
+            <option value="GAMIFICATION">GAMIFICATION (Niveles)</option>
+            <option value="MOTIVATION">MOTIVATION (Retos)</option>
+            <option value="PROTECTION">PROTECTION (Protección)</option>
+            <option value="THEMES">THEMES (Apariencia)</option>
+          </select>
+          <input id="fKey" placeholder="Clave única (ej. smart_alerts)" style="width:180px">
+          <input id="fTitle" placeholder="Título visible" style="width:200px">
+          <select id="fTier" style="width:120px">
+            <option value="free">Plan: FREE</option>
+            <option value="pro">Plan: PRO</option>
+            <option value="elite">Plan: ELITE</option>
+          </select>
+          <input id="fBadge" placeholder="Badge (ej. PRO / NUEVO)" style="width:140px">
+          <input id="fOrder" type="number" value="1" style="width:80px" placeholder="Orden">
+          <label style="display:flex;align-items:center;gap:4px;font-size:13px"><input id="fEnabled" type="checkbox" checked> Activa</label>
+        </div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <input id="fDesc" placeholder="Descripción corta para el usuario" style="flex:2">
+          <input id="fCfg" placeholder='Config JSON (ej. {"limit":5})' value="{}" style="flex:1">
+          <button onclick="saveFeature()">Guardar Función</button>
+          <button class="blue" onclick="resetFeatureForm()">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2>Funciones Configuradas</h2>
+          <button class="blue" onclick="loadFeatures()">↻ Recargar</button>
+        </div>
+        <table>
+          <thead><tr><th>Pestaña</th><th>Función</th><th>Plan / Badge</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody id="fBody"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -408,6 +462,7 @@ function showTab(name, el) {
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
+  if (name === "features") loadFeatures();
   el.classList.add("active");
   if (name === "alerts") loadAlerts();
 }
@@ -503,6 +558,83 @@ function renderRanked() {
     <td>\${u.accepted_orders||0} ord • \${u.xp_points||0} XP</td>
     <td><button class="blue" onclick="openEdit(\${u.id})">Editar</button></td>
   </tr>\`).join("");
+}
+
+let CACHE_FEATURES = [];
+async function loadFeatures() {
+  const res = await fetch("/admin/features", { headers: { "x-admin-token": TOKEN } });
+  const data = await res.json();
+  CACHE_FEATURES = data.features || [];
+  $("fBody").innerHTML = CACHE_FEATURES.map(f => `<tr>
+    <td><b>${f.tab_key}</b><br><small style="color:#94a3b8">#${f.sort_order||0}</small></td>
+    <td><b>${f.title}</b> <code>${f.feature_key}</code><br><small style="color:#94a3b8">${f.description||""}</small></td>
+    <td><span class="badge adm">${(f.min_tier||"free").toUpperCase()}</span> ${f.badge ? '<span class="badge rank">' + f.badge + '</span>' : ''}</td>
+    <td>${f.enabled ? '<span class="badge ok">ACTIVA</span>' : '<span class="badge off">APAGADA</span>'}</td>
+    <td class="row">
+      <button class="blue" onclick="editFeature(${f.id})">Editar</button>
+      <button onclick="toggleFeature(${f.id}, ${f.enabled ? 0 : 1})">${f.enabled ? "Apagar" : "Activar"}</button>
+      <button class="red" onclick="deleteFeature(${f.id})">Borrar</button>
+    </td>
+  </tr>`).join("");
+}
+function editFeature(id) {
+  const f = CACHE_FEATURES.find(x => x.id === id);
+  if (!f) return;
+  $("fId").value = f.id;
+  $("fTab").value = f.tab_key;
+  $("fKey").value = f.feature_key;
+  $("fTitle").value = f.title;
+  $("fDesc").value = f.description || "";
+  $("fTier").value = f.min_tier || "free";
+  $("fBadge").value = f.badge || "";
+  $("fOrder").value = f.sort_order || 0;
+  $("fCfg").value = f.config_json || "{}";
+  $("fEnabled").checked = Boolean(f.enabled);
+}
+function resetFeatureForm() {
+  $("fId").value = ""; $("fKey").value = ""; $("fTitle").value = "";
+  $("fDesc").value = ""; $("fBadge").value = ""; $("fCfg").value = "{}"; $("fEnabled").checked = true;
+}
+async function saveFeature() {
+  const payload = {
+    id: $("fId").value ? Number($("fId").value) : null,
+    tab_key: $("fTab").value,
+    feature_key: $("fKey").value.trim(),
+    title: $("fTitle").value.trim(),
+    description: $("fDesc").value.trim(),
+    min_tier: $("fTier").value,
+    badge: $("fBadge").value.trim(),
+    sort_order: Number($("fOrder").value || 0),
+    config_json: $("fCfg").value.trim() || "{}",
+    enabled: $("fEnabled").checked ? 1 : 0
+  };
+  if (!payload.feature_key || !payload.title) return alert("Completa clave y título.");
+  await fetch("/admin/feature", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify(payload)
+  });
+  resetFeatureForm();
+  loadFeatures();
+}
+async function toggleFeature(id, enabled) {
+  const f = CACHE_FEATURES.find(x => x.id === id);
+  if (!f) return;
+  await fetch("/admin/feature", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify({ ...f, enabled })
+  });
+  loadFeatures();
+}
+async function deleteFeature(id) {
+  if (!confirm("¿Eliminar esta función?")) return;
+  await fetch("/admin/delete-feature", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify({ id })
+  });
+  loadFeatures();
 }
 
 function renderAnnouncements() {
@@ -834,6 +966,36 @@ async function ensureSecuritySchema(db) {
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_reject INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS app_features (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tab_key TEXT NOT NULL,
+      feature_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      enabled INTEGER DEFAULT 1,
+      min_tier TEXT DEFAULT 'free',
+      badge TEXT DEFAULT '',
+      config_json TEXT DEFAULT '{}',
+      sort_order INTEGER DEFAULT 0,
+      updated_at_ms INTEGER DEFAULT 0
+    )`).run();
+    const cnt = await db.prepare("SELECT COUNT(*) AS c FROM app_features").first();
+    if (!cnt || Number(cnt.c || 0) === 0) {
+      const now = Date.now();
+      const seeds = [
+        ["FILTERS", "smart_stack_filter", "Filtro Inteligente de Stacks", "Evalúa pago mínimo por parada y millas en pedidos combinados.", 1, "pro", "PRO", "{}", 1],
+        ["BUBBLE", "micro_hud_pill", "Micro-HUD Píldora", "Indicador compacto flotante con $/mi y estado del motor.", 1, "pro", "NUEVO", "{}", 1],
+        ["VOICE", "auto_mute_calls", "Auto-Silencio en Llamadas", "Silencia la narración automáticamente cuando entra una llamada.", 1, "free", "ACTIVO", "{}", 1],
+        ["ROUTES", "gate_code_vault", "Bóveda de Portones", "Detecta y copia códigos de acceso en un toque desde la burbuja.", 1, "pro", "PRO", "{}", 1],
+        ["HISTORY", "manual_expenses", "Gastos y Desgaste IRS", "Registro manual de gasolina, extras y cálculo neto por hora.", 1, "free", "ACTIVO", "{}", 1]
+      ];
+      for (const s of seeds) {
+        await db.prepare("INSERT INTO app_features (tab_key, feature_key, title, description, enabled, min_tier, badge, config_json, sort_order, updated_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?)")
+          .bind(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], now).run();
+      }
+    }
+  } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT ''").run(); } catch (_) {}
 }
 
@@ -857,15 +1019,20 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/app-config") {
+      await ensureSecuritySchema(env.DB);
       const config = await getConfigMap(env);
       const ann = env.DB
         ? await env.DB.prepare("SELECT id, title, message, action_url, created_at_ms FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 1").first()
         : null;
+      const feats = env.DB
+        ? ((await env.DB.prepare("SELECT id, tab_key, feature_key, title, description, enabled, min_tier, badge, config_json, sort_order FROM app_features ORDER BY tab_key ASC, sort_order ASC, id ASC").all()).results || [])
+        : [];
       return json({
         referralRewardHours: Number(config.referral_reward_hours || 24),
         loginBannerTitle: config.login_banner_title || "",
         loginBannerText: config.login_banner_text || "",
-        globalAnnouncement: ann || null
+        globalAnnouncement: ann || null,
+        features: feats
       });
     }
 
@@ -1577,6 +1744,32 @@ export default {
         if (uid) {
           await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?").bind(reason, uid, uid, uid).run();
         }
+        return json({ ok: true });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/features") {
+        await ensureSecuritySchema(env.DB);
+        const rows = (await env.DB.prepare("SELECT * FROM app_features ORDER BY tab_key ASC, sort_order ASC, id ASC").all()).results || [];
+        return json({ ok: true, features: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/feature") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        const now = Date.now();
+        if (b.id) {
+          await env.DB.prepare(
+            "UPDATE app_features SET tab_key=?, feature_key=?, title=?, description=?, enabled=?, min_tier=?, badge=?, config_json=?, sort_order=?, updated_at_ms=? WHERE id=?"
+          ).bind(b.tab_key, b.feature_key, b.title, b.description || "", b.enabled ? 1 : 0, b.min_tier || "free", b.badge || "", b.config_json || "{}", Number(b.sort_order || 0), now, Number(b.id)).run();
+        } else {
+          await env.DB.prepare(
+            "INSERT INTO app_features (tab_key, feature_key, title, description, enabled, min_tier, badge, config_json, sort_order, updated_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?)"
+          ).bind(b.tab_key, b.feature_key, b.title, b.description || "", b.enabled ? 1 : 0, b.min_tier || "free", b.badge || "", b.config_json || "{}", Number(b.sort_order || 0), now).run();
+        }
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-feature") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        await env.DB.prepare("DELETE FROM app_features WHERE id = ?").bind(Number(b.id)).run();
         return json({ ok: true });
       }
       if (request.method === "POST" && url.pathname === "/admin/config") {

@@ -121,6 +121,7 @@ object AuthManager {
                 conn.disconnect()
 
                 val json = JSONObject(raw)
+                RemoteFeatureManager.updateFromJson(json.optJSONArray("features"), context)
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val dismissedId = prefs.getInt("dismissed_ann_id", -1)
 

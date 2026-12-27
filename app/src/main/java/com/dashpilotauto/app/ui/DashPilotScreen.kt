@@ -624,6 +624,8 @@ fun DashPilotScreen(
             com.dashpilotauto.app.billing.LicenseManager.checkExpirationTick()
             tickCount++
             if (tickCount % 3 == 0) {
+                com.dashpilotauto.app.billing.RemoteFeatureManager.loadCached(context)
+                com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
                 com.dashpilotauto.app.billing.AuthManager.syncProfileInBackground(context)
                 com.dashpilotauto.app.billing.LicenseManager.refreshFromServer(context)
                 com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
@@ -772,6 +774,28 @@ fun DashPilotScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val remoteTabFeatures = page?.let { com.dashpilotauto.app.billing.RemoteFeatureManager.activeForTab(it.name) }.orEmpty()
+                        if (remoteTabFeatures.isNotEmpty()) {
+                            items(remoteTabFeatures, key = { "rf_${it.id}" }) { rf ->
+                                Surface(
+                                    color = theme.cardSurface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, theme.primaryAccent.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(rf.title, color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            val tagTxt = rf.badge.ifBlank { rf.minTier.uppercase() }
+                                            Text(tagTxt, color = theme.primaryAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        }
+                                        if (rf.description.isNotBlank()) {
+                                            Text(rf.description, color = theme.textSecondary, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         when (page) {
                             null -> if (area == ProArea.HOME && search.isNotBlank()) {
                                 if (searchResults.isEmpty()) item {
