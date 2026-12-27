@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.82",
-  "tag": "v2.0.82",
-  "releasedAt": "2026-12-27T10:41:58Z",
+  "versionName": "2.0.83",
+  "tag": "v2.0.83",
+  "releasedAt": "2026-12-27T10:45:04Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32598,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.82/DashPilotAuto-v2.0.82.apk",
-  "changelog": "v2.0.82: Correccion de Ranked, estabilidad de navegacion, temporizador y pruebas unitarias"
+  "versionCode": 32599,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.83/DashPilotAuto-v2.0.83.apk",
+  "changelog": "v2.0.83: Estabilidad PRO: Ranked, navegacion, temporizador y correccion de pruebas"
 }
