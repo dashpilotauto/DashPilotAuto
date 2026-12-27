@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.75",
-  "tag": "v2.0.75",
-  "releasedAt": "2026-12-27T09:40:19Z",
+  "versionName": "2.0.76",
+  "tag": "v2.0.76",
+  "releasedAt": "2026-12-27T09:47:24Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32591,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.75/DashPilotAuto-v2.0.75.apk",
-  "changelog": "v2.0.75: Fase 13: Centro de Soporte y Tickets en Mi Cuenta y bandeja en vivo en /admin"
+  "versionCode": 32592,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.76/DashPilotAuto-v2.0.76.apk",
+  "changelog": "v2.0.76: Fase 14: Inteligencia de Turnos y Reporte Semanal Comparativo con Neto IRS y Mejores Horarios"
 }

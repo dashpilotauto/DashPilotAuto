@@ -929,6 +929,14 @@ fun DashPilotScreen(
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
                             ProPage.PROTECTION -> item { DriverProtectionTabScreen(theme) }
                             ProPage.HISTORY -> {
+                                item(key = "weekly_shift_report_card") {
+                                    WeeklyShiftReportCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
                                 item(key = "dynamic_goal_pace_card") {
                                     DynamicGoalPaceCard(
                                         cardSurface = theme.cardSurface,

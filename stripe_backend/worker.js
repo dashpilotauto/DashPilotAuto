@@ -1407,13 +1407,16 @@ function renderTickets() {
       + '<div style="margin-top:8px;color:#e2e8f0;font-size:13px">' + t.message + '</div>'
       + '<div class="row" style="margin-top:10px">'
       + '<input id="tkReply_' + t.id + '" value="' + safeReply + '" placeholder="Escribe la respuesta para el conductor..." style="flex:1;min-width:220px">'
-      + '<button onclick="replyTicket(' + t.id + ', \'answered\')">Responder</button>'
-      + '<button class="gray" onclick="replyTicket(' + t.id + ', \'closed\')">Cerrar</button>'
+      + '<button onclick="replyTicketAnswered(' + t.id + ')">Responder</button>'
+      + '<button class="gray" onclick="replyTicketClosed(' + t.id + ')">Cerrar</button>'
       + '<button class="red" onclick="deleteTicket(' + t.id + ')">Borrar</button>'
       + '</div>'
       + '</div>';
   }).join("");
 }
+
+function replyTicketAnswered(id) { replyTicket(id, "answered"); }
+function replyTicketClosed(id) { replyTicket(id, "closed"); }
 
 async function replyTicket(id, status) {
   const inp = $("tkReply_" + id);
