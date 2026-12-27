@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.61",
-  "tag": "v2.0.61",
-  "releasedAt": "2026-12-27T05:49:35Z",
+  "versionName": "2.0.62",
+  "tag": "v2.0.62",
+  "releasedAt": "2026-12-27T06:02:59Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32577,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.61/DashPilotAuto-v2.0.61.apk",
-  "changelog": "v2.0.61: Fase 8: Gestor completo de Temporadas (crear/editar/borrar/cerrar) y Premiación Top 3 en /admin y Ranked"
+  "versionCode": 32578,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.62/DashPilotAuto-v2.0.62.apk",
+  "changelog": "v2.0.62: Feat: Perfiles Automáticos por Horario en Filtros y AR (Desayuno, Almuerzo, Cena, Madrugada)"
 }

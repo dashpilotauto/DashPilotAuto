@@ -512,6 +512,7 @@ async function loadData() {
     CACHE = await api("/admin/dashboard");
     $("panel").style.display = "block";
     $("msg").textContent = "Conectado correctamente.";
+    loadSeasons().catch(() => {});
     $("sUsers").textContent = CACHE.users.length;
     $("sActive").textContent = CACHE.users.filter(u => !u.is_blocked && !(u.blocked_until_ms > Date.now()) && (u.role === "admin" || u.expires_at_ms > Date.now())).length;
     $("sAdmins").textContent = CACHE.users.filter(u => u.role === "admin").length;
@@ -588,8 +589,7 @@ function renderRanked() {
 
 let CACHE_SEASONS = [];
 async function loadSeasons() {
-  const res = await fetch("/admin/seasons", { headers: { "x-admin-token": TOKEN } });
-  const data = await res.json();
+  const data = await api("/admin/seasons");
   CACHE_SEASONS = data.seasons || [];
   const act = CACHE_SEASONS.find(s => s.status === "active");
   if (act && $("sSeason")) $("sSeason").textContent = act.name;
@@ -651,40 +651,39 @@ async function saveSeason() {
     prize3_diamonds: Number($("seP3D").value || 100)
   };
   if (!payload.name) return alert("Escribe un nombre para la temporada.");
-  await fetch("/admin/season", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify(payload)
-  });
-  resetSeasonForm();
-  loadSeasons();
+  try {
+    await api("/admin/season", payload);
+    resetSeasonForm();
+    await loadSeasons();
+    alert("Temporada guardada correctamente.");
+  } catch (e) {
+    alert("Error al guardar temporada: " + (e.message || e));
+  }
 }
 async function deleteSeason(id) {
   if (!confirm("¿Eliminar esta temporada?")) return;
-  await fetch("/admin/delete-season", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify({ id })
-  });
-  loadSeasons();
+  try {
+    await api("/admin/delete-season", { id });
+    await loadSeasons();
+  } catch (e) {
+    alert("Error al eliminar temporada: " + (e.message || e));
+  }
 }
 async function closeSeasonById(id) {
   if (!confirm("¿Cerrar esta temporada, premiar al Top 3 actual y reiniciar el ranking?")) return;
-  const res = await fetch("/admin/close-season", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify({ id })
-  });
-  const d = await res.json();
-  alert("Temporada cerrada. Premiados: " + (d.rewarded || 0) + " conductores.");
-  loadSeasons();
-  if (typeof loadDashboard === "function") loadDashboard();
+  try {
+    const d = await api("/admin/close-season", { id });
+    alert("Temporada cerrada. Premiados: " + (d.rewarded || 0) + " conductores.");
+    await loadSeasons();
+    if (typeof loadData === "function") await loadData();
+  } catch (e) {
+    alert("Error al cerrar temporada: " + (e.message || e));
+  }
 }
 
 let CACHE_FEATURES = [];
 async function loadFeatures() {
-  const res = await fetch("/admin/features", { headers: { "x-admin-token": TOKEN } });
-  const data = await res.json();
+  const data = await api("/admin/features");
   CACHE_FEATURES = data.features || [];
   $("fBody").innerHTML = CACHE_FEATURES.map(f => \`<tr>
     <td><b>\${f.tab_key}</b><br><small style="color:#94a3b8">#\${f.sort_order||0}</small></td>
@@ -730,32 +729,24 @@ async function saveFeature() {
     enabled: $("fEnabled").checked ? 1 : 0
   };
   if (!payload.feature_key || !payload.title) return alert("Completa clave y título.");
-  await fetch("/admin/feature", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify(payload)
-  });
-  resetFeatureForm();
-  loadFeatures();
+  try {
+    await api("/admin/feature", payload);
+    resetFeatureForm();
+    await loadFeatures();
+  } catch (e) {
+    alert("Error al guardar función: " + (e.message || e));
+  }
 }
 async function toggleFeature(id, enabled) {
   const f = CACHE_FEATURES.find(x => x.id === id);
   if (!f) return;
-  await fetch("/admin/feature", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify({ ...f, enabled })
-  });
-  loadFeatures();
+  await api("/admin/feature", { ...f, enabled });
+  await loadFeatures();
 }
 async function deleteFeature(id) {
   if (!confirm("¿Eliminar esta función?")) return;
-  await fetch("/admin/delete-feature", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
-    body: JSON.stringify({ id })
-  });
-  loadFeatures();
+  await api("/admin/delete-feature", { id });
+  await loadFeatures();
 }
 
 function renderAnnouncements() {

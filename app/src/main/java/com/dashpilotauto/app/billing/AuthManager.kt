@@ -151,6 +151,7 @@ object AuthManager {
 
 
     fun syncProfileInBackground(context: Context) {
+        runCatching { com.dashpilotauto.app.engine.AutoScheduleProfileManager.applyIfDue(context) }
         val cur = _state.value
         if (!cur.isLoggedIn) return
         scope.launch {
