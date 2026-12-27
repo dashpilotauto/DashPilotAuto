@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.55",
-  "tag": "v2.0.55",
-  "releasedAt": "2026-12-27T04:55:51Z",
+  "versionName": "2.0.56",
+  "tag": "v2.0.56",
+  "releasedAt": "2026-12-27T05:00:08Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32571,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.55/DashPilotAuto-v2.0.55.apk",
-  "changelog": "v2.0.55: Fix: heartbeat En línea en worker, AccountBlockedScreen sin logout y confirmación al cerrar sesión"
+  "versionCode": 32572,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.56/DashPilotAuto-v2.0.56.apk",
+  "changelog": "v2.0.56: Fix: DashPilotAccessibilityService ignora com.dashpilotauto.app para no pulsar Cerrar sesión"
 }

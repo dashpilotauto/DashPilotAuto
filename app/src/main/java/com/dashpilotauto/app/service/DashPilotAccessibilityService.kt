@@ -736,6 +736,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val evPkg = event?.packageName?.toString().orEmpty()
+        val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
+        if (evPkg == packageName || rootPkg == packageName || evPkg == "com.dashpilotauto.app" || rootPkg == "com.dashpilotauto.app") {
+            return
+        }
         try {
             PhasesIntegrationBridge.onAccessibilityTick(this, rootInActiveWindow)
         } catch (_: Exception) {}
