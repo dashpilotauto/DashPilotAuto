@@ -277,9 +277,34 @@ const ADMIN_HTML = `<!DOCTYPE html>
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
     <div id="tab-ranked" class="section">
       <div class="card">
-        <h2>Temporada Actual del Ranked (<span id="sSeason">Temporada 1</span>)</h2>
-        <p style="color:var(--muted);font-size:13px">Al cerrar temporada, el Top 3 recibe días gratis automáticos (+72h, +48h, +24h), +1 corona de campeón y se reinician las ganancias/órdenes para la nueva temporada.</p>
-        <button class="amber" onclick="closeSeason()">🏆 Cerrar Temporada y Premiar Top 3</button>
+        <h2>Gestor de Temporadas (<span id="sSeason">Temporada 1</span>)</h2>
+        <input type="hidden" id="seId" value="">
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <input id="seName" placeholder="Nombre (ej. Temporada 2 - Verano)" style="flex:2;min-width:190px">
+          <select id="seStatus" style="width:140px">
+            <option value="active">Activa</option>
+            <option value="scheduled">Programada</option>
+            <option value="closed">Cerrada</option>
+          </select>
+          <input id="seStart" type="date" style="width:145px" title="Inicio">
+          <input id="seEnd" type="date" style="width:145px" title="Fin">
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <input id="seP1H" type="number" value="72" style="width:95px" placeholder="1º Horas">
+          <input id="seP1D" type="number" value="300" style="width:95px" placeholder="1º 💎">
+          <input id="seP2H" type="number" value="48" style="width:95px" placeholder="2º Horas">
+          <input id="seP2D" type="number" value="200" style="width:95px" placeholder="2º 💎">
+          <input id="seP3H" type="number" value="24" style="width:95px" placeholder="3º Horas">
+          <input id="seP3D" type="number" value="100" style="width:95px" placeholder="3º 💎">
+          <button onclick="saveSeason()">Guardar Temporada</button>
+          <button class="blue" onclick="resetSeasonForm()">Limpiar</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Temporada</th><th>Fechas</th><th>Premios Top 3</th><th>Estado / Podio</th><th>Acciones</th></tr></thead>
+            <tbody id="seBody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card">
@@ -463,6 +488,7 @@ function showTab(name, el) {
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
+  if (name === "ranked") loadSeasons();
   el.classList.add("active");
   if (name === "alerts") loadAlerts();
 }
@@ -560,22 +586,117 @@ function renderRanked() {
   </tr>\`).join("");
 }
 
+let CACHE_SEASONS = [];
+async function loadSeasons() {
+  const res = await fetch("/admin/seasons", { headers: { "x-admin-token": TOKEN } });
+  const data = await res.json();
+  CACHE_SEASONS = data.seasons || [];
+  const act = CACHE_SEASONS.find(s => s.status === "active");
+  if (act && $("sSeason")) $("sSeason").textContent = act.name;
+  $("seBody").innerHTML = CACHE_SEASONS.map(s => {
+    let winnersHtml = "";
+    try {
+      const w = JSON.parse(s.winners_json || "[]");
+      if (w.length) winnersHtml = '<br><small style="color:#fbbf24">' + w.map((x, i) => '#' + (i+1) + ' ' + x.username + ' ($' + Number(x.earnings||0).toFixed(0) + ')').join(' • ') + '</small>';
+    } catch (_) {}
+    const stBadge = s.status === "active"
+      ? '<span class="badge ok">ACTIVA</span>'
+      : (s.status === "scheduled" ? '<span class="badge adm">PROGRAMADA</span>' : '<span class="badge off">CERRADA</span>');
+    const closeBtn = s.status !== "closed"
+      ? '<button class="amber" onclick="closeSeasonById(' + s.id + ')">🏆 Cerrar y Premiar</button>'
+      : '';
+    return '<tr>'
+      + '<td><b>' + s.name + '</b></td>'
+      + '<td><small>' + (s.start_date || '-') + ' → ' + (s.end_date || 'Abierta') + '</small></td>'
+      + '<td><small>🥇 +' + s.prize1_hours + 'h / ' + s.prize1_diamonds + '💎<br>🥈 +' + s.prize2_hours + 'h / ' + s.prize2_diamonds + '💎<br>🥉 +' + s.prize3_hours + 'h / ' + s.prize3_diamonds + '💎</small></td>'
+      + '<td>' + stBadge + winnersHtml + '</td>'
+      + '<td class="row"><button class="blue" onclick="editSeason(' + s.id + ')">Editar</button>' + closeBtn + '<button class="red" onclick="deleteSeason(' + s.id + ')">Borrar</button></td>'
+      + '</tr>';
+  }).join("");
+}
+function editSeason(id) {
+  const s = CACHE_SEASONS.find(x => x.id === id);
+  if (!s) return;
+  $("seId").value = s.id;
+  $("seName").value = s.name;
+  $("seStatus").value = s.status || "active";
+  $("seStart").value = s.start_date || "";
+  $("seEnd").value = s.end_date || "";
+  $("seP1H").value = s.prize1_hours || 72;
+  $("seP1D").value = s.prize1_diamonds || 300;
+  $("seP2H").value = s.prize2_hours || 48;
+  $("seP2D").value = s.prize2_diamonds || 200;
+  $("seP3H").value = s.prize3_hours || 24;
+  $("seP3D").value = s.prize3_diamonds || 100;
+}
+function resetSeasonForm() {
+  $("seId").value = ""; $("seName").value = ""; $("seStatus").value = "active";
+  $("seStart").value = ""; $("seEnd").value = "";
+  $("seP1H").value = 72; $("seP1D").value = 300;
+  $("seP2H").value = 48; $("seP2D").value = 200;
+  $("seP3H").value = 24; $("seP3D").value = 100;
+}
+async function saveSeason() {
+  const payload = {
+    id: $("seId").value ? Number($("seId").value) : null,
+    name: $("seName").value.trim(),
+    status: $("seStatus").value,
+    start_date: $("seStart").value,
+    end_date: $("seEnd").value,
+    prize1_hours: Number($("seP1H").value || 72),
+    prize1_diamonds: Number($("seP1D").value || 300),
+    prize2_hours: Number($("seP2H").value || 48),
+    prize2_diamonds: Number($("seP2D").value || 200),
+    prize3_hours: Number($("seP3H").value || 24),
+    prize3_diamonds: Number($("seP3D").value || 100)
+  };
+  if (!payload.name) return alert("Escribe un nombre para la temporada.");
+  await fetch("/admin/season", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify(payload)
+  });
+  resetSeasonForm();
+  loadSeasons();
+}
+async function deleteSeason(id) {
+  if (!confirm("¿Eliminar esta temporada?")) return;
+  await fetch("/admin/delete-season", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify({ id })
+  });
+  loadSeasons();
+}
+async function closeSeasonById(id) {
+  if (!confirm("¿Cerrar esta temporada, premiar al Top 3 actual y reiniciar el ranking?")) return;
+  const res = await fetch("/admin/close-season", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-token": TOKEN },
+    body: JSON.stringify({ id })
+  });
+  const d = await res.json();
+  alert("Temporada cerrada. Premiados: " + (d.rewarded || 0) + " conductores.");
+  loadSeasons();
+  if (typeof loadDashboard === "function") loadDashboard();
+}
+
 let CACHE_FEATURES = [];
 async function loadFeatures() {
   const res = await fetch("/admin/features", { headers: { "x-admin-token": TOKEN } });
   const data = await res.json();
   CACHE_FEATURES = data.features || [];
-  $("fBody").innerHTML = CACHE_FEATURES.map(f => `<tr>
-    <td><b>${f.tab_key}</b><br><small style="color:#94a3b8">#${f.sort_order||0}</small></td>
-    <td><b>${f.title}</b> <code>${f.feature_key}</code><br><small style="color:#94a3b8">${f.description||""}</small></td>
-    <td><span class="badge adm">${(f.min_tier||"free").toUpperCase()}</span> ${f.badge ? '<span class="badge rank">' + f.badge + '</span>' : ''}</td>
-    <td>${f.enabled ? '<span class="badge ok">ACTIVA</span>' : '<span class="badge off">APAGADA</span>'}</td>
+  $("fBody").innerHTML = CACHE_FEATURES.map(f => \`<tr>
+    <td><b>\${f.tab_key}</b><br><small style="color:#94a3b8">#\${f.sort_order||0}</small></td>
+    <td><b>\${f.title}</b> <code>\${f.feature_key}</code><br><small style="color:#94a3b8">\${f.description||""}</small></td>
+    <td><span class="badge adm">\${(f.min_tier||"free").toUpperCase()}</span> \${f.badge ? '<span class="badge rank">' + f.badge + '</span>' : ''}</td>
+    <td>\${f.enabled ? '<span class="badge ok">ACTIVA</span>' : '<span class="badge off">APAGADA</span>'}</td>
     <td class="row">
-      <button class="blue" onclick="editFeature(${f.id})">Editar</button>
-      <button onclick="toggleFeature(${f.id}, ${f.enabled ? 0 : 1})">${f.enabled ? "Apagar" : "Activar"}</button>
-      <button class="red" onclick="deleteFeature(${f.id})">Borrar</button>
+      <button class="blue" onclick="editFeature(\${f.id})">Editar</button>
+      <button onclick="toggleFeature(\${f.id}, \${f.enabled ? 0 : 1})">\${f.enabled ? "Apagar" : "Activar"}</button>
+      <button class="red" onclick="deleteFeature(\${f.id})">Borrar</button>
     </td>
-  </tr>`).join("");
+  </tr>\`).join("");
 }
 function editFeature(id) {
   const f = CACHE_FEATURES.find(x => x.id === id);
@@ -967,6 +1088,31 @@ async function ensureSecuritySchema(db) {
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
   try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS seasons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      status TEXT DEFAULT 'active',
+      start_date TEXT DEFAULT '',
+      end_date TEXT DEFAULT '',
+      prize1_hours INTEGER DEFAULT 72,
+      prize2_hours INTEGER DEFAULT 48,
+      prize3_hours INTEGER DEFAULT 24,
+      prize1_diamonds INTEGER DEFAULT 300,
+      prize2_diamonds INTEGER DEFAULT 200,
+      prize3_diamonds INTEGER DEFAULT 100,
+      winners_json TEXT DEFAULT '[]',
+      created_at_ms INTEGER DEFAULT 0,
+      closed_at_ms INTEGER DEFAULT 0
+    )`).run();
+    const sc = await db.prepare("SELECT COUNT(*) AS c FROM seasons").first();
+    if (!sc || Number(sc.c || 0) === 0) {
+      const today = new Date().toISOString().slice(0, 10);
+      await db.prepare(
+        "INSERT INTO seasons (name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds, winners_json, created_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind("Temporada 1", "active", today, "", 72, 48, 24, 300, 200, 100, "[]", Date.now()).run();
+    }
+  } catch (_) {}
+  try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS app_features (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tab_key TEXT NOT NULL,
@@ -1032,7 +1178,10 @@ export default {
         loginBannerTitle: config.login_banner_title || "",
         loginBannerText: config.login_banner_text || "",
         globalAnnouncement: ann || null,
-        features: feats
+        features: feats,
+        activeSeason: env.DB
+          ? await env.DB.prepare("SELECT id, name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds FROM seasons WHERE status = 'active' ORDER BY id DESC LIMIT 1").first()
+          : null
       });
     }
 
@@ -1745,6 +1894,61 @@ export default {
           await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?").bind(reason, uid, uid, uid).run();
         }
         return json({ ok: true });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/seasons") {
+        await ensureSecuritySchema(env.DB);
+        const rows = (await env.DB.prepare("SELECT * FROM seasons ORDER BY id DESC").all()).results || [];
+        return json({ ok: true, seasons: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/season") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        if (b.status === "active") {
+          await env.DB.prepare("UPDATE seasons SET status = 'scheduled' WHERE status = 'active' AND id != ?").bind(Number(b.id || 0)).run();
+        }
+        if (b.id) {
+          await env.DB.prepare(
+            "UPDATE seasons SET name=?, status=?, start_date=?, end_date=?, prize1_hours=?, prize2_hours=?, prize3_hours=?, prize1_diamonds=?, prize2_diamonds=?, prize3_diamonds=? WHERE id=?"
+          ).bind(b.name, b.status || "active", b.start_date || "", b.end_date || "", Number(b.prize1_hours||72), Number(b.prize2_hours||48), Number(b.prize3_hours||24), Number(b.prize1_diamonds||300), Number(b.prize2_diamonds||200), Number(b.prize3_diamonds||100), Number(b.id)).run();
+        } else {
+          await env.DB.prepare(
+            "INSERT INTO seasons (name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds, winners_json, created_at_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+          ).bind(b.name, b.status || "active", b.start_date || "", b.end_date || "", Number(b.prize1_hours||72), Number(b.prize2_hours||48), Number(b.prize3_hours||24), Number(b.prize1_diamonds||300), Number(b.prize2_diamonds||200), Number(b.prize3_diamonds||100), "[]", Date.now()).run();
+        }
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-season") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        await env.DB.prepare("DELETE FROM seasons WHERE id = ?").bind(Number(b.id)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/close-season") {
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json();
+        const s = await env.DB.prepare("SELECT * FROM seasons WHERE id = ?").bind(Number(b.id)).first();
+        if (!s) return json({ error: "Temporada no encontrada" }, 404);
+        const top3 = (await env.DB.prepare(
+          "SELECT * FROM users WHERE is_blocked = 0 AND total_earnings > 0 ORDER BY total_earnings DESC, xp_points DESC LIMIT 3"
+        ).all()).results || [];
+        const hrs = [Number(s.prize1_hours||72), Number(s.prize2_hours||48), Number(s.prize3_hours||24)];
+        const dias = [Number(s.prize1_diamonds||300), Number(s.prize2_diamonds||200), Number(s.prize3_diamonds||100)];
+        const winners = [];
+        for (let i = 0; i < top3.length; i++) {
+          const u = top3[i];
+          const addMs = hrs[i] * 3600000;
+          const newExp = Math.max(Date.now(), Number(u.expires_at_ms || 0)) + addMs;
+          const tier = u.tier && u.tier !== "none" ? u.tier : "pro";
+          await env.DB.prepare("UPDATE users SET season_wins = season_wins + 1, diamonds = diamonds + ? WHERE id = ?").bind(dias[i], u.id).run();
+          await syncKvAndDb(env, { deviceId: u.device_id, email: u.email, tier, expiresAtMs: newExp, trialUsed: !!u.trial_used, isTrial: false, isBlocked: !!u.is_blocked });
+          winners.push({ rank: i + 1, username: u.username || ("DP-" + u.id), earnings: Number(u.total_earnings || 0), hours: hrs[i], diamonds: dias[i] });
+        }
+        await env.DB.prepare("UPDATE seasons SET status = 'closed', winners_json = ?, closed_at_ms = ? WHERE id = ?").bind(JSON.stringify(winners), Date.now(), s.id).run();
+        await env.DB.prepare("UPDATE users SET total_earnings = 0, accepted_orders = 0").run();
+        const cfg = await getConfigMap(env);
+        const nextNum = Number(cfg.season_number || 1) + 1;
+        await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('season_number', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(nextNum)).run();
+        return json({ ok: true, rewarded: top3.length, winners });
       }
       if (request.method === "GET" && url.pathname === "/admin/features") {
         await ensureSecuritySchema(env.DB);

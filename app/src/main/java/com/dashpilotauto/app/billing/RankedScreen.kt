@@ -122,7 +122,18 @@ fun RankedScreen(scrollable: Boolean = true) {
                 Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("Ranked • Temporada ${sm.seasonNumber}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    val activeSeason by RemoteFeatureManager.activeSeason.collectAsState()
+                    val seasonLabel = activeSeason?.name?.takeIf { it.isNotBlank() } ?: "Temporada ${sm.seasonNumber}"
+                    Text("Ranked • $seasonLabel", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    activeSeason?.let { s ->
+                        val endTxt = if (s.endDate.isNotBlank()) " • Cierra: ${s.endDate}" else ""
+                        Text(
+                            "🥇 +${s.prize1Hours}h/${s.prize1Diamonds}💎  🥈 +${s.prize2Hours}h/${s.prize2Diamonds}💎  🥉 +${s.prize3Hours}h/${s.prize3Diamonds}💎$endTxt",
+                            color = Color(0xFFFBBF24),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Text(
                         if (sm.seasonWins > 0) "🏆 ${sm.seasonWins}x Campeón • 💎 ${sm.userDiamonds} disponibles"
                         else "💎 ${sm.userDiamonds} diamantes disponibles",

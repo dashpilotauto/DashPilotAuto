@@ -18,7 +18,37 @@ data class RemoteFeature(
     val sortOrder: Int
 )
 
+data class ActiveSeasonInfo(
+    val id: Int = 0,
+    val name: String = "",
+    val endDate: String = "",
+    val prize1Hours: Int = 72,
+    val prize2Hours: Int = 48,
+    val prize3Hours: Int = 24,
+    val prize1Diamonds: Int = 300,
+    val prize2Diamonds: Int = 200,
+    val prize3Diamonds: Int = 100
+)
+
 object RemoteFeatureManager {
+    private val _activeSeason = MutableStateFlow<ActiveSeasonInfo?>(null)
+    val activeSeason: StateFlow<ActiveSeasonInfo?> = _activeSeason
+
+    fun updateActiveSeason(obj: org.json.JSONObject?) {
+        if (obj == null) return
+        _activeSeason.value = ActiveSeasonInfo(
+            id = obj.optInt("id", 0),
+            name = obj.optString("name", ""),
+            endDate = obj.optString("end_date", ""),
+            prize1Hours = obj.optInt("prize1_hours", 72),
+            prize2Hours = obj.optInt("prize2_hours", 48),
+            prize3Hours = obj.optInt("prize3_hours", 24),
+            prize1Diamonds = obj.optInt("prize1_diamonds", 300),
+            prize2Diamonds = obj.optInt("prize2_diamonds", 200),
+            prize3Diamonds = obj.optInt("prize3_diamonds", 100)
+        )
+    }
+
     private const val PREFS = "dashpilot_remote_features"
     private const val KEY_JSON = "features_json"
 
