@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.80",
-  "tag": "v2.0.80",
-  "releasedAt": "2026-12-27T10:14:05Z",
+  "versionName": "2.0.81",
+  "tag": "v2.0.81",
+  "releasedAt": "2026-12-27T10:16:31Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32596,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.80/DashPilotAuto-v2.0.80.apk",
-  "changelog": "v2.0.80: Fix: Título de Ranked sin aplastar badge + estabilidad de pestaña sin saltos a Inicio"
+  "versionCode": 32597,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.81/DashPilotAuto-v2.0.81.apk",
+  "changelog": "v2.0.81: Fix: Limpiar encabezado duplicado en RankedScreen y blindar persistencia de pestaña activa"
 }
