@@ -183,10 +183,7 @@ object AuthManager {
                     _state.value = _state.value.copy(
                         isPermanentlyBlocked = isBlocked,
                         tempBlockedUntilMs = blockedUntil,
-                        banReason = banReasonStr
-                    )
-                    logout(context)
-                    _state.value = _state.value.copy(
+                        banReason = banReasonStr,
                         error = if (isBlocked) "Tu cuenta fue suspendida por el administrador." else "Tu cuenta fue bloqueada temporalmente."
                     )
                     return@runCatching

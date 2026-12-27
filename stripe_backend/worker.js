@@ -921,7 +921,7 @@ export default {
       await ensureSecuritySchema(env.DB);
       const hbUser = url.searchParams.get("userId") || "";
       if (hbUser) {
-        try { await env.DB.prepare("UPDATE users SET last_seen_ms = ? WHERE user_id = ?").bind(Date.now(), hbUser).run(); } catch (_) {}
+        // heartbeat movido después de resolver user.id
       }
       const username = (url.searchParams.get("username") || "").trim();
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
@@ -939,6 +939,7 @@ export default {
       }
       const tempBlocked = Number(user.blocked_until_ms || 0) > Date.now();
       const isMainAdmin = user.role === "admin";
+      try { await env.DB.prepare("UPDATE users SET last_seen_ms = ? WHERE id = ?").bind(Date.now(), user.id).run(); } catch (_) {}
       const active = !user.is_blocked && !tempBlocked && (isMainAdmin || Number(user.expires_at_ms || 0) > Date.now());
       return json({
         ok: true,

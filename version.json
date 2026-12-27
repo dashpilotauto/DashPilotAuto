@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.54",
-  "tag": "v2.0.54",
-  "releasedAt": "2026-12-27T04:46:45Z",
+  "versionName": "2.0.55",
+  "tag": "v2.0.55",
+  "releasedAt": "2026-12-27T04:55:51Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32570,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.54/DashPilotAuto-v2.0.54.apk",
-  "changelog": "v2.0.54: Seguridad reforzada: AccountBlockedScreen apaga burbuja y piloto + onRetrySync conectado"
+  "versionCode": 32571,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.55/DashPilotAuto-v2.0.55.apk",
+  "changelog": "v2.0.55: Fix: heartbeat En línea en worker, AccountBlockedScreen sin logout y confirmación al cerrar sesión"
 }

@@ -421,8 +421,25 @@ fun AuthScreen(scrollable: Boolean = true) {
                     ) {
                         Text("Sincronizar", color = Color.White, fontWeight = FontWeight.Bold)
                     }
+                    var showLogoutConfirm by remember { mutableStateOf(false) }
+                    if (showLogoutConfirm) {
+                        AlertDialog(
+                            onDismissRequest = { showLogoutConfirm = false },
+                            title = { Text("¿Cerrar sesión?") },
+                            text = { Text("Tendrás que iniciar sesión nuevamente para usar DashPilotAuto.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showLogoutConfirm = false
+                                    AuthManager.logout(context)
+                                }) { Text("Cerrar sesión", color = Color(0xFFF87171)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showLogoutConfirm = false }) { Text("Cancelar") }
+                            }
+                        )
+                    }
                     OutlinedButton(
-                        onClick = { AuthManager.logout(context) },
+                        onClick = { showLogoutConfirm = true },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Cerrar sesión", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
