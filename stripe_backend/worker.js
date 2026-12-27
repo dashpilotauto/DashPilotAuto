@@ -193,6 +193,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 
     <div class="tabs">
       <div class="tab active" onclick="showTab('users',this)">Usuarios y Control</div>
+      <div class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">Centro de Alertas</div>
       <div class="tab" onclick="showTab('announcements',this)">Anuncios y Banners</div>
       <div class="tab" onclick="showTab('ranked',this)">Ranked, Niveles y Diamantes</div>
       <div class="tab" onclick="showTab('config',this)">Referidos y Config</div>
@@ -223,6 +224,17 @@ const ADMIN_HTML = `<!DOCTYPE html>
           <thead><tr><th>ID / Usuario</th><th>Plan / Expira</th><th>Rango / Nivel / Diamantes</th><th>Referidos</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody id="uBody"></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- TAB ALERTAS -->
+    <div id="tab-alerts" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">Centro de Alertas en Vivo (Anti-Trampa / Seguridad)</h2>
+          <button class="blue" onclick="loadAlerts()">Actualizar Alertas</button>
+        </div>
+        <div id="alertsList">Cargando alertas...</div>
       </div>
     </div>
 
@@ -397,6 +409,7 @@ function showTab(name, el) {
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
   el.classList.add("active");
+  if (name === "alerts") loadAlerts();
 }
 
 async function api(path, body) {
@@ -425,7 +438,7 @@ async function loadData() {
     $("cfgRefHours").value = CACHE.config.referral_reward_hours || "24";
     $("bTitle").value = CACHE.config.login_banner_title || "";
     $("bText").value = CACHE.config.login_banner_text || "";
-    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions();
+    renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts();
     $("sSeason").textContent = "Temporada " + (CACHE.config.season_number || "1");
     $("cfgShop6h").value = CACHE.config.shop_6h_diamonds || "200";
     $("cfgShop24h").value = CACHE.config.shop_24h_diamonds || "500";
@@ -452,6 +465,11 @@ function renderUsers() {
                   active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">SIN PLAN</span>';
     const roleTag = u.role === "admin" ? ' <span class="badge adm">ADMIN</span>' : '';
     const verTag = u.is_verified ? ' <span class="badge" style="background:#0369a1;color:#e0f2fe">✓ VERIFICADO</span>' : '';
+    const lastSeen = Number(u.last_seen_ms || 0);
+    const diffSec = lastSeen > 0 ? Math.floor((Date.now() - lastSeen) / 1000) : -1;
+    const onlineTag = (diffSec >= 0 && diffSec <= 45)
+      ? ' <span class="badge" style="background:#065f46;color:#6ee7b7">● En línea</span>'
+      : (diffSec > 45 ? ' <span class="badge" style="background:#1e293b;color:#94a3b8">Hace ' + Math.max(1, Math.floor(diffSec / 60)) + 'm</span>' : '');
     const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<br><span class="badge warn">OTP: ' + u.reset_code + '</span>' : '';
     return \`<tr>
       <td><b>\${u.username || "DP-" + u.id}</b>\${roleTag}\${verTag}\${otpTag}<br><small>\${u.email}</small><br><small style="color:#64748b">\${u.device_id || "-"}</small></td>
@@ -658,6 +676,120 @@ async function saveAnnouncement() {
 }
 async function delAnn(id) { if (confirm("¿Borrar anuncio?")) { await api("/admin/announcement", { deleteId: id }); loadData(); } }
 async function clearAnnouncements() { await api("/admin/announcement", { clearAll: true }); loadData(); }
+
+
+async function loadAlerts() {
+  const box = $("alertsList");
+  if (!box) return;
+  try {
+    const d = await api("/admin/alerts");
+    const list = d.alerts || [];
+    let openCount = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].resolved) openCount++;
+    }
+    const btn = $("alertsTabBtn");
+    if (btn) {
+      btn.textContent = openCount > 0 ? ("Centro de Alertas (" + openCount + ")") : "Centro de Alertas";
+    }
+    box.textContent = "";
+    if (!list.length) {
+      const empty = document.createElement("p");
+      empty.style.color = "#94a3b8";
+      empty.textContent = "Sin alertas de seguridad registradas.";
+      box.appendChild(empty);
+      return;
+    }
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      const card = document.createElement("div");
+      card.style.border = "1px solid #334155";
+      card.style.borderRadius = "10px";
+      card.style.padding = "12px";
+      card.style.marginBottom = "10px";
+      card.style.background = "#081020";
+
+      const top = document.createElement("div");
+      top.className = "row";
+      top.style.justifyContent = "space-between";
+
+      const title = document.createElement("div");
+      const b = document.createElement("b");
+      b.textContent = a.alert_type || "ALERTA";
+      const code = document.createElement("code");
+      code.textContent = a.user_id || "-";
+      const badge = document.createElement("span");
+      badge.className = a.resolved ? "badge gray" : "badge off";
+      badge.textContent = a.resolved ? "RESUELTA" : "ACTIVA";
+      title.appendChild(b);
+      title.appendChild(document.createTextNode(" · Usuario: "));
+      title.appendChild(code);
+      title.appendChild(document.createTextNode(" "));
+      title.appendChild(badge);
+
+      const dateEl = document.createElement("small");
+      dateEl.style.color = "#94a3b8";
+      dateEl.textContent = a.created_at ? new Date(Number(a.created_at)).toLocaleString() : "";
+
+      top.appendChild(title);
+      top.appendChild(dateEl);
+
+      const det = document.createElement("div");
+      det.style.marginTop = "6px";
+      det.style.color = "#e2e8f0";
+      det.style.fontSize = "13px";
+      det.textContent = a.details || "";
+
+      const actions = document.createElement("div");
+      actions.className = "row";
+      actions.style.marginTop = "10px";
+
+      if (!a.resolved) {
+        const resBtn = document.createElement("button");
+        resBtn.className = "blue";
+        resBtn.textContent = "Marcar Resuelta";
+        resBtn.onclick = function() { resolveAlert(Number(a.id) || 0); };
+        actions.appendChild(resBtn);
+      }
+
+      const banBtn = document.createElement("button");
+      banBtn.className = "red";
+      banBtn.textContent = "Bloqueo Permanente (1 clic)";
+      banBtn.onclick = function() {
+        quickBanAlert(String(a.user_id || ""), String(a.alert_type || "Anti-Trampa"));
+      };
+      actions.appendChild(banBtn);
+
+      card.appendChild(top);
+      card.appendChild(det);
+      card.appendChild(actions);
+      box.appendChild(card);
+    }
+  } catch (e) {
+    box.textContent = "";
+    const err = document.createElement("p");
+    err.style.color = "#f87171";
+    err.textContent = "Error cargando alertas: " + (e && e.message ? e.message : e);
+    box.appendChild(err);
+  }
+}
+
+async function resolveAlert(id) {
+  await api("/admin/resolve-alert", { id: id });
+  loadAlerts();
+}
+
+async function quickBanAlert(userId, reason) {
+  if (!userId || userId === "UNKNOWN") return;
+  if (!confirm("Aplicar bloqueo permanente a " + userId + "?")) return;
+  await api("/admin/quick-ban", { userId: userId, reason: reason });
+  loadAlerts();
+  loadData();
+}
+
+setInterval(function() {
+  if ($("panel") && $("panel").style.display !== "none") loadAlerts();
+}, 20000);
 
 async function saveConfig() {
   await api("/admin/config", {
