@@ -146,68 +146,214 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DashPilotAuto — Panel Admin PRO v2</title>
 <style>
-  :root{--bg:#060a14;--card:#0f172a;--card2:#131f38;--border:#1e293b;--accent:#22c55e;--blue:#38bdf8;--purple:#a78bfa;--amber:#f59e0b;--red:#ef4444;--text:#f8fafc;--muted:#94a3b8}
+  :root{
+    --bg:#040814;--bg2:#091124;--card:rgba(15,23,42,.78);--card2:rgba(19,31,56,.85);
+    --border:rgba(148,163,184,.16);--border-glow:rgba(56,189,248,.42);
+    --accent:#22c55e;--blue:#38bdf8;--purple:#a78bfa;--amber:#f59e0b;--red:#ef4444;
+    --text:#f8fafc;--muted:#94a3b8;
+  }
   *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top,#0e1b36,#060a14 60%);color:var(--text);margin:0;padding:18px;min-height:100vh}
-  .wrap{max-width:1280px;margin:0 auto}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-  h1{margin:0 0 8px;font-size:24px;background:linear-gradient(90deg,var(--accent),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  h2{margin:0 0 14px;font-size:16px;color:#e2e8f0}
+  html,body{margin:0;padding:0;min-height:100vh;font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--text);background:var(--bg);overflow-x:hidden}
+  body::before{
+    content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(circle at 15% 15%,rgba(34,197,94,.16),transparent 42%),
+      radial-gradient(circle at 85% 20%,rgba(56,189,248,.16),transparent 45%),
+      radial-gradient(circle at 50% 90%,rgba(167,139,250,.12),transparent 45%);
+    animation:aurora 14s ease-in-out infinite alternate;
+  }
+  @keyframes aurora{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(1.5%,-1.5%,0) scale(1.04)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pulseDot{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.65)}50%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
+
+  /* LOGIN GATE */
+  .login-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-box{
+    width:100%;max-width:430px;background:rgba(11,18,36,.86);backdrop-filter:blur(22px);
+    border:1px solid rgba(56,189,248,.28);border-radius:26px;padding:34px 28px;
+    box-shadow:0 24px 70px rgba(0,0,0,.6),0 0 40px rgba(56,189,248,.10);
+    animation:fadeUp .45s ease;text-align:center;
+  }
+  .brand-logo{
+    width:68px;height:68px;margin:0 auto 14px;border-radius:20px;
+    background:linear-gradient(135deg,#0f172a,#1e293b);
+    border:1px solid rgba(56,189,248,.45);display:grid;place-items:center;
+    box-shadow:0 10px 30px rgba(56,189,248,.22);
+  }
+  .login-box h1{margin:0 0 6px;font-size:24px;font-weight:800;background:linear-gradient(90deg,#4ade80,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .login-sub{color:var(--muted);font-size:13px;margin:0 0 22px}
+  .key-wrap{position:relative;display:flex;align-items:center;margin-bottom:12px}
+  .key-wrap input{width:100%;padding:13px 44px 13px 14px;border-radius:13px;font-size:14px;background:#060c1a;border:1px solid rgba(148,163,184,.25)}
+  .key-wrap input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,.18)}
+  .eye-btn{position:absolute;right:8px;background:transparent;color:var(--muted);padding:6px;border:none;cursor:pointer;font-size:15px}
+  .login-btn{
+    width:100%;padding:13px;border-radius:13px;font-size:14px;font-weight:800;border:none;cursor:pointer;
+    background:linear-gradient(90deg,#22c55e,#38bdf8);color:#03131c;
+    box-shadow:0 10px 25px rgba(34,197,94,.25);transition:transform .15s,filter .15s;
+  }
+  .login-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+  .sec-pill{display:inline-flex;align-items:center;gap:7px;margin-top:18px;padding:6px 12px;border-radius:999px;background:rgba(34,197,94,.10);border:1px solid rgba(34,197,94,.28);color:#86efac;font-size:11px;font-weight:700}
+
+  /* APP SHELL */
+  .app-shell{display:none;min-height:100vh}
+  .app-shell.visible{display:flex}
+  .sidebar{
+    width:258px;flex-shrink:0;background:rgba(8,14,28,.92);backdrop-filter:blur(18px);
+    border-right:1px solid var(--border);padding:20px 14px;display:flex;flex-direction:column;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+  }
+  .sb-brand{display:flex;align-items:center;gap:12px;padding:6px 8px 18px;border-bottom:1px solid var(--border);margin-bottom:14px}
+  .sb-logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(56,189,248,.45);display:grid;place-items:center;flex-shrink:0}
+  .sb-title{font-weight:800;font-size:15px;letter-spacing:-.01em}
+  .sb-ver{font-size:11px;color:var(--blue);font-weight:700}
+  .tabs{display:flex;flex-direction:column;gap:5px;flex:1}
+  .tab{
+    display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;
+    background:transparent;border:1px solid transparent;color:var(--muted);
+    cursor:pointer;font-weight:600;font-size:13px;transition:all .16s ease;text-align:left;
+  }
+  .tab svg{width:17px;height:17px;flex-shrink:0;opacity:.85}
+  .tab:hover{background:rgba(56,189,248,.08);color:var(--text);border-color:rgba(56,189,248,.16)}
+  .tab.active{
+    background:linear-gradient(90deg,rgba(56,189,248,.20),rgba(34,197,94,.16));
+    color:#fff;border-color:rgba(56,189,248,.42);font-weight:700;
+    box-shadow:0 6px 18px rgba(0,0,0,.22);
+  }
+  .sb-footer{padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+
+  .main-area{flex:1;min-width:0;padding:20px 24px 40px;max-width:1420px;margin:0 auto;width:100%}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+    background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--border);
+    border-radius:18px;padding:14px 18px;margin-bottom:18px;
+  }
+  .live-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#86efac;background:rgba(34,197,94,.12);padding:6px 12px;border-radius:999px;border:1px solid rgba(34,197,94,.3)}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulseDot 2s infinite}
+
+  /* CARDS & CONTROLS */
+  .card{
+    background:var(--card);backdrop-filter:blur(16px);border:1px solid var(--border);
+    border-radius:18px;padding:20px;margin-bottom:16px;
+    box-shadow:0 12px 32px rgba(0,0,0,.32);transition:border-color .2s;
+  }
+  .card:hover{border-color:rgba(148,163,184,.26)}
+  h1{margin:0;font-size:20px}
+  h2{margin:0 0 14px;font-size:16px;font-weight:700;color:#f1f5f9;display:flex;align-items:center;gap:8px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-  .tab{padding:10px 16px;border-radius:12px;background:var(--card2);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-weight:700;transition:.15s}
-  .tab.active{background:linear-gradient(90deg,var(--blue),var(--accent));color:#04111f;border-color:transparent}
-  input,select,textarea,button{padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#081020;color:#fff;font-size:13px}
-  button{background:var(--accent);color:#052e16;font-weight:800;border:none;cursor:pointer}
-  button.blue{background:var(--blue);color:#04111f}
-  button.amber{background:var(--amber);color:#1f1300}
-  button.red{background:var(--red);color:#fff}
-  button.gray{background:#334155;color:#fff}
+  input,select,textarea,button{padding:10px 12px;border-radius:11px;border:1px solid rgba(148,163,184,.22);background:#070e1d;color:#fff;font-size:13px;transition:all .15s}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,.16)}
+  button{background:linear-gradient(135deg,#22c55e,#16a34a);color:#04200e;font-weight:800;border:none;cursor:pointer}
+  button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  button.blue{background:linear-gradient(135deg,#38bdf8,#0284c7);color:#03131c}
+  button.amber{background:linear-gradient(135deg,#fbbf24,#d97706);color:#1f1300}
+  button.red{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+  button.gray{background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,.2)}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+  .stat{
+    background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:16px 18px;
+    position:relative;overflow:hidden;transition:transform .18s,border-color .18s;
+  }
+  .stat:hover{transform:translateY(-2px);border-color:var(--border-glow)}
+  .stat span{font-size:12px;color:var(--muted);font-weight:600}
+  .stat b{font-size:28px;display:block;margin-top:6px;background:linear-gradient(90deg,#4ade80,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
   table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
-  th,td{padding:11px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
-  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  th,td{padding:11px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  tbody tr:hover{background:rgba(56,189,248,.04)}
   .badge{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;display:inline-block}
-  .ok{background:#14532d;color:#86efac} .off{background:#451a2b;color:#fda4af} .warn{background:#451a03;color:#fcd34d}
-  .rank{background:#1e3a8a;color:#93c5fd} .adm{background:#4c1d95;color:#ddd6fe}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-  .stat{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:15px}
-  .stat span{font-size:12px;color:var(--muted)} .stat b{font-size:24px;display:block;margin-top:4px;color:var(--accent)}
-  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
-  .modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px;width:100%;max-width:600px;max-height:92vh;overflow-y:auto}
+  .ok{background:rgba(34,197,94,.18);color:#86efac;border:1px solid rgba(34,197,94,.3)}
+  .off{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.3)}
+  .warn{background:rgba(245,158,11,.18);color:#fcd34d;border:1px solid rgba(245,158,11,.3)}
+  .rank{background:rgba(56,189,248,.18);color:#93c5fd;border:1px solid rgba(56,189,248,.3)}
+  .adm{background:rgba(167,139,250,.22);color:#ddd6fe;border:1px solid rgba(167,139,250,.35)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
+  .modal{background:#0b1326;border:1px solid rgba(56,189,248,.32);border-radius:20px;padding:24px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;box-shadow:0 24px 70px rgba(0,0,0,.65);animation:fadeUp .22s ease}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600}
-  .section{display:none} .section.active{display:block}
+  .section{display:none;animation:fadeUp .25s ease}
+  .section.active{display:block}
+
+  /* TOASTS */
+  #toastBox{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px}
+  .toast{padding:12px 16px;border-radius:12px;background:#0f172a;border:1px solid rgba(56,189,248,.4);color:#f8fafc;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:fadeUp .2s ease}
+  .toast.ok{border-color:rgba(34,197,94,.55);color:#86efac}
+  .toast.err{border-color:rgba(239,68,68,.55);color:#fca5a5}
+
+  @media(max-width:900px){
+    .app-shell.visible{flex-direction:column}
+    .sidebar{width:100%;height:auto;position:static;border-right:none;border-bottom:1px solid var(--border)}
+    .tabs{flex-direction:row;flex-wrap:wrap}
+    .main-area{padding:14px}
+    .grid2{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h1>DashPilotAuto — Panel Admin PRO v2</h1>
-    <div class="row">
-      <input id="key" type="password" placeholder="ADMIN_KEY" style="flex:1;min-width:200px">
-      <button class="blue" onclick="loadData()">Conectar / Actualizar</button>
+<div id="toastBox"></div>
+
+<!-- PANTALLA DE ACCESO ADMIN PRO v3 -->
+<div id="loginGate" class="login-gate">
+  <div class="login-box">
+    <div class="brand-logo"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dpG" x1="0" y1="0" x2="64" y2="64"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 4L56 14V30C56 46 45 56 32 60C19 56 8 46 8 30V14L32 4Z" stroke="url(#dpG)" stroke-width="4" fill="rgba(56,189,248,0.12)"/><path d="M35 16L21 35H31L29 48L43 29H33L35 16Z" fill="url(#dpG)"/></svg></div>
+    <h1>DashPilotAuto</h1>
+    <p class="login-sub">Command Center • Panel Administrativo PRO v3</p>
+    <div class="key-wrap">
+      <input id="key" type="password" placeholder="Ingresa tu ADMIN_KEY" onkeydown="if(event.key==='Enter')loadData()">
+      <button type="button" class="eye-btn" onclick="toggleKeyVis()" title="Mostrar/Ocultar">👁</button>
     </div>
-    <p id="msg" style="color:#94a3b8;font-size:13px;margin:8px 0 0"></p>
+    <button class="login-btn" onclick="loadData()">Iniciar Sesión en Command Center</button>
+    <p id="msg" style="color:#94a3b8;font-size:13px;margin:12px 0 0;min-height:18px"></p>
+    <div class="sec-pill"><span class="live-dot"></span> Conexión Cifrada • Cloudflare Edge</div>
   </div>
+</div>
 
-  <div id="panel" style="display:none">
-    <div class="stats">
-      <div class="stat"><span>Usuarios Totales</span><b id="sUsers">0</b></div>
-      <div class="stat"><span>Licencias Activas</span><b id="sActive">0</b></div>
-      <div class="stat"><span>Admins Principales</span><b id="sAdmins">0</b></div>
-      <div class="stat"><span>Premio Referido</span><b id="sRefHours">24h</b></div>
+<!-- APP SHELL COMMAND CENTER -->
+<div id="panel" class="app-shell">
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dpG" x1="0" y1="0" x2="64" y2="64"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><path d="M32 4L56 14V30C56 46 45 56 32 60C19 56 8 46 8 30V14L32 4Z" stroke="url(#dpG)" stroke-width="4" fill="rgba(56,189,248,0.12)"/><path d="M35 16L21 35H31L29 48L43 29H33L35 16Z" fill="url(#dpG)"/></svg></div>
+      <div>
+        <div class="sb-title">DashPilotAuto</div>
+        <div class="sb-ver">ADMIN PRO v3</div>
+      </div>
     </div>
+    <nav class="tabs">
+      <div class="tab active" onclick="showTab('users',this)">👥 Usuarios y Control</div>
+      <div class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</div>
+      <div class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">💬 Soporte / Tickets</div>
+      <div class="tab" onclick="showTab('audit',this)">📊 Auditoría y Métricas</div>
+      <div class="tab" onclick="showTab('announcements',this)">📢 Anuncios y Banners</div>
+      <div class="tab" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</div>
+      <div class="tab" onclick="showTab('payments',this)">💳 Pagos y Cupones</div>
+      <div class="tab" onclick="showTab('features',this)">🧩 Funciones por Pestaña</div>
+      <div class="tab" onclick="showTab('config',this)">🎁 Referidos y Config</div>
+    </nav>
+    <div class="sb-footer">
+      <button class="blue" onclick="loadData()">↻ Sincronizar Todo</button>
+      <button class="gray" onclick="logoutAdmin()">Cerrar Sesión</button>
+    </div>
+  </aside>
 
-    <div class="tabs">
-      <div class="tab active" onclick="showTab('users',this)">Usuarios y Control</div>
-      <div class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">Centro de Alertas</div>
-      <div class="tab" onclick="showTab('announcements',this)">Anuncios y Banners</div>
-      <div class="tab" onclick="showTab('ranked',this)">Ranked, Niveles y Diamantes</div>
-      <div class="tab" onclick="showTab('config',this)">Referidos y Config</div>
-      <div class="tab" onclick="showTab('payments',this)">Pagos Stripe</div>
-      <div class="tab" onclick="showTab('features',this)">Funciones por Pestaña</div>
-      <div class="tab" onclick="showTab('audit',this)">Auditoría y Métricas</div>
-      <div class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">Soporte / Tickets</div>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="row">
+        <span class="live-pill"><span class="live-dot"></span> Sistema en Vivo</span>
+        <span id="topClock" style="color:var(--muted);font-size:12px;font-weight:600"></span>
+      </div>
+      <div class="row">
+        <button class="gray" onclick="exportUsersCsv()">⬇ Exportar Usuarios CSV</button>
+        <button class="blue" onclick="loadData()">↻ Actualizar</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><span>👥 Usuarios Totales</span><b id="sUsers">0</b></div>
+      <div class="stat"><span>✅ Licencias Activas</span><b id="sActive">0</b></div>
+      <div class="stat"><span>👑 Admins Principales</span><b id="sAdmins">0</b></div>
+      <div class="stat"><span>🎁 Premio Referido</span><b id="sRefHours">24h</b></div>
     </div>
 
     <!-- TAB USUARIOS -->
@@ -557,7 +703,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
         </table>
       </div>
     </div>
-  </div>
+  </main>
 </div>
 
 <!-- MODAL EDITAR USUARIO COMPLETO -->
@@ -645,7 +791,7 @@ async function loadData() {
   try {
     $("msg").textContent = "Cargando...";
     CACHE = await api("/admin/dashboard");
-    $("panel").style.display = "block";
+    $("loginGate").style.display = "none"; $("panel").classList.add("visible"); showToast("Conectado a Command Center PRO v3", "ok");
     $("msg").textContent = "Conectado correctamente.";
     loadSeasons().catch(() => {});
     loadPrizes().catch(() => {});
@@ -1484,8 +1630,70 @@ async function saveConfig() {
     login_banner_title: $("bTitle").value.trim(),
     login_banner_text: $("bText").value.trim()
   });
-  alert("Configuración guardada."); loadData();
+  showToast("Configuración guardada correctamente.", "ok");
+  loadData();
 }
+
+function toggleKeyVis() {
+  const el = $("key");
+  if (el) el.type = el.type === "password" ? "text" : "password";
+}
+
+function logoutAdmin() {
+  localStorage.removeItem("dp_admin_key");
+  $("key").value = "";
+  $("panel").classList.remove("visible");
+  $("loginGate").style.display = "flex";
+  $("msg").textContent = "Sesión cerrada.";
+}
+
+function showToast(text, kind) {
+  const box = $("toastBox");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 3400);
+}
+
+function exportUsersCsv() {
+  const rows = CACHE.users || [];
+  if (!rows.length) return showToast("No hay usuarios para exportar.", "err");
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const lines = ["ID,Correo,Nombre,Rol,Plan,Rango,Nivel,Diamantes,Ganancias,Referidos,Bloqueado"];
+  rows.forEach(u => {
+    lines.push([
+      esc(u.username || ("DP-" + u.id)),
+      esc(u.email || ""),
+      esc(u.name || ""),
+      esc(u.role || "user"),
+      esc(u.tier || "none"),
+      esc(u.rank_tier || "Bronce"),
+      esc(u.user_level || 1),
+      esc(u.diamonds || 0),
+      esc(Number(u.total_earnings || 0).toFixed(2)),
+      esc(u.referral_count || 0),
+      esc(u.is_blocked ? "SI" : "NO")
+    ].join(","));
+  });
+  const NL = String.fromCharCode(10);
+  const blob = new Blob([lines.join(NL)], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "DashPilot_Usuarios_" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("CSV de usuarios descargado.", "ok");
+}
+
+setInterval(function() {
+  const c = $("topClock");
+  if (c) c.textContent = new Date().toLocaleTimeString();
+}, 1000);
 </script>
 </body>
 </html>`;
