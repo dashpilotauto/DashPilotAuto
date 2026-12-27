@@ -161,22 +161,43 @@ fun AnimatedSeasonBanner(
         ) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                     AnimatedShimmerTitle(
-                        text = "🏆 RANKED — $seasonTitle",
-                        fontSize = 18.sp
+                        text = "🏆 $seasonTitle",
+                        fontSize = 16.sp,
+                        pulse = false,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Clasificación global en vivo • Premios Top 3",
+                        "Clasificación global en vivo • Top 3",
                         color = Color(0xFF94A3B8),
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 if (rankBadge.isNotBlank()) {
-                    AnimatedGlowBadge(label = rankBadge, accent = Color(0xFF38BDF8))
+                    Surface(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.65f))
+                    ) {
+                        Text(
+                            text = rankBadge,
+                            color = Color(0xFF38BDF8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
         }
