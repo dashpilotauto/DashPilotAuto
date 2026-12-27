@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.77",
-  "tag": "v2.0.77",
-  "releasedAt": "2026-12-27T09:48:44Z",
+  "versionName": "2.0.78",
+  "tag": "v2.0.78",
+  "releasedAt": "2026-12-27T10:00:22Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32593,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.77/DashPilotAuto-v2.0.77.apk",
-  "changelog": "v2.0.77: Fase 15: Programa de Referidos v2 con barras de progreso, compartir en 1 toque y ranking en /admin"
+  "versionCode": 32594,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.78/DashPilotAuto-v2.0.78.apk",
+  "changelog": "v2.0.78: Fase 17 Parte 2: Títulos animados con efecto Shimmer/Glow en Ranked y canje de cupones multi-tipo en Pagos PRO"
 }

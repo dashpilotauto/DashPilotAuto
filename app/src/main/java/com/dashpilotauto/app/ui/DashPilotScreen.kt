@@ -964,7 +964,17 @@ fun DashPilotScreen(
                                 item { BubbleTabSection(theme) }
                                 item { RouteIntelligenceProPanel() }
                             }
-                            ProPage.PAGOS -> item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
+                            ProPage.PAGOS -> {
+                                item(key = "redeem_gift_coupon_card") {
+                                    RedeemGiftCouponCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
+                                item { com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = false) }
+                            }
                             ProPage.CUENTA -> {
                                 item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
                                 item(key = "referral_program_card") {

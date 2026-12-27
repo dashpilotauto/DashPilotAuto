@@ -549,16 +549,32 @@ const ADMIN_HTML = `<!DOCTYPE html>
             <option value="🍕">🍕</option>
             <option value="🌟">🌟</option>
           </select>
-          <input id="prTitle" placeholder="Nombre del premio (ej. Bono +200 XP)" style="flex:2;min-width:180px">
-          <input id="prXp" type="number" value="100" style="width:95px" placeholder="Bono XP">
-          <input id="prBoost" type="number" value="0" style="width:100px" placeholder="x2 (min)">
-          <input id="prOrder" type="number" value="1" style="width:75px" placeholder="Orden">
+          <input id="prTitle" placeholder="Nombre del premio (ej. +2 Horas PRO)" style="flex:2;min-width:180px">
+          <select id="prType" onchange="togglePrizeFields()" style="width:165px">
+            <option value="xp">⚡ Puntos XP</option>
+            <option value="boost">🔥 Boost XP x2 (min)</option>
+            <option value="diamonds">💎 Diamantes</option>
+            <option value="time">⏱ Tiempo PRO</option>
+            <option value="coupon">🎟️ Regalar Cupón</option>
+          </select>
+          <input id="prVal" type="number" value="100" style="width:95px" placeholder="Cantidad">
+          <select id="prUnit" style="width:120px;display:none">
+            <option value="minutes">Minutos</option>
+            <option value="hours" selected>Horas</option>
+            <option value="days">Días</option>
+            <option value="weeks">Semanas</option>
+            <option value="months">Meses</option>
+          </select>
+          <input id="prCoupon" placeholder="Código cupón (ej. VIP24H)" style="width:155px;display:none">
+          <input id="prXp" type="hidden" value="100">
+          <input id="prBoost" type="hidden" value="0">
+          <input id="prOrder" type="number" value="1" style="width:70px" placeholder="Orden">
           <button onclick="savePrize()">Guardar Premio</button>
           <button class="blue" onclick="resetPrizeForm()">Limpiar</button>
         </div>
         <div style="overflow-x:auto">
           <table>
-            <thead><tr><th>Ícono</th><th>Premio</th><th>Bono XP</th><th>Boost x2</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Ícono</th><th>Premio</th><th>Tipo / Recompensa</th><th>Detalle</th><th>Acciones</th></tr></thead>
             <tbody id="prBody"></tbody>
           </table>
         </div>
@@ -625,16 +641,36 @@ const ADMIN_HTML = `<!DOCTYPE html>
     <!-- TAB PAGOS -->
     <div id="tab-payments" class="section">
       <div class="card">
-        <h2>Crear Cupón de Descuento</h2>
-        <div class="row">
-          <input id="cpCode" placeholder="Código (ej. PROMO20)" style="width:160px">
-          <input id="cpPct" type="number" value="20" min="5" max="90" style="width:100px" placeholder="% Desc">
-          <input id="cpMax" type="number" value="50" min="1" style="width:100px" placeholder="Usos máx">
-          <input id="cpDays" type="number" value="7" min="0" style="width:120px" placeholder="Días (0=sin fin)">
+        <h2>Crear Cupón Multi-Tipo (Descuento, Dinero, Tiempo, Diamantes, XP)</h2>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <input id="cpCode" placeholder="Código (ej. VIP7DIAS)" style="width:155px">
+          <select id="cpType" onchange="toggleCouponFields()" style="width:185px">
+            <option value="percent">% Descuento (Stripe)</option>
+            <option value="fixed_usd">$ Dinero OFF (Stripe)</option>
+            <option value="time">⏱ Tiempo Gratis (Plan)</option>
+            <option value="diamonds">💎 Diamantes Gratis</option>
+            <option value="xp">⚡ Puntos XP</option>
+            <option value="boost_xp">🔥 Boost XP x2 (min)</option>
+          </select>
+          <input id="cpPct" type="number" step="0.01" value="20" min="1" style="width:105px" placeholder="Valor">
+          <select id="cpUnit" style="width:125px;display:none">
+            <option value="minutes">Minutos</option>
+            <option value="hours" selected>Horas</option>
+            <option value="days">Días</option>
+            <option value="weeks">Semanas</option>
+            <option value="months">Meses</option>
+          </select>
+          <select id="cpTier" style="width:115px;display:none">
+            <option value="pro" selected>Plan PRO</option>
+            <option value="elite">Plan ÉLITE</option>
+            <option value="basic">Plan BÁSICO</option>
+          </select>
+          <input id="cpMax" type="number" value="50" min="1" style="width:95px" placeholder="Usos máx">
+          <input id="cpDays" type="number" value="7" min="0" style="width:120px" placeholder="Expira (días)">
           <button onclick="createCoupon()">+ Crear Cupón</button>
         </div>
         <table style="margin-top:12px">
-          <thead><tr><th>Código</th><th>Descuento</th><th>Usos</th><th>Expira</th><th>Acción</th></tr></thead>
+          <thead><tr><th>Código</th><th>Beneficio</th><th>Usos</th><th>Expira</th><th>Acción</th></tr></thead>
           <tbody id="cpBody"></tbody>
         </table>
       </div>
@@ -892,14 +928,30 @@ function renderRanked() {
 }
 
 let CACHE_PRIZES = [];
+function togglePrizeFields() {
+  const t = $("prType") ? $("prType").value : "xp";
+  if ($("prUnit")) $("prUnit").style.display = (t === "time") ? "inline-block" : "none";
+  if ($("prCoupon")) $("prCoupon").style.display = (t === "coupon") ? "inline-block" : "none";
+  if ($("prVal")) $("prVal").style.display = (t === "coupon") ? "none" : "inline-block";
+}
+function formatPrizeReward(p) {
+  const t = p.reward_type || (Number(p.boost_minutes || 0) > 0 ? "boost" : "xp");
+  const v = Number(p.reward_value || 0);
+  const unitMap = { minutes: "min", hours: "horas", days: "días", weeks: "semanas", months: "meses" };
+  if (t === "time") return "⏱ +" + v + " " + (unitMap[p.time_unit] || "horas") + " PRO";
+  if (t === "coupon") return "🎟️ Cupón: " + (p.coupon_code || "-");
+  if (t === "diamonds") return "💎 +" + v + " Diamantes";
+  if (t === "boost") return "🔥 Boost x2 (" + (v || p.boost_minutes || 15) + " min)";
+  return "⚡ +" + (v || p.bonus_xp || 100) + " XP";
+}
 async function loadPrizes() {
   const data = await api("/admin/prizes");
   CACHE_PRIZES = data.prizes || [];
   $("prBody").innerHTML = CACHE_PRIZES.map(p => '<tr>'
     + '<td style="font-size:20px">' + (p.emoji || '🎁') + '</td>'
     + '<td><b>' + p.title + '</b></td>'
-    + '<td>+' + Number(p.bonus_xp || 0) + ' XP</td>'
-    + '<td>' + (Number(p.boost_minutes || 0) > 0 ? (p.boost_minutes + ' min') : '-') + '</td>'
+    + '<td><span class="badge rank">' + formatPrizeReward(p) + '</span></td>'
+    + '<td>Orden #' + Number(p.sort_order || 0) + '</td>'
     + '<td class="row"><button class="blue" onclick="editPrize(' + p.id + ')">Editar</button><button class="red" onclick="deletePrize(' + p.id + ')">Borrar</button></td>'
     + '</tr>').join("");
 }
@@ -909,21 +961,36 @@ function editPrize(id) {
   $("prId").value = p.id;
   $("prEmoji").value = p.emoji || "🎁";
   $("prTitle").value = p.title || "";
-  $("prXp").value = p.bonus_xp || 0;
-  $("prBoost").value = p.boost_minutes || 0;
+  const t = p.reward_type || (Number(p.boost_minutes || 0) > 0 ? "boost" : "xp");
+  if ($("prType")) $("prType").value = t;
+  if ($("prVal")) $("prVal").value = p.reward_value || p.bonus_xp || p.boost_minutes || 100;
+  if ($("prUnit")) $("prUnit").value = p.time_unit || "hours";
+  if ($("prCoupon")) $("prCoupon").value = p.coupon_code || "";
   $("prOrder").value = p.sort_order || 0;
+  togglePrizeFields();
 }
 function resetPrizeForm() {
   $("prId").value = ""; $("prEmoji").value = "🎁"; $("prTitle").value = "";
-  $("prXp").value = 100; $("prBoost").value = 0; $("prOrder").value = 1;
+  if ($("prType")) $("prType").value = "xp";
+  if ($("prVal")) $("prVal").value = 100;
+  if ($("prUnit")) $("prUnit").value = "hours";
+  if ($("prCoupon")) $("prCoupon").value = "";
+  $("prOrder").value = 1;
+  togglePrizeFields();
 }
 async function savePrize() {
+  const t = $("prType") ? $("prType").value : "xp";
+  const val = Number($("prVal") ? $("prVal").value : 0);
   const payload = {
     id: $("prId").value ? Number($("prId").value) : null,
     emoji: $("prEmoji").value || "🎁",
     title: $("prTitle").value.trim(),
-    bonus_xp: Number($("prXp").value || 0),
-    boost_minutes: Number($("prBoost").value || 0),
+    reward_type: t,
+    reward_value: val,
+    time_unit: $("prUnit") ? $("prUnit").value : "hours",
+    coupon_code: $("prCoupon") ? $("prCoupon").value.trim().toUpperCase() : "",
+    bonus_xp: t === "xp" ? val : 0,
+    boost_minutes: t === "boost" ? val : 0,
     sort_order: Number($("prOrder").value || 0)
   };
   if (!payload.title) return alert("Escribe un nombre para el premio.");
@@ -931,7 +998,7 @@ async function savePrize() {
     await api("/admin/prize", payload);
     resetPrizeForm();
     await loadPrizes();
-    alert("Premio guardado.");
+    showToast("Premio guardado.", "ok");
   } catch (e) {
     alert("Error al guardar premio: " + (e.message || e));
   }
@@ -1252,12 +1319,28 @@ async function closeSeason() {
   loadData();
 }
 
+function toggleCouponFields() {
+  const t = $("cpType") ? $("cpType").value : "percent";
+  if ($("cpUnit")) $("cpUnit").style.display = (t === "time") ? "inline-block" : "none";
+  if ($("cpTier")) $("cpTier").style.display = (t === "time") ? "inline-block" : "none";
+}
+function formatCouponBenefit(c) {
+  const t = c.reward_type || "percent";
+  const v = Number(c.reward_value || c.discount_percent || 0);
+  const uMap = { minutes: "min", hours: "h", days: "días", weeks: "sem", months: "meses" };
+  if (t === "fixed_usd") return "💵 -$" + v.toFixed(2) + " USD";
+  if (t === "time") return "⏱ +" + v + " " + (uMap[c.time_unit] || "h") + " " + String(c.reward_tier || "pro").toUpperCase();
+  if (t === "diamonds") return "💎 +" + v + " Diamantes";
+  if (t === "xp") return "⚡ +" + v + " XP";
+  if (t === "boost_xp") return "🔥 Boost x2 (" + v + " min)";
+  return "🏷️ " + (c.discount_percent || v) + "% OFF";
+}
 function renderCoupons() {
   $("cpBody").innerHTML = (CACHE.coupons || []).map(function(c) {
     const exp = c.expires_at_ms > 0 ? new Date(c.expires_at_ms).toLocaleDateString() : "Sin límite";
     return "<tr>" +
       "<td><b><code>" + c.code + "</code></b></td>" +
-      "<td><b>" + c.discount_percent + "% OFF</b></td>" +
+      "<td><span class='badge ok'>" + formatCouponBenefit(c) + "</span></td>" +
       "<td>" + c.used_count + " / " + c.max_uses + "</td>" +
       "<td>" + exp + "</td>" +
       "<td><button class='red' onclick='deleteCoupon(" + c.id + ")'>Borrar</button></td>" +
@@ -1266,12 +1349,16 @@ function renderCoupons() {
 }
 async function createCoupon() {
   const code = $("cpCode").value.trim().toUpperCase();
-  const discountPercent = Number($("cpPct").value || 20);
+  const rewardType = $("cpType") ? $("cpType").value : "percent";
+  const rewardValue = Number($("cpPct").value || 20);
+  const timeUnit = $("cpUnit") ? $("cpUnit").value : "hours";
+  const rewardTier = $("cpTier") ? $("cpTier").value : "pro";
   const maxUses = Number($("cpMax").value || 50);
   const days = Number($("cpDays").value || 0);
   if (!code) return alert("Escribe un código de cupón.");
-  await api("/admin/coupon", { code, discountPercent, maxUses, days });
+  await api("/admin/coupon", { code, discountPercent: rewardType === "percent" ? rewardValue : 0, rewardType, rewardValue, timeUnit, rewardTier, maxUses, days });
   $("cpCode").value = "";
+  showToast("Cupón " + code + " creado.", "ok");
   loadData();
 }
 async function deleteCoupon(deleteId) {
@@ -1828,6 +1915,14 @@ async function ensureSecuritySchema(db) {
       created_at_ms INTEGER NOT NULL
     )`).run();
   } catch (_) {}
+  try { await db.prepare("ALTER TABLE coupons ADD COLUMN reward_type TEXT DEFAULT 'percent'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE coupons ADD COLUMN reward_value REAL DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE coupons ADD COLUMN time_unit TEXT DEFAULT 'hours'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE coupons ADD COLUMN reward_tier TEXT DEFAULT 'pro'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE roulette_prizes ADD COLUMN reward_type TEXT DEFAULT 'xp'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE roulette_prizes ADD COLUMN reward_value REAL DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE roulette_prizes ADD COLUMN time_unit TEXT DEFAULT 'minutes'").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE roulette_prizes ADD COLUMN coupon_code TEXT DEFAULT ''").run(); } catch (_) {}
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS support_tickets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1883,7 +1978,7 @@ export default {
           ? await env.DB.prepare("SELECT id, name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds FROM seasons WHERE status = 'active' ORDER BY id DESC LIMIT 1").first()
           : null,
         roulettePrizes: env.DB
-          ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
+          ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, reward_type, reward_value, time_unit, coupon_code, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
           : []
       });
     }
@@ -2332,13 +2427,67 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/validate-coupon") {
+      await ensureSecuritySchema(env.DB);
       const code = (url.searchParams.get("code") || "").trim().toUpperCase();
       if (!code) return json({ valid: false, error: "Ingresa un código." }, 400);
       const cp = await env.DB.prepare("SELECT * FROM coupons WHERE code = ? AND active = 1").bind(code).first();
       if (!cp) return json({ valid: false, error: "Cupón no encontrado o inactivo." }, 404);
       if (cp.expires_at_ms > 0 && cp.expires_at_ms < Date.now()) return json({ valid: false, error: "Este cupón ya expiró." }, 400);
       if (cp.used_count >= cp.max_uses) return json({ valid: false, error: "Este cupón alcanzó su límite de usos." }, 400);
-      return json({ valid: true, code: cp.code, discountPercent: cp.discount_percent });
+      return json({
+        valid: true, code: cp.code,
+        discountPercent: cp.discount_percent || 0,
+        rewardType: cp.reward_type || "percent",
+        rewardValue: Number(cp.reward_value || cp.discount_percent || 0),
+        timeUnit: cp.time_unit || "hours",
+        rewardTier: cp.reward_tier || "pro"
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/redeem-coupon") {
+      await ensureSecuritySchema(env.DB);
+      const { code = "", email = "", username = "", deviceId = "" } = await request.json().catch(() => ({}));
+      const cleanCode = String(code || "").trim().toUpperCase();
+      if (!cleanCode) return json({ error: "Ingresa un código de cupón." }, 400);
+      const cp = await env.DB.prepare("SELECT * FROM coupons WHERE code = ? AND active = 1").bind(cleanCode).first();
+      if (!cp) return json({ error: "Cupón no encontrado o inactivo." }, 404);
+      if (cp.expires_at_ms > 0 && cp.expires_at_ms < Date.now()) return json({ error: "Este cupón ya expiró." }, 400);
+      if (cp.used_count >= cp.max_uses) return json({ error: "Este cupón alcanzó su límite de usos." }, 400);
+
+      const rType = cp.reward_type || "percent";
+      if (rType === "percent" || rType === "fixed_usd") {
+        return json({ error: "Este cupón es de descuento para pago en Stripe. Aplícalo al elegir tu plan." }, 400);
+      }
+
+      const user = email
+        ? await env.DB.prepare("SELECT * FROM users WHERE LOWER(email) = ?").bind(email.toLowerCase()).first()
+        : username
+          ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
+          : await env.DB.prepare("SELECT * FROM users WHERE device_id = ?").bind(deviceId).first();
+      if (!user) return json({ error: "Usuario no encontrado." }, 404);
+
+      const val = Number(cp.reward_value || 0);
+      let msg = "Cupón canjeado.";
+      if (rType === "time") {
+        const mult = { minutes: 60000, hours: 3600000, days: 86400000, weeks: 604800000, months: 2592000000 };
+        const addMs = Math.max(60000, Math.round(val * (mult[cp.time_unit] || 3600000)));
+        const newExp = Math.max(Date.now(), Number(user.expires_at_ms || 0)) + addMs;
+        const tier = cp.reward_tier || "pro";
+        await syncKvAndDb(env, { deviceId: user.device_id || deviceId, email: user.email, tier, expiresAtMs: newExp, trialUsed: !!user.trial_used, isTrial: false, isBlocked: !!user.is_blocked });
+        msg = "¡Canjeado! +" + val + " " + (cp.time_unit || "hours") + " de plan " + tier.toUpperCase();
+      } else if (rType === "diamonds") {
+        await env.DB.prepare("UPDATE users SET diamonds = COALESCE(diamonds,0) + ? WHERE id = ?").bind(Math.round(val), user.id).run();
+        msg = "¡Canjeado! +" + Math.round(val) + " 💎 Diamantes";
+      } else if (rType === "xp") {
+        const newXp = Number(user.xp_points || 0) + Math.round(val);
+        const prog = computeProgressionFromXp(newXp);
+        await env.DB.prepare("UPDATE users SET xp_points = ?, user_level = ?, rank_tier = ? WHERE id = ?").bind(newXp, prog.level, prog.rankTier, user.id).run();
+        msg = "¡Canjeado! +" + Math.round(val) + " XP";
+      } else if (rType === "boost_xp") {
+        msg = "¡Canjeado! Boost XP x2 por " + Math.round(val) + " minutos";
+      }
+      await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
+      return json({ ok: true, rewardType: rType, rewardValue: val, timeUnit: cp.time_unit || "hours", message: msg });
     }
 
     // Historial de facturas / pagos del usuario
@@ -2428,9 +2577,17 @@ export default {
       if (cleanCp && env.DB) {
         const cp = await env.DB.prepare("SELECT * FROM coupons WHERE code = ? AND active = 1").bind(cleanCp).first();
         if (cp && cp.used_count < cp.max_uses && (cp.expires_at_ms === 0 || cp.expires_at_ms > Date.now())) {
-          finalAmount = Math.max(50, Math.round(item.amountCents * (100 - cp.discount_percent) / 100));
-          finalName = `${item.name} (Cupón ${cp.code} -${cp.discount_percent}%)`;
-          await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
+          const rType = cp.reward_type || "percent";
+          if (rType === "fixed_usd") {
+            const offCents = Math.round(Number(cp.reward_value || 0) * 100);
+            finalAmount = Math.max(50, item.amountCents - offCents);
+            finalName = `${item.name} (Cupón ${cp.code} -$${Number(cp.reward_value || 0).toFixed(2)})`;
+            await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
+          } else if (rType === "percent") {
+            finalAmount = Math.max(50, Math.round(item.amountCents * (100 - cp.discount_percent) / 100));
+            finalName = `${item.name} (Cupón ${cp.code} -${cp.discount_percent}%)`;
+            await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
+          }
         }
       }
       form.append("line_items[0][price_data][unit_amount]", String(finalAmount));
@@ -2665,21 +2822,25 @@ export default {
       }
 
       if (request.method === "POST" && url.pathname === "/admin/coupon") {
-        const { deleteId = 0, code = "", discountPercent = 10, maxUses = 50, days = 0 } = await request.json();
+        await ensureSecuritySchema(env.DB);
+        const { deleteId = 0, code = "", discountPercent = 0, rewardType = "percent", rewardValue = 0, timeUnit = "hours", rewardTier = "pro", maxUses = 50, days = 0 } = await request.json();
         if (deleteId > 0) {
           await env.DB.prepare("DELETE FROM coupons WHERE id = ?").bind(deleteId).run();
           return json({ ok: true });
         }
         const cleanCode = code.trim().toUpperCase();
-        const pct = Math.min(90, Math.max(5, Number(discountPercent || 10)));
+        const rType = String(rewardType || "percent");
+        const rVal = Math.max(0.01, Number(rewardValue || discountPercent || 10));
+        const pct = rType === "percent" ? Math.min(95, Math.max(1, Math.round(rVal))) : 0;
         if (!cleanCode) return json({ error: "Código requerido." }, 400);
         const expMs = Number(days || 0) > 0 ? Date.now() + Number(days) * 86400000 : 0;
         await env.DB.prepare(
-          `INSERT INTO coupons (code, discount_percent, max_uses, used_count, expires_at_ms, active, created_at_ms)
-           VALUES (?, ?, ?, 0, ?, 1, ?)
-           ON CONFLICT(code) DO UPDATE SET discount_percent=excluded.discount_percent, max_uses=excluded.max_uses, expires_at_ms=excluded.expires_at_ms, active=1`
-        ).bind(cleanCode, pct, Math.max(1, Number(maxUses || 50)), expMs, Date.now()).run();
-        return json({ ok: true, code: cleanCode, discountPercent: pct });
+          `INSERT INTO coupons (code, discount_percent, reward_type, reward_value, time_unit, reward_tier, max_uses, used_count, expires_at_ms, active, created_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?)
+           ON CONFLICT(code) DO UPDATE SET discount_percent=excluded.discount_percent, reward_type=excluded.reward_type, reward_value=excluded.reward_value, time_unit=excluded.time_unit, reward_tier=excluded.reward_tier, max_uses=excluded.max_uses, expires_at_ms=excluded.expires_at_ms, active=1`
+        ).bind(cleanCode, pct, rType, rVal, String(timeUnit || "hours"), String(rewardTier || "pro"), Math.max(1, Number(maxUses || 50)), expMs, Date.now()).run();
+        await logAdminAction("user", "Cupón " + cleanCode, "Tipo: " + rType + " | Valor: " + rVal + " " + timeUnit);
+        return json({ ok: true, code: cleanCode, rewardType: rType, rewardValue: rVal });
       }
 
       if (request.method === "GET" && url.pathname === "/admin/alerts") {
@@ -2719,14 +2880,18 @@ export default {
       if (request.method === "POST" && url.pathname === "/admin/prize") {
         await ensureSecuritySchema(env.DB);
         const b = await request.json();
+        const rType = String(b.reward_type || "xp");
+        const rVal = Number(b.reward_value || b.bonus_xp || b.boost_minutes || 0);
+        const tUnit = String(b.time_unit || "hours");
+        const cCode = String(b.coupon_code || "").trim().toUpperCase();
         if (b.id) {
           await env.DB.prepare(
-            "UPDATE roulette_prizes SET title=?, emoji=?, bonus_xp=?, boost_minutes=?, sort_order=? WHERE id=?"
-          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), Number(b.sort_order || 0), Number(b.id)).run();
+            "UPDATE roulette_prizes SET title=?, emoji=?, bonus_xp=?, boost_minutes=?, reward_type=?, reward_value=?, time_unit=?, coupon_code=?, sort_order=? WHERE id=?"
+          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), rType, rVal, tUnit, cCode, Number(b.sort_order || 0), Number(b.id)).run();
         } else {
           await env.DB.prepare(
-            "INSERT INTO roulette_prizes (title, emoji, bonus_xp, boost_minutes, sort_order) VALUES (?,?,?,?,?)"
-          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), Number(b.sort_order || 0)).run();
+            "INSERT INTO roulette_prizes (title, emoji, bonus_xp, boost_minutes, reward_type, reward_value, time_unit, coupon_code, sort_order) VALUES (?,?,?,?,?,?,?,?,?)"
+          ).bind(b.title, b.emoji || "🎁", Number(b.bonus_xp || 0), Number(b.boost_minutes || 0), rType, rVal, tUnit, cCode, Number(b.sort_order || 0)).run();
         }
         return json({ ok: true });
       }

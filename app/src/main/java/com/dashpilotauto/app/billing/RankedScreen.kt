@@ -125,6 +125,7 @@ fun RankedScreen(scrollable: Boolean = true) {
                 Column {
                     val activeSeason by RemoteFeatureManager.activeSeason.collectAsState()
                     val seasonLabel = activeSeason?.name?.takeIf { it.isNotBlank() } ?: "Temporada ${sm.seasonNumber}"
+                    com.dashpilotauto.app.ui.AnimatedSeasonBanner(seasonTitle = seasonLabel, rankBadge = "${auth.rankTier} • Nv.${auth.userLevel}")
                     Text("Ranked • $seasonLabel", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     activeSeason?.let { s ->
                         val endTxt = if (s.endDate.isNotBlank()) " • Cierra: ${s.endDate}" else ""
