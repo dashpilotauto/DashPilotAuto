@@ -33,13 +33,15 @@ gp.write_text(gs, encoding="utf-8")
 src = Path("version.json")
 if src.exists():
     data = json.loads(src.read_text(encoding="utf-8"))
-    def bump(obj):
-        if isinstance(obj, dict): return {k: bump(v) for k, v in obj.items()}
-        if isinstance(obj, list): return [bump(x) for x in obj]
-        if obj == cur_code: return new_code
-        if isinstance(obj, str): return obj.replace(cur_name, new_name).replace(str(cur_code), str(new_code))
-        return obj
-    new_data = bump(data)
+    from datetime import datetime, timezone
+    repo = data.get("repo", "https://github.com/dashpilotauto/DashPilotAuto")
+    new_data = dict(data)
+    new_data["versionName"] = new_name
+    new_data["tag"] = f"v{new_name}"
+    new_data["releasedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    new_data["repo"] = repo
+    new_data["versionCode"] = new_code
+    new_data["apkUrl"] = f"{repo}/releases/download/v{new_name}/DashPilotAuto-v{new_name}.apk"
     new_data["changelog"] = f"v{new_name}: {changelog}"
     out = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
     for target in [Path("version.json"), Path("release_out/version.json"), Path(f"release_builds/v{new_name}/version.json")]:
@@ -69,7 +71,8 @@ git add -A
 git commit -m "release: v${NEW_NAME} (${NEW_CODE}) - ${CHANGELOG}" || true
 git tag -f "v${NEW_NAME}"
 git branch -f backup/ultimo-estable HEAD
-git push origin HEAD --tags || true
+git push origin HEAD || true
+git push -f origin "v${NEW_NAME}" || true
 git push -f origin backup/ultimo-estable || true
 
 echo "🎉 Listo: v${NEW_NAME} (${NEW_CODE}) compilada, respaldada y preparada para OTA."

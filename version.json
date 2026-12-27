@@ -1,9 +1,9 @@
 {
-  "versionName": "3.25.2",
-  "tag": "v3.25.2",
-  "releasedAt": "2026-12-19T22:49:53Z",
+  "versionName": "2.0.54",
+  "tag": "v2.0.54",
+  "releasedAt": "2026-12-27T04:46:45Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32511,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v3.25.2/DashPilotAuto-v3.25.2.apk",
+  "versionCode": 32570,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.54/DashPilotAuto-v2.0.54.apk",
   "changelog": "v2.0.54: Seguridad reforzada: AccountBlockedScreen apaga burbuja y piloto + onRetrySync conectado"
 }
