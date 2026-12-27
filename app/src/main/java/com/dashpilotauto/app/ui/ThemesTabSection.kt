@@ -94,7 +94,8 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
         }
     
         // Fase 4: 4 Temas PRO (AMOLED, Carbon, Daylight, Glass)
-        var selectedProPreset by remember { mutableStateOf(ProThemePreset.AMOLED) }
+        val selectedProPreset by AppPrefs.proThemePresetFlow.collectAsState()
+        val microHudEnabled by AppPrefs.microHudEnabledFlow.collectAsState()
         Card(
             colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface),
             shape = RoundedCornerShape(18.dp),
@@ -109,6 +110,17 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
                     fontWeight = FontWeight.Black,
                     fontSize = 15.sp
                 )
+                OutlinedButton(
+                    onClick = { AppPrefs.setMicroHudEnabled(context, !microHudEnabled) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (microHudEnabled) "Micro-HUD Píldora: ACTIVO" else "Micro-HUD Píldora: APAGADO",
+                        color = selectedTheme.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 ThemePresetsPro.allPalettes().forEach { palette ->
                     val active = selectedProPreset == palette.preset
                     Card(
@@ -121,7 +133,7 @@ fun ThemesTabSection(theme: AppThemeStyle? = null) {
                                 if (active) palette.accent else palette.cardBorder,
                                 RoundedCornerShape(12.dp)
                             )
-                            .clickable { selectedProPreset = palette.preset }
+                            .clickable { AppPrefs.setProThemePreset(context, palette.preset) }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),

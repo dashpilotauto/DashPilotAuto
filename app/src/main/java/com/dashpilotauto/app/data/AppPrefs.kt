@@ -1,4 +1,6 @@
 package com.dashpilotauto.app.data
+import com.dashpilotauto.app.theme.ThemePresetsPro
+import com.dashpilotauto.app.theme.ProThemePreset
 
 import com.dashpilotauto.app.engine.BubbleHudConfig
 import com.dashpilotauto.app.engine.BubbleDisplayFreshness
@@ -171,6 +173,10 @@ object AppPrefs {
     val savedBubbleSnapshots: StateFlow<List<BubbleLiveOfferState>> = _savedBubbleSnapshots.asStateFlow()
     private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.entries.first())
     val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
+    private val _proThemePresetFlow = MutableStateFlow(ProThemePreset.AMOLED)
+    val proThemePresetFlow: StateFlow<ProThemePreset> = _proThemePresetFlow.asStateFlow()
+    private val _microHudEnabledFlow = MutableStateFlow(false)
+    val microHudEnabledFlow: StateFlow<Boolean> = _microHudEnabledFlow.asStateFlow()
     private val _bubbleEffectFlow = MutableStateFlow(BubbleExpandEffect.RIGHT_BANNER)
     val bubbleEffectFlow: StateFlow<BubbleExpandEffect> = _bubbleEffectFlow.asStateFlow()
     private val _messageTemplates = MutableStateFlow<List<QuickMessageTemplate>>(QuickMessageTemplate.defaults())
@@ -417,6 +423,8 @@ object AppPrefs {
         ).coerceIn(10, 180)
 
         _themeStyleFlow.value = loadThemeFromPrefs()
+        _proThemePresetFlow.value = ThemePresetsPro.fromId(prefs.getString("pro_theme_preset", "amoled"))
+        _microHudEnabledFlow.value = prefs.getBoolean("micro_hud_enabled", false)
         bubbleThemeIndex =
             prefs.getInt("bubble_theme_index", 0).coerceIn(0, 5)
         _bubbleAnimStyleFlow.value = prefs.getInt("bubble_anim_style", 0).coerceIn(0, 3)
@@ -1495,6 +1503,8 @@ object AppPrefs {
         }
     }
     fun setThemeStyle(context: Context, style: AppThemeStyle) { init(context); prefs.edit().putString("theme_name", style.name).apply(); _themeStyleFlow.value = style }
+    fun setProThemePreset(context: Context, preset: ProThemePreset) { init(context); prefs.edit().putString("pro_theme_preset", preset.id).apply(); _proThemePresetFlow.value = preset }
+    fun setMicroHudEnabled(context: Context, enabled: Boolean) { init(context); prefs.edit().putBoolean("micro_hud_enabled", enabled).apply(); _microHudEnabledFlow.value = enabled }
     private fun loadThemeFromPrefs(): AppThemeStyle = if (!::prefs.isInitialized) AppThemeStyle.entries.first() else AppThemeStyle.entries.firstOrNull { it.name == prefs.getString("theme_name", AppThemeStyle.entries.first().name) } ?: AppThemeStyle.entries.first()
     fun setBubbleExpandEffect(context: Context, effect: BubbleExpandEffect) { init(context); prefs.edit().putString("bubble_effect", effect.name).apply(); _bubbleEffectFlow.value = effect }
     private fun loadBubbleEffectFromPrefs(): BubbleExpandEffect = if (!::prefs.isInitialized) BubbleExpandEffect.RIGHT_BANNER else BubbleExpandEffect.entries.firstOrNull { it.name == prefs.getString("bubble_effect", BubbleExpandEffect.RIGHT_BANNER.name) } ?: BubbleExpandEffect.RIGHT_BANNER

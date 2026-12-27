@@ -1,5 +1,7 @@
 package com.dashpilotauto.app.service
 
+import com.dashpilotauto.app.ui.MicroHudPillView
+
 
 import android.animation.ValueAnimator
 import android.app.Notification
@@ -568,6 +570,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
     private var windowManager: WindowManager? = null
     private var bubbleView: ComposeView? = null
+    private var microHudView: MicroHudPillView? = null
     private var bubbleLayoutParams: WindowManager.LayoutParams? = null
     private var lastPassthroughApplied: Boolean? = null
     private var exactX: Float = 0f
@@ -1165,6 +1168,26 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             )
 
             windowManager?.addView(view, params)
+            if (AppPrefs.microHudEnabledFlow.value && microHudView == null) {
+                try {
+                    val pill = MicroHudPillView(this)
+                    val hudType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    else WindowManager.LayoutParams.TYPE_PHONE
+                    val hudParams = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        hudType,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                        android.graphics.PixelFormat.TRANSLUCENT
+                    ).apply {
+                        gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                        y = 72
+                    }
+                    windowManager?.addView(pill, hudParams)
+                    microHudView = pill
+                } catch (_: Exception) {}
+            }
 
             if (view.isAttachedToWindow) {
 
@@ -1199,6 +1222,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         try { bubbleView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        try { microHudView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        microHudView = null
         runCatching { bubbleView?.disposeComposition() }
         bubbleView = null
         bubbleLayoutParams = null
