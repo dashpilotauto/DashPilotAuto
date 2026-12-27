@@ -2170,8 +2170,21 @@ export default {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Bronce', 1, 0, 'user', ?)`
       ).bind(cleanUser, cleanEmail, passHash, name.trim(), cleanPhone, deviceId.trim(), initialTier, initialExpires, myCode, usedRef, Date.now()).run();
 
-      if (initialExpires > 0 && deviceId.trim()) {
-        await syncKvAndDb(env, { deviceId: deviceId.trim(), email: cleanEmail, tier: initialTier, expiresAtMs: initialExpires, trialUsed: false, isTrial: false, isBlocked: false });
+      if (deviceId.trim()) {
+        const cleanDev = deviceId.trim();
+        if (initialExpires > 0) {
+          await syncKvAndDb(env, { deviceId: cleanDev, email: cleanEmail, tier: initialTier, expiresAtMs: initialExpires, trialUsed: false, isTrial: false, isBlocked: false });
+        } else {
+          const prevKv = (await env.LICENSES_KV.get(`dev:${cleanDev}`, { type: "json" })) || {};
+          await env.LICENSES_KV.put(`dev:${cleanDev}`, JSON.stringify({
+            tier: "none",
+            expiresAtMs: 0,
+            trialUsed: !!prevKv.trialUsed,
+            isTrial: false,
+            blocked: false,
+            blockedUntilMs: 0
+          }));
+        }
       }
 
       await env.DB.prepare("UPDATE users SET session_token = ? WHERE email = ?").bind(sessionToken, cleanEmail).run();
@@ -2300,7 +2313,19 @@ export default {
       const loginToken = generateSessionToken();
       await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
       const isMainAdmin = user.role === "admin";
-      const active = isMainAdmin || user.expires_at_ms > Date.now();
+      const active = isMainAdmin || Number(user.expires_at_ms || 0) > Date.now();
+      const cleanDev = String(deviceId || user.device_id || "").trim();
+      if (cleanDev) {
+        const prevKv = (await env.LICENSES_KV.get(`dev:${cleanDev}`, { type: "json" })) || {};
+        await env.LICENSES_KV.put(`dev:${cleanDev}`, JSON.stringify({
+          tier: active ? (isMainAdmin ? "elite" : (user.tier || "pro")) : "none",
+          expiresAtMs: isMainAdmin ? (Date.now() + 3650 * 86400000) : (active ? Number(user.expires_at_ms || 0) : 0),
+          trialUsed: Boolean(prevKv.trialUsed || user.trial_used),
+          isTrial: false,
+          blocked: false,
+          blockedUntilMs: 0
+        }));
+      }
       return json({
         ok: true, username: myUsername, email: user.email, name: user.name, role: user.role || "user", sessionToken: loginToken, isVerified: Boolean(user.is_verified),
         referralCode: myCode, referralCount: user.referral_count || 0,
