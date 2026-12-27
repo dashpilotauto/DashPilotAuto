@@ -878,6 +878,14 @@ fun DashPilotScreen(
                                 }
                             }
                             ProPage.FILTERS -> {
+                                item(key = "cloud_backup_card") {
+                                    CloudBackupCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
                                 item(key = "auto_schedule_profiles_card") {
                                     AutoScheduleProfilesCard(
                                         cardSurface = theme.cardSurface,
@@ -919,6 +927,14 @@ fun DashPilotScreen(
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
                             ProPage.PROTECTION -> item { DriverProtectionTabScreen(theme) }
                             ProPage.HISTORY -> {
+                                item(key = "dynamic_goal_pace_card") {
+                                    DynamicGoalPaceCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
                                 item(key = "tax_csv_exporter_card") {
                                     TaxCsvExporterCard(
                                         cardSurface = theme.cardSurface,

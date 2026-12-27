@@ -91,8 +91,15 @@ async function hashPassword(password) {
 }
 
 function isAdmin(request, env) {
-  const key = request.headers.get("x-admin-key") || "";
-  return Boolean(env.ADMIN_KEY && key === env.ADMIN_KEY);
+  const expected = String(env.ADMIN_KEY || "").trim();
+  if (!expected) return false;
+  const headerKey = (request.headers.get("x-admin-key") || "").trim();
+  const authHeader = (request.headers.get("authorization") || "").trim();
+  const bearerKey = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  const candidate = headerKey || bearerKey;
+  return Boolean(candidate && candidate === expected);
 }
 
 async function getConfigMap(env) {
@@ -199,6 +206,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
       <div class="tab" onclick="showTab('config',this)">Referidos y Config</div>
       <div class="tab" onclick="showTab('payments',this)">Pagos Stripe</div>
       <div class="tab" onclick="showTab('features',this)">Funciones por Pestaña</div>
+      <div class="tab" onclick="showTab('audit',this)">Auditoría y Métricas</div>
     </div>
 
     <!-- TAB USUARIOS -->
@@ -224,6 +232,39 @@ const ADMIN_HTML = `<!DOCTYPE html>
         <table>
           <thead><tr><th>ID / Usuario</th><th>Plan / Expira</th><th>Rango / Nivel / Diamantes</th><th>Referidos</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody id="uBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB AUDITORIA Y METRICAS -->
+    <div id="tab-audit" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">Métricas de Negocio en Vivo</h2>
+          <button class="blue" onclick="loadAuditMetrics()">Actualizar Métricas</button>
+        </div>
+        <div id="metricsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <h2 style="margin:0">Registro de Auditoría (/admin)</h2>
+          <div class="row" style="flex-wrap:wrap;gap:8px">
+            <select id="auditTypeFilter" onchange="renderAuditLogs()" style="width:170px">
+              <option value="all">Todas las acciones</option>
+              <option value="ban">Baneos</option>
+              <option value="announcement">Anuncios</option>
+              <option value="prize">Premios Ruleta</option>
+              <option value="alert">Alertas</option>
+              <option value="user">Usuarios</option>
+            </select>
+            <input id="auditSearch" placeholder="Buscar detalle o objetivo..." oninput="renderAuditLogs()" style="min-width:200px">
+            <button onclick="exportAuditCsv()">Exportar CSV</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Objetivo</th><th>Detalle</th></tr></thead>
+          <tbody id="auditBody"></tbody>
         </table>
       </div>
     </div>
@@ -539,20 +580,24 @@ function showTab(name, el) {
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); }
+  if (name === "audit") loadAuditMetrics();
   el.classList.add("active");
   if (name === "alerts") loadAlerts();
 }
 
 async function api(path, body) {
-  const key = $("key").value.trim();
-  localStorage.dp_admin_key = key;
+  const key = String($("key").value || "").trim();
+  $("key").value = key;
+  if (key) localStorage.dp_admin_key = key;
   const res = await fetch(path, {
     method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json", "x-admin-key": key },
     body: body ? JSON.stringify(body) : undefined
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Error " + res.status);
+  const raw = await res.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
+  if (!res.ok) throw new Error(data.error || (res.status === 401 ? "ADMIN_KEY inválida o no configurada en el Worker" : "Error " + res.status));
   return data;
 }
 
@@ -691,6 +736,94 @@ async function deletePrize(id) {
   } catch (e) {
     alert("Error al eliminar premio: " + (e.message || e));
   }
+}
+
+let CACHE_AUDIT = [];
+async function loadAuditMetrics() {
+  try {
+    const d = await api("/admin/audit-metrics");
+    const m = d.metrics || {};
+    const cards = [
+      { label: "Ingresos Hoy", val: "$" + Number(m.revToday || 0).toFixed(2), color: "#4ade80" },
+      { label: "Ingresos 7 días", val: "$" + Number(m.rev7d || 0).toFixed(2), color: "#38bdf8" },
+      { label: "Ingresos 30 días", val: "$" + Number(m.rev30d || 0).toFixed(2), color: "#a78bfa" },
+      { label: "Usuarios Totales", val: String(m.totalUsers || 0), color: "#f8fafc" },
+      { label: "PRO / ELITE Activos", val: String(m.proUsers || 0), color: "#facc15" },
+      { label: "Usuarios FREE", val: String(m.freeUsers || 0), color: "#94a3b8" },
+      { label: "Conversión PRO", val: Number(m.conversionPct || 0).toFixed(1) + "%", color: "#22c55e" }
+    ];
+    const grid = $("metricsGrid");
+    if (grid) {
+      grid.innerHTML = cards.map(c =>
+        '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px">'
+        + '<div style="font-size:11px;color:#94a3b8">' + c.label + '</div>'
+        + '<div style="font-size:20px;font-weight:800;color:' + c.color + ';margin-top:4px">' + c.val + '</div>'
+        + '</div>'
+      ).join("");
+    }
+    CACHE_AUDIT = d.logs || [];
+    renderAuditLogs();
+  } catch (e) {
+    alert("Error cargando métricas/auditoría: " + (e.message || e));
+  }
+}
+
+function renderAuditLogs() {
+  const fType = $("auditTypeFilter") ? $("auditTypeFilter").value : "all";
+  const q = $("auditSearch") ? $("auditSearch").value.trim().toLowerCase() : "";
+  const filtered = CACHE_AUDIT.filter(r => {
+    if (fType !== "all" && String(r.action_type || "") !== fType) return false;
+    if (q) {
+      const hay = (String(r.action_type || "") + " " + String(r.target || "") + " " + String(r.details || "")).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const tb = $("auditBody");
+  if (!tb) return;
+  if (!filtered.length) {
+    tb.innerHTML = '<tr><td colspan="4" style="color:#94a3b8;text-align:center">Sin registros de auditoría para este filtro.</td></tr>';
+    return;
+  }
+  tb.innerHTML = filtered.map(r => {
+    const dt = new Date(Number(r.created_at_ms || 0)).toLocaleString();
+    return '<tr>'
+      + '<td style="white-space:nowrap">' + dt + '</td>'
+      + '<td><b>' + (r.action_type || '-') + '</b></td>'
+      + '<td>' + (r.target || '-') + '</td>'
+      + '<td>' + (r.details || '-') + '</td>'
+      + '</tr>';
+  }).join("");
+}
+
+function exportAuditCsv() {
+  const fType = $("auditTypeFilter") ? $("auditTypeFilter").value : "all";
+  const q = $("auditSearch") ? $("auditSearch").value.trim().toLowerCase() : "";
+  const rows = CACHE_AUDIT.filter(r => {
+    if (fType !== "all" && String(r.action_type || "") !== fType) return false;
+    if (q && !(String(r.action_type || "") + " " + String(r.target || "") + " " + String(r.details || "")).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const lines = ["Fecha,Tipo,Objetivo,Detalle"];
+  rows.forEach(r => {
+    lines.push([
+      esc(new Date(Number(r.created_at_ms || 0)).toISOString()),
+      esc(r.action_type),
+      esc(r.target),
+      esc(r.details)
+    ].join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const tag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  a.href = url;
+  a.download = "DashPilot_AuditLog_" + tag + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 let CACHE_SEASONS = [];
@@ -1192,6 +1325,22 @@ async function ensureSecuritySchema(db) {
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_reject INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_nav INTEGER DEFAULT 0").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN autoclick_msg INTEGER DEFAULT 0").run(); } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS user_settings_backups (
+      email TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
+      updated_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      action_type TEXT NOT NULL,
+      target TEXT DEFAULT '',
+      details TEXT DEFAULT '',
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
   try { await db.prepare("ALTER TABLE announcements ADD COLUMN style TEXT DEFAULT 'info'").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE announcements ADD COLUMN expires_at_ms INTEGER DEFAULT 0").run(); } catch (_) {}
   try {
@@ -1670,9 +1819,9 @@ export default {
       return json({ active: true, tier: "pro", expiresAtMs, trialUsed: true, isTrial: true });
     }
 
-    
+
     // Validar cupón de descuento
-    
+
     // Tienda de Diamantes + Misiones Diarias + Temporada actual
     if (request.method === "GET" && url.pathname === "/shop-and-missions") {
       const username = (url.searchParams.get("username") || "").trim();
@@ -1772,6 +1921,28 @@ export default {
     }
 
     // Historial de facturas / pagos del usuario
+    if (request.method === "POST" && url.pathname === "/user/backup-settings") {
+      await ensureSecuritySchema(env.DB);
+      const b = await request.json().catch(() => ({}));
+      const email = String(b.email || "").trim().toLowerCase();
+      const payload = typeof b.payload === "string" ? b.payload : JSON.stringify(b.payload || {});
+      if (!email) return json({ error: "Correo requerido" }, 400);
+      const now = Date.now();
+      await env.DB.prepare(
+        "INSERT INTO user_settings_backups (email, payload, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET payload = excluded.payload, updated_at_ms = excluded.updated_at_ms"
+      ).bind(email, payload, now).run();
+      return json({ ok: true, updatedAtMs: now });
+    }
+
+    if (request.method === "GET" && url.pathname === "/user/backup-settings") {
+      await ensureSecuritySchema(env.DB);
+      const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
+      if (!email) return json({ error: "Correo requerido" }, 400);
+      const row = await env.DB.prepare("SELECT payload, updated_at_ms FROM user_settings_backups WHERE email = ?").bind(email).first();
+      if (!row) return json({ ok: true, found: false, payload: null, updatedAtMs: 0 });
+      return json({ ok: true, found: true, payload: row.payload, updatedAtMs: Number(row.updated_at_ms || 0) });
+    }
+
     if (request.method === "GET" && url.pathname === "/my-payments") {
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const deviceId = (url.searchParams.get("deviceId") || "").trim();
@@ -1846,6 +2017,44 @@ export default {
     // Endpoints Admin PRO v2
     if (url.pathname.startsWith("/admin/")) {
       if (!isAdmin(request, env)) return json({ error: "No autorizado (ADMIN_KEY inválida)" }, 401);
+
+      const logAdminAction = async (actionType, target, details) => {
+        try {
+          await ensureSecuritySchema(env.DB);
+          await env.DB.prepare(
+            "INSERT INTO admin_audit_logs (action_type, target, details, created_at_ms) VALUES (?, ?, ?, ?)"
+          ).bind(String(actionType || "admin"), String(target || ""), String(details || ""), Date.now()).run();
+        } catch (_) {}
+      };
+
+      if (request.method === "GET" && url.pathname === "/admin/audit-metrics") {
+        await ensureSecuritySchema(env.DB);
+        const now = Date.now();
+        const dayMs = 24 * 3600 * 1000;
+        const revTodayRow = await env.DB.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM payments WHERE created_at_ms >= ?").bind(now - dayMs).first();
+        const rev7dRow = await env.DB.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM payments WHERE created_at_ms >= ?").bind(now - 7 * dayMs).first();
+        const rev30dRow = await env.DB.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM payments WHERE created_at_ms >= ?").bind(now - 30 * dayMs).first();
+        const totalUsersRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users").first();
+        const proUsersRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM users WHERE LOWER(COALESCE(tier, 'none')) IN ('pro','elite','basic') AND (expires_at_ms = 0 OR expires_at_ms > ?)").bind(now).first();
+        const totalUsers = Number(totalUsersRow?.c || 0);
+        const proUsers = Number(proUsersRow?.c || 0);
+        const freeUsers = Math.max(0, totalUsers - proUsers);
+        const conversionPct = totalUsers > 0 ? (proUsers * 100.0 / totalUsers) : 0;
+        const logs = (await env.DB.prepare("SELECT * FROM admin_audit_logs ORDER BY id DESC LIMIT 200").all()).results || [];
+        return json({
+          ok: true,
+          metrics: {
+            revToday: Number(revTodayRow?.s || 0) / 100,
+            rev7d: Number(rev7dRow?.s || 0) / 100,
+            rev30d: Number(rev30dRow?.s || 0) / 100,
+            totalUsers,
+            proUsers,
+            freeUsers,
+            conversionPct
+          },
+          logs
+        });
+      }
 
       if (request.method === "GET" && (url.pathname === "/admin/dashboard" || url.pathname === "/admin/users")) {
         const users = (await env.DB.prepare("SELECT * FROM users ORDER BY id DESC LIMIT 300").all()).results || [];
@@ -1949,12 +2158,13 @@ export default {
         } else if (title && message) {
           await env.DB.prepare("UPDATE announcements SET active = 0").run();
           await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, style, expires_at_ms, active, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, 1, ?)").bind(title, message, target, actionUrl, style, expMs, Date.now()).run();
+          await logAdminAction("announcement", target + "/" + style, "Publicó anuncio: " + title);
         }
         return json({ ok: true });
       }
 
-      
-      
+
+
       if (request.method === "POST" && url.pathname === "/admin/mission") {
         const { deleteId = 0, title = "", description = "", targetOrders = 5, rewardXp = 100, rewardDiamonds = 25 } = await request.json();
         if (deleteId > 0) {
@@ -2019,11 +2229,13 @@ export default {
         await ensureSecuritySchema(env.DB);
         const b = await request.json().catch(() => ({}));
         await env.DB.prepare("UPDATE security_alerts SET resolved = 1 WHERE id = ?").bind(Number(b.id || 0)).run();
+        await logAdminAction("alert", "Alerta #" + Number(b.id || 0), "Alerta marcada como resuelta");
         return json({ ok: true });
       }
       if (request.method === "POST" && url.pathname === "/admin/resolve-all-alerts") {
         await ensureSecuritySchema(env.DB);
         await env.DB.prepare("UPDATE security_alerts SET resolved = 1 WHERE resolved = 0").run();
+        await logAdminAction("alert", "TODAS", "Resolvió todas las alertas pendientes");
         return json({ ok: true });
       }
       if (request.method === "POST" && url.pathname === "/admin/quick-ban") {
@@ -2033,6 +2245,7 @@ export default {
         const reason = String(b.reason || "Bloqueo por seguridad / Anti-Trampa").trim();
         if (uid) {
           await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?").bind(reason, uid, uid, uid).run();
+          await logAdminAction("ban", uid, reason);
         }
         return json({ ok: true });
       }
@@ -2059,6 +2272,7 @@ export default {
         await ensureSecuritySchema(env.DB);
         const b = await request.json();
         await env.DB.prepare("DELETE FROM roulette_prizes WHERE id = ?").bind(Number(b.id)).run();
+        await logAdminAction("prize", "Premio #" + Number(b.id), "Eliminó premio de ruleta");
         return json({ ok: true });
       }
       if (request.method === "GET" && url.pathname === "/admin/seasons") {
