@@ -75,4 +75,23 @@ git push origin HEAD || true
 git push -f origin "v${NEW_NAME}" || true
 git push -f origin backup/ultimo-estable || true
 
+# 6. Publicar automáticamente en GitHub Releases (OTA) si gh está disponible
+if command -v gh >/dev/null 2>&1; then
+    echo "☁️ Publicando v${NEW_NAME} en GitHub Releases..."
+    if gh release view "v${NEW_NAME}" >/dev/null 2>&1; then
+        gh release upload "v${NEW_NAME}" \
+            "release_out/DashPilotAuto-v${NEW_NAME}.apk" \
+            "release_out/version.json" --clobber
+    else
+        gh release create "v${NEW_NAME}" \
+            "release_out/DashPilotAuto-v${NEW_NAME}.apk" \
+            "release_out/version.json" \
+            --title "DashPilotAuto v${NEW_NAME}" \
+            --notes "v${NEW_NAME} (${NEW_CODE}): ${CHANGELOG}"
+    fi
+    echo "✅ Release OTA publicado en GitHub: v${NEW_NAME}"
+else
+    echo "ℹ️ GitHub CLI (gh) no detectado; se omite publicación automática en Releases."
+fi
+
 echo "🎉 Listo: v${NEW_NAME} (${NEW_CODE}) compilada, respaldada y preparada para OTA."
