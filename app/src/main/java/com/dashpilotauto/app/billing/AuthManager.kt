@@ -504,6 +504,9 @@ object AuthManager {
         sessionToken: String = ""
     ) {
         UserProfileIsolation.restoreOrResetLocalProfile(context, email)
+        if (role != "admin") {
+            LicenseManager.clearLocalLicense(context)
+        }
 
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

@@ -661,7 +661,7 @@ fun DashPilotScreen(
         com.dashpilotauto.app.billing.AuthScreen(scrollable = true)
         return
     }
-    val hasAccountAccess = authUi.isMainAdmin || (licenseUi.activeTier != com.dashpilotauto.app.billing.LicenseTier.NONE && (licenseUi.expiresAtMs == 0L || licenseUi.expiresAtMs > System.currentTimeMillis()))
+    val hasAccountAccess = authUi.isMainAdmin || (licenseUi.activeTier != com.dashpilotauto.app.billing.LicenseTier.NONE && licenseUi.expiresAtMs > System.currentTimeMillis())
     if (!hasAccountAccess) {
         com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = true)
         return
