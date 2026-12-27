@@ -1,9 +1,9 @@
 {
-  "versionName": "2.0.62",
-  "tag": "v2.0.62",
-  "releasedAt": "2026-12-27T06:02:59Z",
+  "versionName": "2.0.63",
+  "tag": "v2.0.63",
+  "releasedAt": "2026-12-27T06:06:21Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32578,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.62/DashPilotAuto-v2.0.62.apk",
-  "changelog": "v2.0.62: Feat: Perfiles Automáticos por Horario en Filtros y AR (Desayuno, Almuerzo, Cena, Madrugada)"
+  "versionCode": 32579,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.63/DashPilotAuto-v2.0.63.apk",
+  "changelog": "v2.0.63: Fix: conectar AutoScheduleProfilesCard en la pestaña Filtros y AR"
 }

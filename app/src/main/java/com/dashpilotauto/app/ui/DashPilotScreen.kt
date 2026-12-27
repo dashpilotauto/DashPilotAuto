@@ -877,7 +877,17 @@ fun DashPilotScreen(
                                     ProMenuRow(theme, target) { open(target) }
                                 }
                             }
-                            ProPage.FILTERS -> item { FiltersAndArTypedSection(theme) }
+                            ProPage.FILTERS -> {
+                                item(key = "auto_schedule_profiles_card") {
+                                    AutoScheduleProfilesCard(
+                                        cardSurface = theme.cardSurface,
+                                        primaryAccent = theme.primaryAccent,
+                                        textPrimary = theme.textPrimary,
+                                        textSecondary = theme.textSecondary
+                                    )
+                                }
+                                item { FiltersAndArTypedSection(theme) }
+                            }
                             ProPage.STORES -> item { StoreBlacklistTabScreen(theme) }
                             ProPage.ORDER_ASSIST -> item { OrderAssistantTabScreen(theme) }
                             ProPage.PROMOS -> item { PromosTabScreen(theme) }
