@@ -10,10 +10,10 @@ data class RealOperationConfig(
     val fullAdapterOptIn: Boolean = false
 ) {
     val canArm: Boolean get() = master && !simulatorEnabled &&
-        (route || messagesRequested || offersRequested)
+        (route || (fullAdapterOptIn && (messagesRequested || offersRequested)))
     val routeAllowed: Boolean get() = master && route && armed && !simulatorEnabled
-    val messagesAllowed: Boolean get() = master && messagesRequested && armed && !simulatorEnabled
-    val offersAllowed: Boolean get() = master && offersRequested && armed && !simulatorEnabled
+    val messagesAllowed: Boolean get() = master && messagesRequested && armed && !simulatorEnabled && fullAdapterOptIn
+    val offersAllowed: Boolean get() = master && offersRequested && armed && !simulatorEnabled && fullAdapterOptIn
 }
 
 class RealRouteStabilityGate {

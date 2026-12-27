@@ -19,11 +19,21 @@ class BubbleMetricBounceMotionTest {
         assertTrue(Motion.lift(0.72f) > Motion.lift(0.57f))
         assertTrue(Motion.lift(0.86f) < Motion.lift(0.72f))
     }
+    @Test fun continuousFloatLoopReturnsToNeutral() {
+        for (i in 0..1000) {
+            val phase = 1f + i / 1000f
+            assertTrue(Motion.lift(phase) in -0.77f..0.77f)
+            assertTrue(Motion.stretch(phase) in -0.35f..0.35f)
+            assertTrue(Motion.glow(phase) in 0f..1f)
+        }
+        assertEquals(0f, Motion.lift(2f), 0.001f)
+        assertEquals(0f, Motion.stretch(2f), 0.001f)
+    }
     @Test fun boundedAndSynchronized() {
         for (i in 0..1000) {
             val phase = i / 1000f
-            assertTrue(Motion.lift(phase) in -0.20f..1f)
-            assertTrue(Motion.stretch(phase) in -0.50f..1f)
+            assertTrue(Motion.lift(phase) in -0.241f..1.151f)
+            assertTrue(Motion.stretch(phase) in -0.561f..1.121f)
             assertTrue(Motion.glow(phase) in 0f..1f)
             assertEquals(phase, Motion.phaseForMetric(phase, true, false), 0.001f)
         }

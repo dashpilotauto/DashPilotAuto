@@ -615,6 +615,10 @@ fun DashPilotScreen(
     LaunchedEffect(context) { AppPrefs.init(context) }
     val authUi by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
     val licenseUi by com.dashpilotauto.app.billing.LicenseManager.state.collectAsState()
+    // NAVIGATION_STATE_FIX: conservar la pantalla mientras se verifica la cuenta.
+    var area by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ProArea.HOME) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ProPage?>(null) }
+    var search by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) {
         com.dashpilotauto.app.billing.AuthManager.init(context)
         com.dashpilotauto.app.billing.LicenseManager.initAndSync(context)
@@ -625,7 +629,6 @@ fun DashPilotScreen(
             tickCount++
             if (tickCount % 3 == 0) {
                 com.dashpilotauto.app.billing.RemoteFeatureManager.loadCached(context)
-                com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
                 com.dashpilotauto.app.billing.AuthManager.syncProfileInBackground(context)
                 com.dashpilotauto.app.billing.LicenseManager.refreshFromServer(context)
                 com.dashpilotauto.app.billing.AuthManager.fetchAppConfig(context)
@@ -633,7 +636,14 @@ fun DashPilotScreen(
         }
     }
     com.dashpilotauto.app.billing.GlobalAnnouncementDialog()
+    var navigationWasLoggedIn by remember { mutableStateOf(authUi.isLoggedIn) }
     LaunchedEffect(authUi.isLoggedIn) {
+        if (!authUi.isLoggedIn && navigationWasLoggedIn) {
+            area = ProArea.HOME
+            page = null
+            search = ""
+        }
+        navigationWasLoggedIn = authUi.isLoggedIn
         if (authUi.isLoggedIn) {
             com.dashpilotauto.app.billing.AntiCheatGuard.runCheck(context)
         }
@@ -667,13 +677,10 @@ fun DashPilotScreen(
         com.dashpilotauto.app.billing.StripePaywallScreen(scrollable = true)
         return
     }
-    var area by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ProArea.HOME) }
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ProPage?>(null) }
     // Saved separately from operational preferences.
     val menuPrefs = remember(context) { context.getSharedPreferences("dashpilot_pro_menu_v14", Context.MODE_PRIVATE) }
     val defaults = remember { setOf("FILTERS", "ORDER_ASSIST", "GAMIFICATION", "MOTIVATION", "PROTECTION", "PROMOS", "MESSAGES", "ROUTES", "BUBBLE", "PERMISSIONS") }
     var favorites by remember { mutableStateOf(menuPrefs.getStringSet("favorites", defaults)?.toSet() ?: defaults) }
-    var search by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val searchResults = remember(search) {
         val query = search.trim()
         if (query.isBlank()) emptyList() else ProPage.entries.filter {
@@ -731,8 +738,11 @@ fun DashPilotScreen(
                 ) { Icon(area.icon, contentDescription = null, tint = theme.secondaryAccent) }
                 Column(Modifier.weight(1f)) {
                     Text("DashPilot PRO", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(page?.title ?: area.label, color = theme.textPrimary, fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Ranked already displays its season heading in the animated banner.
+                    if (page != ProPage.RANKED) {
+                        Text(page?.title ?: area.label, color = theme.textPrimary, fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 val currentPage = page
                 if (currentPage != null) {

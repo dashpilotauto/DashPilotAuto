@@ -17,7 +17,8 @@ object CountdownEffectsManager {
     private const val KEY_FINISH_SOUND = "countdown_finish_sound_enabled"
     private const val DEFAULT_DURATION_SEC = 600 // 10 min
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Reading timer duration must not initialize Android audio/Looper in JVM tests.
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val _durationSecondsFlow = MutableStateFlow(DEFAULT_DURATION_SEC)
     val durationSecondsFlow: StateFlow<Int> = _durationSecondsFlow.asStateFlow()
 

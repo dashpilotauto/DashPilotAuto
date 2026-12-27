@@ -251,7 +251,8 @@ class MultiOrderSessionEngine(
             }
 
             val resolvedRecipient = names.singleOrNull()
-            val resolvedOrder = ids.singleOrNull() ?: resolvedRecipient?.let { "recipient:$it" }
+            // A name is not an order ID. Continuity is verified by the caller.
+            val resolvedOrder = ids.singleOrNull()
             return OrderIdentityEvidence(
                 orderKey = resolvedOrder,
                 recipientKey = resolvedRecipient

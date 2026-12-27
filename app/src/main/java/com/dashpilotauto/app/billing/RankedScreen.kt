@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Verified
@@ -90,7 +89,7 @@ fun RankedScreen(scrollable: Boolean = true) {
     val ui by RankedManager.state.collectAsState()
     val sm by RankedManager.shopMissions.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Ranked, 1=Misiones, 2=Tienda
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) } // 0=Ranked, 1=Misiones, 2=Tienda
     var actionMsg by remember { mutableStateOf("") }
     var actionErr by remember { mutableStateOf(false) }
 
@@ -113,37 +112,32 @@ fun RankedScreen(scrollable: Boolean = true) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Encabezado + Temporada
+        // RANKED_HEADER_R2: un solo encabezado de temporada, sin trofeo repetido.
+        val activeSeason by RemoteFeatureManager.activeSeason.collectAsState()
+        val seasonLabel = activeSeason?.name?.takeIf { it.isNotBlank() } ?: "Temporada ${sm.seasonNumber}"
+        com.dashpilotauto.app.ui.AnimatedSeasonBanner(seasonTitle = seasonLabel, rankBadge = "${auth.rankTier} • Nv.${auth.userLevel}")
+        activeSeason?.let { s ->
+            val endTxt = if (s.endDate.isNotBlank()) " • Cierra: ${s.endDate}" else ""
+            Text(
+                "🥇 +${s.prize1Hours}h/${s.prize1Diamonds}💎  🥈 +${s.prize2Hours}h/${s.prize2Diamonds}💎  🥉 +${s.prize3Hours}h/${s.prize3Diamonds}💎$endTxt",
+                color = Color(0xFFFBBF24),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    val activeSeason by RemoteFeatureManager.activeSeason.collectAsState()
-                    val seasonLabel = activeSeason?.name?.takeIf { it.isNotBlank() } ?: "Temporada ${sm.seasonNumber}"
-                    com.dashpilotauto.app.ui.AnimatedSeasonBanner(seasonTitle = seasonLabel, rankBadge = "${auth.rankTier} • Nv.${auth.userLevel}")
-                    activeSeason?.let { s ->
-                        val endTxt = if (s.endDate.isNotBlank()) " • Cierra: ${s.endDate}" else ""
-                        Text(
-                            "🥇 +${s.prize1Hours}h/${s.prize1Diamonds}💎  🥈 +${s.prize2Hours}h/${s.prize2Diamonds}💎  🥉 +${s.prize3Hours}h/${s.prize3Diamonds}💎$endTxt",
-                            color = Color(0xFFFBBF24),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Text(
-                        if (sm.seasonWins > 0) "🏆 ${sm.seasonWins}x Campeón • 💎 ${sm.userDiamonds} disponibles"
-                        else "💎 ${sm.userDiamonds} diamantes disponibles",
-                        color = cyan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
+            Text(
+                if (sm.seasonWins > 0) "🏆 ${sm.seasonWins}x Campeón • 💎 ${sm.userDiamonds} disponibles"
+                else "💎 ${sm.userDiamonds} diamantes disponibles",
+                color = cyan,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
             Button(
                 onClick = {
                     RankedManager.fetchLeaderboard()

@@ -116,14 +116,8 @@ object RouteLaunchProEngine {
             }
             .distinct()
 
-        val address = addresses.singleOrNull()
-            ?: addresses.firstOrNull()
-            ?: lines.firstOrNull {
-                it.length >= 6 && it !in directionLabels && it !in offerLabels &&
-                    it.any { ch -> ch.isDigit() }
-            }
-            ?: lines.firstOrNull { it.length >= 6 && it !in directionLabels && it !in offerLabels }
-            ?: return null
+        // A generic label or an ambiguous destination is not a verified address.
+        val address = addresses.singleOrNull() ?: return null
 
         val identity = "${leg.name}|$address"
 

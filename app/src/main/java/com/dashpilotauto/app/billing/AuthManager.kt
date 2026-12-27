@@ -174,6 +174,8 @@ object AuthManager {
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 conn.disconnect()
+                if (!_state.value.isLoggedIn || _state.value.sessionToken != cur.sessionToken ||
+                    _state.value.email != cur.email) return@runCatching
                 if (code == 401 && body.contains("sessionReplaced")) {
                     logout(context)
                     _state.value = _state.value.copy(error = "Sesión cerrada: tu cuenta se abrió en otro dispositivo.")
@@ -203,6 +205,7 @@ object AuthManager {
 
                 val assignedUser = json.optString("username", cur.username)
                 val savedEmail = json.optString("email", cur.email)
+                if (!savedEmail.equals(cur.email, ignoreCase = true)) return@runCatching
                 val savedName = json.optString("name", cur.name)
                 val role = json.optString("role", cur.role)
                 val isVer = json.optBoolean("isVerified", cur.isVerified)
@@ -211,8 +214,8 @@ object AuthManager {
                 val level = json.optInt("userLevel", cur.userLevel)
                 val diamonds = json.optInt("diamonds", cur.diamonds)
 
-                saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds, isVer, cur.sessionToken)
-                _state.value = cur.copy(
+                saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds, isVer, cur.sessionToken, restoreProfile = false)
+                _state.value = _state.value.copy(
                     username = assignedUser,
                     email = savedEmail,
                     name = savedName,
@@ -501,11 +504,15 @@ object AuthManager {
         userLevel: Int,
         diamonds: Int,
         isVerified: Boolean = false,
-        sessionToken: String = ""
+        sessionToken: String = "",
+        restoreProfile: Boolean = true
     ) {
-        UserProfileIsolation.restoreOrResetLocalProfile(context, email)
-        if (role != "admin") {
-            LicenseManager.clearLocalLicense(context)
+        // PROFILE_HEARTBEAT_FIX: actualizar datos no significa cambiar de cuenta.
+        if (restoreProfile) {
+            UserProfileIsolation.restoreOrResetLocalProfile(context, email)
+            if (role != "admin") {
+                LicenseManager.clearLocalLicense(context)
+            }
         }
 
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

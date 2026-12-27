@@ -118,6 +118,18 @@ class RouteLaunchProEngineTest {
     }
 
     @Test
+    fun doesNotInferDestinationFromOtherText() {
+        assertNull(RouteLaunchProEngine.createPlan("TO_STORE",
+            listOf("Recoger desde", "Restaurante de ejemplo", "Indicaciones", "Recoger antes de 8:13")))
+    }
+
+    @Test
+    fun repeatedSameAddressIsNotAmbiguous() {
+        assertNotNull(RouteLaunchProEngine.createPlan("TO_STORE",
+            listOf("123 Main St NE", "123 MAIN ST NE", "Indicaciones")))
+    }
+
+    @Test
     fun producesStableDestinationKey() {
 
         val first = RouteLaunchProEngine.createPlan(
