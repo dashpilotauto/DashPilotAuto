@@ -2327,10 +2327,9 @@ async function fulfillStripePayment(env, s) {
   if (!grant) {
     const old = await env.DB.prepare("SELECT id FROM payments WHERE stripe_session_id=?").bind(session).first();
     if (old) return {status:200,duplicate:true};
-    const byDevice = (await env.DB.prepare("SELECT id,email,device_id FROM users WHERE device_id=? LIMIT 2").bind(device).all()).results || [];
     const byEmail = email ? await env.DB.prepare("SELECT id,email,device_id FROM users WHERE LOWER(email)=?").bind(email).first() : null;
-    if (byDevice.length>1 || (byEmail && byDevice.length && byEmail.id!==byDevice[0].id) ||
-        (email && !byEmail && byDevice.length && String(byDevice[0].email).toLowerCase()!==email)) return {status:409,error:"Pago necesita revisión de identidad"};
+    const byDevice = !byEmail ? ((await env.DB.prepare("SELECT id,email,device_id FROM users WHERE device_id=? LIMIT 2").bind(device).all()).results || []) : [];
+    if (!byEmail && byDevice.length > 1) return {status:409,error:"Pago necesita revisión de identidad"};
     const user = byEmail || byDevice[0] || null;
     const prev = await env.LICENSES_KV.get(`dev:${device}`,{type:"json"}) || {};
     const previousGuest = Number(prev.expiresAtMs || 0);
@@ -2365,12 +2364,20 @@ async function fulfillStripePayment(env, s) {
   if (grant.user_id != null) {
     const user=await env.DB.prepare("SELECT device_id,tier,expires_at_ms,trial_used,is_blocked,blocked_until_ms FROM users WHERE id=?").bind(grant.user_id).first();
     if (!user) return {status:409,error:"Cuenta necesita revisión"};
-    if (user.device_id) {
+    const targetDev = String(grant.device_id || user.device_id || "").trim();
+    if (targetDev) {
+      if (!user.device_id) {
+        await env.DB.prepare("UPDATE users SET device_id=? WHERE id=?").bind(targetDev, grant.user_id).run();
+      }
       const until=Number(user.blocked_until_ms||0), blocked=!!user.is_blocked || until>Date.now();
-      await env.LICENSES_KV.put(`dev:${user.device_id}`,JSON.stringify({
+      const kvPayload = JSON.stringify({
         tier:blocked?"none":user.tier, expiresAtMs:blocked?0:Number(user.expires_at_ms||0),
         trialUsed:!!user.trial_used,isTrial:false,blocked,blockedUntilMs:until
-      }));
+      });
+      await env.LICENSES_KV.put(`dev:${targetDev}`, kvPayload);
+      if (user.device_id && user.device_id !== targetDev) {
+        await env.LICENSES_KV.put(`dev:${user.device_id}`, kvPayload);
+      }
     }
   } else {
     // A guest may have registered since checkout; do not overwrite a linked account on retry.
