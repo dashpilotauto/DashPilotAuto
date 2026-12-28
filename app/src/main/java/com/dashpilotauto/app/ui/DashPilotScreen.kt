@@ -615,6 +615,7 @@ fun DashPilotScreen(
     LaunchedEffect(context) { AppPrefs.init(context) }
     val authUi by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
     val licenseUi by com.dashpilotauto.app.billing.LicenseManager.state.collectAsState()
+    val accountRemoteFeatures by com.dashpilotauto.app.billing.RemoteFeatureManager.features.collectAsState()
     // NAVIGATION_STATE_FIX: conservar la pantalla mientras se verifica la cuenta.
     var area by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ProArea.HOME) }
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ProPage?>(null) }
@@ -787,7 +788,7 @@ fun DashPilotScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val remoteTabFeatures = page?.let { com.dashpilotauto.app.billing.RemoteFeatureManager.activeForTab(it.name) }.orEmpty()
+                        val remoteTabFeatures = page?.let { com.dashpilotauto.app.billing.RemoteFeatureManager.activeForTab(it.name, licenseUi.activeTier, accountRemoteFeatures) }.orEmpty()
                         if (remoteTabFeatures.isNotEmpty()) {
                             items(remoteTabFeatures, key = { "rf_${it.id}" }) { rf ->
                                 Surface(
@@ -988,6 +989,12 @@ fun DashPilotScreen(
                             }
                             ProPage.CUENTA -> {
                                 item { com.dashpilotauto.app.billing.AuthScreen(scrollable = false) }
+                                item(key = "account_pro_center") {
+                                    AccountProCard(theme.cardSurface, theme.primaryAccent, theme.textPrimary, theme.textSecondary)
+                                }
+                                item(key = "account_pro_backup") {
+                                    CloudBackupCard(theme.cardSurface, theme.primaryAccent, theme.textPrimary, theme.textSecondary)
+                                }
                                 item(key = "referral_program_card") {
                                     ReferralProgramCard(
                                         cardSurface = theme.cardSurface,

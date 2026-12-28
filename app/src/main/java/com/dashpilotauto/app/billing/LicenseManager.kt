@@ -296,6 +296,7 @@ object LicenseManager {
                 val active = json.optBoolean("active", false) && expiresAt > System.currentTimeMillis()
 
                 saveCache(appCtx, if (active) tier else LicenseTier.NONE, expiresAt, trialUsed, isTrial)
+                runCatching { MembershipExpiryNotice.maybeNotify(appCtx, expiresAt) }
 
                 _state.value = _state.value.copy(
                     deviceId = devId,

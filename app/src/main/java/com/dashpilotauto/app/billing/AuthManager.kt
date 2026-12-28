@@ -290,6 +290,7 @@ object AuthManager {
                     put("name", name.trim())
                     put("phone", phone.trim())
                     put("deviceId", devId)
+                    put("versionCode", com.dashpilotauto.app.BuildConfig.VERSION_CODE)
                     put("referralCode", referralCode.trim().uppercase())
                 }
                 postJson("$BACKEND_BASE_URL/register", payload)
@@ -329,7 +330,7 @@ object AuthManager {
         }
     }
 
-    fun login(context: Context, identifier: String, password: String) {
+    fun login(context: Context, identifier: String, password: String, secondFactor: String = "") {
         val cleanId = identifier.trim()
         if (cleanId.isBlank() || password.isBlank()) {
             _state.value = _state.value.copy(error = "Completa tu ID de usuario y contraseña.", successMessage = null)
@@ -346,6 +347,8 @@ object AuthManager {
                     put("email", cleanId)
                     put("password", password)
                     put("deviceId", devId)
+                    put("versionCode", com.dashpilotauto.app.BuildConfig.VERSION_CODE)
+                    put("secondFactor", secondFactor.trim())
                 }
                 postJson("$BACKEND_BASE_URL/login", payload)
             }.onSuccess { (code, body) ->
@@ -478,7 +481,13 @@ object AuthManager {
     }
 
     fun logout(context: Context) {
-        val prevEmail = _state.value.email
+        val previous = _state.value
+        val prevEmail = previous.email
+        if (previous.isLoggedIn && previous.sessionToken.isNotBlank()) {
+            scope.launch {
+                runCatching { AccountProClient.revoke(previous) }
+            }
+        }
         runCatching {
             context.stopService(android.content.Intent(context, com.dashpilotauto.app.service.FloatingOfferBubbleService::class.java))
         }

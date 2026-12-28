@@ -142,6 +142,16 @@ async function syncKvAndDb(env, { deviceId, email, tier, expiresAtMs, trialUsed,
   }
 }
 
+const STAFF_HTML = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DashPilotAuto | Personal</title><style>
+body{background:#10151d;color:#e6edf6;font:15px system-ui;margin:0}main{max-width:960px;margin:auto;padding:28px}section{background:#192330;padding:20px;border-radius:14px;margin:16px 0}button,input,textarea{font:inherit;padding:12px;border-radius:8px;margin:4px;background:#243447;color:white;border:1px solid #405268}button{background:#a52335;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block}a{color:#fca5a5}</style><main><h1>DashPilotAuto · Portal de personal</h1><section><label>Clave del rol</label><input id="key" type="password" autocomplete="off"><button id="login">Conectar</button><button id="logout">Salir</button><p id="status" role="status"></p></section><section id="actions" hidden><h2>Operaciones autorizadas</h2><div id="buttons"></div><div id="reply" hidden><label>ID del ticket</label><input id="ticket" type="number" min="1"><label>Respuesta</label><textarea id="message"></textarea><button id="send">Responder</button></div><pre id="result"></pre></section></main><script>
+const e=id=>document.getElementById(id);let key="";
+async function call(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"x-admin-key":key,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"Error");return d}
+async function run(path,body){try{e("result").textContent=JSON.stringify(await call(path,body),null,2)}catch(err){e("status").textContent=err.message}}
+e("login").onclick=async()=>{try{key=e("key").value;e("key").value="";const a=await call("/admin/access");e("status").textContent="Rol: "+a.role;e("actions").hidden=false;e("buttons").replaceChildren();const actions=a.permissions==="all"?["/admin/health-pro","/admin/finance-summary","/admin/tickets","/admin/activity-pro"]:a.permissions.GET;for(const path of actions){const b=document.createElement("button");b.textContent=path.split("/").pop();b.onclick=()=>run(path);e("buttons").append(b)}e("reply").hidden=!(a.role==="support"||a.role==="owner")}catch(err){key="";e("status").textContent=err.message;e("actions").hidden=true}};
+e("logout").onclick=()=>{key="";e("result").textContent="";e("actions").hidden=true;e("status").textContent="Sesión cerrada"};
+e("send").onclick=()=>{if(confirm("¿Responder al ticket?"))run("/admin/reply-ticket",{id:Number(e("ticket").value),reply:e("message").value,status:"answered"})};
+</script></html>`;
+
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -503,6 +513,7 @@ tbody tr:hover{background:#ffffff08}
               <option value="promo">Estilo: Promo (Dorado)</option>
               <option value="urgent">Estilo: Urgente (Rojo)</option>
             </select>
+            <label>Publicar desde (hora local)</label><input id="aStart" type="datetime-local">
             <input id="aExpHours" type="number" value="0" min="0" style="width:185px" placeholder="Expira en horas (0=sin fin)">
           </div>
           <div class="row">
@@ -652,6 +663,16 @@ tbody tr:hover{background:#ffffff08}
     <!-- TAB CONFIG / REFERIDOS -->
     <div id="tab-config" class="section">
       <div class="card">
+        <h2>Operaciones y versiones</h2>
+        <label><input id="proMaintenance" type="checkbox"> Pausar nuevos inicios de sesión</label>
+        <label>Versión mínima para iniciar sesión (0 = sin restricción)</label><input id="proMinVersion" type="number" min="0">
+        <label>Novedades para los usuarios</label><textarea id="proNotes" maxlength="4000"></textarea>
+        <div class="row"><button onclick="saveProPolicy()">Guardar política</button><button onclick="proRead('/admin/health-pro')">Diagnóstico</button><button onclick="proRead('/admin/activity-pro')">Auditoría</button><button onclick="exportProSummary()">Exportar resumen</button></div>
+        <label>Recuperar únicamente política operativa desde un resumen exportado</label><input id="policyFile" type="file" accept="application/json,.json"><button onclick="restoreProPolicy()">Restaurar política</button>
+        <pre id="proResult" style="white-space:pre-wrap;max-height:360px;overflow:auto"></pre>
+        <a href="/admin/staff" target="_blank" rel="noopener">Portal de personal con permisos limitados</a>
+      </div>
+      <div class="card">
         <h2>Configuración de Referidos</h2>
         <p style="color:var(--muted);font-size:13px">Cambia las horas gratis que reciben tanto el invitador como el nuevo driver al registrarse con código.</p>
         <div class="row">
@@ -747,6 +768,7 @@ tbody tr:hover{background:#ffffff08}
           <input id="fTitle" placeholder="Título visible" style="width:200px">
           <select id="fTier" style="width:120px">
             <option value="free">Plan: FREE</option>
+            <option value="basic">Plan: BASIC</option>
             <option value="pro">Plan: PRO</option>
             <option value="elite">Plan: ELITE</option>
           </select>
@@ -895,6 +917,9 @@ async function loadData() {
     $("sAdmins").textContent = CACHE.users.filter(u => u.role === "admin").length;
     $("sRefHours").textContent = (CACHE.config.referral_reward_hours || "24") + "h";
     $("cfgRefHours").value = CACHE.config.referral_reward_hours || "24";
+    $("proMaintenance").checked=CACHE.config.maintenance_mode==="1";
+    $("proMinVersion").value=CACHE.config.minimum_version_code||"0";
+    $("proNotes").value=CACHE.config.release_notes||"";
     $("bTitle").value = CACHE.config.login_banner_title || "";
     $("bText").value = CACHE.config.login_banner_text || "";
     renderUsers(); renderRanked(); renderAnnouncements(); renderPayments(); renderCoupons(); renderMissions(); loadAlerts(); loadTickets(); renderRefRanking();
@@ -960,6 +985,7 @@ function renderUsers() {
       <td class="row">
         <button class="blue" onclick="openEdit(\${Number(u.id)})">Editar</button>
         <button onclick="quickGrantById(\${Number(u.id)},24)">+24h</button>
+        <button class="blue" onclick="revokeProSession(\${Number(u.id)})">Cerrar sesión</button>
         <button class="red" onclick="deleteUserById(\${Number(u.id)})">Borrar</button>
       </td>
     </tr>\`;
@@ -1342,7 +1368,7 @@ function renderAnnouncements() {
     <td>\${new Date(a.created_at_ms).toLocaleString()}</td>
     <td><b>\${safeText(a.title)}</b></td>
     <td>\${safeText(a.message)}</td>
-    <td>\${a.active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">INACTIVO</span>'}</td>
+    <td>\${a.active && Number(a.starts_at_ms||0)>Date.now() ? '<span class="badge warn">PROGRAMADO</span>' : a.active ? '<span class="badge ok">ACTIVO</span>' : '<span class="badge off">INACTIVO</span>'}</td>
     <td class="row">
       <button class="blue" onclick="editAnn(\${Number(a.id)})">Editar</button>
       <button class="red" onclick="delAnn(\${Number(a.id)})">Borrar</button>
@@ -1605,8 +1631,13 @@ function editAnn(id) {
   const a = (CACHE.announcements || []).find(x => x.id === id);
   if (!a) return;
   $("aId").value = a.id; $("aTitle").value = a.title; $("aMsg").value = a.message; $("aUrl").value = a.action_url || "";
+  const start = Number(a.starts_at_ms||0);
+  $("aStart").value = start ? new Date(start-new Date(start).getTimezoneOffset()*60000).toISOString().slice(0,16) : "";
+  $("aExpHours").value = Number(a.expires_at_ms||0)>0 ? Math.max(0,(Number(a.expires_at_ms)-Math.max(Date.now(),start))/3600000) : 0;
+  if ($("aTarget")) $("aTarget").value=a.target||"global";
+  if ($("aStyle")) $("aStyle").value=a.style||"info";
 }
-function resetAnnForm() { $("aId").value = ""; $("aTitle").value = ""; $("aMsg").value = ""; $("aUrl").value = ""; }
+function resetAnnForm() { $("aStart").value = ""; $("aId").value = ""; $("aTitle").value = ""; $("aMsg").value = ""; $("aUrl").value = ""; }
 async function saveAnnouncement() {
   const id = Number($("aId").value || 0);
   const title = $("aTitle").value.trim(), message = $("aMsg").value.trim(), actionUrl = $("aUrl").value.trim();
@@ -1614,7 +1645,8 @@ async function saveAnnouncement() {
   const style = $("aStyle") ? $("aStyle").value : "info";
   const expiresHours = $("aExpHours") ? Number($("aExpHours").value || 0) : 0;
   if (!title || !message) return alert("Escribe título y mensaje.");
-  await api("/admin/announcement", { id, title, message, actionUrl, target, style, expiresHours, active: true });
+  const startsAtMs = $("aStart").value ? new Date($("aStart").value).getTime() : 0;
+  await api("/admin/announcement", { id, title, message, actionUrl, target, style, expiresHours, startsAtMs, active: true });
   resetAnnForm(); loadData();
 }
 async function resolveAllAlerts() {
@@ -1803,6 +1835,28 @@ setInterval(function() {
   if (adminKey && $("panel").classList.contains("visible") && !document.hidden) loadAlerts();
 }, 20000);
 
+async function saveProPolicy() {
+  if (!confirm("¿Guardar política de nuevos inicios de sesión?")) return;
+  await api("/admin/config",{maintenance_mode:$("proMaintenance").checked?"1":"0",minimum_version_code:$("proMinVersion").value||"0",release_notes:$("proNotes").value});
+}
+async function proRead(path){const result=await api(path);$("proResult").textContent=JSON.stringify(result,null,2);}
+async function exportProSummary(){
+  const result=await api("/admin/export-summary");
+  const link=document.createElement("a"); const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+  link.href=url; link.download="dashpilot-resumen.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function restoreProPolicy(){
+  const f=$("policyFile").files[0];
+  if(!f||f.size>2000000)throw Error("Selecciona un resumen JSON válido.");
+  const snapshot=JSON.parse(await f.text());
+  if(!snapshot.policy||typeof snapshot.policy!=="object")throw Error("El archivo no contiene política.");
+  const allowed=["maintenance_mode","minimum_version_code","release_notes"];
+  const policy=Object.fromEntries(allowed.filter(k=>k in snapshot.policy).map(k=>[k,String(snapshot.policy[k])]));
+  if(!Object.keys(policy).length)throw Error("No hay ajustes operativos.");
+  if(!confirm("¿Restaurar únicamente mantenimiento, versión mínima y novedades? No modifica usuarios ni pagos."))return;
+  await api("/admin/config",policy);loadData();
+}
+async function revokeProSession(id){if(confirm("¿Cerrar la sesión del usuario?")){await api("/admin/revoke-session",{userId:id,confirm:true});loadData();}}
 async function saveConfig() {
   await api("/admin/config", {
     referral_reward_hours: String($("cfgRefHours").value || "24"),
@@ -1919,6 +1973,7 @@ async function ensureSecuritySchema(db) {
   } catch (_) {}
   try { await db.prepare("ALTER TABLE announcements ADD COLUMN style TEXT DEFAULT 'info'").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE announcements ADD COLUMN expires_at_ms INTEGER DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE announcements ADD COLUMN starts_at_ms INTEGER DEFAULT 0").run(); } catch (_) {}
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS roulette_prizes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2031,12 +2086,226 @@ async function ensureSecuritySchema(db) {
   } catch (_) {}
 }
 
+async function ensureAccountPro(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS dp_account_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, event TEXT NOT NULL, created_at_ms INTEGER NOT NULL)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS dp_account_activity_user ON dp_account_activity(user_id,id)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS dp_admin_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, route TEXT NOT NULL, status INTEGER NOT NULL, created_at_ms INTEGER NOT NULL)").run();
+}
+async function ensureTotp(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS dp_totp(user_id INTEGER PRIMARY KEY, sealed TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, pending_until INTEGER NOT NULL, last_step INTEGER NOT NULL DEFAULT -1, recovery_hash TEXT NOT NULL DEFAULT '', attempt_window INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0)").run();
+}
+const hexBytes = a=>Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
+function base32Bytes(bytes) {
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits=0,v=0,out="";
+  for(const b of bytes){v=(v<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(v>>>(bits-5))&31];bits-=5;}}
+  if(bits)out+=alphabet[(v<<(5-bits))&31];return out;
+}
+async function totpCode(secret,step) {
+  const buf=new ArrayBuffer(8);new DataView(buf).setBigUint64(0,BigInt(step));
+  const key=await crypto.subtle.importKey("raw",secret,{name:"HMAC",hash:"SHA-1"},false,["sign"]);
+  const mac=new Uint8Array(await crypto.subtle.sign("HMAC",key,buf));
+  const o=mac[mac.length-1]&15;
+  return String(((mac[o]&127)*16777216+mac[o+1]*65536+mac[o+2]*256+mac[o+3])%1000000).padStart(6,"0");
+}
+async function vaultKey(env) {
+  const key=String(env.ACCOUNT_TOTP_KEY||"");
+  if(!/^[a-fA-F0-9]{64}$/.test(key)) throw Error("TOTP key unavailable");
+  return crypto.subtle.importKey("raw",Uint8Array.from(key.match(/../g),x=>parseInt(x,16)),{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+async function sealTotp(env,id,secret) {
+  const iv=crypto.getRandomValues(new Uint8Array(12)), key=await vaultKey(env);
+  const enc=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(String(id))},key,secret));
+  return btoa(String.fromCharCode(...iv,...enc));
+}
+async function openTotp(env,id,sealed) {
+  const raw=Uint8Array.from(atob(sealed),x=>x.charCodeAt(0)), key=await vaultKey(env);
+  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:raw.slice(0,12),additionalData:new TextEncoder().encode(String(id))},key,raw.slice(12)));
+}
+async function totpHash(code) {return hexBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code))));}
+async function reserveTotpAttempt(db,id,now) {
+  const r=await db.prepare("UPDATE dp_totp SET attempts=CASE WHEN attempt_window<=? THEN 1 ELSE attempts+1 END, attempt_window=CASE WHEN attempt_window<=? THEN ? ELSE attempt_window END WHERE user_id=? AND (attempt_window<=? OR attempts<5)").bind(now-300000,now-300000,now,id,now-300000).run();
+  return r.meta?.changes===1;
+}
+async function checkTotp(env,row,id,code,allowRecovery=false,requiredActive=1) {
+  if(!await reserveTotpAttempt(env.DB,id,Date.now())) return {ok:false};
+  const clean=String(code||"").trim().replace(/-/g,"").toUpperCase();
+  if(allowRecovery && /^[A-F0-9]{32}$/.test(clean) && row.recovery_hash && await totpHash(clean)===row.recovery_hash) {
+    // Consuming the single-use recovery code disables 2FA. Password and code
+    // have both been checked; user must activate it again.
+    const r=await env.DB.prepare("DELETE FROM dp_totp WHERE user_id=? AND active=1 AND recovery_hash=?").bind(id,row.recovery_hash).run();
+    return {ok:r.meta?.changes===1,recovery:true};
+  }
+  if(!/^\d{6}$/.test(clean)) return {ok:false};
+  const secret=await openTotp(env,id,row.sealed), current=Math.floor(Date.now()/30000);
+  for(const step of [current,current-1,current+1]){
+    if(step>Number(row.last_step) && await totpCode(secret,step)===clean){
+      const r=await env.DB.prepare("UPDATE dp_totp SET last_step=?,attempts=0 WHERE user_id=? AND active=? AND sealed=? AND last_step<?").bind(step,id,requiredActive,row.sealed,step).run();
+      return {ok:r.meta?.changes===1};
+    }
+  }
+  return {ok:false};
+}
+export {base32Bytes,totpCode};
+async function accountEvent(env, id, event) {
+  try {
+    await ensureAccountPro(env.DB);
+    await env.DB.prepare("INSERT INTO dp_account_activity(user_id,event,created_at_ms) VALUES(?,?,?)").bind(id,event,Date.now()).run();
+  } catch (_) {}
+}
+function adminRole(request, env) {
+  if (isAdmin(request,env)) return "owner";
+  const key = String(request.headers.get("x-admin-key") || "").trim();
+  if (!key || key.length < 24) return "";
+  for (const [role,secret] of [["support",env.ADMIN_SUPPORT_KEY],["finance",env.ADMIN_FINANCE_KEY],["operations",env.ADMIN_OPERATIONS_KEY]]) {
+    if (secret && key === String(secret).trim()) return role;
+  }
+  return "";
+}
+const STAFF_ROUTES = {
+  support: { GET: ["/admin/tickets"], POST:["/admin/reply-ticket"] },
+  finance: { GET: ["/admin/finance-summary"], POST:[] },
+  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts"], POST:["/admin/resolve-alert"] }
+};
+function adminRoleAllowed(role, method, route) {
+  return role === "owner" || !!STAFF_ROUTES[role]?.[method]?.includes(route);
+}
 export default {
   async fetch(request, env) {
+    const u = new URL(request.url);
+    try {
+      const response = await handleRequest(request,env);
+      if (u.pathname.startsWith("/admin/") && request.method === "POST") {
+        const actor = adminRole(request,env);
+        if (actor) {
+          try {
+            await ensureAccountPro(env.DB);
+            await env.DB.prepare("INSERT INTO dp_admin_activity(actor,route,status,created_at_ms) VALUES(?,?,?,?)").bind(actor,u.pathname,response.status,Date.now()).run();
+          } catch (_) {}
+        }
+      }
+      return response;
+    } catch (_) {
+      return new Response(JSON.stringify({error:"Servicio temporalmente no disponible."}), {status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+    }
+  }
+};
+async function verifyStripeWebhook(request, env) {
+  const secret = String(env.STRIPE_WEBHOOK_SECRET || "");
+  if (!secret.startsWith("whsec_") || secret.length < 16) return { status: 503 };
+  const header = request.headers.get("Stripe-Signature") || "";
+  if (!header || header.length > 4096) return { status: 400 };
+  const parts = header.split(",").map(s => s.trim());
+  const times = parts.filter(s => s.startsWith("t=")).map(s => s.slice(2));
+  if (times.length !== 1 || !/^\d{1,12}$/.test(times[0])) return { status: 400 };
+  const t = Number(times[0]);
+  if (Math.abs(Math.floor(Date.now()/1000)-t) > 300) return { status: 400 };
+  const sigs = parts.filter(s => /^v1=[a-f0-9]{64}$/i.test(s)).map(s => s.slice(3));
+  if (!sigs.length || sigs.length > 16) return { status: 400 };
+  const raw = new Uint8Array(await request.arrayBuffer());
+  if (!raw.length || raw.length > 2*1024*1024) return { status: 400 };
+  const prefix = new TextEncoder().encode(times[0]+".");
+  const payload = new Uint8Array(prefix.length+raw.length);
+  payload.set(prefix); payload.set(raw,prefix.length);
+  const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+  for (const sig of sigs) {
+    const bytes = Uint8Array.from(sig.match(/../g),x=>parseInt(x,16));
+    if (await crypto.subtle.verify("HMAC",key,bytes,payload)) {
+      try { return { status: 200, event: JSON.parse(new TextDecoder().decode(raw)) }; }
+      catch (_) { return { status: 400 }; }
+    }
+  }
+  return { status: 400 };
+}
+
+async function fulfillStripePayment(env, s) {
+  const meta = s?.metadata || {};
+  const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,meta.planId) ? PRICE_MAP[meta.planId] : null;
+  const session = String(s?.id || "");
+  const device = String(meta.deviceId || "").trim();
+  const email = String(meta.email || "").trim().toLowerCase();
+  const amount = s?.amount_total;
+  if (!item || !/^cs_[A-Za-z0-9_]{3,200}$/.test(session) || !device || device.length>256 ||
+      email.length>320 || s.mode!=="payment" || s.currency!=="usd" ||
+      !Number.isSafeInteger(amount) || amount<50 || amount>item.amountCents ||
+      (meta.expectedAmountCents != null && String(amount)!==String(meta.expectedAmountCents))) return {status:400,error:"Datos de pago inválidos"};
+  if (!env.DB || !env.LICENSES_KV) return {status:503,error:"Almacenamiento no disponible"};
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS dp_stripe_grants (
+    session_id TEXT PRIMARY KEY, claim TEXT NOT NULL, user_id INTEGER, device_id TEXT NOT NULL,
+    tier TEXT NOT NULL, expires_at_ms INTEGER NOT NULL, applied_at_ms INTEGER NOT NULL, kv_synced INTEGER NOT NULL DEFAULT 0
+  )`).run();
+  let grant = await env.DB.prepare("SELECT * FROM dp_stripe_grants WHERE session_id=?").bind(session).first();
+  if (!grant) {
+    const old = await env.DB.prepare("SELECT id FROM payments WHERE stripe_session_id=?").bind(session).first();
+    if (old) return {status:200,duplicate:true};
+    const byDevice = (await env.DB.prepare("SELECT id,email,device_id FROM users WHERE device_id=? LIMIT 2").bind(device).all()).results || [];
+    const byEmail = email ? await env.DB.prepare("SELECT id,email,device_id FROM users WHERE LOWER(email)=?").bind(email).first() : null;
+    if (byDevice.length>1 || (byEmail && byDevice.length && byEmail.id!==byDevice[0].id) ||
+        (email && !byEmail && byDevice.length && String(byDevice[0].email).toLowerCase()!==email)) return {status:409,error:"Pago necesita revisión de identidad"};
+    const user = byEmail || byDevice[0] || null;
+    const prev = await env.LICENSES_KV.get(`dev:${device}`,{type:"json"}) || {};
+    const previousGuest = Number(prev.expiresAtMs || 0);
+    const now=Date.now(), claim=crypto.randomUUID(), duration=item.durationHours*3600000;
+    const guestBase = !user && Number.isSafeInteger(previousGuest) && previousGuest>0 ? previousGuest : 0;
+    // All D1 writes commit together. The unique session and per-attempt claim prevent double extension.
+    await env.DB.batch([
+      env.DB.prepare(`INSERT OR IGNORE INTO dp_stripe_grants
+        (session_id,claim,user_id,device_id,tier,expires_at_ms,applied_at_ms)
+        SELECT ?,?,?,?,?,MAX(?, ?,
+          COALESCE((SELECT expires_at_ms FROM users WHERE id=?),0),
+          CASE WHEN ? IS NULL THEN COALESCE((SELECT MAX(expires_at_ms) FROM dp_stripe_grants WHERE device_id=? AND user_id IS NULL),0) ELSE 0 END
+        )+?,?
+        WHERE NOT EXISTS(SELECT 1 FROM payments WHERE stripe_session_id=?)
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM users WHERE id=?))`)
+        .bind(session,claim,user?.id??null,device,item.tier,now,guestBase,user?.id??null,user?.id??null,device,duration,now,session,user?.id??null,user?.id??null),
+      env.DB.prepare(`INSERT INTO payments(user_email,device_id,plan_id,tier,amount_cents,duration_hours,stripe_session_id,created_at_ms)
+        SELECT ?,?,?,?,?,?,?,? FROM dp_stripe_grants WHERE session_id=? AND claim=?`)
+        .bind(user?.email||email,device,meta.planId,item.tier,amount,item.durationHours,session,now,session,claim),
+      env.DB.prepare(`UPDATE users SET tier=?,expires_at_ms=(SELECT expires_at_ms FROM dp_stripe_grants WHERE session_id=?),trial_used=1
+        WHERE id=(SELECT user_id FROM dp_stripe_grants WHERE session_id=? AND claim=?)`)
+        .bind(item.tier,session,session,claim)
+    ]);
+    grant = await env.DB.prepare("SELECT * FROM dp_stripe_grants WHERE session_id=?").bind(session).first();
+    if (!grant) {
+      if (await env.DB.prepare("SELECT id FROM payments WHERE stripe_session_id=?").bind(session).first()) return {status:200,duplicate:true};
+      return {status:503,error:"Pago pendiente de conciliación"};
+    }
+  }
+  if (grant.kv_synced) return {status:200,duplicate:true};
+  // Retry repairs KV from current D1 state without applying payment duration again.
+  if (grant.user_id != null) {
+    const user=await env.DB.prepare("SELECT device_id,tier,expires_at_ms,trial_used,is_blocked,blocked_until_ms FROM users WHERE id=?").bind(grant.user_id).first();
+    if (!user) return {status:409,error:"Cuenta necesita revisión"};
+    if (user.device_id) {
+      const until=Number(user.blocked_until_ms||0), blocked=!!user.is_blocked || until>Date.now();
+      await env.LICENSES_KV.put(`dev:${user.device_id}`,JSON.stringify({
+        tier:blocked?"none":user.tier, expiresAtMs:blocked?0:Number(user.expires_at_ms||0),
+        trialUsed:!!user.trial_used,isTrial:false,blocked,blockedUntilMs:until
+      }));
+    }
+  } else {
+    // A guest may have registered since checkout; do not overwrite a linked account on retry.
+    const linked=await env.DB.prepare("SELECT id FROM users WHERE device_id=? LIMIT 1").bind(grant.device_id).first();
+    if (linked) return {status:409,error:"Pago de invitado necesita conciliación"};
+    const latest=await env.DB.prepare("SELECT tier,expires_at_ms FROM dp_stripe_grants WHERE device_id=? AND user_id IS NULL ORDER BY expires_at_ms DESC,rowid DESC LIMIT 1").bind(grant.device_id).first();
+    const prev=await env.LICENSES_KV.get(`dev:${grant.device_id}`,{type:"json"})||{};
+    const until=Number(prev.blockedUntilMs||0), blocked=!!prev.blocked||until>Date.now();
+    await env.LICENSES_KV.put(`dev:${grant.device_id}`,JSON.stringify({
+      tier:blocked?"none":latest.tier,expiresAtMs:blocked?0:Math.max(Number(prev.expiresAtMs||0),Number(latest.expires_at_ms)),
+      trialUsed:true,isTrial:false,blocked,blockedUntilMs:until
+    }));
+  }
+  await env.DB.prepare("UPDATE dp_stripe_grants SET kv_synced=1 WHERE session_id=?").bind(session).run();
+  return {status:200};
+}
+
+async function handleRequest(request, env) {
     const url = new URL(request.url);
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+    if (request.method === "GET" && url.pathname === "/admin/staff") {
+      return new Response(STAFF_HTML, {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}});
+    }
     if (request.method === "GET" && url.pathname === "/admin") {
       return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } });
     }
@@ -2054,7 +2323,7 @@ export default {
       await ensureSecuritySchema(env.DB);
       const config = await getConfigMap(env);
       const ann = env.DB
-        ? await env.DB.prepare("SELECT id, title, message, target, action_url, style, expires_at_ms, created_at_ms FROM announcements WHERE active = 1 AND (expires_at_ms = 0 OR expires_at_ms > ?) ORDER BY id DESC LIMIT 1").bind(Date.now()).first()
+        ? await env.DB.prepare("SELECT id, title, message, target, action_url, style, expires_at_ms, created_at_ms FROM announcements WHERE active = 1 AND COALESCE(starts_at_ms,0) <= ? AND (expires_at_ms = 0 OR expires_at_ms > ?) ORDER BY id DESC LIMIT 1").bind(Date.now(),Date.now()).first()
         : null;
       const feats = env.DB
         ? ((await env.DB.prepare("SELECT id, tab_key, feature_key, title, description, enabled, min_tier, badge, config_json, sort_order FROM app_features ORDER BY tab_key ASC, sort_order ASC, id ASC").all()).results || [])
@@ -2064,6 +2333,7 @@ export default {
         loginBannerTitle: config.login_banner_title || "",
         loginBannerText: config.login_banner_text || "",
         globalAnnouncement: ann || null,
+        maintenanceMode: config.maintenance_mode === "1", minimumVersionCode: Number(config.minimum_version_code || 0), releaseNotes: config.release_notes || "",
         features: feats,
         activeSeason: env.DB
           ? await env.DB.prepare("SELECT id, name, status, start_date, end_date, prize1_hours, prize2_hours, prize3_hours, prize1_diamonds, prize2_diamonds, prize3_diamonds FROM seasons WHERE status = 'active' ORDER BY id DESC LIMIT 1").first()
@@ -2156,7 +2426,7 @@ export default {
           : await env.DB.prepare("SELECT * FROM users WHERE device_id = ?").bind(deviceId).first();
       if (!user) return json({ ok: false, deleted: true, error: "Cuenta no encontrada" }, 404);
 
-      if (user.role !== "admin" && user.session_token && clientToken && user.session_token !== clientToken) {
+      if (!user.session_token || !clientToken || user.session_token !== clientToken) {
         return json({ ok: false, sessionReplaced: true, error: "Tu cuenta se abrió en otro dispositivo." }, 401);
       }
       const tempBlocked = Number(user.blocked_until_ms || 0) > Date.now();
@@ -2210,7 +2480,10 @@ export default {
 
     // Registro con ID de usuario (username)
     if (request.method === "POST" && url.pathname === "/register") {
-      const { username = "", email, password, name = "", phone = "", deviceId = "", referralCode = "" } = await request.json();
+      const { username = "", email, password, name = "", phone = "", deviceId = "", referralCode = "", versionCode = 0 } = await request.json();
+      const policy=await getConfigMap(env);
+      if(policy.maintenance_mode==="1")return json({error:"Mantenimiento temporal."},503);
+      if(Number(policy.minimum_version_code||0)>0 && (!Number.isSafeInteger(Number(versionCode)) || Number(versionCode)<Number(policy.minimum_version_code)))return json({error:"Actualiza DashPilotAuto."},426);
       const cleanEmail = (email || "").trim().toLowerCase();
       const cleanPhone = (phone || "").replace(/[^0-9+]/g, "");
       const phoneDigits = cleanPhone.replace(/[^0-9]/g, "");
@@ -2328,6 +2601,7 @@ export default {
       await env.DB.prepare(
         "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ?"
       ).bind(newHash, newToken, user.id).run();
+      await accountEvent(env,user.id,"Contraseña recuperada");
       return json({ ok: true, message: "Contraseña actualizada. Ya puedes iniciar sesión." });
     }
 
@@ -2364,12 +2638,16 @@ export default {
         "UPDATE users SET name = ?, phone = ?, password_hash = ? WHERE id = ?"
       ).bind(cleanName || user.name || "", cleanPhone || user.phone || "", passHash, user.id).run();
 
+      await accountEvent(env,user.id,"Perfil actualizado");
       return json({ ok: true, name: cleanName || user.name || "", phone: cleanPhone || user.phone || "", message: "Perfil actualizado correctamente." });
     }
 
     // Login por ID de Usuario O Correo
     if (request.method === "POST" && url.pathname === "/login") {
-      const { identifier = "", email = "", password, deviceId = "" } = await request.json();
+      const { identifier = "", email = "", password, deviceId = "", versionCode = 0, secondFactor = "" } = await request.json();
+      const policy = await getConfigMap(env);
+      if (policy.maintenance_mode === "1") return json({error:"Mantenimiento temporal. Intenta más tarde."},503);
+      if (Number(policy.minimum_version_code || 0) > 0 && (!Number.isSafeInteger(Number(versionCode)) || Number(versionCode) < Number(policy.minimum_version_code))) return json({error:"Actualiza DashPilotAuto antes de iniciar sesión."},426);
       const loginKey = (identifier || email || "").trim();
       if (!loginKey || !password) return json({ error: "Falta usuario o contraseña." }, 400);
 
@@ -2386,6 +2664,14 @@ export default {
 
       const passHash = await hashPassword(password);
       if (user.password_hash !== passHash) return json({ error: "Contraseña incorrecta." }, 401);
+      await ensureTotp(env.DB);
+      const factor = await env.DB.prepare("SELECT * FROM dp_totp WHERE user_id=? AND active=1").bind(user.id).first();
+      if (factor) {
+        if (!secondFactor) return json({error:"Introduce el código de autenticación o recuperación.",requiresSecondFactor:true},401);
+        const check=await checkTotp(env,factor,user.id,secondFactor,true);
+        if(!check.ok) return json({error:"Código inválido, repetido o límite temporal alcanzado.",requiresSecondFactor:true},401);
+        if(check.recovery) await accountEvent(env,user.id,"Recuperación de segundo factor utilizada; protección desactivada");
+      }
 
       let myCode = user.referral_code;
       let myUsername = user.username;
@@ -2402,6 +2688,13 @@ export default {
       }
       const loginToken = generateSessionToken();
       await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
+      await accountEvent(env,user.id,deviceId && deviceId !== user.device_id ? "Inicio en otro dispositivo" : "Inicio de sesión");
+      if (deviceId && user.device_id && deviceId !== user.device_id) {
+        try {
+          await ensureSecuritySchema(env.DB);
+          await env.DB.prepare("INSERT INTO security_alerts(user_id,device_id,alert_type,severity,details,created_at) VALUES(?,?,?,?,?,?)").bind(String(user.id),String(deviceId),"DEVICE_CHANGED","INFO","Inicio en un dispositivo diferente",Date.now()).run();
+        } catch (_) {}
+      }
       const isMainAdmin = user.role === "admin";
       const active = isMainAdmin || Number(user.expires_at_ms || 0) > Date.now();
       const cleanDev = String(deviceId || user.device_id || "").trim();
@@ -2628,6 +2921,7 @@ export default {
       const appVersion = String(b.appVersion || "").trim().slice(0, 32);
       const subject = String(b.subject || "").trim().slice(0, 120);
       const message = String(b.message || "").trim().slice(0, 1000);
+      if (!(await authorizedAccount(email))) return json({error:"Sesión requerida"},401);
       if (!email || !subject || !message) return json({ error: "Completa asunto y mensaje." }, 400);
       const now = Date.now();
       await env.DB.prepare(
@@ -2639,7 +2933,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/support/my-tickets") {
       await ensureSecuritySchema(env.DB);
       const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
-      if (!email) return json({ ok: true, tickets: [] });
+      if (!(await authorizedAccount(email))) return json({error:"Sesión requerida"},401);
       const rows = (await env.DB.prepare(
         "SELECT id, subject, message, status, admin_reply, created_at_ms, updated_at_ms FROM support_tickets WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 30"
       ).bind(email).all()).results || [];
@@ -2652,6 +2946,79 @@ export default {
       if (!email || !token || token.length > 512) return false;
       const user = await env.DB.prepare("SELECT session_token FROM users WHERE LOWER(email) = ?").bind(email).first();
       return !!user && !!user.session_token && user.session_token === token;
+    }
+
+    if (url.pathname === "/user/account-pro" && request.method === "GET") {
+      const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
+      if (!(await authorizedAccount(email))) return json({error:"Sesión requerida"},401);
+      await ensureAccountPro(env.DB);
+      await ensureSecuritySchema(env.DB);
+      const user = await env.DB.prepare("SELECT id,username,device_id,tier,expires_at_ms,last_seen_ms,device_model,app_version,is_blocked,role FROM users WHERE LOWER(email)=?").bind(email).first();
+      if (!user) return json({error:"Cuenta no encontrada"},404);
+      const activity = (await env.DB.prepare("SELECT event,created_at_ms FROM dp_account_activity WHERE user_id=? ORDER BY id DESC LIMIT 50").bind(user.id).all()).results || [];
+      const payments = (await env.DB.prepare("SELECT plan_id,tier,amount_cents,duration_hours,created_at_ms FROM payments WHERE LOWER(user_email)=? ORDER BY id DESC LIMIT 50").bind(email).all()).results || [];
+      const backup = await env.DB.prepare("SELECT updated_at_ms FROM user_settings_backups WHERE email=?").bind(email).first();
+      const tickets = (await env.DB.prepare("SELECT id,subject,status,updated_at_ms FROM support_tickets WHERE LOWER(email)=? ORDER BY id DESC LIMIT 30").bind(email).all()).results || [];
+      const config = await getConfigMap(env);
+      await ensureTotp(env.DB);
+      const factor=await env.DB.prepare("SELECT active FROM dp_totp WHERE user_id=?").bind(user.id).first();
+      const audience=user.role==="admin"?"admins":(["pro","elite"].includes(user.tier)&&Number(user.expires_at_ms)>Date.now()?"pro":"free");
+      const ann = await env.DB.prepare("SELECT id,title,message,created_at_ms FROM announcements WHERE active=1 AND target IN ('global',?) AND COALESCE(starts_at_ms,0)<=? AND (expires_at_ms=0 OR expires_at_ms>?) ORDER BY id DESC LIMIT 10").bind(audience,Date.now(),Date.now()).all();
+      return json({ok:true,accountProVersion:1,member:{tier:user.tier,expiresAtMs:user.expires_at_ms,blocked:!!user.is_blocked},
+        device:{id:String(user.device_id||"").slice(-8),model:user.device_model||"",version:user.app_version||"",lastSeenMs:user.last_seen_ms||0},
+        activity,payments,backupAtMs:Number(backup?.updated_at_ms||0),tickets,announcements:ann.results||[],
+        maintenance:config.maintenance_mode==="1",minimumVersionCode:Number(config.minimum_version_code||0),
+        releaseNotes: config.release_notes || "",totpActive:Number(factor?.active||0)===1,totpAvailable:/^[a-fA-F0-9]{64}$/.test(String(env.ACCOUNT_TOTP_KEY||""))});
+    }
+    if (url.pathname === "/user/totp" && request.method === "POST") {
+      const b=await request.json().catch(()=>({})), email=String(b.email||"").trim().toLowerCase();
+      if(!(await authorizedAccount(email)))return json({error:"Sesión requerida"},401);
+      const user=await env.DB.prepare("SELECT id,password_hash,is_blocked FROM users WHERE LOWER(email)=?").bind(email).first();
+      if(!user||user.is_blocked||typeof b.password!=="string"||await hashPassword(b.password)!==user.password_hash)return json({error:"Contraseña incorrecta"},401);
+      if(!/^[a-fA-F0-9]{64}$/.test(String(env.ACCOUNT_TOTP_KEY||"")))return json({error:"Segundo factor no configurado por el servidor"},503);
+      await ensureTotp(env.DB);
+      const row=await env.DB.prepare("SELECT * FROM dp_totp WHERE user_id=?").bind(user.id).first();
+      if(b.action==="start"){
+        if(row?.active===1)return json({error:"Ya está activado"},409);
+        const secret=crypto.getRandomValues(new Uint8Array(20)),sealed=await sealTotp(env,user.id,secret);
+        const r=await env.DB.prepare("INSERT INTO dp_totp(user_id,sealed,active,pending_until) VALUES(?,?,0,?) ON CONFLICT(user_id) DO UPDATE SET sealed=excluded.sealed,pending_until=excluded.pending_until,last_step=-1,attempts=0,attempt_window=0 WHERE dp_totp.active=0").bind(user.id,sealed,Date.now()+600000).run();
+        if(r.meta?.changes!==1)return json({error:"Configuración cambió"},409);
+        return json({ok:true,totpAction:"start",secret:base32Bytes(secret)});
+      }
+      if(b.action==="confirm"){
+        if(!row||row.active!==0||row.pending_until<Date.now())return json({error:"Configuración vencida"},409);
+        const check=await checkTotp(env,row,user.id,b.code,false,0);
+        if(!check.ok)return json({error:"Código inválido o límite temporal"},401);
+        const recovery=hexBytes(crypto.getRandomValues(new Uint8Array(16))).toUpperCase(), hash=await totpHash(recovery);
+        const r=await env.DB.prepare("UPDATE dp_totp SET active=1,recovery_hash=? WHERE user_id=? AND active=0 AND sealed=? AND pending_until>=?").bind(hash,user.id,row.sealed,Date.now()).run();
+        if(r.meta?.changes!==1)return json({error:"Configuración cambió"},409);
+        await accountEvent(env,user.id,"Segundo factor activado");
+        return json({ok:true,totpAction:"confirm",recoveryCode:recovery});
+      }
+      if(b.action==="disable"){
+        if(!row||row.active!==1)return json({error:"Segundo factor no activo"},409);
+        const check=await checkTotp(env,row,user.id,b.code,true);
+        if(!check.ok)return json({error:"Código inválido o límite temporal"},401);
+        if(!check.recovery){
+          const r=await env.DB.prepare("DELETE FROM dp_totp WHERE user_id=? AND sealed=? AND active=1").bind(user.id,row.sealed).run();
+          if(r.meta?.changes!==1)return json({error:"Configuración cambió"},409);
+        }
+        await accountEvent(env,user.id,"Segundo factor desactivado");
+        return json({ok:true,totpAction:"disable"});
+      }
+      return json({error:"Acción inválida"},400);
+    }
+    if (url.pathname === "/user/revoke-session" && request.method === "POST") {
+      const b = await request.json().catch(()=>({}));
+      const email = String(b.email||"").trim().toLowerCase();
+      if (!(await authorizedAccount(email))) return json({error:"Sesión requerida"},401);
+      const token = (request.headers.get("Authorization")||"").slice(7).trim();
+      const user = await env.DB.prepare("SELECT id FROM users WHERE LOWER(email)=? AND session_token=?").bind(email,token).first();
+      if (!user) return json({error:"Sesión cambió"},409);
+      const result = await env.DB.prepare("UPDATE users SET session_token='' WHERE id=? AND session_token=?").bind(user.id,token).run();
+      if (result.meta?.changes !== 1) return json({error:"Sesión cambió"},409);
+      await accountEvent(env,user.id,"Sesión cerrada");
+      return json({ok:true,revoked:true});
     }
 
     if (request.method === "POST" && url.pathname === "/user/backup-settings") {
@@ -2688,7 +3055,8 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/create-checkout") {
       const { deviceId, planId, tier, durationHours, email = "", couponCode = "" } = await request.json();
-      const item = PRICE_MAP[planId];
+      if (!String(env.STRIPE_WEBHOOK_SECRET||"").startsWith("whsec_")) return json({error:"Pagos temporalmente no disponibles"},503);
+      const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,planId) ? PRICE_MAP[planId] : null;
       if (!deviceId || !item) return json({ error: "Plan o deviceId inválido" }, 400);
       const form = new URLSearchParams();
       form.append("mode", "payment");
@@ -2722,6 +3090,7 @@ export default {
       form.append("metadata[email]", email);
       form.append("metadata[tier]", item.tier || tier || "pro");
       form.append("metadata[durationHours]", String(item.durationHours || durationHours || 24));
+      form.append("metadata[expectedAmountCents]", String(finalAmount));
       const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
         method: "POST",
         headers: { "Authorization": `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
@@ -2733,32 +3102,53 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/stripe-webhook") {
-      const event = await request.json();
-      if (event.type === "checkout.session.completed") {
-        const s = event.data.object;
-        const deviceId = s.metadata?.deviceId;
-        const planId = s.metadata?.planId || "custom";
-        const email = s.metadata?.email || s.customer_details?.email || "";
-        const tier = s.metadata?.tier || "pro";
-        const hours = Number(s.metadata?.durationHours || 24);
-        if (deviceId) {
-          const prev = (await env.LICENSES_KV.get(`dev:${deviceId}`, { type: "json" })) || {};
-          const expiresAtMs = Math.max(Date.now(), prev.expiresAtMs || 0) + hours * 3600000;
-          await syncKvAndDb(env, { deviceId, email, tier, expiresAtMs, trialUsed: true, isTrial: false, isBlocked: false });
-          if (env.DB) {
-            await env.DB.prepare(
-              `INSERT OR IGNORE INTO payments (user_email, device_id, plan_id, tier, amount_cents, duration_hours, stripe_session_id, created_at_ms)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-            ).bind(email, deviceId, planId, tier, s.amount_total || 0, hours, s.id, Date.now()).run();
-          }
-        }
-      }
-      return json({ received: true });
+      const verified=await verifyStripeWebhook(request,env);
+      if (verified.status!==200) return json({error:"Webhook no autorizado o no configurado"},verified.status);
+      const event=verified.event;
+      if (!event || event.livemode!==true) return json({error:"Modo Stripe incorrecto"},400);
+      if (!["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type)) return json({received:true});
+      const session=event.data?.object;
+      if (session?.payment_status!=="paid") return json({received:true,pending:true});
+      const result=await fulfillStripePayment(env,session);
+      return result.status===200 ? json({received:true,duplicate:!!result.duplicate}) : json({error:result.error},result.status);
     }
 
     // Endpoints Admin PRO v2
     if (url.pathname.startsWith("/admin/")) {
-      if (!isAdmin(request, env)) return json({ error: "No autorizado (ADMIN_KEY inválida)" }, 401);
+      const role = adminRole(request,env);
+      if (!role) return json({error:"No autorizado"},401);
+      if (url.pathname === "/admin/access" && request.method === "GET") return json({role,permissions:role==="owner"?"all":STAFF_ROUTES[role]});
+      if (!adminRoleAllowed(role,request.method,url.pathname)) return json({error:"Permiso insuficiente"},403);
+
+      if (url.pathname === "/admin/health-pro" && request.method === "GET") {
+        const check = async fn => { try { await fn(); return true; } catch (_) { return false; } };
+        const db = await check(()=>env.DB.prepare("SELECT 1 AS ok").first());
+        const kv = await check(()=>env.LICENSES_KV.get("dp:health-check"));
+        return json({ok:db&&kv,database:db,licenseKV:kv,checkedAtMs:Date.now()});
+      }
+      if (url.pathname === "/admin/finance-summary" && request.method === "GET") {
+        const rows = (await env.DB.prepare("SELECT tier,COUNT(*) AS payments,COALESCE(SUM(amount_cents),0) AS amount_cents FROM payments WHERE created_at_ms>=? GROUP BY tier").bind(Date.now()-30*86400000).all()).results||[];
+        return json({periodDays:30,rows});
+      }
+      if (url.pathname === "/admin/activity-pro" && request.method === "GET") {
+        await ensureAccountPro(env.DB);
+        return json({events:(await env.DB.prepare("SELECT actor,route,status,created_at_ms FROM dp_admin_activity ORDER BY id DESC LIMIT 200").all()).results||[]});
+      }
+      if (url.pathname === "/admin/revoke-session" && request.method === "POST") {
+        const b = await request.json().catch(()=>({})); const id=Number(b.userId);
+        if (!Number.isSafeInteger(id)||id<=0||b.confirm!==true) return json({error:"Confirma el usuario"},400);
+        const r=await env.DB.prepare("UPDATE users SET session_token='' WHERE id=?").bind(id).run();
+        if(r.meta?.changes!==1) return json({error:"Usuario no encontrado"},404);
+        await accountEvent(env,id,"Sesión revocada por soporte");
+        return json({ok:true});
+      }
+      if (url.pathname === "/admin/export-summary" && request.method === "GET") {
+        const members=(await env.DB.prepare("SELECT id,username,tier,expires_at_ms,is_blocked FROM users ORDER BY id DESC LIMIT 500").all()).results||[];
+        const payments=(await env.DB.prepare("SELECT plan_id,tier,amount_cents,duration_hours,created_at_ms FROM payments ORDER BY id DESC LIMIT 500").all()).results||[];
+        const config=await getConfigMap(env);
+        const policy=Object.fromEntries(["maintenance_mode","minimum_version_code","release_notes","referral_reward_hours","login_banner_title","login_banner_text"].filter(k=>k in config).map(k=>[k,config[k]]));
+        return json({exportedAtMs:Date.now(),limitPerTable:500,members,payments,policy});
+      }
 
       const logAdminAction = async (actionType, target, details) => {
         try {
@@ -2879,6 +3269,8 @@ export default {
             trialUsed: !!u.trial_used, isTrial: false, isBlocked: !!b.isBlocked, blockedUntilMs
           });
         }
+        if (Number(u.expires_at_ms||0)!==newExp || u.tier!==b.tier) await accountEvent(env,u.id,"Membresía modificada por administración");
+        if (!!u.is_blocked!==!!b.isBlocked || Number(u.blocked_until_ms||0)!==blockedUntilMs) await accountEvent(env,u.id,b.isBlocked||blockedUntilMs>Date.now()?"Membresía suspendida":"Membresía reactivada");
         await logAdminAction("user", b.email, "Cuenta editada");
         return json({ ok: true });
       }
@@ -2895,6 +3287,7 @@ export default {
         if (prev.blocked && (!prev.blockedUntilMs || prev.blockedUntilMs > Date.now())) return json({error:"Licencia bloqueada; revisa el estado."},409);
         const expiresAtMs = Math.max(Date.now(), Number(u.expires_at_ms || 0), Number(prev.expiresAtMs || 0)) + n * 3600000;
         await syncKvAndDb(env, { deviceId: targetDev, email: u.email, tier, expiresAtMs, trialUsed: true, isTrial: false, isBlocked: false });
+        await accountEvent(env,u.id,"Membresía renovada: "+tier+" / "+n+" horas");
         await logAdminAction("user", email || targetDev, "Otorgó +" + Number(hours) + "h (" + tier + ")");
         return json({ ok: true, expiresAtMs });
       }
@@ -2911,7 +3304,7 @@ export default {
 
       if (request.method === "POST" && url.pathname === "/admin/announcement") {
         await ensureSecuritySchema(env.DB);
-        const { id = 0, deleteId = 0, title = "", message = "", actionUrl = "", target = "global", style = "info", expiresHours = 0, clearAll = false } = await request.json();
+        const { id = 0, deleteId = 0, title = "", message = "", actionUrl = "", target = "global", style = "info", expiresHours = 0, startsAtMs = 0, clearAll = false } = await request.json();
         if (deleteId > 0) {
           await env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(deleteId).run();
           return json({ ok: true });
@@ -2920,12 +3313,13 @@ export default {
           await env.DB.prepare("UPDATE announcements SET active = 0").run();
           return json({ ok: true });
         }
-        const expMs = Number(expiresHours || 0) > 0 ? (Date.now() + Number(expiresHours) * 3600000) : 0;
+        const start = Number(startsAtMs || 0);
+        if (!Number.isSafeInteger(start) || start < 0 || start > Date.now()+366*86400000 || !Number.isFinite(Number(expiresHours)) || Number(expiresHours)<0 || Number(expiresHours)>8760) return json({error:"Programación inválida"},400);
+        const expMs = Number(expiresHours || 0) > 0 ? (Math.max(Date.now(),start) + Number(expiresHours) * 3600000) : 0;
         if (id > 0) {
-          await env.DB.prepare("UPDATE announcements SET title=?, message=?, target=?, action_url=?, style=?, expires_at_ms=?, active=1 WHERE id=?").bind(title, message, target, actionUrl, style, expMs, id).run();
+          await env.DB.prepare("UPDATE announcements SET title=?, message=?, target=?, action_url=?, style=?, expires_at_ms=?, starts_at_ms=?, active=1 WHERE id=?").bind(title, message, target, actionUrl, style, expMs, start, id).run();
         } else if (title && message) {
-          await env.DB.prepare("UPDATE announcements SET active = 0").run();
-          await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, style, expires_at_ms, active, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, 1, ?)").bind(title, message, target, actionUrl, style, expMs, Date.now()).run();
+          await env.DB.prepare("INSERT INTO announcements (title, message, target, action_url, style, expires_at_ms, starts_at_ms, active, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)").bind(title, message, target, actionUrl, style, expMs, start, Date.now()).run();
           await logAdminAction("announcement", target + "/" + style, "Publicó anuncio: " + title);
         }
         return json({ ok: true });
@@ -3114,6 +3508,12 @@ export default {
       if (request.method === "POST" && url.pathname === "/admin/feature") {
         await ensureSecuritySchema(env.DB);
         const b = await request.json();
+        if (!["free","basic","pro","elite"].includes(b.min_tier||"free") ||
+          typeof b.feature_key!=="string" || !/^[a-zA-Z0-9_.-]{1,80}$/.test(b.feature_key) ||
+          typeof b.tab_key!=="string" || !/^[a-zA-Z0-9_.-]{1,80}$/.test(b.tab_key) ||
+          typeof b.title!=="string" || !b.title.trim() || b.title.length>120 ||
+          String(b.config_json||"{}").length>16000) return json({error:"Función o membresía inválida"},400);
+        try {const cfg=JSON.parse(b.config_json||"{}");if(!cfg||Array.isArray(cfg)||typeof cfg!=="object")throw Error("config");} catch(_){return json({error:"JSON de configuración inválido"},400);}
         const now = Date.now();
         if (b.id) {
           await env.DB.prepare(
@@ -3145,6 +3545,7 @@ export default {
         const id = Number(b.id || 0);
         const status = String(b.status || "answered");
         const reply = String(b.reply || "").trim().slice(0, 1000);
+        if (!Number.isSafeInteger(id) || id<=0 || !["open","answered","closed"].includes(status)) return json({error:"Ticket o estado inválido"},400);
         await env.DB.prepare(
           "UPDATE support_tickets SET admin_reply = ?, status = ?, updated_at_ms = ? WHERE id = ?"
         ).bind(reply, status, Date.now(), id).run();
@@ -3181,6 +3582,9 @@ export default {
       }
       if (request.method === "POST" && url.pathname === "/admin/config") {
         const body = await request.json();
+        if ("maintenance_mode" in body && !["0","1"].includes(String(body.maintenance_mode))) return json({error:"Modo inválido"},400);
+        if ("minimum_version_code" in body && (!Number.isSafeInteger(Number(body.minimum_version_code)) || Number(body.minimum_version_code)<0 || Number(body.minimum_version_code)>2147483647)) return json({error:"Versión mínima inválida"},400);
+        if ("release_notes" in body && String(body.release_notes).length>4000) return json({error:"Novedades demasiado largas"},400);
         for (const [k, v] of Object.entries(body)) {
           await env.DB.prepare(
             `INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`
@@ -3192,5 +3596,4 @@ export default {
     }
 
     return json({ ok: true, service: "DashPilotAuto PRO v2 API" });
-  }
-};
+}

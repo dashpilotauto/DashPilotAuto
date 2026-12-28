@@ -178,6 +178,8 @@ fun AuthScreen(scrollable: Boolean = true) {
     var usernameInput by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var secondFactor by remember { mutableStateOf("") }
+    LaunchedEffect(auth.isLoggedIn) { if (auth.isLoggedIn) { password = ""; secondFactor = "" } }
     var showPassword by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -628,6 +630,12 @@ fun AuthScreen(scrollable: Boolean = true) {
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                AnimatedVisibility(visible = !isRegisterMode) {
+                    OutlinedTextField(value = secondFactor, onValueChange = { secondFactor = it.take(40) },
+                        label = { Text("Código de segundo factor (si está activo)") },
+                        colors = fieldColors, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = PasswordVisualTransformation())
+                }
                 AnimatedVisibility(visible = isRegisterMode) {
                     OutlinedTextField(
                         value = referralInput,
@@ -647,7 +655,7 @@ fun AuthScreen(scrollable: Boolean = true) {
                         if (isRegisterMode) {
                             AuthManager.register(context, usernameInput, email, password, name, phone, referralInput)
                         } else {
-                            AuthManager.login(context, email, password)
+                            AuthManager.login(context, email, password, secondFactor)
                         }
                     },
                     enabled = !auth.isLoading && email.isNotBlank() && password.isNotBlank(),

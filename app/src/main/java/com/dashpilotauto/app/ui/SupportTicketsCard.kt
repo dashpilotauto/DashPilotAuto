@@ -49,18 +49,18 @@ fun SupportTicketsCard(
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var tickets by remember { mutableStateOf<List<SupportTicketItem>>(emptyList()) }
+    var tickets by remember(auth.sessionToken) { mutableStateOf<List<SupportTicketItem>>(emptyList()) }
 
     fun refreshTickets() {
         if (auth.email.isBlank()) return
         scope.launch {
-            tickets = fetchMyTickets(auth.email)
+            tickets = fetchMyTickets(auth.email, auth.sessionToken)
         }
     }
 
-    LaunchedEffect(auth.email) {
+    LaunchedEffect(auth.email, auth.sessionToken) {
         if (auth.email.isNotBlank()) {
-            tickets = fetchMyTickets(auth.email)
+            tickets = fetchMyTickets(auth.email, auth.sessionToken)
         }
     }
 
@@ -116,7 +116,7 @@ fun SupportTicketsCard(
                         if (res.first) {
                             subject = ""
                             message = ""
-                            tickets = fetchMyTickets(auth.email)
+                            tickets = fetchMyTickets(auth.email, auth.sessionToken)
                         }
                     }
                 },
@@ -183,6 +183,8 @@ private suspend fun sendSupportTicket(
     message: String
 ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     runCatching {
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || !auth.email.equals(email, true) || auth.sessionToken.isBlank()) return@withContext false to "Inicia sesión."
         val body = JSONObject()
             .put("username", username)
             .put("email", email)
@@ -197,6 +199,7 @@ private suspend fun sendSupportTicket(
             connectTimeout = 8000
             readTimeout = 10000
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
         }
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
@@ -206,11 +209,12 @@ private suspend fun sendSupportTicket(
     }.getOrElse { false to "Error de red: ${it.message}" }
 }
 
-private suspend fun fetchMyTickets(email: String): List<SupportTicketItem> = withContext(Dispatchers.IO) {
+private suspend fun fetchMyTickets(email: String, token: String): List<SupportTicketItem> = withContext(Dispatchers.IO) {
     runCatching {
         val q = URLEncoder.encode(email.trim().lowercase(), "UTF-8")
         val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/support/my-tickets?email=$q").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            setRequestProperty("Authorization", "Bearer $token")
             connectTimeout = 8000
             readTimeout = 10000
         }

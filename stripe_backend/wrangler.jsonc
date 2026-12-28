@@ -1,0 +1,22 @@
+{
+  "name": "dashpilot-billing",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "keep_vars": true,
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dashpilot_db",
+      "database_id": "05dea83a-6d30-432c-8378-484f89a2327e"
+    }
+  ],
+
+  "kv_namespaces": [
+    {
+      "binding": "LICENSES_KV",
+      "id": "f37ce5804bab4a35bfac4573b06ab54d"
+    }
+  ]
+}

@@ -93,6 +93,23 @@ git tag -a "$TAG" -m "Release $TAG"
 git push origin "$BRANCH"
 git push origin "refs/tags/$TAG"
 gh release create "$TAG" "$DEST" release_out/version.json --verify-tag --title "DashPilotAuto $TAG" --notes "$TAG ($NEW_CODE): $CHANGELOG"
+# Verify actual remote assets before declaring the release stable.
+mkdir -p "$BACKUP/remote"
+gh release download "$TAG" --pattern "DashPilotAuto-$TAG.apk" --pattern "version.json" --dir "$BACKUP/remote"
+python3 - "$DEST" "$BACKUP/remote" "$NEW_NAME" "$NEW_CODE" <<'PYVERIFY'
+import hashlib,json,sys
+from pathlib import Path
+local=Path(sys.argv[1]);remote=Path(sys.argv[2])
+def digest(p):
+ h=hashlib.sha256()
+ with p.open("rb") as f:
+  for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
+ return h.hexdigest()
+m=json.loads((remote/"version.json").read_text())
+assert m["versionName"]==sys.argv[3] and m["versionCode"]==int(sys.argv[4]),"Versión remota incorrecta"
+assert digest(local)==digest(remote/local.name)==m["sha256"],"APK remoto no coincide"
+print("APK remoto y metadatos verificados.")
+PYVERIFY
 # Never force push an existing tag or backup branch.
 git push origin HEAD:refs/heads/backup/ultimo-estable
 git branch -f backup/ultimo-estable HEAD
@@ -104,7 +121,9 @@ if [ -x "$ADB" ]; then
     manufacturer=$("$ADB" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r' | tr '[:upper:]' '[:lower:]')
     if [ "$manufacturer" = samsung ]; then
       "$ADB" -s "$serial" install -r "$DEST"
-      "$ADB" -s "$serial" shell dumpsys package com.dashpilotauto.app | grep -E 'versionName=|versionCode='
+      installed=$("$ADB" -s "$serial" shell dumpsys package com.dashpilotauto.app | tr -d '\r')
+      printf '%s\n' "$installed" | grep -E "versionName=$NEW_NAME$"
+      printf '%s\n' "$installed" | grep -E "versionCode=$NEW_CODE([[:space:]]|$)"
     fi
   done
 fi

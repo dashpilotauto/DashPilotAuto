@@ -69,9 +69,16 @@ object RemoteFeatureManager {
             .edit().putString(KEY_JSON, array.toString()).apply()
     }
 
-    fun activeForTab(tabKey: String): List<RemoteFeature> =
-        _features.value.filter { it.tabKey.equals(tabKey, ignoreCase = true) && it.enabled }
-            .sortedWith(compareBy<RemoteFeature> { it.sortOrder }.thenBy { it.id })
+    fun activeForTab(tabKey: String, tier: LicenseTier = LicenseManager.state.value.activeTier,
+                     source: List<RemoteFeature> = _features.value): List<RemoteFeature> =
+        source.filter { it.tabKey.equals(tabKey, ignoreCase = true) && it.enabled &&
+            when (it.minTier.lowercase()) {
+                "free", "none" -> true
+                "basic" -> tier.includes(LicenseTier.BASIC)
+                "pro" -> tier.includes(LicenseTier.PRO)
+                "elite" -> tier.includes(LicenseTier.ELITE)
+                else -> false
+            } }.sortedWith(compareBy<RemoteFeature> { it.sortOrder }.thenBy { it.id })
 
     fun isFeatureEnabled(featureKey: String, defaultValue: Boolean = true): Boolean {
         val f = _features.value.firstOrNull { it.featureKey.equals(featureKey, ignoreCase = true) }
