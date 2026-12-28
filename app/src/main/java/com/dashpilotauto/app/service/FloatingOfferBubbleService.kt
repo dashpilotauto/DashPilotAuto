@@ -1319,30 +1319,26 @@ private fun CompactActionBubbleOverlay(
     val syncedBubbleRank = gamifState.tier.title.replace("Diamante ", "")
     val diamondColor = Color(gamifState.tier.primaryHex)
     val pendingCountdown by AppPrefs.pendingActionCountdownFlow.collectAsState()
-    var countdownSecLeft by remember { mutableIntStateOf(0) }
-    val voiceModeActive = autoReadVoiceEnabled && !silentAll
+    // R3: la vista representa la fase del motor, no el ajuste global de voz.
+    fun remainingCountdownMs(): Long = pendingCountdown.remainingMs(
+        android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis()
+    )
+    var countdownSecLeft by remember(pendingCountdown) {
+        mutableIntStateOf(((remainingCountdownMs() + 999L) / 1000L).toInt())
+    }
 
     LaunchedEffect(pendingCountdown) {
-        if (!pendingCountdown.active) {
-            countdownSecLeft = 0
-            return@LaunchedEffect
-        }
-        while (true) {
-            val remMs = pendingCountdown.deadlineMs - System.currentTimeMillis()
-            if (remMs <= 0L) {
-                countdownSecLeft = 0
-                AppPrefs.clearPendingActionCountdown()
-                break
-            }
-            countdownSecLeft = ((remMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-            delay(250L)
+        while (pendingCountdown.active) {
+            val remMs = remainingCountdownMs()
+            countdownSecLeft = ((remMs + 999L) / 1000L).toInt()
+            if (remMs <= 0L) break
+            // Wake at the next visible second; never mutate the engine's flow.
+            delay((remMs % 1000L).let { if (it == 0L) 1000L else it })
         }
     }
 
-    val showCountdownNow = pendingCountdown.active && countdownSecLeft > 0 && (
-        (voiceModeActive && pendingCountdown.isVoiceReading) ||
-            (!voiceModeActive && !pendingCountdown.isVoiceReading)
-    )
+    val showCountdownNow = pendingCountdown.active && countdownSecLeft > 0
+    val countdownDisplay = if (pendingCountdown.isVoiceReading) "VOZ" else "${countdownSecLeft}s"
 
     val privacyMode = remember(
         AppPrefs.bubbleConfigVersion
@@ -1894,7 +1890,8 @@ private fun CompactActionBubbleOverlay(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${if (pendingCountdown.isVoiceReading) "🔊" else "⏱"} ${pendingCountdown.label}: ${countdownSecLeft}s",
+                                    text = if (pendingCountdown.isVoiceReading) "🔊 ${pendingCountdown.label} · Esperando voz"
+                                    else "⏱ ${pendingCountdown.label}: $countdownDisplay",
                                     color = LocalContentColor.current,
                                     fontSize = scaledSp(11.5f, fontScale),
                                     fontWeight = FontWeight.Black,
@@ -1907,6 +1904,7 @@ private fun CompactActionBubbleOverlay(
                                     modifier = Modifier.clickable {
                                         AppPrefs.requestCancelPendingAutoAccept()
                                         DashPilotStateHolder.stopSpeaking()
+                                        com.dashpilotauto.app.util.DashPilotVoiceCopilot.stopSpeaking()
                                     }
                                 ) {
                                     Text(
@@ -2534,9 +2532,11 @@ private fun CompactActionBubbleOverlay(
             val cdAccent = if (pendingCountdown.isVoiceReading) Color(0xFF38BDF8)
                 else if (pendingCountdown.isAccept) neonGreen else neonRed
             val tickScale = remember { Animatable(1f) }
-            LaunchedEffect(countdownSecLeft) {
-                if (countdownSecLeft > 0) {
-                    tickScale.snapTo(1.34f)
+            LaunchedEffect(countdownSecLeft, pendingCountdown.isVoiceReading) {
+                if (pendingCountdown.isVoiceReading) {
+                    tickScale.snapTo(1f)
+                } else if (countdownSecLeft > 0) {
+                    tickScale.snapTo(1.12f)
                     tickScale.animateTo(
                         1f,
                         animationSpec = spring(dampingRatio = 0.42f, stiffness = 420f)
@@ -2545,7 +2545,7 @@ private fun CompactActionBubbleOverlay(
             }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(bottom = 5.dp)
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 5.dp)
             ) {
                 Surface(
                     shape = CircleShape,
@@ -2558,6 +2558,7 @@ private fun CompactActionBubbleOverlay(
                         .clickable {
                             AppPrefs.requestCancelPendingAutoAccept()
                             DashPilotStateHolder.stopSpeaking()
+                            com.dashpilotauto.app.util.DashPilotVoiceCopilot.stopSpeaking()
                         }
                 ) {
                     Column(
@@ -2571,10 +2572,10 @@ private fun CompactActionBubbleOverlay(
                             lineHeight = 10.sp
                         )
                         Text(
-                            text = "${countdownSecLeft}s",
+                            text = countdownDisplay,
                             color = cdAccent,
                             style = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = if (pendingCountdown.isVoiceReading) 13.sp else 18.sp,
                                 fontWeight = FontWeight.Black,
                                 fontFeatureSettings = "tnum",
                                 shadow = Shadow(cdAccent.copy(alpha = 0.78f), Offset.Zero, 10f)

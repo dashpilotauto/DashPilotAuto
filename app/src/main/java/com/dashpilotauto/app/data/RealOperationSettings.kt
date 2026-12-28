@@ -194,6 +194,18 @@ object RealOperationSettings {
         return edit.commit()
     }
 
+    // Release only the exact reservation whose semantic click explicitly returned false.
+    @Synchronized fun releaseRejectedRoute(context: Context, destinationKey: String, reservedAt: Long): Boolean {
+        init(context)
+        val p = prefs(context)
+        val salt = p.getString("route_salt", null) ?: return false
+        val key = "route_" + MessageDigest.getInstance("SHA-256")
+            .digest((salt + "|" + destinationKey).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        if (p.getLong(key, 0L) != reservedAt) return false
+        return p.edit().remove(key).commit()
+    }
+
     @Synchronized fun record(context: Context, leg: String, outcome: String) {
         init(context)
         if (leg !in setOf("TO_STORE", "TO_CUSTOMER") ||

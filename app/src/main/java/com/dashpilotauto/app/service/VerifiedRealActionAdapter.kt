@@ -33,6 +33,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     private val context get() = service.applicationContext
     private val pkg = "com.doordash.driverapp"
     private val offerGate = RealRouteStabilityGate()
+    private val decisionSequence = RealDecisionSequence()
+    private var routeVisit: String? = null
+    private var lastRouteOfferKey = ""
+    private var lastRequestedOfferKey = ""
     private val opening = RealChatOpeningPolicy()
     private val visibleMessages = linkedSetOf<String>()
     private val routeMessageSince = linkedMapOf<String, Long>()
@@ -41,10 +45,14 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     private var lastCancelSignalSeen: Long = AppPrefs.cancelAutoAcceptSignal.value
     private var canceledOfferKey: String = ""
     private var acceptance: AcceptJob? = null
-    private data class AcceptJob(val at: Long, val record: OrderHistoryRecord, val merchantEvidence: String)
+    private data class AcceptJob(val at: Long, val record: OrderHistoryRecord, val merchantEvidence: String, val fingerprint: String, val singleVisit: Boolean)
     fun acceptancePending(now: Long): Boolean = acceptance?.let { now - it.at in 0L..15000L } == true
     private fun saveObserved(record: OrderHistoryRecord, reason: String): Boolean {
+        if (record.payout <= 0.0 || record.miles <= 0.0 || record.minutes <= 0) return true
         val saved = AppPrefs.addObservedDecision(context, record.copy(reason = reason))
+        if (saved) AppPrefs.updateBubbleOffer(true, "DESPUES_REAL", record.merchant, record.address,
+            record.payout, record.miles, record.minutes,
+            if (record.accepted) "ACEPTADA" else "RECHAZADA", reason, autoExpand = null)
         RealDiagnosticJournal.record(context, "REAL_HISTORY " + (if (saved) "SAVED" else "WRITE_FAILED") +
             " accepted=" + record.accepted)
         return saved
@@ -62,13 +70,14 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         }
         return continuity.resolve(MultiOrderSessionEngine.extractEvidence(lines, sourceStage), stage, now)
     }
-    fun routeScope(): String? = continuity.routeScope()
+    fun routeScope(): String? = continuity.routeScope() ?: routeVisit
+    fun decisionInProgress(now: Long) = acceptancePending(now) || rejectionPending(now)
     fun chatPending(now: Long) = job?.let { allowMessages() && now - it.started in 0L..30000L } == true
 
     private data class ChatJob(val identity: OrderIdentityEvidence, val stage: AutoMessageProStage,
         val body: String, val started: Long, val reservation: String, var wrote: Boolean = false,
         var sent: Boolean = false, var imeRequested: Long = -1L,
-        var returnRequested: Boolean = false)
+        var returnRequested: Boolean = false, var writeFailures: Int = 0)
     private data class RejectJob(val at: Long, val fingerprint: String, val metrics: RealOfferReadOnly, val record: OrderHistoryRecord,
         var closedAt: Long = -1L,
         var dialogAt: Long = -1L, var attempted: Boolean = false, var requestAccepted: Boolean = false)
@@ -83,6 +92,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
 
     fun interrupt() {
         offerGate.interrupt()
+        decisionSequence.reset()
+        routeVisit = null
+        lastRouteOfferKey = ""
         AppPrefs.clearPendingActionCountdown()
         job?.let { if (it.wrote || it.sent) opening.terminal(it.reservation, SystemClock.elapsedRealtime()) }
         job = null
@@ -316,25 +328,12 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             target.packageName?.toString() != pkg || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
         val freshNodes = tree(current) ?: return false
         if (target !in freshNodes || (verify != null && !verify(freshNodes)) || !permitted()) return false
-        if (runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
-            return true
-        }
-        val rect = Rect()
-        runCatching { target.getBoundsInScreen(rect) }
-        if (rect.isEmpty || rect.width() <= 4 || rect.height() <= 4) return false
-        val cx = rect.exactCenterX().coerceAtLeast(1f)
-        val cy = rect.exactCenterY().coerceAtLeast(1f)
-        if (BubbleExclusionZone.contains(cx, cy)) return false
-        val path = Path().apply { moveTo(cx, cy) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 95L))
-            .build()
-        return runCatching { service.dispatchGesture(gesture, null, null) }.getOrDefault(false)
+        return runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
     }
     private fun offer(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
                       scoped: RealScopedOffer, now: Long): Result {
         if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
-        if (rejection != null) return Result(busy = true, offer = "Rechazo en comprobación")
+        if (rejection != null || acceptancePending(now)) return Result(busy = true, offer = "Decisión en comprobación")
         val metrics = scoped.probe.metrics ?: return Result(offer = "Oferta incompleta: sin acción")
         val parsed = corroborate(scoped) ?: return Result(offer = "Lectura no corroborada")
         continuity.checkOffer(parsed.fingerprint)
@@ -385,11 +384,18 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val (a, d) = pair
         val fingerprint = parsed.fingerprint
         val reservationKey = RealActionEvidence.offerReservationKey(fingerprint, lines)
+        if (lastRouteOfferKey != reservationKey) {
+            lastRouteOfferKey = reservationKey
+            routeVisit = null
+            lastRequestedOfferKey = ""
+        }
+        if (lastRequestedOfferKey == reservationKey) return Result(offer = "Oferta ya solicitada; sin repetir")
         val cancelNow = AppPrefs.cancelAutoAcceptSignal.value
         if (cancelNow != lastCancelSignalSeen) {
             lastCancelSignalSeen = cancelNow
             canceledOfferKey = reservationKey
             offerGate.interrupt()
+            decisionSequence.reset()
             AppPrefs.clearPendingActionCountdown()
             return Result(offer = "Acción cancelada por usuario")
         }
@@ -402,21 +408,47 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         } else {
             if (AppPrefs.isStep1DelayEnabled(context)) AppPrefs.getActionDelay(context) * 1000L else 0L
         }
-        if (delay > 0L && !offerGate.observe("${root.windowId}|$reservationKey|$action", true, delay, now)) {
-            if (!voiceOn && !AppPrefs.pendingActionCountdownFlow.value.active) {
-                AppPrefs.startPendingActionCountdown(
-                    label = if (action == "ACCEPT") "Auto-Aceptar" else "Rechazar (Capa 1)",
-                    durationMs = delay,
-                    isAccept = action == "ACCEPT",
-                    isVoiceReading = false
-                )
+        val sequenceKey = "$reservationKey|$action"
+        val decisionState = decisionSequence.observe(sequenceKey, voiceOn, delay, now)
+        when (decisionState) {
+            RealDecisionSequence.State.START_VOICE -> {
+                val label = if (action == "ACCEPT") "Se aceptará la oferta." else "Se rechazará la oferta."
+                val spoken = String.format(java.util.Locale("es","US"),
+                    "Oferta de %.2f dólares, %.1f millas, %d minutos, %.2f por milla. %s",
+                    metrics.payout, metrics.miles, metrics.minutes, dpm, label)
+                val token = decisionSequence.token()
+                AppPrefs.startPendingActionCountdown("Leyendo decisión", 16000L, action == "ACCEPT", true)
+                com.dashpilotauto.app.util.DashPilotVoiceCopilot.speak(context, spoken, force = true,
+                    verifiedResult = { ok ->
+                        if (decisionSequence.token() == token) {
+                            decisionSequence.voiceResult(token, ok, SystemClock.elapsedRealtime())
+                            AppPrefs.clearPendingActionCountdown()
+                        }
+                        RealDiagnosticJournal.record(context, "REAL_VOICE completed=$ok")
+                    })
+                return Result(offer = "Oferta verificada: esperando voz")
             }
-            return Result(offer = "Oferta verificada: esperando retraso")
+            RealDecisionSequence.State.WAIT_VOICE -> return Result(offer = "Oferta verificada: esperando voz")
+            RealDecisionSequence.State.VOICE_FAILED -> return Result(offer = "Voz interrumpida: decisión manual")
+            RealDecisionSequence.State.WAIT_DELAY -> {
+                if (AppPrefs.pendingActionCountdownFlow.value.let {
+                    !it.active || it.isVoiceReading ||
+                        it.remainingMs(SystemClock.elapsedRealtime(), System.currentTimeMillis()) <= 0L
+                })
+                    AppPrefs.startPendingActionCountdown(if (action == "ACCEPT") "Auto-Aceptar" else "Rechazar (Capa 1)",
+                        decisionSequence.remaining(delay, now), action == "ACCEPT", false)
+                return Result(offer = "Oferta verificada: esperando retraso")
+            }
+            RealDecisionSequence.State.READY -> Unit
         }
-        offerGate.interrupt()
-        if (!voiceOn) AppPrefs.clearPendingActionCountdown()
+        if (com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking)
+            return Result(offer = "Oferta verificada: esperando voz")
+        // Require two fresh observations even with delay disabled.
+        if (!offerGate.observe("${root.windowId}|$reservationKey|$action", true, 0L, now))
+            return Result(offer = "Oferta verificada: esperando retraso")
+        AppPrefs.clearPendingActionCountdown()
         var requested = false
-        val clicked = click(root, if (action == "ACCEPT") a else d, ::allowOffers) { fresh ->
+        val clicked = click(root, if (action == "ACCEPT") a else d, { allowOffers() && !com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking && (if (action == "ACCEPT") AppPrefs.isAutoAcceptEnabled(context) else AppPrefs.isAutoRejectStep1Enabled(context)) }) { fresh ->
             val freshLines = texts(fresh)
             val freshScoped = scopedOffer(fresh)
             val freshGlobal = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(freshLines))
@@ -440,6 +472,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                     .also { requested = it }
         }
         if (!requested) return Result(offer = "Oferta cambió o ya reservada; sin clic")
+        lastRequestedOfferKey = reservationKey
         val record = OrderHistoryRecord(
             id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
             timestampMs = System.currentTimeMillis(),
@@ -449,9 +482,14 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             stopsCount = stops ?: 1, isShopAndDeliver = parsed.isShopAndDeliver
         )
         if (clicked && action == "DECLINE") rejection = RejectJob(now, fingerprint, metrics, record)
-        if (clicked && action == "ACCEPT") acceptance = AcceptJob(now, record, parsed.merchantName)
-        if (clicked && action == "ACCEPT") continuity.accepted(fingerprint + "|" + System.currentTimeMillis(),
-            RealActionEvidence.singleVisitVerified(stops, globalMetrics.ordersCount, parsed.isStacked || stackCue), now)
+        if (clicked && action == "ACCEPT") {
+            acceptance = AcceptJob(now, record, parsed.merchantName, fingerprint,
+                RealActionEvidence.singleVisitVerified(stops, globalMetrics.ordersCount, parsed.isStacked || stackCue))
+        }
+        if (clicked) AppPrefs.updateBubbleOffer(true, "DESPUES_PENDIENTE", record.merchant, record.address,
+            record.payout, record.miles, record.minutes, "DECISION_PENDIENTE",
+            if (action == "ACCEPT") "Aceptación solicitada; verificando" else "Rechazo solicitado; verificando", autoExpand = null)
+        decisionSequence.reset()
         val status = if (clicked) "Solicitud $action ejecutada (sin confirmación)" else "Acción incierta; no reintentar"
         if (clicked) DriverGamificationEngine.recordAutoClickAction(context, action == "ACCEPT")
         RealDiagnosticJournal.record(context, "REAL_OFFER $action requested=$clicked")
@@ -548,17 +586,20 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return projected != null && projected in 0..100 && projected >= AppPrefs.getMinAr(context)
         }
         if (!arPermits(lines)) return Result(busy = true, offer = "AR protegido: confirmación manual")
-        val voiceOn = AppPrefs.isAutoReadVoiceEnabled(context) && !AppPrefs.bubbleSilentAllFlow.value
+        if (com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking) return Result(busy = true, offer = "Esperando fin de voz")
         val delay = if (AppPrefs.isStep2DelayEnabled(context)) AppPrefs.getStep2Delay(context) * 1000L else 0L
         val targetDelay = delay.coerceAtLeast(900L)
         if (now - r.dialogAt < targetDelay) {
             val rem = targetDelay - (now - r.dialogAt)
-            if (!AppPrefs.pendingActionCountdownFlow.value.active) {
+            if (AppPrefs.pendingActionCountdownFlow.value.let {
+                    !it.active || it.isVoiceReading ||
+                        it.remainingMs(SystemClock.elapsedRealtime(), System.currentTimeMillis()) <= 0L
+                }) {
                 AppPrefs.startPendingActionCountdown(
-                    label = if (voiceOn) "Voz · Confirmar rechazo" else "Confirmar rechazo (Capa 2)",
+                    label = "Confirmar rechazo (Capa 2)",
                     durationMs = rem,
                     isAccept = false,
-                    isVoiceReading = voiceOn
+                    isVoiceReading = false
                 )
             }
             return Result(busy = true, offer = "Retraso de confirmación")
@@ -712,10 +753,14 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 !continuity.conversationMatches(j.identity, chatLines(fresh)) ||
                 fresh.filter { it.isEditable && it.isEnabled }.singleOrNull() != field ||
                 !field.refresh() || !field.isVisibleToUser || draft(field).isNotBlank()) return end("Editor no disponible")
+            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                j.writeFailures++
+                if (j.writeFailures < 2) return Result(busy = true, message = "Editor rechazó escritura; revalidando")
+                opening.terminal(j.reservation, now)
+                return end("Editor no aceptó escritura")
+            }
             j.wrote = true
             opening.terminal(j.reservation, now)
-            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
-                return end("Escritura incierta; no repetir")
             return Result(busy = true, message = "Borrador solicitado")
         }
         if (actual.isBlank()) return Result(busy = true, message = "Esperando borrador escrito")
@@ -747,28 +792,27 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         acceptance?.let { a ->
             if (!acceptancePending(now)) {
                 acceptance = null
+                val old = AppPrefs.bubbleState.value
+                if (old.phase == "DESPUES_PENDIENTE" && old.payout == a.record.payout && old.merchant == a.record.merchant)
+                    AppPrefs.updateBubbleOffer(true, "DESPUES_PENDIENTE", old.merchant, old.address, old.payout, old.miles, old.minutes,
+                        "DECISION_NO_VERIFICADA", "Aceptación no verificada", autoExpand = null)
                 RealDiagnosticJournal.record(context, "REAL_HISTORY ACCEPT_UNVERIFIED")
             } else if (RealDecisionHistoryPolicy.acceptedScreen(report, lines, a.merchantEvidence)) {
-                if (saveObserved(a.record, "Aceptación observada: pantalla de recogida")) acceptance = null
+                if (saveObserved(a.record, "Aceptación observada: pantalla de recogida")) {
+                    routeVisit = "accepted:" + a.record.id
+                    continuity.accepted(a.fingerprint + "|" + a.record.timestampMs, a.singleVisit, now, verifiedStoreScreen = true)
+                    acceptance = null
+                }
             } else if (report.stage == "OFFER" && now - a.at > 5000L) {
                 // Keep the existing reservation; do not block a fresh offer indefinitely.
                 acceptance = null
             }
         }
+        if (report.stage != "OFFER" && com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking)
+            return Result(busy = true, message = "Esperando fin de voz")
         handleChat(root, nodes, lines, report, now)?.let { return it }
         handleReject(root, nodes, lines, report, now)?.let { return it }
         if (RealRejectConfirmation.dialog(lines)) {
-            if (allowOffers() && AppPrefs.isAutoRejectStep2Enabled(context)) {
-                val dummyMetrics = RealOfferReadOnly(0.01, 0.1, 1)
-                val dummyRecord = OrderHistoryRecord(
-                    id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
-                    timestampMs = System.currentTimeMillis(),
-                    merchant = "Oferta DoorDash", address = "",
-                    payout = 0.0, miles = 0.0, minutes = 0, accepted = false, reason = "Rechazo Capa 2"
-                )
-                rejection = RejectJob(now, "manual_reject", dummyMetrics, dummyRecord)
-                handleReject(root, nodes, lines, report, now)?.let { return it }
-            }
             return Result(busy = true, offer = "Confirmación manual: sin rechazo activo")
         }
         if (report.stage == "OFFER" && report.completeTree && !report.ambiguous && !ime && report.chat.inputCount == 0) {
@@ -781,9 +825,13 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             val partial = metricProbe.metrics == null && !metricProbe.contradictory &&
                 result.offer == "Oferta incompleta: sin acción"
             if (result.offer != "Oferta verificada: esperando retraso" && !partial) offerGate.interrupt()
+            if (result.offer !in setOf("Oferta verificada: esperando retraso", "Oferta verificada: esperando voz", "Voz interrumpida: decisión manual") && !partial)
+                decisionSequence.reset()
             return result.copy(metricProbe = metricProbe, metricScope = scoped.source)
         }
         offerGate.interrupt()
+        decisionSequence.reset()
+        if (report.stage in setOf("DELIVERED", "FINALIZATION_PENDING")) routeVisit = null
         if (!allowMessages()) return Result(message = "Mensajería real desactivada")
         var stage = preview.candidate ?: return Result()
         if (preview.identity != "IDENTIFIED" || report.chat.state != SmartChatState.ENTRY_CANDIDATE ||

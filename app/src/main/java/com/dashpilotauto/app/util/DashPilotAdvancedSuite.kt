@@ -67,6 +67,7 @@ object DashPilotVoiceCopilot {
 
     private val utteranceSeq = AtomicLong(0L)
     private val pendingCallbacks = ConcurrentHashMap<String, () -> Unit>()
+    private val verifiedCallbacks = ConcurrentHashMap<String, (Boolean) -> Unit>()
     private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -82,7 +83,7 @@ object DashPilotVoiceCopilot {
             }
 
             override fun onDone(utteranceId: String?) {
-                finishUtterance(utteranceId)
+                finishUtterance(utteranceId, verified = true)
             }
 
             @Deprecated("Deprecated in Java")
@@ -100,8 +101,10 @@ object DashPilotVoiceCopilot {
         })
     }
 
-    private fun finishUtterance(utteranceId: String?) {
+    private fun finishUtterance(utteranceId: String?, verified: Boolean = false) {
         val targetId = utteranceId?.takeIf { it.isNotBlank() } ?: activeUtteranceId
+        val verifiedCallback = verifiedCallbacks.remove(targetId)
+        if (verifiedCallback != null) mainHandler.post { verifiedCallback(verified) }
         val cb = if (targetId.isNotBlank()) {
             activeUtterances.remove(targetId)
             pendingCallbacks.remove(targetId)
@@ -152,9 +155,11 @@ object DashPilotVoiceCopilot {
         context: Context,
         message: String,
         force: Boolean = false,
+        verifiedResult: ((Boolean) -> Unit)? = null,
         onDone: (() -> Unit)? = null
     ) {
         if (message.isBlank()) {
+            verifiedResult?.invoke(false)
             onDone?.invoke()
             return
         }
@@ -164,7 +169,10 @@ object DashPilotVoiceCopilot {
             onDone?.invoke()
             return
         }
-        if (force && pendingCallbacks.isNotEmpty()) {
+        if (force && (pendingCallbacks.isNotEmpty() || verifiedCallbacks.isNotEmpty())) {
+            val interrupted = verifiedCallbacks.values.toList()
+            verifiedCallbacks.clear()
+            interrupted.forEach { fn -> mainHandler.post { fn(false) } }
             pendingCallbacks.clear()
             activeUtterances.clear()
         }
@@ -173,11 +181,17 @@ object DashPilotVoiceCopilot {
 
         val utteranceId = "dp_tts_${now}_${utteranceSeq.incrementAndGet()}"
         activeUtteranceId = utteranceId
+        if (verifiedResult != null) {
+            verifiedCallbacks[utteranceId] = verifiedResult
+            activeUtterances.add(utteranceId)
+            isSpeaking = true
+        }
         if (onDone != null) {
             pendingCallbacks[utteranceId] = onDone
         }
 
         fun dispatchNow(engine: TextToSpeech): Boolean {
+            if (verifiedResult != null && !verifiedCallbacks.containsKey(utteranceId)) return false
             activeUtterances.add(utteranceId)
             isSpeaking = true
             com.dashpilotauto.app.voice.VoiceProPreferences.apply(context, engine, 1.08f)
@@ -188,7 +202,10 @@ object DashPilotVoiceCopilot {
             }
             val fallbackMs = (message.trim().split(Regex("\\s+")).size * 500L + 3500L).coerceIn(4500L, 16000L)
             mainHandler.postDelayed({
-                if (pendingCallbacks.containsKey(utteranceId)) {
+                if (verifiedCallbacks.containsKey(utteranceId)) {
+                    if (activeUtteranceId == utteranceId) runCatching { engine.stop() }
+                    finishUtterance(utteranceId)
+                } else if (pendingCallbacks.containsKey(utteranceId)) {
                     finishUtterance(utteranceId)
                 }
             }, fallbackMs)
@@ -203,7 +220,7 @@ object DashPilotVoiceCopilot {
                 mainHandler.postDelayed({
                     runCatching {
                         val delayedEngine = tts
-                        if (delayedEngine != null) {
+                        if (delayedEngine != null && (ready || verifiedResult == null)) {
                             dispatchNow(delayedEngine)
                         } else {
                             finishUtterance(utteranceId)
@@ -217,6 +234,9 @@ object DashPilotVoiceCopilot {
     }
 
     fun stopSpeaking() {
+        val interrupted = verifiedCallbacks.values.toList()
+        verifiedCallbacks.clear()
+        interrupted.forEach { fn -> mainHandler.post { fn(false) } }
         runCatching { tts?.stop() }
         val drained = pendingCallbacks.values.toList()
         pendingCallbacks.clear()

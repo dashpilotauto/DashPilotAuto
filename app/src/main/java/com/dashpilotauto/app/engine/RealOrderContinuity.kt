@@ -15,10 +15,11 @@ class RealOrderContinuity {
         known = null; seen = -1L; acceptance = null; acceptanceAt = -1L
         storeSeen = false; scopeRecipient = null; explicitOrder = null
     }
-    fun accepted(fingerprint: String, single: Boolean, now: Long) {
+    fun accepted(fingerprint: String, single: Boolean, now: Long, verifiedStoreScreen: Boolean = false) {
         clear()
         if (single && fingerprint.isNotBlank()) {
             acceptance = fingerprint; acceptanceAt = now
+            storeSeen = verifiedStoreScreen
         }
     }
     fun checkOffer(fingerprint: String?) {

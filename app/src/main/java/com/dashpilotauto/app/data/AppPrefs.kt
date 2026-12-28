@@ -133,8 +133,16 @@ data class PendingActionCountdown(
     val label: String = "",
     val deadlineMs: Long = 0L,
     val isAccept: Boolean = true,
-    val isVoiceReading: Boolean = false
-)
+    val isVoiceReading: Boolean = false,
+    val deadlineElapsedMs: Long = 0L
+) {
+    // R3: la hora del sistema no altera el tiempo visual restante.
+    fun remainingMs(nowElapsedMs: Long, nowWallMs: Long): Long {
+        if (!active) return 0L
+        return (if (deadlineElapsedMs > 0L) deadlineElapsedMs - nowElapsedMs
+            else deadlineMs - nowWallMs).coerceAtLeast(0L)
+    }
+}
 
 object AppPrefs {
     private const val PREFS_NAME = "dashpilot_prefs_v1"
@@ -335,7 +343,7 @@ object AppPrefs {
         isAccept: Boolean,
         isVoiceReading: Boolean
     ) {
-        if (durationMs <= 200L) {
+        if (durationMs <= 0L) {
             clearPendingActionCountdown()
             return
         }
@@ -344,7 +352,8 @@ object AppPrefs {
             label = label,
             deadlineMs = System.currentTimeMillis() + durationMs,
             isAccept = isAccept,
-            isVoiceReading = isVoiceReading
+            isVoiceReading = isVoiceReading,
+            deadlineElapsedMs = android.os.SystemClock.elapsedRealtime() + durationMs
         )
     }
 
