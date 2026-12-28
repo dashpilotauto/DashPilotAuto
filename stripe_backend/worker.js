@@ -536,6 +536,42 @@ tbody tr:hover{background:#ffffff08}
         <div id="ocrTelemetryBox" style="font-size:12px;color:#b3b5bf">Sin datos cargados.</div>
       </div>
 
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Motor Anti-Fuga (Cupones Automáticos)</h2>
+          <div class="row">
+            <button type="button" class="blue" onclick="loadChurnAdmin()">Recargar</button>
+            <button type="button" onclick="saveChurnConfig()">Guardar Anti-Fuga</button>
+          </div>
+        </div>
+        <div id="churnStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:10px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="chEnabled"> Motor activo</label>
+          <label style="font-size:12px">Enfriamiento (días) <input id="chCooldownDays" type="number" min="1" max="180" style="width:70px"></label>
+          <label style="font-size:12px">Por vencer (&lt;h) <input id="chExpHours" type="number" min="1" max="168" style="width:65px"></label>
+          <select id="chExpType" style="width:135px">
+            <option value="fixed_usd">$ USD OFF</option>
+            <option value="percent">% OFF</option>
+            <option value="time">Tiempo PRO</option>
+          </select>
+          <input id="chExpVal" type="number" step="0.5" min="0.5" style="width:75px" title="Valor cupón por vencer">
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <label style="font-size:12px">Inactivo (&gt;=días) <input id="chInactDays" type="number" min="1" max="90" style="width:65px"></label>
+          <select id="chInactType" style="width:135px">
+            <option value="time">Tiempo PRO</option>
+            <option value="fixed_usd">$ USD OFF</option>
+            <option value="percent">% OFF</option>
+          </select>
+          <input id="chInactVal" type="number" step="0.5" min="0.5" style="width:75px" title="Valor cupón inactividad">
+          <select id="chInactUnit" style="width:95px">
+            <option value="hours">Horas</option>
+            <option value="days">Días</option>
+          </select>
+        </div>
+        <div id="churnStatsBox" style="font-size:12px;color:#b3b5bf">Sin estadísticas cargadas.</div>
+      </div>
+
       <div class="card" style="overflow-x:auto">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
           <h2 style="margin:0">Registro de Auditoría (/admin)</h2>
@@ -969,7 +1005,7 @@ function showTab(name, el) {
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); }
-  if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); }
+  if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); loadChurnAdmin(); }
   if (name === "tickets") loadTickets();
   el.classList.add("active");
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t === el)));
@@ -2229,6 +2265,91 @@ async function saveOcrRules() {
     if (st) st.textContent = "No se pudieron guardar: " + String(err && err.message ? err.message : err);
   }
 }
+
+async function loadChurnAdmin() {
+  const st = $("churnStatus");
+  const box = $("churnStatsBox");
+  try {
+    const r = await api("/admin/churn-config");
+    const c = r.config || {};
+    if ($("chEnabled")) $("chEnabled").checked = Boolean(c.enabled);
+    if ($("chCooldownDays")) $("chCooldownDays").value = String(c.cooldownDays || 30);
+    if ($("chExpHours")) $("chExpHours").value = String(c.expiringWindowHours || 24);
+    if ($("chExpType")) $("chExpType").value = String(c.expiringRewardType || "fixed_usd");
+    if ($("chExpVal")) $("chExpVal").value = String(c.expiringRewardValue || 2);
+    if ($("chInactDays")) $("chInactDays").value = String(c.inactiveDays || 5);
+    if ($("chInactType")) $("chInactType").value = String(c.inactiveRewardType || "time");
+    if ($("chInactVal")) $("chInactVal").value = String(c.inactiveRewardValue || 6);
+    if ($("chInactUnit")) $("chInactUnit").value = String(c.inactiveTimeUnit || "hours");
+    if (st) st.textContent = c.enabled ? "Motor Anti-Fuga ACTIVO." : "Motor Anti-Fuga PAUSADO.";
+  } catch (err) {
+    if (st) st.textContent = "Error cargando configuración: " + String(err && err.message ? err.message : err);
+  }
+  try {
+    const s = await api("/admin/churn-stats");
+    if (!box) return;
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.style.cssText = "margin-bottom:8px;color:#e2e8f0;font-weight:700";
+    head.textContent = "Últimos 30 días — Emitidos: " + Number(s.emitted || 0) + " · Canjeados: " + Number(s.redeemed || 0) + " (" + Number(s.conversionPct || 0).toFixed(1) + "%)";
+    box.appendChild(head);
+    const rows = s.recent || [];
+    if (!rows.length) {
+      const p = document.createElement("div");
+      p.textContent = "Aún no se han emitido cupones automáticos de retención.";
+      box.appendChild(p);
+      return;
+    }
+    const tbl = document.createElement("table");
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    ["Usuario", "Disparador", "Cupón", "Premio", "Estado"].forEach(function(h) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+    const tb = document.createElement("tbody");
+    rows.forEach(function(item) {
+      const tr = document.createElement("tr");
+      const used = Number(item.used_count || 0) > 0;
+      const expired = Number(item.expires_at_ms || 0) < Date.now();
+      const estado = used ? "Canjeado" : (expired ? "Expirado" : "Vigente");
+      const premio = item.reward_type === "fixed_usd" ? ("-$" + Number(item.reward_value || 0).toFixed(2)) : (item.reward_type === "percent" ? (Number(item.reward_value || 0) + "% OFF") : ("+" + Number(item.reward_value || 0) + (item.time_unit === "days" ? "d" : "h")));
+      ["#" + String(item.user_id || 0), String(item.trigger_type || ""), String(item.coupon_code || ""), premio, estado].forEach(function(val) {
+        const td = document.createElement("td");
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    box.appendChild(tbl);
+  } catch (err) {
+    if (box) box.textContent = "Error cargando estadísticas: " + String(err && err.message ? err.message : err);
+  }
+}
+async function saveChurnConfig() {
+  const st = $("churnStatus");
+  try {
+    const payload = {
+      enabled: Boolean($("chEnabled") && $("chEnabled").checked),
+      cooldownDays: Number($("chCooldownDays") ? $("chCooldownDays").value : 30),
+      expiringWindowHours: Number($("chExpHours") ? $("chExpHours").value : 24),
+      expiringRewardType: String($("chExpType") ? $("chExpType").value : "fixed_usd"),
+      expiringRewardValue: Number($("chExpVal") ? $("chExpVal").value : 2),
+      inactiveDays: Number($("chInactDays") ? $("chInactDays").value : 5),
+      inactiveRewardType: String($("chInactType") ? $("chInactType").value : "time"),
+      inactiveRewardValue: Number($("chInactVal") ? $("chInactVal").value : 6),
+      inactiveTimeUnit: String($("chInactUnit") ? $("chInactUnit").value : "hours")
+    };
+    const res = await api("/admin/churn-config", { config: payload });
+    if (st) st.textContent = "Configuración Anti-Fuga guardada (" + (res.config && res.config.enabled ? "ACTIVO" : "PAUSADO") + ").";
+  } catch (err) {
+    if (st) st.textContent = "Error al guardar: " + String(err && err.message ? err.message : err);
+  }
+}
 </script>
 </body>
 </html>`;
@@ -2279,6 +2400,169 @@ function getOcrRulesFromConfig(config) {
   return { ...DEFAULT_OCR_RULES };
 }
 
+const DEFAULT_CHURN_CONFIG = {
+  enabled: true,
+  expiringWindowHours: 24,
+  expiringRewardType: "fixed_usd",
+  expiringRewardValue: 2,
+  expiringCouponHours: 48,
+  inactiveDays: 5,
+  inactiveRewardType: "time",
+  inactiveRewardValue: 6,
+  inactiveTimeUnit: "hours",
+  inactiveRewardTier: "pro",
+  inactiveCouponHours: 48,
+  cooldownDays: 30
+};
+
+function sanitizeChurnConfig(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const validTypes = new Set(["fixed_usd", "percent", "time"]);
+  const validUnits = new Set(["hours", "days"]);
+  const validTiers = new Set(["basic", "pro", "elite"]);
+  const num = (v, def, min, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+  };
+  const expType = validTypes.has(String(src.expiringRewardType || "")) ? String(src.expiringRewardType) : DEFAULT_CHURN_CONFIG.expiringRewardType;
+  const inactType = validTypes.has(String(src.inactiveRewardType || "")) ? String(src.inactiveRewardType) : DEFAULT_CHURN_CONFIG.inactiveRewardType;
+  const inactUnit = validUnits.has(String(src.inactiveTimeUnit || "")) ? String(src.inactiveTimeUnit) : DEFAULT_CHURN_CONFIG.inactiveTimeUnit;
+  const inactTier = validTiers.has(String(src.inactiveRewardTier || "")) ? String(src.inactiveRewardTier) : DEFAULT_CHURN_CONFIG.inactiveRewardTier;
+  return {
+    enabled: src.enabled !== undefined ? Boolean(src.enabled) : DEFAULT_CHURN_CONFIG.enabled,
+    expiringWindowHours: Math.round(num(src.expiringWindowHours, DEFAULT_CHURN_CONFIG.expiringWindowHours, 1, 168)),
+    expiringRewardType: expType,
+    expiringRewardValue: Number(num(src.expiringRewardValue, DEFAULT_CHURN_CONFIG.expiringRewardValue, 0.5, expType === "percent" ? 90 : 100).toFixed(2)),
+    expiringCouponHours: Math.round(num(src.expiringCouponHours, DEFAULT_CHURN_CONFIG.expiringCouponHours, 6, 168)),
+    inactiveDays: Math.round(num(src.inactiveDays, DEFAULT_CHURN_CONFIG.inactiveDays, 1, 90)),
+    inactiveRewardType: inactType,
+    inactiveRewardValue: Number(num(src.inactiveRewardValue, DEFAULT_CHURN_CONFIG.inactiveRewardValue, 0.5, inactType === "percent" ? 90 : 100).toFixed(2)),
+    inactiveTimeUnit: inactUnit,
+    inactiveRewardTier: inactTier,
+    inactiveCouponHours: Math.round(num(src.inactiveCouponHours, DEFAULT_CHURN_CONFIG.inactiveCouponHours, 6, 168)),
+    cooldownDays: Math.round(num(src.cooldownDays, DEFAULT_CHURN_CONFIG.cooldownDays, 1, 180))
+  };
+}
+
+function getChurnConfig(config) {
+  try {
+    if (config && config.churn_config_json) {
+      return sanitizeChurnConfig(JSON.parse(config.churn_config_json));
+    }
+  } catch (_) {}
+  return { ...DEFAULT_CHURN_CONFIG };
+}
+
+function formatRetentionOffer(row) {
+  const rType = String(row.reward_type || "fixed_usd");
+  const rVal = Number(row.reward_value || 0);
+  const tUnit = String(row.time_unit || "hours");
+  const rTier = String(row.reward_tier || "pro").toUpperCase();
+  const rewardLabel = rType === "fixed_usd"
+    ? `$${rVal.toFixed(2)} USD OFF`
+    : rType === "percent"
+      ? `${Math.round(rVal)}% OFF`
+      : `+${rVal}${tUnit === "days" ? "d" : "h"} ${rTier}`;
+  const isExpiring = row.trigger_type === "expiring_24h";
+  return {
+    triggerType: row.trigger_type,
+    code: row.coupon_code,
+    rewardType: rType,
+    rewardValue: rVal,
+    timeUnit: tUnit,
+    rewardTier: String(row.reward_tier || "pro"),
+    rewardLabel,
+    expiresAtMs: Number(row.expires_at_ms || 0),
+    title: isExpiring ? "Tu licencia vence pronto" : "¡Bienvenido de vuelta!",
+    message: isExpiring
+      ? `Renueva ahora con ${rewardLabel} usando tu cupón exclusivo.`
+      : `Reactiva tu turno con ${rewardLabel} de regalo.`
+  };
+}
+
+async function evaluateChurnRetentionOffer(env, user, prevSeenMs, active) {
+  try {
+    if (!env.DB || !user || !user.id || user.role === "admin" || user.is_blocked) return null;
+    const now = Date.now();
+    if (Number(user.blocked_until_ms || 0) > now) return null;
+
+    const cfgMap = await getConfigMap(env);
+    const cfg = getChurnConfig(cfgMap);
+    if (!cfg.enabled) return null;
+
+    // 1. Devolver oferta vigente sin canjear si ya existe
+    const existing = await env.DB.prepare(
+      `SELECT o.trigger_type, o.coupon_code, o.reward_type, o.reward_value, o.time_unit, o.reward_tier, o.expires_at_ms
+       FROM dp_churn_offers o
+       INNER JOIN coupons c ON c.code = o.coupon_code
+       WHERE o.user_id = ? AND o.expires_at_ms > ? AND c.active = 1 AND c.used_count < c.max_uses
+       ORDER BY o.id DESC LIMIT 1`
+    ).bind(user.id, now).first();
+    if (existing) return formatRetentionOffer(existing);
+
+    // 2. Verificar enfriamiento por cuenta
+    const lastOffer = await env.DB.prepare(
+      "SELECT created_at_ms FROM dp_churn_offers WHERE user_id = ? ORDER BY id DESC LIMIT 1"
+    ).bind(user.id).first();
+    if (lastOffer && (now - Number(lastOffer.created_at_ms || 0)) < cfg.cooldownDays * 86400000) {
+      return null;
+    }
+
+    // 3. Evaluar disparadores
+    const expMs = Number(user.expires_at_ms || 0);
+    let triggerType = "";
+    let rType = "";
+    let rVal = 0;
+    let tUnit = "hours";
+    let rTier = "pro";
+    let couponHours = 48;
+
+    if (active && expMs > now && (expMs - now) <= cfg.expiringWindowHours * 3600000) {
+      triggerType = "expiring_24h";
+      rType = cfg.expiringRewardType;
+      rVal = cfg.expiringRewardValue;
+      couponHours = cfg.expiringCouponHours;
+    } else if (!active && prevSeenMs > 0 && (now - prevSeenMs) >= cfg.inactiveDays * 86400000) {
+      triggerType = "inactive_5d";
+      rType = cfg.inactiveRewardType;
+      rVal = cfg.inactiveRewardValue;
+      tUnit = cfg.inactiveTimeUnit;
+      rTier = cfg.inactiveRewardTier;
+      couponHours = cfg.inactiveCouponHours;
+    } else {
+      return null;
+    }
+
+    const bytes = crypto.getRandomValues(new Uint8Array(4));
+    const rand = Array.from(bytes, b => b.toString(36).toUpperCase()).join("").replace(/[^A-Z0-9]/g, "").slice(0, 6).padEnd(6, "X");
+    const code = `${triggerType === "expiring_24h" ? "RET" : "BACK"}-${rand}`;
+    const pct = rType === "percent" ? Math.min(95, Math.max(1, Math.round(rVal))) : 0;
+    const couponExpMs = now + couponHours * 3600000;
+
+    await env.DB.prepare(
+      `INSERT INTO coupons (code, discount_percent, reward_type, reward_value, time_unit, reward_tier, max_uses, used_count, expires_at_ms, active, created_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, 1, ?)`
+    ).bind(code, pct, rType, rVal, tUnit, rTier, couponExpMs, now).run();
+
+    await env.DB.prepare(
+      `INSERT INTO dp_churn_offers (user_id, trigger_type, coupon_code, reward_type, reward_value, time_unit, reward_tier, expires_at_ms, created_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(user.id, triggerType, code, rType, rVal, tUnit, rTier, couponExpMs, now).run();
+
+    return formatRetentionOffer({
+      trigger_type: triggerType,
+      coupon_code: code,
+      reward_type: rType,
+      reward_value: rVal,
+      time_unit: tUnit,
+      reward_tier: rTier,
+      expires_at_ms: couponExpMs
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
 async function ensureSecuritySchema(db) {
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS security_alerts (
@@ -2301,6 +2585,20 @@ async function ensureSecuritySchema(db) {
       screen_type TEXT NOT NULL,
       reason TEXT NOT NULL,
       token_count INTEGER DEFAULT 0,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_churn_offers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      trigger_type TEXT NOT NULL,
+      coupon_code TEXT NOT NULL UNIQUE,
+      reward_type TEXT NOT NULL,
+      reward_value REAL NOT NULL,
+      time_unit TEXT DEFAULT 'hours',
+      reward_tier TEXT DEFAULT 'pro',
+      expires_at_ms INTEGER NOT NULL,
       created_at_ms INTEGER NOT NULL
     )`).run();
   } catch (_) {}
@@ -2892,6 +3190,7 @@ async function handleRequest(request, env, ctx = null) {
         ).bind(nowMs, sessStart, sessDur, nextDaily, todayStr, appVer, devModel, dAcc, dRej, dNav, dMsg, user.id).run();
       } catch (_) {}
       const active = !user.is_blocked && !tempBlocked && (isMainAdmin || Number(user.expires_at_ms || 0) > Date.now());
+      const retentionOffer = await evaluateChurnRetentionOffer(env, user, Number(user.last_seen_ms || 0), active);
       return json({
         ok: true,
         username: user.username || `DP-${String(user.id).padStart(4, "0")}`,
@@ -2912,7 +3211,8 @@ async function handleRequest(request, env, ctx = null) {
         isVerified: Boolean(user.is_verified),
         isBlocked: Boolean(user.is_blocked),
         blockedUntilMs: Number(user.blocked_until_ms || 0),
-        active
+        active,
+        retentionOffer
       });
     }
 
@@ -3770,6 +4070,47 @@ async function handleRequest(request, env, ctx = null) {
         ).bind(since7d).all()).results || [];
         const total7d = (await env.DB.prepare("SELECT COUNT(*) AS cnt FROM ocr_miss_telemetry WHERE created_at_ms >= ?").bind(since7d).first())?.cnt || 0;
         return json({ ok: true, periodDays: 7, total7d: Number(total7d), summary });
+      }
+      if (url.pathname === "/admin/churn-config" && request.method === "GET") {
+        const config = await getConfigMap(env);
+        return json({ ok: true, config: getChurnConfig(config), defaults: DEFAULT_CHURN_CONFIG });
+      }
+      if (url.pathname === "/admin/churn-config" && request.method === "POST") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const clean = sanitizeChurnConfig(b.config || b);
+        await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('churn_config_json', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+          .bind(JSON.stringify(clean)).run();
+        return json({ ok: true, config: clean });
+      }
+      if (url.pathname === "/admin/churn-stats" && request.method === "GET") {
+        await ensureSecuritySchema(env.DB);
+        const since30d = Date.now() - 30 * 86400000;
+        const agg = (await env.DB.prepare(
+          `SELECT
+             COUNT(*) AS emitted,
+             SUM(CASE WHEN COALESCE(c.used_count,0) > 0 THEN 1 ELSE 0 END) AS redeemed
+           FROM dp_churn_offers o
+           LEFT JOIN coupons c ON c.code = o.coupon_code
+           WHERE o.created_at_ms >= ?`
+        ).bind(since30d).first()) || {};
+        const recent = (await env.DB.prepare(
+          `SELECT o.user_id, o.trigger_type, o.coupon_code, o.reward_type, o.reward_value, o.time_unit, o.expires_at_ms, o.created_at_ms,
+                  COALESCE(c.used_count,0) AS used_count
+           FROM dp_churn_offers o
+           LEFT JOIN coupons c ON c.code = o.coupon_code
+           ORDER BY o.id DESC LIMIT 15`
+        ).all()).results || [];
+        const emitted = Number(agg.emitted || 0);
+        const redeemed = Number(agg.redeemed || 0);
+        return json({
+          ok: true,
+          periodDays: 30,
+          emitted,
+          redeemed,
+          conversionPct: emitted > 0 ? Number(((redeemed / emitted) * 100).toFixed(1)) : 0,
+          recent
+        });
       }
       if (url.pathname === "/admin/activity-pro" && request.method === "GET") {
         await ensureAccountPro(env.DB);
