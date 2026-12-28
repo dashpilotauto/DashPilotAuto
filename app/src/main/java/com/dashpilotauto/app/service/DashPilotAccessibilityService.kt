@@ -71,6 +71,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var realManualTouchActive = false
     private var realManualTouchStartedAt = -1L
     private val realRouteFailures = linkedMapOf<String, Int>()
+    private data class PendingRealRoute(val leg: String, val requestedAt: Long)
+    private var pendingRealRoute: PendingRealRoute? = null
     private fun realInteractionBusy(now: Long): Boolean =
         (realManualTouchActive && now - realManualTouchStartedAt in 0L..15000L) ||
             (now - lastManualTouchSeenMs in 0L..1800L) ||
@@ -165,7 +167,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (rejectWasPending) reviewStatus = "Rechazo pendiente de confirmación"
         val actionResult = if (realInteractionBusy(now)) {
             VerifiedRealActionAdapter.Result(busy = true, offer = "Interacción reciente: esperando")
-        } else if (config.offersAllowed || config.messagesAllowed) {
+        } else if (config.offersAllowed || config.messagesAllowed || config.routeAllowed) {
             runCatching { verifiedRealAdapter.tick(root, preview, report.imeVisible) }
                 .getOrElse {
                     verifiedRealAdapter.interrupt()
@@ -253,7 +255,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 actionResult.offer == "Oferta incompleta: sin acción")
                 scheduleRealOfferRescan()
         }
-        if (verifiedRealAdapter.rejectionPending(now) || verifiedRealAdapter.acceptancePending(now))
+        if (verifiedRealAdapter.rejectionPending(now) || verifiedRealAdapter.acceptancePending(now) ||
+            verifiedRealAdapter.chatPending(now))
             scheduleRealOfferRescan()
         if (verifiedRealAdapter.rejectionPending(now)) {
             AppPrefs.updateRealRejectBubbleStatus(reviewStatus,
@@ -301,7 +304,29 @@ class DashPilotAccessibilityService : AccessibilityService() {
             !stable -> "Ruta verificada; esperando retraso"
             else -> "Revalidando ruta"
         }
-        if (stable && plan != null && routeKey != null && (realRouteFailures[routeKey] ?: 0) < 2) {
+        if (eligible && routeKey != null && !stable) scheduleRealOfferRescan()
+        pendingRealRoute?.let { requested ->
+            when {
+                !config.routeAllowed || !AppPrefs.isMasterAppActive(applicationContext) ||
+                    AppPrefs.isBotPaused(applicationContext) -> pendingRealRoute = null
+                report.stage == "NAVIGATION" && report.completeTree && !report.ambiguous &&
+                    now - requested.requestedAt in 0L..12000L -> {
+                    com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, requested.leg, "NAVIGATION_VISIBLE")
+                    com.dashpilotauto.app.engine.DriverGamificationEngine.recordAutoRouteClicked(applicationContext)
+                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                        "ROUTE leg=${requested.leg} result=NAVIGATION_VISIBLE")
+                    routeStatus = "Navegación observada"
+                    pendingRealRoute = null
+                }
+                report.stage == "OFFER" || now - requested.requestedAt !in 0L..12000L -> {
+                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                        "ROUTE leg=${requested.leg} result=NOT_VERIFIED")
+                    routeStatus = "Navegación no verificada; no repetir a ciegas"
+                    pendingRealRoute = null
+                }
+            }
+        }
+        if (stable && pendingRealRoute == null && plan != null && routeKey != null && (realRouteFailures[routeKey] ?: 0) < 2) {
             val active = rootInActiveWindow
             if (active != null && active.packageName?.toString() == "com.doordash.driverapp" &&
                 active.windowId == root.windowId && !labImeVisible() &&
@@ -336,7 +361,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     } catch (_: Exception) { "UNCERTAIN" }
                     com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, leg, outcome)
                     if (outcome == "CLICK_REQUESTED") {
-                        com.dashpilotauto.app.engine.DriverGamificationEngine.recordAutoRouteClicked(applicationContext)
+                        pendingRealRoute = PendingRealRoute(leg, now)
+                        scheduleRealOfferRescan()
                     } else if (outcome == "CLICK_NOT_ACCEPTED") {
                         // Only a definite false response permits one more freshly validated attempt.
                         realRouteFailures[routeKey] = (realRouteFailures[routeKey] ?: 0) + 1
@@ -388,7 +414,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 " cues=$cues roles=${report.roleTokens.joinToString(",")} identity=${preview.identity} candidate=${preview.candidate?.name ?: "NONE"} delayReady=${preview.delayReady}" +
                 " offers=${config.offersAllowed} messages=${config.messagesAllowed} route=${config.routeAllowed}" +
                 " routeReady=${preview.routeReady} routePlan=${plan != null} eligible=$eligible stable=$stable" +
-                " offerStatus=$reviewStatus messageStatus=${actionResult.message.ifBlank { preview.reason }}")
+                " routeStatus=$routeStatus offerStatus=$reviewStatus messageStatus=${actionResult.message.ifBlank { preview.reason }}")
 
     }
 

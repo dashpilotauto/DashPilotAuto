@@ -944,7 +944,7 @@ function renderUsers() {
     const onlineTag = (diffSec >= 0 && diffSec <= 45)
       ? ' <span class="badge" style="background:#065f46;color:#6ee7b7">● En línea</span>'
       : (diffSec > 45 ? ' <span class="badge" style="background:#1e293b;color:#94a3b8">Hace ' + Math.max(1, Math.floor(diffSec / 60)) + 'm</span>' : '');
-    const otpTag = (u.reset_code && Number(u.reset_expires_ms || 0) > Date.now()) ? '<details><summary>Recuperación pendiente</summary><span class="badge warn">OTP: ' + safeText(u.reset_code) + '</span></details>' : '';
+    const otpTag = Number(u.reset_expires_ms || 0) > Date.now() ? '<button class="blue" onclick="revealResetCode(' + Number(u.id) + ')">Recuperación pendiente</button>' : '';
     const sessStartStr = Number(u.session_started_ms || 0) > 0 ? new Date(Number(u.session_started_ms)).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "-";
     const sessMin = Math.floor(Number(u.session_duration_ms || 0) / 60000);
     const dailyMin = Math.floor(Number(u.daily_online_ms || 0) / 60000);
@@ -1581,6 +1581,13 @@ async function createUser() {
   loadData();
 }
 
+async function revealResetCode(id) {
+  if (!confirm("¿Verificaste la identidad del usuario por el canal de soporte?")) return;
+  try {
+    const result = await api("/admin/reveal-reset-code", {userId:id, identityVerified:true});
+    alert("Código temporal: " + result.code + " — Entrégalo únicamente al titular verificado.");
+  } catch (_) { alert("No se pudo consultar el código o ya venció."); }
+}
 async function quickGrantById(id,hours) {
   const u=CACHE.users.find(x=>Number(x.id)===id);
   if (!u || !confirm("¿Otorgar "+hours+" horas PRO a "+u.email+"?")) return;
@@ -2639,12 +2646,21 @@ export default {
       return json({ ok: true, tickets: rows });
     }
 
+    async function authorizedAccount(email) {
+      const header = request.headers.get("Authorization") || "";
+      const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      if (!email || !token || token.length > 512) return false;
+      const user = await env.DB.prepare("SELECT session_token FROM users WHERE LOWER(email) = ?").bind(email).first();
+      return !!user && !!user.session_token && user.session_token === token;
+    }
+
     if (request.method === "POST" && url.pathname === "/user/backup-settings") {
       await ensureSecuritySchema(env.DB);
       const b = await request.json().catch(() => ({}));
       const email = String(b.email || "").trim().toLowerCase();
       const payload = typeof b.payload === "string" ? b.payload : JSON.stringify(b.payload || {});
-      if (!email) return json({ error: "Correo requerido" }, 400);
+      if (!(await authorizedAccount(email))) return json({ error: "Sesión requerida" }, 401);
+      if (payload.length > 262144) return json({ error: "Respaldo demasiado grande" }, 413);
       const now = Date.now();
       await env.DB.prepare(
         "INSERT INTO user_settings_backups (email, payload, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET payload = excluded.payload, updated_at_ms = excluded.updated_at_ms"
@@ -2655,7 +2671,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/user/backup-settings") {
       await ensureSecuritySchema(env.DB);
       const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
-      if (!email) return json({ error: "Correo requerido" }, 400);
+      if (!(await authorizedAccount(email))) return json({ error: "Sesión requerida" }, 401);
       const row = await env.DB.prepare("SELECT payload, updated_at_ms FROM user_settings_backups WHERE email = ?").bind(email).first();
       if (!row) return json({ ok: true, found: false, payload: null, updatedAtMs: 0 });
       return json({ ok: true, found: true, payload: row.payload, updatedAtMs: Number(row.updated_at_ms || 0) });
@@ -2663,7 +2679,7 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/my-payments") {
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
-      const deviceId = (url.searchParams.get("deviceId") || "").trim();
+      if (!(await authorizedAccount(email))) return json({ error: "Sesión requerida" }, 401);
       const rows = email
         ? (await env.DB.prepare("SELECT plan_id, tier, amount_cents, duration_hours, created_at_ms FROM payments WHERE LOWER(user_email) = ? ORDER BY id DESC LIMIT 30").bind(email).all()).results || []
         : [];
@@ -2782,9 +2798,20 @@ export default {
         });
       }
 
+      if (request.method === "POST" && url.pathname === "/admin/reveal-reset-code") {
+        const b = await request.json().catch(() => ({}));
+        const id = Number(b.userId);
+        if (!Number.isSafeInteger(id) || id <= 0 || b.identityVerified !== true)
+          return json({error:"Verificación de identidad requerida"},400);
+        const u = await env.DB.prepare("SELECT reset_code, reset_expires_ms FROM users WHERE id = ?").bind(id).first();
+        if (!u || !u.reset_code || Number(u.reset_expires_ms || 0) <= Date.now())
+          return json({error:"No hay código vigente"},404);
+        return json({code:String(u.reset_code)});
+      }
+
       if (request.method === "GET" && (url.pathname === "/admin/dashboard" || url.pathname === "/admin/users")) {
         const rawUsers = (await env.DB.prepare("SELECT * FROM users ORDER BY id DESC LIMIT 300").all()).results || [];
-        const fields = "id username email name phone device_id tier expires_at_ms trial_used is_blocked blocked_until_ms total_earnings accepted_orders xp_points user_level diamonds rank_tier referral_code referral_count role is_verified last_seen_ms session_started_ms session_duration_ms daily_online_ms app_version device_model autoclick_accept autoclick_reject autoclick_nav autoclick_msg reset_code reset_expires_ms created_at_ms".split(" ");
+        const fields = "id username email name phone device_id tier expires_at_ms trial_used is_blocked blocked_until_ms total_earnings accepted_orders xp_points user_level diamonds rank_tier referral_code referral_count role is_verified last_seen_ms session_started_ms session_duration_ms daily_online_ms app_version device_model autoclick_accept autoclick_reject autoclick_nav autoclick_msg reset_expires_ms created_at_ms".split(" ");
         const users = rawUsers.map(u => Object.fromEntries(fields.filter(k => k in u).map(k => [k, u[k]])));
         const payments = (await env.DB.prepare("SELECT * FROM payments ORDER BY id DESC LIMIT 100").all()).results || [];
         const announcements = (await env.DB.prepare("SELECT * FROM announcements ORDER BY id DESC LIMIT 30").all()).results || [];

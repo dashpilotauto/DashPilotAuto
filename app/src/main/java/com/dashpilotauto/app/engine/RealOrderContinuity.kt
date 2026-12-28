@@ -73,14 +73,9 @@ class RealOrderContinuity {
             explicitOrder
         } else expected.orderKey
         val expectedNorm = expected.recipientKey?.let { RouteLaunchProEngine.normalize(it) }.orEmpty()
-        val firstToken = expectedNorm.substringBefore(" ").takeIf { it.length >= 3 }.orEmpty()
-        val visibleMatch = expectedNorm.isNotBlank() && (
-            expectedNorm == actual.recipientKey ||
-            lines.map(RouteLaunchProEngine::normalize).any { line ->
-                line == expectedNorm || line.contains(expectedNorm) ||
-                    (firstToken.isNotBlank() && line == firstToken)
-            }
-        )
+        // A mention in a message or a shared first name is not a recipient heading.
+        val visibleMatch = expectedNorm.isNotBlank() &&
+            expectedNorm == actual.recipientKey
         return visibleMatch &&
             ids.size <= 1 && (ids.isEmpty() || (expectedId != null && ids.single() == expectedId))
     }

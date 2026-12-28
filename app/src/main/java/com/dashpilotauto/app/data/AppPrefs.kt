@@ -1347,8 +1347,9 @@ object AppPrefs {
     @Synchronized
     fun addHistoryRecord(context: Context, record: OrderHistoryRecord) {
         init(context)
-        persistHistory((listOf(record) + _historyRecords.value.filterNot { it.id == record.id }).take(120))
-        if (record.accepted) {
+        val alreadyRecorded = _historyRecords.value.any { it.id == record.id }
+        persistHistory((listOf(record) + _historyRecords.value.filterNot { it.id == record.id }).take(2000))
+        if (record.accepted && !alreadyRecorded) {
             com.dashpilotauto.app.engine.DriverGamificationEngine.recordAcceptedOrder(context, record.payout, record.miles, record.minutes)
             com.dashpilotauto.app.engine.ShiftMotivationEngine.recordAcceptedOrder(context, record.payout, record.miles)
             com.dashpilotauto.app.engine.DriverProtectionEngine.recordAcceptedMiles(context, record.miles)
@@ -1363,7 +1364,7 @@ object AppPrefs {
         val flow = if (simulator) _simHistoryRecords else _historyRecords
         val key = if (simulator) "main_sim_history_json_v1" else "history_json"
         if (flow.value.any { it.id == record.id }) return true
-        val updated = (listOf(record) + flow.value).take(120)
+        val updated = (listOf(record) + flow.value).take(2000)
         if (!prefs.edit().putString(key, encodeOrderHistory(updated)).commit()) return false
         flow.value = updated
         if (!simulator && record.accepted) {

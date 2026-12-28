@@ -1,13 +1,6 @@
 package com.dashpilotauto.app.billing
 
 import android.content.Context
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 object UserProfileIsolation {
     private const val ACTIVE_PREFS = "dashpilot_prefs_v1"
@@ -28,26 +21,8 @@ object UserProfileIsolation {
             val userBox = appCtx.getSharedPreferences(profilePrefsName(cleanEmail), Context.MODE_PRIVATE)
             copyAllPrefs(active.all, userBox.edit().clear())
 
-            // 2. Respaldo automático en la nube en segundo plano
-            val snapshot = serializePrefs(active.all)
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching {
-                    val body = JSONObject()
-                        .put("email", cleanEmail)
-                        .put("payload", snapshot)
-                        .toString()
-                    val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/user/backup-settings").openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        doOutput = true
-                        connectTimeout = 5000
-                        readTimeout = 6000
-                        setRequestProperty("Content-Type", "application/json")
-                    }
-                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                    conn.responseCode
-                    conn.disconnect()
-                }
-            }
+            // Cloud backups are explicit, authenticated operations in the account UI.
+
         }
 
         // 3. Limpiar configuración activa a 0
@@ -85,23 +60,4 @@ object UserProfileIsolation {
         editor.commit()
     }
 
-    private fun serializePrefs(source: Map<String, *>): String {
-        val root = JSONObject()
-        source.forEach { (k, v) ->
-            if (k.contains("history", ignoreCase = true)) return@forEach
-            when (v) {
-                is Boolean -> root.put(k, JSONObject().put("t", "b").put("v", v))
-                is Int -> root.put(k, JSONObject().put("t", "i").put("v", v))
-                is Long -> root.put(k, JSONObject().put("t", "l").put("v", v))
-                is Float -> root.put(k, JSONObject().put("t", "f").put("v", v.toDouble()))
-                is String -> root.put(k, JSONObject().put("t", "s").put("v", v))
-                is Set<*> -> {
-                    val arr = JSONArray()
-                    v.forEach { item -> if (item is String) arr.put(item) }
-                    root.put(k, JSONObject().put("t", "ss").put("v", arr))
-                }
-            }
-        }
-        return root.toString()
-    }
 }

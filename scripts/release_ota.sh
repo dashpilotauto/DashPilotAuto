@@ -1,97 +1,111 @@
-#!/usr/bin/env zsh
-set -e
-
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
 CHANGELOG="${1:-Actualización DashPilotAuto}"
-
-# 1. Leer versión actual de app/build.gradle*
-GRADLE_FILE=$(ls app/build.gradle* | head -n 1)
-CUR_CODE=$(grep -E 'versionCode\s*=' "$GRADLE_FILE" | head -n 1 | sed -E 's/[^0-9]//g')
-CUR_NAME=$(grep -E 'versionName\s*=' "$GRADLE_FILE" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-
-NEW_CODE=$((CUR_CODE + 1))
-MAJOR=$(echo "$CUR_NAME" | cut -d. -f1)
-MINOR=$(echo "$CUR_NAME" | cut -d. -f2)
-PATCH=$(echo "$CUR_NAME" | cut -d. -f3)
-NEW_NAME="${MAJOR}.${MINOR}.$((PATCH + 1))"
-
-echo "🚀 Subiendo versión: v${CUR_NAME} (${CUR_CODE}) -> v${NEW_NAME} (${NEW_CODE})"
-
-# 2. Actualizar Gradle y version.json (raíz, release_out y release_builds)
-python3 - "$GRADLE_FILE" "$CUR_CODE" "$NEW_CODE" "$CUR_NAME" "$NEW_NAME" "$CHANGELOG" << 'PYEOF'
-import sys, json, re
+GRADLE_FILE=app/build.gradle.kts
+command -v gh >/dev/null || { echo "Falta GitHub CLI (gh)"; exit 1; }
+gh auth status
+BRANCH=$(git symbolic-ref --short HEAD)
+read -r CUR_NAME CUR_CODE NEW_NAME NEW_CODE < <(python3 - "$GRADLE_FILE" <<'PY'
+import re,sys
 from pathlib import Path
-
-gp = Path(sys.argv[1])
-cur_code, new_code = int(sys.argv[2]), int(sys.argv[3])
-cur_name, new_name, changelog = sys.argv[4], sys.argv[5], sys.argv[6]
-
-gs = gp.read_text(encoding="utf-8")
-gs = re.sub(rf'versionCode\s*=\s*{cur_code}', f'versionCode = {new_code}', gs, count=1)
-gs = re.sub(rf'versionName\s*=\s*"{re.escape(cur_name)}"', f'versionName = "{new_name}"', gs, count=1)
-gp.write_text(gs, encoding="utf-8")
-
-src = Path("version.json")
-if src.exists():
-    data = json.loads(src.read_text(encoding="utf-8"))
-    from datetime import datetime, timezone
-    repo = data.get("repo", "https://github.com/dashpilotauto/DashPilotAuto")
-    new_data = dict(data)
-    new_data["versionName"] = new_name
-    new_data["tag"] = f"v{new_name}"
-    new_data["releasedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    new_data["repo"] = repo
-    new_data["versionCode"] = new_code
-    new_data["apkUrl"] = f"{repo}/releases/download/v{new_name}/DashPilotAuto-v{new_name}.apk"
-    new_data["changelog"] = f"v{new_name}: {changelog}"
-    out = json.dumps(new_data, indent=2, ensure_ascii=False) + "\n"
-    for target in [Path("version.json"), Path("release_out/version.json"), Path(f"release_builds/v{new_name}/version.json")]:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(out, encoding="utf-8")
-PYEOF
-
-# 3. Compilar APK Release firmado (compatible con OTA)
-./gradlew assembleRelease
-APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-mkdir -p release_out "release_builds/v${NEW_NAME}"
-cp "$APK_SRC" "release_out/DashPilotAuto-v${NEW_NAME}.apk"
-cp "$APK_SRC" "release_builds/v${NEW_NAME}/DashPilotAuto-v${NEW_NAME}.apk"
-echo "✅ APK OTA listo: release_out/DashPilotAuto-v${NEW_NAME}.apk"
-
-# 4. Instalar en Samsung automáticamente si está conectado por ADB
-if adb devices | grep -w "device" >/dev/null 2>&1; then
-    echo "📱 Samsung detectado por ADB. Instalando v${NEW_NAME}..."
-    adb install -r "$APK_SRC"
-    echo "✅ Instalado en Samsung."
-else
-    echo "ℹ️ No se detectó Samsung conectado por ADB (se omite instalación)."
-fi
-
-# 5. Guardar Commit, Tag y respaldo
+s=Path(sys.argv[1]).read_text()
+n=re.search(r'versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"',s)
+c=re.search(r'versionCode\s*=\s*(\d+)',s)
+assert n and c, "Versiones Gradle incompatibles"
+v=n.group(1); parts=v.split(".");parts[-1]=str(int(parts[-1])+1)
+print(v,c.group(1),".".join(parts),int(c.group(1))+1)
+PY
+)
+TAG="v$NEW_NAME"
+if git show-ref --verify --quiet "refs/tags/$TAG"; then echo "Etiqueta local existente: $TAG"; exit 1; fi
+REMOTE_TAG=$(git ls-remote --tags origin "refs/tags/$TAG")
+if [ -n "$REMOTE_TAG" ]; then echo "Etiqueta remota existente: $TAG"; exit 1; fi
+echo "Versión: $CUR_NAME ($CUR_CODE) -> $NEW_NAME ($NEW_CODE)"
+git status --short
+echo "Revisa los cambios. Escribe PUBLICAR para construir y publicar $TAG:"
+read -r answer
+[ "$(printf '%s' "$answer" | tr '[:lower:]' '[:upper:]')" = PUBLICAR ] || { echo "Cancelado."; exit 1; }
+# Keep existing version files intact if build/tests fail before commit.
+BACKUP=$(mktemp -d)
+cp "$GRADLE_FILE" "$BACKUP/build.gradle.kts"
+cp version.json "$BACKUP/version.json"
+phase=build
+cleanup() {
+  rc=$?
+  if [ "$rc" -ne 0 ] && [ "$phase" = build ]; then
+    cp "$BACKUP/build.gradle.kts" "$GRADLE_FILE"
+    cp "$BACKUP/version.json" version.json
+    echo "Compilación/preparación fallida; versión local restaurada. No publiques el APK parcial."
+  elif [ "$rc" -ne 0 ]; then
+    echo "Publicación incompleta. Revisa git status, etiquetas y gh release antes de reintentar; no vuelvas a incrementar a ciegas."
+  fi
+  rm -rf "$BACKUP"
+}
+trap cleanup EXIT
+python3 - "$GRADLE_FILE" "$NEW_NAME" "$NEW_CODE" <<'PY'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]);s=p.read_text()
+s,n=re.subn(r'(versionCode\s*=\s*)\d+',lambda m:m[1]+sys.argv[3],s,count=1);assert n==1
+s,n=re.subn(r'(versionName\s*=\s*")[^"]+(")',lambda m:m[1]+sys.argv[2]+m[2],s,count=1);assert n==1
+p.write_text(s)
+PY
+./gradlew :app:assembleRelease :app:testDebugUnitTest
+APK_SRC=$(python3 - "$NEW_NAME" "$NEW_CODE" <<'PY'
+from pathlib import Path
+import json,sys
+d=Path("app/build/outputs/apk/release")
+m=json.loads((d/"output-metadata.json").read_text())
+assert m["applicationId"]=="com.dashpilotauto.app"
+matches=[e for e in m["elements"] if e["versionName"]==sys.argv[1] and e["versionCode"]==int(sys.argv[2]) and not e.get("filters")]
+assert len(matches)==1, "No existe APK universal inequívoco"
+p=d/matches[0]["outputFile"]
+assert p.is_file() and p.stat().st_size>0 and "unsigned" not in p.name
+print(p)
+PY
+)
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+SIGNER=$(find "$SDK/build-tools" -type f -name apksigner 2>/dev/null | sort | tail -n 1)
+[ -n "$SIGNER" ] || { echo "No se encontró apksigner"; exit 1; }
+"$SIGNER" verify "$APK_SRC"
+mkdir -p release_out "release_builds/$TAG"
+DEST="release_out/DashPilotAuto-$TAG.apk"
+cp "$APK_SRC" "$DEST"
+cp "$DEST" "release_builds/$TAG/"
+python3 - "$DEST" "$NEW_NAME" "$NEW_CODE" "$CHANGELOG" <<'PY'
+from pathlib import Path
+from datetime import datetime,timezone
+import hashlib,json,sys
+p=Path("version.json");d=json.loads(p.read_text())
+v=sys.argv[2];tag="v"+v;repo=d["repo"].rstrip("/")
+d.update(versionName=v,versionCode=int(sys.argv[3]),tag=tag,
+    releasedAt=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    apkUrl=f"{repo}/releases/download/{tag}/DashPilotAuto-{tag}.apk",
+    changelog=f"{tag}: {sys.argv[4]}",sha256=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest())
+for target in [p,Path("release_out/version.json"),Path(f"release_builds/{tag}/version.json")]:
+    target.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
+PY
 git add -A
-git commit -m "release: v${NEW_NAME} (${NEW_CODE}) - ${CHANGELOG}" || true
-git tag -f "v${NEW_NAME}"
+phase=publish
+git commit -m "release: $TAG ($NEW_CODE) - $CHANGELOG"
+git tag -a "$TAG" -m "Release $TAG"
+git push origin "$BRANCH"
+git push origin "refs/tags/$TAG"
+gh release create "$TAG" "$DEST" release_out/version.json --verify-tag --title "DashPilotAuto $TAG" --notes "$TAG ($NEW_CODE): $CHANGELOG"
+# Never force push an existing tag or backup branch.
+git push origin HEAD:refs/heads/backup/ultimo-estable
 git branch -f backup/ultimo-estable HEAD
-git push origin HEAD || true
-git push -f origin "v${NEW_NAME}" || true
-git push -f origin backup/ultimo-estable || true
-
-# 6. Publicar automáticamente en GitHub Releases (OTA) si gh está disponible
-if command -v gh >/dev/null 2>&1; then
-    echo "☁️ Publicando v${NEW_NAME} en GitHub Releases..."
-    if gh release view "v${NEW_NAME}" >/dev/null 2>&1; then
-        gh release upload "v${NEW_NAME}" \
-            "release_out/DashPilotAuto-v${NEW_NAME}.apk" \
-            "release_out/version.json" --clobber
-    else
-        gh release create "v${NEW_NAME}" \
-            "release_out/DashPilotAuto-v${NEW_NAME}.apk" \
-            "release_out/version.json" \
-            --title "DashPilotAuto v${NEW_NAME}" \
-            --notes "v${NEW_NAME} (${NEW_CODE}): ${CHANGELOG}"
+echo "OTA publicado: $TAG ($NEW_CODE)"
+ADB=$(command -v adb || true)
+[ -n "$ADB" ] || ADB="$SDK/platform-tools/adb"
+if [ -x "$ADB" ]; then
+  "$ADB" devices | awk 'NR>1 && $2=="device" {print $1}' | while IFS= read -r serial; do
+    manufacturer=$("$ADB" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r' | tr '[:upper:]' '[:lower:]')
+    if [ "$manufacturer" = samsung ]; then
+      "$ADB" -s "$serial" install -r "$DEST"
+      "$ADB" -s "$serial" shell dumpsys package com.dashpilotauto.app | grep -E 'versionName=|versionCode='
     fi
-    echo "✅ Release OTA publicado en GitHub: v${NEW_NAME}"
-else
-    echo "ℹ️ GitHub CLI (gh) no detectado; se omite publicación automática en Releases."
+  done
 fi
-
-echo "🎉 Listo: v${NEW_NAME} (${NEW_CODE}) compilada, respaldada y preparada para OTA."
+echo "Listo: $TAG ($NEW_CODE), commit, tag y OTA."

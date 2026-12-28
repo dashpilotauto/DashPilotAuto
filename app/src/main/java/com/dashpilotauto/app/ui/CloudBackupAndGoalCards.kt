@@ -193,6 +193,9 @@ fun CloudBackupCard(
 
 private suspend fun uploadPrefsBackup(context: Context, email: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     runCatching {
+        val auth = com.dashpilotauto.app.billing.AuthManager.state.value
+        if (!auth.isLoggedIn || !auth.email.equals(email, ignoreCase = true) || auth.sessionToken.isBlank())
+            return@withContext false to "Vuelve a iniciar sesión."
         val prefs = context.applicationContext.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
         val root = JSONObject()
         prefs.all.forEach { (k, v) ->
@@ -214,6 +217,7 @@ private suspend fun uploadPrefsBackup(context: Context, email: String): Pair<Boo
         val body = JSONObject().put("email", email.trim().lowercase()).put("payload", root.toString()).toString()
         val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/user/backup-settings").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
             doOutput = true
             connectTimeout = 8000
             readTimeout = 10000
@@ -233,9 +237,13 @@ private suspend fun uploadPrefsBackup(context: Context, email: String): Pair<Boo
 
 private suspend fun restorePrefsBackup(context: Context, email: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     runCatching {
+        val auth = com.dashpilotauto.app.billing.AuthManager.state.value
+        if (!auth.isLoggedIn || !auth.email.equals(email, ignoreCase = true) || auth.sessionToken.isBlank())
+            return@withContext false to "Vuelve a iniciar sesión."
         val q = URLEncoder.encode(email.trim().lowercase(), "UTF-8")
         val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/user/backup-settings?email=$q").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
             connectTimeout = 8000
             readTimeout = 10000
         }
@@ -251,12 +259,15 @@ private suspend fun restorePrefsBackup(context: Context, email: String): Pair<Bo
         val payloadStr = resp.optString("payload", "")
         if (payloadStr.isBlank()) return@withContext false to "El respaldo estaba vacío."
 
+        if (com.dashpilotauto.app.billing.AuthManager.state.value.sessionToken != auth.sessionToken)
+            return@withContext false to "La sesión cambió."
         val data = JSONObject(payloadStr)
         val editor = context.applicationContext.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE).edit()
         var restoredCount = 0
         val keys = data.keys()
         while (keys.hasNext()) {
             val k = keys.next()
+            if (k.contains("history", ignoreCase = true)) continue
             val entry = data.optJSONObject(k) ?: continue
             when (entry.optString("t")) {
                 "b" -> { editor.putBoolean(k, entry.optBoolean("v")); restoredCount++ }

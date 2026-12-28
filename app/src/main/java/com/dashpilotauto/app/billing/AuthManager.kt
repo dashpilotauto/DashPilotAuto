@@ -155,11 +155,14 @@ object AuthManager {
     }
 
 
+    private val profileSyncInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun syncProfileInBackground(context: Context) {
         runCatching { com.dashpilotauto.app.engine.AutoScheduleProfileManager.applyIfDue(context) }
         val cur = _state.value
-        if (!cur.isLoggedIn) return
+        if (!cur.isLoggedIn || !profileSyncInFlight.compareAndSet(false, true)) return
         scope.launch {
+            try {
             runCatching {
                 val pendingAc = AutoclickTelemetry.peekPending(context)
                 val appVer = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
@@ -236,6 +239,9 @@ object AuthManager {
                     rankTier = rank,
                     acceptedOrders = json.optInt("acceptedOrders", cur.acceptedOrders)
                 )
+            }
+            } finally {
+                profileSyncInFlight.set(false)
             }
         }
     }
@@ -450,6 +456,11 @@ object AuthManager {
                 }
                 postJson("$BACKEND_BASE_URL/update-profile", payload)
             }.onSuccess { (code, body) ->
+                if (!_state.value.isLoggedIn || _state.value.sessionToken != cur.sessionToken ||
+                    _state.value.email != cur.email) {
+                    onResult(false, "La sesión cambió.")
+                    return@onSuccess
+                }
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
                     val newName = json.optString("name", name.trim())
@@ -471,7 +482,12 @@ object AuthManager {
         runCatching {
             context.stopService(android.content.Intent(context, com.dashpilotauto.app.service.FloatingOfferBubbleService::class.java))
         }
+        // Invalidate operational state before switching local user data.
+        com.dashpilotauto.app.data.RealOperationSettings.stop(context)
+        com.dashpilotauto.app.data.AppPrefs.clearPendingActionCountdown()
+        com.dashpilotauto.app.data.AppPrefs.clearBubbleOffer()
         UserProfileIsolation.saveAndClearLocalProfile(context, prevEmail)
+        com.dashpilotauto.app.data.AppPrefs.init(context)
         LicenseManager.clearLocalLicense(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .remove("username")

@@ -1,9 +1,10 @@
 {
-  "versionName": "2.0.85",
-  "tag": "v2.0.85",
-  "releasedAt": "2026-12-28T05:54:30Z",
+  "versionName": "2.0.86",
+  "tag": "v2.0.86",
+  "releasedAt": "2026-12-28T06:31:32Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32601,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.85/DashPilotAuto-v2.0.85.apk",
-  "changelog": "v2.0.85: Reparacion operativa R2 y R3.1: voz, autoclick, contador sincronizado, historial, burbuja, rutas y mensajes."
+  "versionCode": 32602,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.86/DashPilotAuto-v2.0.86.apk",
+  "changelog": "v2.0.86: Edicion integral: estabilidad, rutas, mensajes, historial, cuentas, seguridad y OTA",
+  "sha256": "e416176938fbdcef03f80af9bc70b097b10162fcf08f2b62c17c06d949efd3a0"
 }

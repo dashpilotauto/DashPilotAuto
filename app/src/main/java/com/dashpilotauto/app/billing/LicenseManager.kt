@@ -115,8 +115,9 @@ object LicenseManager {
     }
 
     fun fetchMyPayments(context: Context) {
-        val email = AuthManager.state.value.email.trim()
-        if (email.isBlank()) {
+        val auth = AuthManager.state.value
+        val email = auth.email.trim()
+        if (email.isBlank() || !auth.isLoggedIn || auth.sessionToken.isBlank()) {
             _paymentHistory.value = emptyList()
             return
         }
@@ -126,6 +127,7 @@ object LicenseManager {
                 val q = "email=${java.net.URLEncoder.encode(email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(devId, "UTF-8")}"
                 val conn = (URL("$BACKEND_BASE_URL/my-payments?$q").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
                     connectTimeout = 8000
                     readTimeout = 10000
                 }
@@ -148,7 +150,8 @@ object LicenseManager {
                         )
                     }
                 }
-                _paymentHistory.value = list
+                if (AuthManager.state.value.sessionToken == auth.sessionToken &&
+                    AuthManager.state.value.email == auth.email) _paymentHistory.value = list
             }
         }
     }

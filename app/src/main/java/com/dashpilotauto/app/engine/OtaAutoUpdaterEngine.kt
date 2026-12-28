@@ -122,6 +122,7 @@ object OtaAutoUpdaterEngine {
     private fun openWithRedirects(rawUrl: String, acceptHeader: String): HttpURLConnection {
         var currentUrl = rawUrl
         repeat(6) {
+            require(URL(currentUrl).protocol == "https") { "OTA requiere HTTPS" }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
                 readTimeout = 30000
@@ -296,6 +297,7 @@ object OtaAutoUpdaterEngine {
         scope.launch {
             runCatching {
                 val dir = appCtx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appCtx.cacheDir
+                require(info.versionName.matches(Regex("[0-9]+(\\.[0-9]+){2}"))) { "Versión OTA inválida" }
                 val outFile = File(dir, "DashPilotAuto-v${info.versionName}.apk")
                 if (outFile.exists()) outFile.delete()
 
@@ -306,8 +308,8 @@ object OtaAutoUpdaterEngine {
                     error("Error HTTP $code al descargar")
                 }
 
-                val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
-                val totalMbVal = totalBytes / (1024f * 1024f)
+                val totalBytes = conn.contentLengthLong
+                val totalMbVal = totalBytes.coerceAtLeast(0L) / (1024f * 1024f)
                 val digest = MessageDigest.getInstance("SHA-256")
                 var downloaded = 0L
                 var lastEmit = 0L
@@ -322,13 +324,12 @@ object OtaAutoUpdaterEngine {
                             digest.update(buf, 0, read)
                             downloaded += read
 
-                            // Ritmo controlado para escritura estable y progreso fluido
-                            Thread.sleep(6)
+                            require(downloaded <= 250L * 1024L * 1024L) { "APK demasiado grande" }
 
                             val now = System.currentTimeMillis()
-                            if (now - lastEmit >= 80L || downloaded >= totalBytes) {
+                            if (now - lastEmit >= 180L || (totalBytes > 0 && downloaded >= totalBytes)) {
                                 lastEmit = now
-                                val pct = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                val pct = if (totalBytes > 0) (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
                                 val dlMb = downloaded / (1024f * 1024f)
                                 _state.value = _state.value.copy(
                                     progress = pct,
@@ -344,6 +345,7 @@ object OtaAutoUpdaterEngine {
                 }
                 conn.disconnect()
 
+                require(totalBytes <= 0 || totalBytes == downloaded) { "Descarga incompleta" }
                 _state.value = _state.value.copy(statusMessage = "Verificando integridad del paquete...")
                 if (info.sha256.isNotBlank()) {
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
@@ -429,6 +431,28 @@ object OtaAutoUpdaterEngine {
 
         scope.launch {
             runCatching {
+                val expected = _state.value.updateAvailable ?: error("Actualización no seleccionada")
+                val archive = appCtx.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                    ?: error("APK inválido")
+                @Suppress("DEPRECATION")
+                val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+                require(archive.packageName == appCtx.packageName &&
+                    archiveCode == expected.versionCode.toLong() &&
+                    archiveCode > getInstalledVersion(appCtx).second.toLong()) { "Paquete o versión OTA incorrecta" }
+                if (expected.sha256.isNotBlank()) {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    apkFile.inputStream().use { input ->
+                        val buffer = ByteArray(32768)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    require(digest.digest().joinToString("") { "%02x".format(it) }.equals(expected.sha256, true)) {
+                        "Integridad OTA incorrecta"
+                    }
+                }
                 val packageInstaller = appCtx.packageManager.packageInstaller
                 val params = android.content.pm.PackageInstaller.SessionParams(
                     android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
