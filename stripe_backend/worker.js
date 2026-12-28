@@ -3196,10 +3196,15 @@ async function handleRequest(request, env) {
       if (!String(env.STRIPE_WEBHOOK_SECRET||"").startsWith("whsec_")) return json({error:"Pagos temporalmente no disponibles"},503);
       const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,planId) ? PRICE_MAP[planId] : null;
       if (typeof deviceId!=="string" || !deviceId || deviceId.length>256 || !item) return json({ error: "Plan o deviceId inválido" }, 400);
-      const linked=(await env.DB.prepare("SELECT id,email,device_id FROM users WHERE device_id=? OR LOWER(email)=? LIMIT 2").bind(deviceId,String(email||"").trim().toLowerCase()).all()).results||[];
-      if(email||linked.length){
-        const u=await sessionUser(request,env);
-        if(!u||!compatibleIdentity(u,{email,deviceId})||linked.some(row=>row.id!==u.id))return json({error:"Inicia sesión en el dispositivo vinculado para pagar."},401);
+      const cleanEmail = String(email || "").trim().toLowerCase();
+      const linked = cleanEmail
+        ? ((await env.DB.prepare("SELECT id,email,device_id FROM users WHERE LOWER(email)=? LIMIT 1").bind(cleanEmail).all()).results || [])
+        : [];
+      if (cleanEmail || linked.length) {
+        const u = await sessionUser(request, env);
+        if (!u || (cleanEmail && String(u.email || "").toLowerCase() !== cleanEmail)) {
+          return json({ error: "Inicia sesión en tu cuenta para pagar." }, 401);
+        }
       }
       const form = new URLSearchParams();
       form.append("mode", "payment");
