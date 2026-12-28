@@ -213,6 +213,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 realOfferWindowId = root.windowId
                 // Real voice is owned by VerifiedRealActionAdapter, before its decision timer.
             } else {
+                val joinedMiss = texts.joinToString(" ")
+                val missReason = when {
+                    extractOfferPayout(texts) == null -> "missing_payout"
+                    !com.dashpilotauto.app.billing.RemoteOcrRulesManager.milesRegex(applicationContext).containsMatchIn(joinedMiss) -> "missing_miles"
+                    !com.dashpilotauto.app.billing.RemoteOcrRulesManager.minutesRegex(applicationContext).containsMatchIn(joinedMiss) -> "missing_minutes"
+                    else -> "metrics_null"
+                }
+                com.dashpilotauto.app.billing.RemoteOcrRulesManager.reportOcrMiss(
+                    context = applicationContext,
+                    appPkg = root.packageName?.toString().orEmpty().ifBlank { "unknown" },
+                    screenType = report.stage.ifBlank { "OFFER" },
+                    reason = missReason,
+                    tokenCount = texts.size
+                )
                 if (actionResult.offer.isBlank()) reviewStatus = "Datos insuficientes"
                 // Presentation only: never feed this last reading into the action engine.
                 val previous = AppPrefs.bubbleState.value
@@ -959,10 +973,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun extractAcceptanceRatePercent(texts: List<String>): Int? {
-        val keywords = listOf(
-            "aceptación", "aceptacion", "acceptance", "tasa de aceptación",
-            "índice de aceptación", "indice de aceptacion", "ar"
-        )
+        val keywords = (com.dashpilotauto.app.billing.RemoteOcrRulesManager.arKeywords(applicationContext) +
+            listOf("índice de aceptación", "indice de aceptacion", "ar")).distinct()
         val inlineRegex = Regex(
             """(?:tasa de aceptaci[oó]n|[ií]ndice de aceptaci[oó]n|acceptance rate|\bar\b)[^\d]{0,20}(\d{1,3})\s*%""",
             RegexOption.IGNORE_CASE
@@ -1013,14 +1025,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     line.contains("propina", ignoreCase = true)
         }
         for (line in candidateLines) {
-            val value = Regex("\\$\\s*(\\d+(?:\\.\\d{1,2})?)").find(line)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+            val value = com.dashpilotauto.app.billing.RemoteOcrRulesManager.payoutRegex(applicationContext).find(line)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
             if (value != null && value > 0.0 && value < 500.0) return value
         }
         return null
     }
 
     private fun extractStopsCount(joined: String): Int {
-        val stopsMatch = Regex("(\\d+)\\s*(paradas|stops|pedidos|orders|entregas|pickups)", RegexOption.IGNORE_CASE).find(joined)
+        val stopsMatch = com.dashpilotauto.app.billing.RemoteOcrRulesManager.stopsRegex(applicationContext).find(joined)
         val explicitStops = stopsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
         if (explicitStops != null && explicitStops >= 2) return explicitStops
         val plusMatches = Regex("\\+\\s*(\\d+)?\\s*(parada|stop|pedido|order|entrega)?", RegexOption.IGNORE_CASE).findAll(joined).count()

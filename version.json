@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.93",
-  "tag": "v2.0.93",
-  "releasedAt": "2026-12-28T09:18:31Z",
+  "versionName": "2.0.94",
+  "tag": "v2.0.94",
+  "releasedAt": "2026-12-28T10:11:21Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32609,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.93/DashPilotAuto-v2.0.93.apk",
-  "changelog": "v2.0.93: Fix pagos Stripe y sincronización KV",
-  "sha256": "e7f24a83d9bbdefe1ac68017c426494d7b0b35191a0b3a8c92a2f48a4c44842c"
+  "versionCode": 32610,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.94/DashPilotAuto-v2.0.94.apk",
+  "changelog": "v2.0.94: Fase 18B: OCR remoto y telemetría de fallos en Android",
+  "sha256": "d3c243da0d3667166e32a8307ae97f2fd0b639c26a6d8b1721572416f8c8944e"
 }
