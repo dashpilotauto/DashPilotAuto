@@ -521,6 +521,21 @@ tbody tr:hover{background:#ffffff08}
         <p id="saasMetricsNote" style="font-size:11px;color:#94a3b8;margin:10px 0 0"></p>
       </div>
 
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Reglas OCR Remotas y Telemetría de Lectura</h2>
+          <div class="row">
+            <button type="button" class="blue" onclick="loadOcrAdmin()">Recargar OCR</button>
+            <button type="button" class="gray" onclick="resetOcrRulesDefault()">Restaurar Base</button>
+            <button type="button" onclick="saveOcrRules()">Guardar Reglas OCR</button>
+          </div>
+        </div>
+        <div id="ocrRulesStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <textarea id="ocrRulesEditor" rows="9" style="width:100%;font-family:monospace;font-size:12px" placeholder="JSON de reglas OCR remotas"></textarea>
+        <h3 style="font-size:14px;margin:14px 0 6px;color:#f8fafc">Fallos de lectura reportados (últimos 7 días)</h3>
+        <div id="ocrTelemetryBox" style="font-size:12px;color:#b3b5bf">Sin datos cargados.</div>
+      </div>
+
       <div class="card" style="overflow-x:auto">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
           <h2 style="margin:0">Registro de Auditoría (/admin)</h2>
@@ -954,7 +969,7 @@ function showTab(name, el) {
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); }
-  if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); }
+  if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); }
   if (name === "tickets") loadTickets();
   el.classList.add("active");
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t === el)));
@@ -2133,10 +2148,136 @@ async function testOpsAlert() {
     if (btn) btn.disabled = false;
   }
 }
+
+let OCR_DEFAULTS_CACHE = null;
+async function loadOcrAdmin() {
+  const ed = $("ocrRulesEditor");
+  const st = $("ocrRulesStatus");
+  const box = $("ocrTelemetryBox");
+  try {
+    const r = await api("/admin/ocr-rules");
+    OCR_DEFAULTS_CACHE = r.defaults || null;
+    if (ed) ed.value = JSON.stringify(r.rules || {}, null, 2);
+    if (st) st.textContent = "Reglas OCR cargadas (versión " + Number((r.rules && r.rules.version) || 1) + ").";
+  } catch (err) {
+    if (st) st.textContent = "Error cargando reglas OCR: " + String(err && err.message ? err.message : err);
+  }
+  try {
+    const t = await api("/admin/ocr-telemetry");
+    if (!box) return;
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.style.cssText = "margin-bottom:8px;color:#e2e8f0;font-weight:700";
+    head.textContent = "Total reportes (7d): " + Number(t.total7d || 0);
+    box.appendChild(head);
+    const rows = t.summary || [];
+    if (!rows.length) {
+      const p = document.createElement("div");
+      p.textContent = "Sin fallos de lectura registrados en los últimos 7 días.";
+      box.appendChild(p);
+      return;
+    }
+    const tbl = document.createElement("table");
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    ["App", "Versión", "Pantalla", "Motivo", "Hits"].forEach(function(h) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+    const tb = document.createElement("tbody");
+    rows.forEach(function(item) {
+      const tr = document.createElement("tr");
+      [item.app_pkg, item.app_version, item.screen_type, item.reason, String(Number(item.hits || 0))].forEach(function(val) {
+        const td = document.createElement("td");
+        td.textContent = String(val || "-");
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    box.appendChild(tbl);
+  } catch (err) {
+    if (box) box.textContent = "Error cargando telemetría OCR: " + String(err && err.message ? err.message : err);
+  }
+}
+function resetOcrRulesDefault() {
+  const ed = $("ocrRulesEditor");
+  const st = $("ocrRulesStatus");
+  if (!ed || !OCR_DEFAULTS_CACHE) return;
+  ed.value = JSON.stringify(OCR_DEFAULTS_CACHE, null, 2);
+  if (st) st.textContent = "Reglas base cargadas en el editor. Pulsa Guardar Reglas OCR para publicar.";
+}
+async function saveOcrRules() {
+  const ed = $("ocrRulesEditor");
+  const st = $("ocrRulesStatus");
+  if (!ed) return;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(ed.value);
+  } catch (err) {
+    if (st) st.textContent = "JSON inválido: " + String(err && err.message ? err.message : err);
+    return;
+  }
+  try {
+    const res = await api("/admin/ocr-rules", { rules: parsed });
+    ed.value = JSON.stringify(res.rules || parsed, null, 2);
+    if (st) st.textContent = "Reglas OCR guardadas y activas en /app-config (v" + Number((res.rules && res.rules.version) || 1) + ").";
+  } catch (err) {
+    if (st) st.textContent = "No se pudieron guardar: " + String(err && err.message ? err.message : err);
+  }
+}
 </script>
 </body>
 </html>`;
 
+
+const DEFAULT_OCR_RULES = {
+  version: 1,
+  payoutRegex: "\\$\\s*(\\d+(?:\\.\\d{1,2})?)",
+  milesRegex: "(\\d+(?:\\.\\d+)?)\\s*(?:mi|miles|millas)",
+  minutesRegex: "(\\d+)\\s*(?:min|mins|minutos|minutes)",
+  stopsRegex: "(\\d+)\\s*(?:paradas|stops|pedidos|orders|entregas|pickups)",
+  acceptKeywords: ["aceptar", "accept"],
+  declineKeywords: ["rechazar", "decline", "rechazar oferta", "decline offer"],
+  confirmDeclineKeywords: ["confirmar rechazo", "confirm decline"],
+  arKeywords: ["aceptación", "aceptacion", "acceptance", "tasa de aceptación"]
+};
+
+function sanitizeOcrRules(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const regexFields = ["payoutRegex", "milesRegex", "minutesRegex", "stopsRegex"];
+  const kwFields = ["acceptKeywords", "declineKeywords", "confirmDeclineKeywords", "arKeywords"];
+  const out = { version: Math.max(1, Math.min(9999, Number(src.version || DEFAULT_OCR_RULES.version) || 1)) };
+  for (const f of regexFields) {
+    const val = typeof src[f] === "string" && src[f].trim() ? src[f].trim() : DEFAULT_OCR_RULES[f];
+    if (val.length > 240) throw new Error("Regex demasiado largo en " + f);
+    new RegExp(val, "i");
+    out[f] = val;
+  }
+  for (const f of kwFields) {
+    const raw = Array.isArray(src[f]) ? src[f] : DEFAULT_OCR_RULES[f];
+    const clean = raw
+      .map(v => String(v || "").trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 20)
+      .map(v => v.slice(0, 48));
+    if (!clean.length) throw new Error("Lista vacía en " + f);
+    out[f] = clean;
+  }
+  return out;
+}
+
+function getOcrRulesFromConfig(config) {
+  try {
+    if (config && config.ocr_rules_json) {
+      return sanitizeOcrRules(JSON.parse(config.ocr_rules_json));
+    }
+  } catch (_) {}
+  return { ...DEFAULT_OCR_RULES };
+}
 
 async function ensureSecuritySchema(db) {
   try {
@@ -2149,6 +2290,18 @@ async function ensureSecuritySchema(db) {
       details TEXT,
       resolved INTEGER DEFAULT 0,
       created_at INTEGER
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS ocr_miss_telemetry (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      app_pkg TEXT NOT NULL,
+      app_version TEXT NOT NULL,
+      android_sdk INTEGER DEFAULT 0,
+      screen_type TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      token_count INTEGER DEFAULT 0,
+      created_at_ms INTEGER NOT NULL
     )`).run();
   } catch (_) {}
   try { await db.prepare("ALTER TABLE users ADD COLUMN last_seen_ms INTEGER DEFAULT 0").run(); } catch (_) {}
@@ -2371,7 +2524,7 @@ function adminRole(request, env) {
 const STAFF_ROUTES = {
   support: { GET: ["/admin/tickets"], POST:["/admin/reply-ticket"] },
   finance: { GET: ["/admin/finance-summary"], POST:[] },
-  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts"], POST:["/admin/resolve-alert"] }
+  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts","/admin/ocr-telemetry"], POST:["/admin/resolve-alert"] }
 };
 function adminRoleAllowed(role, method, route) {
   return role === "owner" || !!STAFF_ROUTES[role]?.[method]?.includes(route);
@@ -2617,8 +2770,29 @@ async function handleRequest(request, env, ctx = null) {
           : null,
         roulettePrizes: env.DB
           ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, reward_type, reward_value, time_unit, coupon_code, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
-          : []
+          : [],
+        ocrRules: getOcrRulesFromConfig(config)
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/telemetry/ocr-miss") {
+      if (!(await reserveAuthAttempt(request, env, "ocr_miss", 40))) return json({ error: "Demasiados reportes" }, 429);
+      await ensureSecuritySchema(env.DB);
+      const b = await request.json().catch(() => ({}));
+      const appPkg = String(b.appPkg || "unknown").trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 64) || "unknown";
+      const appVersion = String(b.appVersion || "0").trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 32) || "0";
+      const androidSdk = Math.max(0, Math.min(99, Number(b.androidSdk || 0) || 0));
+      const screenType = String(b.screenType || "offer").trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 40) || "offer";
+      const reason = String(b.reason || "parse_miss").trim().slice(0, 80) || "parse_miss";
+      const tokenCount = Math.max(0, Math.min(500, Number(b.tokenCount || 0) || 0));
+      const now = Date.now();
+      await env.DB.prepare(
+        "INSERT INTO ocr_miss_telemetry (app_pkg, app_version, android_sdk, screen_type, reason, token_count, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(appPkg, appVersion, androidSdk, screenType, reason, tokenCount, now).run();
+      if (Math.random() < 0.05) {
+        await env.DB.prepare("DELETE FROM ocr_miss_telemetry WHERE created_at_ms < ?").bind(now - 30 * 86400000).run();
+      }
+      return json({ ok: true });
     }
 
     // Leaderboard mostrando ID de usuario (username)
@@ -3571,6 +3745,31 @@ async function handleRequest(request, env, ctx = null) {
         ]);
         const anyConfigured = res.telegram !== "not_configured" || res.discord !== "not_configured";
         return json({ ok: res.telegram === "ok" || res.discord === "ok", configured: anyConfigured, channels: res }, anyConfigured ? 200 : 400);
+      }
+      if (url.pathname === "/admin/ocr-rules" && request.method === "GET") {
+        const config = await getConfigMap(env);
+        return json({ ok: true, rules: getOcrRulesFromConfig(config), defaults: DEFAULT_OCR_RULES });
+      }
+      if (url.pathname === "/admin/ocr-rules" && request.method === "POST") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        try {
+          const clean = sanitizeOcrRules(b.rules || b);
+          await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('ocr_rules_json', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+            .bind(JSON.stringify(clean)).run();
+          return json({ ok: true, rules: clean });
+        } catch (err) {
+          return json({ error: String(err?.message || "Reglas OCR inválidas") }, 400);
+        }
+      }
+      if (url.pathname === "/admin/ocr-telemetry" && request.method === "GET") {
+        await ensureSecuritySchema(env.DB);
+        const since7d = Date.now() - 7 * 86400000;
+        const summary = (await env.DB.prepare(
+          "SELECT app_pkg, app_version, screen_type, reason, COUNT(*) AS hits, MAX(created_at_ms) AS last_seen_ms FROM ocr_miss_telemetry WHERE created_at_ms >= ? GROUP BY app_pkg, app_version, screen_type, reason ORDER BY hits DESC LIMIT 30"
+        ).bind(since7d).all()).results || [];
+        const total7d = (await env.DB.prepare("SELECT COUNT(*) AS cnt FROM ocr_miss_telemetry WHERE created_at_ms >= ?").bind(since7d).first())?.cnt || 0;
+        return json({ ok: true, periodDays: 7, total7d: Number(total7d), summary });
       }
       if (url.pathname === "/admin/activity-pro" && request.method === "GET") {
         await ensureAccountPro(env.DB);
