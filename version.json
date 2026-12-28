@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.0",
-  "tag": "v2.1.0",
-  "releasedAt": "2026-12-28T23:45:02Z",
+  "versionName": "2.1.1",
+  "tag": "v2.1.1",
+  "releasedAt": "2026-12-28T23:56:12Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32616,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.0/DashPilotAuto-v2.1.0.apk",
-  "changelog": "v2.1.0: Intelligence & Driver PRO: lectura Multi-App, retorno, peajes, mapas y controles Android",
-  "sha256": "4e8969cf297a77e66729ec1d4615c354bdd848120984894bb95f2f3697fd1e8b"
+  "versionCode": 32617,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.1/DashPilotAuto-v2.1.1.apk",
+  "changelog": "v2.1.1: Driver Analytics y Contabilidad PRO: simulacion historica, combustible, movimientos confirmados, metas y exportacion",
+  "sha256": "6a3346a10a5e8e595b45c51ae6d7a0f0692d28f037346717a6d76f4974e33c07"
 }

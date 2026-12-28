@@ -50,7 +50,7 @@ fun TaxCsvExporterCard(
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences(TAX_PREFS, Context.MODE_PRIVATE) }
     val history by AppPrefs.historyRecords.collectAsState()
-    val manualExpenses by AppPrefs.manualExpensesAndWearFlow.collectAsState()
+    val savedExpenses by AppPrefs.dailyExpensesFlow.collectAsState()
 
     var selectedRange by remember { mutableStateOf(TaxDateRange.MONTH) }
     var irsRateText by remember {
@@ -86,6 +86,7 @@ fun TaxCsvExporterCard(
         }
     }
 
+    val manualExpenses = remember(savedExpenses, rangeStartMs) { savedExpenses.filter { it.dateMillis >= rangeStartMs }.sumOf { it.totalAmount } }
     val accepted = remember(history, rangeStartMs) {
         history.filter { it.accepted && it.timestampMs >= rangeStartMs }
     }
@@ -93,7 +94,7 @@ fun TaxCsvExporterCard(
     val orderMiles = remember(accepted) { accepted.sumOf { it.miles } }
     val totalMiles = orderMiles + extraMiles
     val irsDeduction = totalMiles * irsRatePerMile
-    val estimatedTaxable = (grossIncome - maxOf(irsDeduction, manualExpenses)).coerceAtLeast(0.0)
+    val estimatedTaxable = (grossIncome - manualExpenses)
 
     fun saveRate(raw: String) {
         irsRateText = raw
@@ -116,13 +117,13 @@ fun TaxCsvExporterCard(
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "Exportador Fiscal PDF / CSV (IRS)",
+                "Exportador histórico PDF / CSV",
                 color = textPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
             Text(
-                "Reporte listo para tu contador con ingresos, millas totales y tarifa IRS configurable ($${String.format(Locale.US, "%.2f", irsRatePerMile)}/mi).",
+                "Ofertas aceptadas (no ingresos cobrados), millas estimadas y tarifa de escenario configurable ($${String.format(Locale.US, "%.2f", irsRatePerMile)}/mi).",
                 color = textSecondary,
                 fontSize = 12.sp
             )
@@ -163,7 +164,7 @@ fun TaxCsvExporterCard(
                 OutlinedTextField(
                     value = irsRateText,
                     onValueChange = { saveRate(it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(6)) },
-                    label = { Text("Tarifa IRS $/mi", fontSize = 11.sp) },
+                    label = { Text("Tarifa de escenario $/mi", fontSize = 11.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
@@ -184,7 +185,7 @@ fun TaxCsvExporterCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Presets IRS:", color = textSecondary, fontSize = 11.sp)
+                Text("Ejemplos:", color = textSecondary, fontSize = 11.sp)
                 listOf("0.67", "0.70", "0.72").forEach { preset ->
                     TextButton(
                         onClick = { saveRate(preset) },
@@ -198,7 +199,7 @@ fun TaxCsvExporterCard(
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text("Ingresos Brutos", color = textSecondary, fontSize = 11.sp)
+                    Text("Valor anunciado", color = textSecondary, fontSize = 11.sp)
                     Text("$${String.format(Locale.US, "%.2f", grossIncome)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -206,13 +207,13 @@ fun TaxCsvExporterCard(
                     Text("${String.format(Locale.US, "%.1f", totalMiles)} mi", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Deducción IRS", color = textSecondary, fontSize = 11.sp)
-                    Text("-$${String.format(Locale.US, "%.2f", irsDeduction)}", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Millaje × tarifa", color = textSecondary, fontSize = 11.sp)
+                    Text("$${String.format(Locale.US, "%.2f", irsDeduction)}", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
             Text(
-                "Millas órdenes: ${String.format(Locale.US, "%.1f", orderMiles)} mi • Extra: ${String.format(Locale.US, "%.1f", extraMiles)} mi • Gastos manuales: $${String.format(Locale.US, "%.2f", manualExpenses)} • Base gravable est.: $${String.format(Locale.US, "%.2f", estimatedTaxable)}",
+                "Millas órdenes: ${String.format(Locale.US, "%.1f", orderMiles)} mi • Extra: ${String.format(Locale.US, "%.1f", extraMiles)} mi • Gastos registrados: $${String.format(Locale.US, "%.2f", manualExpenses)} • Saldo simulado tras gastos: $${String.format(Locale.US, "%.2f", estimatedTaxable)}",
                 color = textSecondary,
                 fontSize = 11.sp
             )
@@ -227,22 +228,22 @@ fun TaxCsvExporterCard(
                             val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
                             val fileTag = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                             val sb = StringBuilder()
-                            sb.appendLine("Fecha,Plataforma,Restaurante,Pago_USD,Millas,Minutos,Base_Pay,Propina,Estado")
+                            sb.appendLine("Fecha,Plataforma,Restaurante,Pago_Anunciado_USD,Millas,Minutos,Base_Pay,Propina,Estado")
                             accepted.forEach { r ->
-                                val cleanMerch = r.merchant.replace(",", " ").replace("\n", " ").replace("\r", " ")
+                                val cleanMerch = safeHistoryCsv211(r.merchant)
                                 sb.appendLine(
-                                    "${sdf.format(Date(r.timestampMs))},${r.platformApp},$cleanMerch,${String.format(Locale.US, "%.2f", r.payout)},${String.format(Locale.US, "%.2f", r.miles)},${r.minutes},${String.format(Locale.US, "%.2f", r.basePay ?: 0.0)},${String.format(Locale.US, "%.2f", r.tipAmount ?: 0.0)},ACEPTADA"
+                                    "${sdf.format(Date(r.timestampMs))},${safeHistoryCsv211(r.platformApp)},$cleanMerch,${String.format(Locale.US, "%.2f", r.payout)},${String.format(Locale.US, "%.2f", r.miles)},${r.minutes},${r.basePay?.let { String.format(Locale.US, "%.2f", it) } ?: ""},${r.tipAmount?.let { String.format(Locale.US, "%.2f", it) } ?: ""},ACEPTADA"
                                 )
                             }
                             sb.appendLine("")
-                            sb.appendLine("RESUMEN FISCAL,Rango,Ingresos_Brutos,Millas_Ordenes,Millas_Extra,Millas_Totales,Tarifa_IRS,Deduccion_IRS,Gastos_Manuales,Base_Gravable_Est")
+                            sb.appendLine("RESUMEN_OPERATIVO,Rango,Valor_Anunciado,Millas_Ordenes,Millas_Extra,Millas_Totales,Tarifa_Escenario,Millas_x_Tarifa,Gastos_Registrados,Saldo_Simulado")
                             sb.appendLine(
                                 "TOTAL,${selectedRange.label},${String.format(Locale.US, "%.2f", grossIncome)},${String.format(Locale.US, "%.2f", orderMiles)},${String.format(Locale.US, "%.2f", extraMiles)},${String.format(Locale.US, "%.2f", totalMiles)},${String.format(Locale.US, "%.3f", irsRatePerMile)},${String.format(Locale.US, "%.2f", irsDeduction)},${String.format(Locale.US, "%.2f", manualExpenses)},${String.format(Locale.US, "%.2f", estimatedTaxable)}"
                             )
 
-                            val csvFile = File(context.cacheDir, "DashPilot_Fiscal_${fileTag}.csv")
+                            val csvFile = File(context.cacheDir, "DashPilot_Historico_${fileTag}.csv")
                             csvFile.writeText(sb.toString(), Charsets.UTF_8)
-                            shareTaxFile(context, csvFile, "text/csv", "Reporte Fiscal CSV DashPilotAuto ($fileTag)", sb.toString())
+                            shareTaxFile(context, csvFile, "text/csv", "Reporte histórico CSV DashPilotAuto ($fileTag)", sb.toString())
                         }.onFailure {
                             Toast.makeText(context, "No se pudo exportar CSV: ${it.message}", Toast.LENGTH_LONG).show()
                         }
@@ -258,7 +259,7 @@ fun TaxCsvExporterCard(
                     onClick = {
                         runCatching {
                             val fileTag = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                            val pdfFile = File(context.cacheDir, "DashPilot_Fiscal_${fileTag}.pdf")
+                            val pdfFile = File(context.cacheDir, "DashPilot_Historico_${fileTag}.pdf")
                             generateTaxPdfReport(
                                 outFile = pdfFile,
                                 rangeLabel = selectedRange.label,
@@ -281,7 +282,7 @@ fun TaxCsvExporterCard(
                                     )
                                 }
                             )
-                            shareTaxFile(context, pdfFile, "application/pdf", "Reporte Fiscal PDF DashPilotAuto ($fileTag)", null)
+                            shareTaxFile(context, pdfFile, "application/pdf", "Reporte histórico PDF DashPilotAuto ($fileTag)", null)
                         }.onFailure {
                             Toast.makeText(context, "No se pudo exportar PDF: ${it.message}", Toast.LENGTH_LONG).show()
                         }
@@ -395,7 +396,7 @@ private fun generateTaxPdfReport(
         var y = 44f
 
         // Encabezado
-        canvas.drawText("DashPilotAuto — Reporte Fiscal de Conductor", margin, y, titlePaint)
+        canvas.drawText("DashPilotAuto — Reporte histórico de ofertas", margin, y, titlePaint)
         y += 16f
         canvas.drawText("Período: $rangeLabel  |  Generado: $generatedStr  |  Órdenes aceptadas: ${rows.size}", margin, y, subPaint)
         y += 14f
@@ -405,10 +406,10 @@ private fun generateTaxPdfReport(
         // Caja de resumen fiscal
         canvas.drawRect(margin, y, pageWidth - margin, y + 106f, boxPaint)
         var sy = y + 18f
-        canvas.drawText("RESUMEN FISCAL ESTIMADO", margin + 10f, sy, sectionPaint)
+        canvas.drawText("RESUMEN DE OFERTAS (NO INGRESOS REALES)", margin + 10f, sy, sectionPaint)
         sy += 18f
-        canvas.drawText("Ingresos Brutos: $${String.format(Locale.US, "%.2f", grossIncome)}", margin + 10f, sy, headerPaint)
-        canvas.drawText("Tarifa IRS aplicada: $${String.format(Locale.US, "%.2f", irsRate)}/mi", 320f, sy, headerPaint)
+        canvas.drawText("Valor anunciado: $${String.format(Locale.US, "%.2f", grossIncome)}", margin + 10f, sy, headerPaint)
+        canvas.drawText("Tarifa de escenario: $${String.format(Locale.US, "%.2f", irsRate)}/mi", 320f, sy, headerPaint)
         sy += 16f
         canvas.drawText(
             "Millas Órdenes: ${String.format(Locale.US, "%.1f", orderMiles)} mi  +  Extra: ${String.format(Locale.US, "%.1f", extraMiles)} mi  =  ${String.format(Locale.US, "%.1f", totalMiles)} mi",
@@ -417,10 +418,10 @@ private fun generateTaxPdfReport(
             bodyPaint
         )
         sy += 16f
-        canvas.drawText("Deducción Estándar IRS: -$${String.format(Locale.US, "%.2f", irsDeduction)}", margin + 10f, sy, bodyPaint)
-        canvas.drawText("Gastos Manuales: $${String.format(Locale.US, "%.2f", manualExpenses)}", 320f, sy, bodyPaint)
+        canvas.drawText("Millaje x tarifa: $${String.format(Locale.US, "%.2f", irsDeduction)}", margin + 10f, sy, bodyPaint)
+        canvas.drawText("Gastos registrados: $${String.format(Locale.US, "%.2f", manualExpenses)}", 320f, sy, bodyPaint)
         sy += 18f
-        canvas.drawText("Base Gravable Estimada: $${String.format(Locale.US, "%.2f", estimatedTaxable)}", margin + 10f, sy, headerPaint)
+        canvas.drawText("Saldo simulado tras gastos: $${String.format(Locale.US, "%.2f", estimatedTaxable)}", margin + 10f, sy, headerPaint)
         y += 124f
 
         fun drawTableHeader() {
@@ -469,4 +470,10 @@ private fun generateTaxPdfReport(
     } finally {
         pdf.close()
     }
+}
+
+private fun safeHistoryCsv211(raw: String): String {
+    val clean = raw.replace("\r", " ").replace("\n", " ").replace("\t", " ").trim()
+    val value = if (clean.firstOrNull() in listOf('=', '+', '-', '@')) "'" + clean else clean
+    return "\"" + value.replace("\"", "\"\"") + "\""
 }

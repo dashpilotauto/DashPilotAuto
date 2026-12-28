@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="sharedpref" path="dashpilot_auth_prefs.xml" />
+    <exclude domain="sharedpref" path="dashpilot_auth_prefs.xml" /><exclude domain="sharedpref" path="dp_verified_ledger_v211.xml" />
 </full-backup-content>
