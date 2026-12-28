@@ -86,10 +86,60 @@ function generateUsername() {
   return `DP-${num}`;
 }
 
+async function legacyPasswordHash(password) {
+  return hexBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("dp_salt_v1::"+password))));
+}
+const PASSWORD_ITERATIONS = 100000;
+async function derivePassword(password,salt,iterations) {
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  return hexBytes(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations},key,256)));
+}
 async function hashPassword(password) {
-  const data = new TextEncoder().encode("dp_salt_v1::" + password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  if(typeof password!=="string" || password.length>1024) throw Error("Invalid password");
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  return "pbkdf2-sha256$"+PASSWORD_ITERATIONS+"$"+hexBytes(salt)+"$"+await derivePassword(password,salt,PASSWORD_ITERATIONS);
+}
+function equalDigest(a,b) {
+  if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;
+  let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
+  return diff===0;
+}
+async function verifyPassword(password,stored) {
+  if(typeof password!=="string"||password.length>1024||typeof stored!=="string")return false;
+  if(/^[a-f0-9]{64}$/.test(stored))return equalDigest(await legacyPasswordHash(password),stored);
+  const m=/^pbkdf2-sha256\$(100000)\$([a-f0-9]{32})\$([a-f0-9]{64})$/.exec(stored);
+  if(!m)return false;
+  return equalDigest(await derivePassword(password,Uint8Array.from(m[2].match(/../g),x=>parseInt(x,16)),Number(m[1])),m[3]);
+}
+function sessionHeader(request) {
+  const m=/^Bearer ([^\s]{1,512})$/.exec(request.headers.get("Authorization")||"");
+  return m?m[1]:"";
+}
+async function sessionUser(request,env) {
+  const token=sessionHeader(request);
+  if(!token)return null;
+  return await env.DB.prepare("SELECT * FROM users WHERE session_token=? AND session_token<>'' AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=?").bind(token,Date.now()).first();
+}
+function compatibleIdentity(user,body) {
+  return user && (!body.email || String(body.email).trim().toLowerCase()===String(user.email).toLowerCase()) &&
+    (!body.username || String(body.username).trim().toUpperCase()===String(user.username).toUpperCase()) &&
+    (!body.deviceId || String(body.deviceId)===String(user.device_id));
+}
+async function reserveAuthAttempt(request,env,action,limit) {
+  const ip=request.headers.get("CF-Connecting-IP")||"local";
+  const slot=Math.floor(Date.now()/900000);
+  const key=await legacyPasswordHash(action+":"+ip);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS dp_auth_limits (bucket TEXT PRIMARY KEY,slot INTEGER NOT NULL,attempts INTEGER NOT NULL)").run();
+  const r=await env.DB.prepare("INSERT INTO dp_auth_limits(bucket,slot,attempts) VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET slot=excluded.slot,attempts=CASE WHEN dp_auth_limits.slot<>excluded.slot THEN 1 ELSE dp_auth_limits.attempts+1 END WHERE dp_auth_limits.slot<>excluded.slot OR dp_auth_limits.attempts<?").bind(key,slot,limit).run();
+  if (Math.random()<0.01) await env.DB.prepare("DELETE FROM dp_auth_limits WHERE slot<?").bind(slot-96).run();
+  return r.meta?.changes===1;
+}
+async function rememberDevice(env,user,deviceId) {
+  if(!deviceId)return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS dp_device_history (user_id INTEGER NOT NULL,device_key TEXT NOT NULL,suffix TEXT NOT NULL,first_seen_ms INTEGER NOT NULL,last_seen_ms INTEGER NOT NULL,PRIMARY KEY(user_id,device_key))").run();
+  const key=await legacyPasswordHash(String(user.id)+":"+deviceId);
+  const now=Date.now();
+  await env.DB.prepare("INSERT INTO dp_device_history(user_id,device_key,suffix,first_seen_ms,last_seen_ms) VALUES(?,?,?,?,?) ON CONFLICT(user_id,device_key) DO UPDATE SET last_seen_ms=excluded.last_seen_ms").bind(user.id,key,String(deviceId).slice(-8),now,now).run();
 }
 
 function isAdmin(request, env) {
@@ -669,6 +719,8 @@ tbody tr:hover{background:#ffffff08}
         <label>Novedades para los usuarios</label><textarea id="proNotes" maxlength="4000"></textarea>
         <div class="row"><button onclick="saveProPolicy()">Guardar política</button><button onclick="proRead('/admin/health-pro')">Diagnóstico</button><button onclick="proRead('/admin/activity-pro')">Auditoría</button><button onclick="exportProSummary()">Exportar resumen</button></div>
         <label>Recuperar únicamente política operativa desde un resumen exportado</label><input id="policyFile" type="file" accept="application/json,.json"><button onclick="restoreProPolicy()">Restaurar política</button>
+        <div class="row"><button onclick="showOverviewPro()">Indicadores y actividad</button></div>
+        <div id="proOverview" style="display:grid;gap:8px; margin:10px 0"></div>
         <pre id="proResult" style="white-space:pre-wrap;max-height:360px;overflow:auto"></pre>
         <a href="/admin/staff" target="_blank" rel="noopener">Portal de personal con permisos limitados</a>
       </div>
@@ -1839,6 +1891,23 @@ async function saveProPolicy() {
   if (!confirm("¿Guardar política de nuevos inicios de sesión?")) return;
   await api("/admin/config",{maintenance_mode:$("proMaintenance").checked?"1":"0",minimum_version_code:$("proMinVersion").value||"0",release_notes:$("proNotes").value});
 }
+async function showOverviewPro(){
+  const d=await api("/admin/overview-pro"), box=$("proOverview");
+  box.replaceChildren();
+  const c=d.counts||{};
+  for(const pair of [["Registrados",c.users],["Membresías vigentes",c.memberships],["Vistos en 2 min",c.online],["Vencen en 7 días",c.expiring]]){
+    const line=document.createElement("div");line.textContent=pair[0]+": "+Number(pair[1]||0);box.appendChild(line);
+  }
+  const days=Array.isArray(d.days)?d.days:[], max=Math.max(1,...days.map(x=>Number(x.cents)||0));
+  const title=document.createElement("strong");title.textContent="Pagos registrados · últimos 30 días (UTC, USD)";box.appendChild(title);
+  if(!days.length){const empty=document.createElement("span");empty.textContent="Sin pagos registrados";box.appendChild(empty);}
+  for(const x of days){
+    const row=document.createElement("div"), label=document.createElement("div"), bar=document.createElement("div");
+    label.textContent=String(x.day)+" · $"+(Number(x.cents||0)/100).toFixed(2)+" · "+Number(x.payments||0)+" pagos";
+    bar.style.cssText="height:8px;border-radius:4px;background:#ef4444;width:"+Math.max(0,Math.min(100,100*Number(x.cents||0)/max))+"%";
+    row.append(label,bar);box.appendChild(row);
+  }
+}
 async function proRead(path){const result=await api(path);$("proResult").textContent=JSON.stringify(result,null,2);}
 async function exportProSummary(){
   const result=await api("/admin/export-summary");
@@ -2366,47 +2435,34 @@ async function handleRequest(request, env) {
     }
 
     if (request.method === "POST" && url.pathname === "/security-alert") {
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!(await reserveAuthAttempt(request,env,"security-alert",60)))return json({error:"Límite temporal"},429);
       await ensureSecuritySchema(env.DB);
-      const b = await request.json().catch(() => ({}));
-      const uid = String(b.userId || "UNKNOWN").trim();
-      const did = String(b.deviceId || "").trim();
-      const atype = String(b.alertType || "ANTI_CHEAT").trim();
-      const sev = String(b.severity || "HIGH").trim();
-      const det = String(b.details || "").slice(0, 500);
-      await env.DB.prepare(
-        "INSERT INTO security_alerts (user_id, device_id, alert_type, severity, details, resolved, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)"
-      ).bind(uid, did, atype, sev, det, Date.now()).run();
-      if (b.autoBlock === true && uid && uid !== "UNKNOWN") {
-        await env.DB.prepare("UPDATE users SET is_blocked = 1, ban_reason = ? WHERE UPPER(username) = UPPER(?) OR CAST(id AS TEXT) = ? OR device_id = ?")
-          .bind(atype + ": " + det, uid, uid, uid).run();
-      }
-      return json({ ok: true });
+      const b=await request.json().catch(()=>({}));
+      await env.DB.prepare("INSERT INTO security_alerts(user_id,device_id,alert_type,severity,details,resolved,created_at) VALUES(?,?,?,?,?,0,?)")
+        .bind(String(user.id),String(user.device_id||""),String(b.alertType||"CLIENT_REPORT").slice(0,64),"INFO",String(b.details||"").slice(0,500),Date.now()).run();
+      return json({ok:true,reviewRequired:true});
     }
-
     if (request.method === "POST" && url.pathname === "/sync-stats") {
-      const { email = "", username = "", deviceId = "", deltaEarnings = 0, deltaOrders = 0, deltaXp = 0, deltaDiamonds = 0 } = await request.json();
-      const user = username
-        ? await env.DB.prepare("SELECT * FROM users WHERE LOWER(username) = ?").bind(username.toLowerCase()).first()
-        : email
-          ? await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first()
-          : await env.DB.prepare("SELECT * FROM users WHERE device_id = ?").bind(deviceId).first();
-      if (!user) return json({ error: "Usuario no encontrado" }, 404);
-
-      const newEarnings = Number(user.total_earnings || 0) + Math.max(0, Number(deltaEarnings || 0));
-      const newOrders = Number(user.accepted_orders || 0) + Math.max(0, Number(deltaOrders || 0));
-      const newXp = Number(user.xp_points || 0) + Math.max(0, Number(deltaXp || 0));
-      const newDiamonds = Number(user.diamonds || 0) + Math.max(0, Number(deltaDiamonds || 0));
-      const prog = computeProgressionFromXp(newXp);
-      const newLevel = prog.level;
-      const newRank = prog.rankTier;
-
-      await env.DB.prepare(
-        `UPDATE users SET total_earnings=?, accepted_orders=?, xp_points=?, user_level=?, diamonds=?, rank_tier=? WHERE id=?`
-      ).bind(newEarnings, newOrders, newXp, newLevel, newDiamonds, newRank, user.id).run();
-
-      return json({ ok: true, totalEarnings: newEarnings, acceptedOrders: newOrders, xpPoints: newXp, userLevel: newLevel, diamonds: newDiamonds, rankTier: newRank });
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      const body=await request.json();
+      if(!compatibleIdentity(user,body))return json({error:"Cuenta no coincide"},403);
+      const {deltaEarnings=0,deltaOrders=0,deltaXp=0,deltaDiamonds=0}=body;
+      if(!Number.isFinite(deltaEarnings)||deltaEarnings<0||deltaEarnings>500||
+         !Number.isSafeInteger(deltaOrders)||deltaOrders<1||deltaOrders>5||
+         !Number.isSafeInteger(deltaXp)||deltaXp<0||deltaXp>250*deltaOrders||
+         !Number.isSafeInteger(deltaDiamonds)||deltaDiamonds<0||deltaDiamonds>5*deltaOrders)
+        return json({error:"Estadísticas fuera de rango"},400);
+      if(!(await reserveAuthAttempt(request,env,"sync-stats",80)))return json({error:"Límite temporal"},429);
+      const earnings=Number(user.total_earnings||0)+deltaEarnings,orders=Number(user.accepted_orders||0)+deltaOrders;
+      const xp=Number(user.xp_points||0)+deltaXp,diamonds=Number(user.diamonds||0)+deltaDiamonds,prog=computeProgressionFromXp(xp);
+      const r=await env.DB.prepare("UPDATE users SET total_earnings=?,accepted_orders=?,xp_points=?,user_level=?,diamonds=?,rank_tier=? WHERE id=? AND session_token=? AND is_blocked=0 AND total_earnings=? AND accepted_orders=? AND xp_points=? AND diamonds=?")
+        .bind(earnings,orders,xp,prog.level,diamonds,prog.rankTier,user.id,user.session_token,user.total_earnings||0,user.accepted_orders||0,user.xp_points||0,user.diamonds||0).run();
+      if(r.meta?.changes!==1)return json({error:"Perfil cambió; vuelve a sincronizar."},409);
+      return json({ok:true,totalEarnings:earnings,acceptedOrders:orders,xpPoints:xp,userLevel:prog.level,diamonds,rankTier:prog.rankTier,selfReported:true});
     }
-
 
     // Sincronización en tiempo real del perfil desde Admin hacia la App
     if (request.method === "GET" && url.pathname === "/sync-profile") {
@@ -2418,7 +2474,7 @@ async function handleRequest(request, env) {
       const username = (url.searchParams.get("username") || "").trim();
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const deviceId = (url.searchParams.get("deviceId") || "").trim();
-      const clientToken = (url.searchParams.get("sessionToken") || "").trim();
+      const clientToken = sessionHeader(request) || (url.searchParams.get("sessionToken") || "").trim();
       const user = username
         ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
         : email
@@ -2480,6 +2536,7 @@ async function handleRequest(request, env) {
 
     // Registro con ID de usuario (username)
     if (request.method === "POST" && url.pathname === "/register") {
+      if(!(await reserveAuthAttempt(request,env,"register",12)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
       const { username = "", email, password, name = "", phone = "", deviceId = "", referralCode = "", versionCode = 0 } = await request.json();
       const policy=await getConfigMap(env);
       if(policy.maintenance_mode==="1")return json({error:"Mantenimiento temporal."},503);
@@ -2561,6 +2618,7 @@ async function handleRequest(request, env) {
 
     // Solicitar código OTP de recuperación de contraseña (válido 15 min)
     if (request.method === "POST" && url.pathname === "/request-reset") {
+      if(!(await reserveAuthAttempt(request,env,"request-reset",8)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
       const { identifier = "" } = await request.json();
       const key = identifier.trim();
       if (!key) return json({ error: "Ingresa tu ID de usuario o correo." }, 400);
@@ -2581,6 +2639,7 @@ async function handleRequest(request, env) {
 
     // Confirmar código OTP y cambiar contraseña
     if (request.method === "POST" && url.pathname === "/confirm-reset") {
+      if(!(await reserveAuthAttempt(request,env,"confirm-reset",12)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
       const { identifier = "", code = "", newPassword = "" } = await request.json();
       const key = identifier.trim();
       const cleanCode = code.trim();
@@ -2598,9 +2657,10 @@ async function handleRequest(request, env) {
 
       const newHash = await hashPassword(newPassword);
       const newToken = generateSessionToken();
-      await env.DB.prepare(
-        "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ?"
-      ).bind(newHash, newToken, user.id).run();
+      const reset=await env.DB.prepare(
+        "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ? AND reset_code=? AND reset_expires_ms>=?"
+      ).bind(newHash, newToken, user.id,cleanCode,Date.now()).run();
+      if(reset.meta?.changes!==1)return json({error:"Código vencido o ya utilizado."},409);
       await accountEvent(env,user.id,"Contraseña recuperada");
       return json({ ok: true, message: "Contraseña actualizada. Ya puedes iniciar sesión." });
     }
@@ -2608,13 +2668,13 @@ async function handleRequest(request, env) {
 
     // Fase 5: Editar perfil del usuario (nombre, teléfono único y contraseña)
     if (request.method === "POST" && url.pathname === "/update-profile") {
+      if(!(await reserveAuthAttempt(request,env,"update-profile",20)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
       const { username = "", email = "", name = "", phone = "", currentPassword = "", newPassword = "" } = await request.json();
-      const user = username
-        ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
-        : await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first();
-      if (!user) return json({ error: "Usuario no encontrado." }, 404);
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!compatibleIdentity(user,{email,username}))return json({error:"Cuenta no coincide"},403);
 
-      if (!currentPassword || await hashPassword(currentPassword) !== user.password_hash) return json({ error: "La contraseña actual es incorrecta o falta." }, 401);
+      if (!currentPassword || !(await verifyPassword(currentPassword,user.password_hash))) return json({ error: "La contraseña actual es incorrecta o falta." }, 401);
       if (user.is_blocked || Number(user.blocked_until_ms || 0) > Date.now()) return json({ error: "Cuenta suspendida." }, 403);
       const cleanName = name.trim();
       const cleanPhone = phone.replace(/[^0-9+]/g, "");
@@ -2634,9 +2694,10 @@ async function handleRequest(request, env) {
         passHash = await hashPassword(newPassword);
       }
 
-      await env.DB.prepare(
-        "UPDATE users SET name = ?, phone = ?, password_hash = ? WHERE id = ?"
-      ).bind(cleanName || user.name || "", cleanPhone || user.phone || "", passHash, user.id).run();
+      const change=await env.DB.prepare(
+        "UPDATE users SET name = ?, phone = ?, password_hash = ? WHERE id = ? AND password_hash=? AND is_blocked=0"
+      ).bind(cleanName || user.name || "", cleanPhone || user.phone || "", passHash, user.id,user.password_hash).run();
+      if(change.meta?.changes!==1)return json({error:"Cuenta modificada; vuelve a intentarlo."},409);
 
       await accountEvent(env,user.id,"Perfil actualizado");
       return json({ ok: true, name: cleanName || user.name || "", phone: cleanPhone || user.phone || "", message: "Perfil actualizado correctamente." });
@@ -2644,12 +2705,13 @@ async function handleRequest(request, env) {
 
     // Login por ID de Usuario O Correo
     if (request.method === "POST" && url.pathname === "/login") {
+      if(!(await reserveAuthAttempt(request,env,"login",30)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
       const { identifier = "", email = "", password, deviceId = "", versionCode = 0, secondFactor = "" } = await request.json();
       const policy = await getConfigMap(env);
       if (policy.maintenance_mode === "1") return json({error:"Mantenimiento temporal. Intenta más tarde."},503);
       if (Number(policy.minimum_version_code || 0) > 0 && (!Number.isSafeInteger(Number(versionCode)) || Number(versionCode) < Number(policy.minimum_version_code))) return json({error:"Actualiza DashPilotAuto antes de iniciar sesión."},426);
       const loginKey = (identifier || email || "").trim();
-      if (!loginKey || !password) return json({ error: "Falta usuario o contraseña." }, 400);
+      if (!loginKey || !password || typeof password!=="string" || password.length>1024 || typeof deviceId!=="string" || deviceId.length>256) return json({ error: "Credenciales inválidas." }, 400);
 
       const user = await env.DB.prepare(
         "SELECT * FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
@@ -2662,8 +2724,7 @@ async function handleRequest(request, env) {
         return json({ error: `Tu cuenta está bloqueada temporalmente (${mins} min restantes).` }, 403);
       }
 
-      const passHash = await hashPassword(password);
-      if (user.password_hash !== passHash) return json({ error: "Contraseña incorrecta." }, 401);
+      if (!(await verifyPassword(password,user.password_hash))) return json({ error: "Contraseña incorrecta." }, 401);
       await ensureTotp(env.DB);
       const factor = await env.DB.prepare("SELECT * FROM dp_totp WHERE user_id=? AND active=1").bind(user.id).first();
       if (factor) {
@@ -2683,11 +2744,12 @@ async function handleRequest(request, env) {
         myCode = generateReferralCode(myUsername);
         await env.DB.prepare("UPDATE users SET referral_code = ? WHERE id = ?").bind(myCode, user.id).run();
       }
-      if (deviceId && deviceId !== user.device_id) {
-        await env.DB.prepare("UPDATE users SET device_id = ? WHERE id = ?").bind(deviceId, user.id).run();
-      }
       const loginToken = generateSessionToken();
-      await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(loginToken, user.id).run();
+      // Compare-and-swap: never restore a password changed concurrently.
+      const migrated=/^[a-f0-9]{64}$/.test(user.password_hash) ? await hashPassword(password) : user.password_hash;
+      const sessionWrite=await env.DB.prepare("UPDATE users SET session_token = ?, password_hash=?,device_id=? WHERE id=? AND password_hash=? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=?").bind(loginToken,migrated,deviceId||user.device_id,user.id,user.password_hash,Date.now()).run();
+      if(sessionWrite.meta?.changes!==1)return json({error:"Cuenta modificada; vuelve a iniciar sesión."},409);
+      try { await rememberDevice(env,user,deviceId||user.device_id); } catch (_) {}
       await accountEvent(env,user.id,deviceId && deviceId !== user.device_id ? "Inicio en otro dispositivo" : "Inicio de sesión");
       if (deviceId && user.device_id && deviceId !== user.device_id) {
         try {
@@ -2735,8 +2797,18 @@ async function handleRequest(request, env) {
 
     if (request.method === "POST" && url.pathname === "/start-trial") {
       const { deviceId } = await request.json();
-      if (!deviceId) return json({ error: "Falta deviceId" }, 400);
+      if (typeof deviceId!=="string" || !deviceId || deviceId.length>256) return json({ error: "Falta deviceId" }, 400);
+      const linked=await env.DB.prepare("SELECT * FROM users WHERE device_id=? LIMIT 2").bind(deviceId).all();
+      const accounts=linked.results||[];
+      if(accounts.length>1)return json({error:"Dispositivo requiere revisión"},409);
+      if(accounts.length===1){
+        const u=await sessionUser(request,env);
+        if(!u||u.id!==accounts[0].id)return json({error:"Sesión vinculada requerida"},401);
+        if(u.trial_used||Number(u.expires_at_ms||0)>Date.now())return json({error:"Prueba ya utilizada o plan vigente.",trialUsed:!!u.trial_used},403);
+      }
       const existing = await env.LICENSES_KV.get(`dev:${deviceId}`, { type: "json" });
+      if(existing?.blocked || Number(existing?.blockedUntilMs||0)>Date.now())return json({error:"Dispositivo suspendido"},403);
+      if(existing && Number(existing.expiresAtMs||0)>Date.now())return json({error:"Plan vigente"},409);
       if (existing && existing.trialUsed) return json({ error: "Los 3 días gratis ya fueron usados.", trialUsed: true }, 403);
       const expiresAtMs = Date.now() + 72 * 3600000;
       await syncKvAndDb(env, { deviceId, tier: "pro", expiresAtMs, trialUsed: true, isTrial: true, isBlocked: false });
@@ -2751,9 +2823,9 @@ async function handleRequest(request, env) {
       const username = (url.searchParams.get("username") || "").trim();
       const email = (url.searchParams.get("email") || "").trim().toLowerCase();
       const cfg = await getConfigMap(env);
-      const user = username
-        ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
-        : await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!compatibleIdentity(user,{email,username}))return json({error:"Cuenta no coincide"},403);
 
       const today = new Date().toISOString().slice(0, 10);
       const missions = (await env.DB.prepare("SELECT * FROM daily_missions WHERE active = 1 ORDER BY id ASC").all()).results || [];
@@ -2793,9 +2865,9 @@ async function handleRequest(request, env) {
       const item = catalog[itemId];
       if (!item) return json({ error: "Artículo inválido." }, 400);
 
-      const user = username
-        ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
-        : await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first();
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!compatibleIdentity(user,{email,username}))return json({error:"Cuenta no coincide"},403);
       if (!user) return json({ error: "Usuario no encontrado." }, 404);
       if (Number(user.diamonds || 0) < item.cost) return json({ error: `Necesitas ${item.cost} diamantes.` }, 400);
 
@@ -2811,9 +2883,9 @@ async function handleRequest(request, env) {
     // Reclamar recompensa de misión diaria
     if (request.method === "POST" && url.pathname === "/claim-mission") {
       const { username = "", email = "", missionId = 0 } = await request.json();
-      const user = username
-        ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
-        : await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first();
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!compatibleIdentity(user,{email,username}))return json({error:"Cuenta no coincide"},403);
       if (!user) return json({ error: "Usuario no encontrado." }, 404);
 
       const mission = await env.DB.prepare("SELECT * FROM daily_missions WHERE id = ? AND active = 1").bind(missionId).first();
@@ -2867,11 +2939,9 @@ async function handleRequest(request, env) {
         return json({ error: "Este cupón es de descuento para pago en Stripe. Aplícalo al elegir tu plan." }, 400);
       }
 
-      const user = email
-        ? await env.DB.prepare("SELECT * FROM users WHERE LOWER(email) = ?").bind(email.toLowerCase()).first()
-        : username
-          ? await env.DB.prepare("SELECT * FROM users WHERE UPPER(username) = ?").bind(username.toUpperCase()).first()
-          : await env.DB.prepare("SELECT * FROM users WHERE device_id = ?").bind(deviceId).first();
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!compatibleIdentity(user,{email,username,deviceId}))return json({error:"Cuenta no coincide"},403);
       if (!user) return json({ error: "Usuario no encontrado." }, 404);
 
       const val = Number(cp.reward_value || 0);
@@ -2901,7 +2971,9 @@ async function handleRequest(request, env) {
     // Historial de facturas / pagos del usuario
     if (request.method === "GET" && url.pathname === "/my-referrals") {
       const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
-      if (!code) return json({ ok: true, referrals: [] });
+      const user=await sessionUser(request,env);
+      if(!user)return json({error:"Sesión requerida"},401);
+      if(!code || code!==String(user.referral_code||"").toUpperCase())return json({error:"Código no pertenece a tu cuenta"},403);
       const rows = (await env.DB.prepare(
         "SELECT id, username, created_at_ms FROM users WHERE UPPER(referred_by) = ? ORDER BY id DESC LIMIT 50"
       ).bind(code).all()).results || [];
@@ -2956,6 +3028,11 @@ async function handleRequest(request, env) {
       const user = await env.DB.prepare("SELECT id,username,device_id,tier,expires_at_ms,last_seen_ms,device_model,app_version,is_blocked,role FROM users WHERE LOWER(email)=?").bind(email).first();
       if (!user) return json({error:"Cuenta no encontrada"},404);
       const activity = (await env.DB.prepare("SELECT event,created_at_ms FROM dp_account_activity WHERE user_id=? ORDER BY id DESC LIMIT 50").bind(user.id).all()).results || [];
+      let devices=[];
+      try {
+        await rememberDevice(env,user,user.device_id);
+        devices=(await env.DB.prepare("SELECT suffix,first_seen_ms,last_seen_ms FROM dp_device_history WHERE user_id=? ORDER BY last_seen_ms DESC LIMIT 20").bind(user.id).all()).results||[];
+      } catch (_) {}
       const payments = (await env.DB.prepare("SELECT plan_id,tier,amount_cents,duration_hours,created_at_ms FROM payments WHERE LOWER(user_email)=? ORDER BY id DESC LIMIT 50").bind(email).all()).results || [];
       const backup = await env.DB.prepare("SELECT updated_at_ms FROM user_settings_backups WHERE email=?").bind(email).first();
       const tickets = (await env.DB.prepare("SELECT id,subject,status,updated_at_ms FROM support_tickets WHERE LOWER(email)=? ORDER BY id DESC LIMIT 30").bind(email).all()).results || [];
@@ -2966,7 +3043,7 @@ async function handleRequest(request, env) {
       const ann = await env.DB.prepare("SELECT id,title,message,created_at_ms FROM announcements WHERE active=1 AND target IN ('global',?) AND COALESCE(starts_at_ms,0)<=? AND (expires_at_ms=0 OR expires_at_ms>?) ORDER BY id DESC LIMIT 10").bind(audience,Date.now(),Date.now()).all();
       return json({ok:true,accountProVersion:1,member:{tier:user.tier,expiresAtMs:user.expires_at_ms,blocked:!!user.is_blocked},
         device:{id:String(user.device_id||"").slice(-8),model:user.device_model||"",version:user.app_version||"",lastSeenMs:user.last_seen_ms||0},
-        activity,payments,backupAtMs:Number(backup?.updated_at_ms||0),tickets,announcements:ann.results||[],
+        activity,payments,devices,backupAtMs:Number(backup?.updated_at_ms||0),tickets,announcements:ann.results||[],
         maintenance:config.maintenance_mode==="1",minimumVersionCode:Number(config.minimum_version_code||0),
         releaseNotes: config.release_notes || "",totpActive:Number(factor?.active||0)===1,totpAvailable:/^[a-fA-F0-9]{64}$/.test(String(env.ACCOUNT_TOTP_KEY||""))});
     }
@@ -2974,7 +3051,7 @@ async function handleRequest(request, env) {
       const b=await request.json().catch(()=>({})), email=String(b.email||"").trim().toLowerCase();
       if(!(await authorizedAccount(email)))return json({error:"Sesión requerida"},401);
       const user=await env.DB.prepare("SELECT id,password_hash,is_blocked FROM users WHERE LOWER(email)=?").bind(email).first();
-      if(!user||user.is_blocked||typeof b.password!=="string"||await hashPassword(b.password)!==user.password_hash)return json({error:"Contraseña incorrecta"},401);
+      if(!user||user.is_blocked||typeof b.password!=="string"||!(await verifyPassword(b.password,user.password_hash)))return json({error:"Contraseña incorrecta"},401);
       if(!/^[a-fA-F0-9]{64}$/.test(String(env.ACCOUNT_TOTP_KEY||"")))return json({error:"Segundo factor no configurado por el servidor"},503);
       await ensureTotp(env.DB);
       const row=await env.DB.prepare("SELECT * FROM dp_totp WHERE user_id=?").bind(user.id).first();
@@ -3057,7 +3134,12 @@ async function handleRequest(request, env) {
       const { deviceId, planId, tier, durationHours, email = "", couponCode = "" } = await request.json();
       if (!String(env.STRIPE_WEBHOOK_SECRET||"").startsWith("whsec_")) return json({error:"Pagos temporalmente no disponibles"},503);
       const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,planId) ? PRICE_MAP[planId] : null;
-      if (!deviceId || !item) return json({ error: "Plan o deviceId inválido" }, 400);
+      if (typeof deviceId!=="string" || !deviceId || deviceId.length>256 || !item) return json({ error: "Plan o deviceId inválido" }, 400);
+      const linked=(await env.DB.prepare("SELECT id,email,device_id FROM users WHERE device_id=? OR LOWER(email)=? LIMIT 2").bind(deviceId,String(email||"").trim().toLowerCase()).all()).results||[];
+      if(email||linked.length){
+        const u=await sessionUser(request,env);
+        if(!u||!compatibleIdentity(u,{email,deviceId})||linked.some(row=>row.id!==u.id))return json({error:"Inicia sesión en el dispositivo vinculado para pagar."},401);
+      }
       const form = new URLSearchParams();
       form.append("mode", "payment");
       form.append("success_url", "https://dashpilotauto.com/pago-exitoso");
@@ -3125,6 +3207,12 @@ async function handleRequest(request, env) {
         const db = await check(()=>env.DB.prepare("SELECT 1 AS ok").first());
         const kv = await check(()=>env.LICENSES_KV.get("dp:health-check"));
         return json({ok:db&&kv,database:db,licenseKV:kv,checkedAtMs:Date.now()});
+      }
+      if (url.pathname === "/admin/overview-pro" && request.method === "GET") {
+        const now=Date.now();
+        const counts=await env.DB.prepare("SELECT COUNT(*) AS users,COALESCE(SUM(CASE WHEN is_blocked=0 AND expires_at_ms>? THEN 1 ELSE 0 END),0) AS memberships,COALESCE(SUM(CASE WHEN last_seen_ms>=? THEN 1 ELSE 0 END),0) AS online,COALESCE(SUM(CASE WHEN is_blocked=0 AND expires_at_ms>? AND expires_at_ms<=? THEN 1 ELSE 0 END),0) AS expiring FROM users").bind(now,now-120000,now,now+7*86400000).first();
+        const days=(await env.DB.prepare("SELECT strftime('%Y-%m-%d',created_at_ms/1000,'unixepoch') AS day,COUNT(*) AS payments,SUM(amount_cents) AS cents FROM payments WHERE created_at_ms>=? GROUP BY day ORDER BY day").bind(now-30*86400000).all()).results||[];
+        return json({ok:true,counts,days,periodDays:30,source:"payments, UTC"});
       }
       if (url.pathname === "/admin/finance-summary" && request.method === "GET") {
         const rows = (await env.DB.prepare("SELECT tier,COUNT(*) AS payments,COALESCE(SUM(amount_cents),0) AS amount_cents FROM payments WHERE created_at_ms>=? GROUP BY tier").bind(Date.now()-30*86400000).all()).results||[];
@@ -3597,3 +3685,5 @@ async function handleRequest(request, env) {
 
     return json({ ok: true, service: "DashPilotAuto PRO v2 API" });
 }
+
+export {hashPassword,verifyPassword};

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.87",
-  "tag": "v2.0.87",
-  "releasedAt": "2026-12-28T07:55:15Z",
+  "versionName": "2.0.88",
+  "tag": "v2.0.88",
+  "releasedAt": "2026-12-28T08:19:08Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32603,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.87/DashPilotAuto-v2.0.87.apk",
-  "changelog": "v2.0.87: User Admin PRO: membresias, notificaciones, roles, 2FA, seguridad Stripe y proteccion OTA",
-  "sha256": "c93967840530d0bf7f3773830645079cd58725631df262c83c8b3e7aa5ba2997"
+  "versionCode": 32604,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.88/DashPilotAuto-v2.0.88.apk",
+  "changelog": "v2.0.88: Seguridad de cuentas, dispositivos, notificaciones, estadísticas admin y protección del lanzamiento",
+  "sha256": "3b1e39ef5e78b64490cd69add3d3cf929fed30c1e469633022bfb58405e74e1e"
 }

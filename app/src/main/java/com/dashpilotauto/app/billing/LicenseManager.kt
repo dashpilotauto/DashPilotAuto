@@ -321,6 +321,7 @@ object LicenseManager {
     fun activateThreeDayTrial(context: Context) {
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
+        val session = AuthManager.state.value
         if (_state.value.trialAlreadyUsed) {
             _state.value = _state.value.copy(errorMessage = "Los 3 días gratis ya fueron usados en este dispositivo.")
             return
@@ -332,6 +333,8 @@ object LicenseManager {
                 val url = URL("$BACKEND_BASE_URL/start-trial")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
+                    instanceFollowRedirects = false
+                    if (session.sessionToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${session.sessionToken}")
                     doOutput = true
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -379,6 +382,7 @@ object LicenseManager {
     fun startStripeCheckout(context: Context, plan: BillingPlanOption) {
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
+        val session = AuthManager.state.value
 
         _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Abriendo pago seguro con Stripe...")
         scope.launch {
@@ -386,6 +390,8 @@ object LicenseManager {
                 val url = URL("$BACKEND_BASE_URL/create-checkout")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
+                    instanceFollowRedirects = false
+                    if (session.sessionToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${session.sessionToken}")
                     doOutput = true
                     connectTimeout = 12000
                     readTimeout = 15000
@@ -394,7 +400,7 @@ object LicenseManager {
                 val body = JSONObject()
                     .put("deviceId", devId)
                     .put("planId", plan.planId)
-                    .put("email", AuthManager.state.value.email)
+                    .put("email", session.email)
                     .put("couponCode", _appliedCouponCode.value)
                     .put("tier", plan.tier.id)
                     .put("durationHours", plan.effectiveHours)

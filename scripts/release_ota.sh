@@ -51,6 +51,8 @@ s,n=re.subn(r'(versionCode\s*=\s*)\d+',lambda m:m[1]+sys.argv[3],s,count=1);asse
 s,n=re.subn(r'(versionName\s*=\s*")[^"]+(")',lambda m:m[1]+sys.argv[2]+m[2],s,count=1);assert n==1
 p.write_text(s)
 PY
+command -v node >/dev/null || { echo "Falta Node.js para validar el servidor"; exit 1; }
+for test in stripe_backend/tests/*_test.mjs; do node "$test"; done
 ./gradlew :app:assembleRelease :app:testDebugUnitTest
 APK_SRC=$(python3 - "$NEW_NAME" "$NEW_CODE" <<'PY'
 from pathlib import Path
@@ -86,7 +88,11 @@ d.update(versionName=v,versionCode=int(sys.argv[3]),tag=tag,
 for target in [p,Path("release_out/version.json"),Path(f"release_builds/{tag}/version.json")]:
     target.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
 PY
-git add -A
+# Only known source paths and release metadata, not arbitrary files or local secrets.
+git add -- app/src app/build.gradle.kts scripts stripe_backend version.json
+if [ -n "$(git diff --cached --name-only | grep -Ei '(^|/)(\.env([.]|$)|secrets?[^/]*\.json$|[^/]*\.(pem|p12|jks|keystore|sql)$)' || true)" ]; then
+  echo "Hay archivos privados en el índice. Retíralos antes de publicar."; exit 1
+fi
 phase=publish
 git commit -m "release: $TAG ($NEW_CODE) - $CHANGELOG"
 git tag -a "$TAG" -m "Release $TAG"
@@ -117,6 +123,7 @@ echo "OTA publicado: $TAG ($NEW_CODE)"
 ADB=$(command -v adb || true)
 [ -n "$ADB" ] || ADB="$SDK/platform-tools/adb"
 if [ -x "$ADB" ]; then
+  if ! "$ADB" devices | grep -qE "[[:space:]]device$"; then echo "ADB: sin dispositivo conectado; instalación aplazada."; fi
   "$ADB" devices | awk 'NR>1 && $2=="device" {print $1}' | while IFS= read -r serial; do
     manufacturer=$("$ADB" -s "$serial" shell getprop ro.product.manufacturer | tr -d '\r' | tr '[:upper:]' '[:lower:]')
     if [ "$manufacturer" = samsung ]; then

@@ -167,8 +167,10 @@ object AuthManager {
                 val pendingAc = AutoclickTelemetry.peekPending(context)
                 val appVer = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
                 val devModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
-                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&sessionToken=${java.net.URLEncoder.encode(cur.sessionToken, "UTF-8")}&appVersion=${java.net.URLEncoder.encode(appVer, "UTF-8")}&deviceModel=${java.net.URLEncoder.encode(devModel, "UTF-8")}&dAccept=${pendingAc.accept}&dReject=${pendingAc.reject}&dNav=${pendingAc.nav}&dMsg=${pendingAc.msg}"
+                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&appVersion=${java.net.URLEncoder.encode(appVer, "UTF-8")}&deviceModel=${java.net.URLEncoder.encode(devModel, "UTF-8")}&dAccept=${pendingAc.accept}&dReject=${pendingAc.reject}&dNav=${pendingAc.nav}&dMsg=${pendingAc.msg}"
                 val conn = (URL("$BACKEND_BASE_URL/sync-profile?$q").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    setRequestProperty("Authorization", "Bearer ${cur.sessionToken}")
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 10000
@@ -457,7 +459,7 @@ object AuthManager {
                     put("currentPassword", currentPassword)
                     put("newPassword", newPassword)
                 }
-                postJson("$BACKEND_BASE_URL/update-profile", payload)
+                postJson("$BACKEND_BASE_URL/update-profile", payload, cur.sessionToken)
             }.onSuccess { (code, body) ->
                 if (!_state.value.isLoggedIn || _state.value.sessionToken != cur.sessionToken ||
                     _state.value.email != cur.email) {
@@ -555,9 +557,11 @@ object AuthManager {
             .apply()
     }
 
-    private fun postJson(urlStr: String, payload: JSONObject): Pair<Int, String> {
+    private fun postJson(urlStr: String, payload: JSONObject, token: String = ""): Pair<Int, String> {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
+            if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
             doOutput = true
             connectTimeout = 12000
             readTimeout = 15000
@@ -581,6 +585,7 @@ object AuthManager {
         Thread {
             try {
                 val cur = _state.value
+                if (!cur.isLoggedIn || cur.sessionToken.isBlank()) return@Thread
                 val uid = (cur.username ?: "").ifBlank { "UNKNOWN" }
                 val did = android.provider.Settings.Secure.getString(
                     context.contentResolver,
@@ -595,6 +600,8 @@ object AuthManager {
                     put("autoBlock", autoBlock)
                 }.toString()
                 val conn = (java.net.URL("${BACKEND_BASE_URL}/security-alert").openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    setRequestProperty("Authorization", "Bearer ${cur.sessionToken}")
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
                     connectTimeout = 8000

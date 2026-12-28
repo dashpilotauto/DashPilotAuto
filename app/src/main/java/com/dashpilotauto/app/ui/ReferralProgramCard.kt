@@ -50,7 +50,7 @@ fun ReferralProgramCard(
 
     LaunchedEffect(auth.referralCode) {
         if (auth.referralCode.isNotBlank()) {
-            invitedList = fetchMyReferrals(auth.referralCode)
+            invitedList = fetchMyReferrals(auth.referralCode, auth.sessionToken)
         }
     }
 
@@ -142,7 +142,7 @@ fun ReferralProgramCard(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Conductores invitados (${invitedList.size})", color = textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     TextButton(onClick = {
-                        scope.launch { invitedList = fetchMyReferrals(auth.referralCode) }
+                        scope.launch { invitedList = fetchMyReferrals(auth.referralCode, auth.sessionToken) }
                     }) { Text("↻", color = primaryAccent, fontWeight = FontWeight.Bold) }
                 }
                 invitedList.take(6).forEach { inv ->
@@ -159,10 +159,12 @@ fun ReferralProgramCard(
     }
 }
 
-private suspend fun fetchMyReferrals(code: String): List<InvitedDriver> = withContext(Dispatchers.IO) {
+private suspend fun fetchMyReferrals(code: String, token: String): List<InvitedDriver> = withContext(Dispatchers.IO) {
     runCatching {
         val q = URLEncoder.encode(code.trim().uppercase(), "UTF-8")
         val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/my-referrals?code=$q").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer $token")
             requestMethod = "GET"
             connectTimeout = 8000
             readTimeout = 10000

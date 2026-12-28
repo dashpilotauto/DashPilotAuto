@@ -258,7 +258,8 @@ fun RedeemGiftCouponCard(
                                 code = code.trim().uppercase(),
                                 email = auth.email,
                                 username = auth.username,
-                                deviceId = auth.deviceId
+                                deviceId = auth.deviceId,
+                                token = auth.sessionToken
                             )
                             busy = false
                             resultOk = res.first
@@ -299,7 +300,8 @@ private suspend fun redeemGiftCouponApi(
     code: String,
     email: String,
     username: String,
-    deviceId: String
+    deviceId: String,
+    token: String
 ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     runCatching {
         val body = JSONObject()
@@ -309,6 +311,8 @@ private suspend fun redeemGiftCouponApi(
             .put("deviceId", deviceId)
             .toString()
         val conn = (URL("${LicenseManager.BACKEND_BASE_URL}/redeem-coupon").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer $token")
             requestMethod = "POST"
             doOutput = true
             connectTimeout = 8000

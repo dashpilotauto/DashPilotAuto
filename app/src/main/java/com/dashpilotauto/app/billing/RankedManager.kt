@@ -120,6 +120,8 @@ object RankedManager {
             runCatching {
                 val q = "username=${URLEncoder.encode(auth.username, "UTF-8")}&email=${URLEncoder.encode(auth.email, "UTF-8")}"
                 val conn = (URL("$BACKEND_BASE_URL/shop-and-missions?$q").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
                     requestMethod = "GET"
                     connectTimeout = 10000
                     readTimeout = 12000
@@ -193,7 +195,7 @@ object RankedManager {
                     put("email", auth.email)
                     put("itemId", itemId)
                 }
-                postJson("$BACKEND_BASE_URL/redeem-diamonds", payload)
+                postJson("$BACKEND_BASE_URL/redeem-diamonds", payload, auth.sessionToken)
             }.onSuccess { (code, body) ->
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
@@ -219,7 +221,7 @@ object RankedManager {
                     put("email", auth.email)
                     put("missionId", missionId)
                 }
-                postJson("$BACKEND_BASE_URL/claim-mission", payload)
+                postJson("$BACKEND_BASE_URL/claim-mission", payload, auth.sessionToken)
             }.onSuccess { (code, body) ->
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (code in 200..299 && json?.optBoolean("ok") == true) {
@@ -255,14 +257,17 @@ object RankedManager {
                     put("deltaXp", xpDelta)
                     put("deltaDiamonds", 5)
                 }
-                postJson("$BACKEND_BASE_URL/sync-stats", payload)
+                postJson("$BACKEND_BASE_URL/sync-stats", payload, auth.sessionToken)
             }
         }
     }
 
-    private fun postJson(urlStr: String, payload: JSONObject): Pair<Int, String> {
+    private fun postJson(urlStr: String, payload: JSONObject, token: String): Pair<Int, String> {
+        require(token.isNotBlank()) { "Inicia sesión" }
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer $token")
             doOutput = true
             connectTimeout = 10000
             readTimeout = 12000

@@ -41,6 +41,12 @@ fun AccountProCard(cardSurface: Color, primaryAccent: Color, textPrimary: Color,
     var section by remember(auth.sessionToken) { mutableStateOf("") }
     var revoke by remember(auth.sessionToken) { mutableStateOf(false) }
     var security by remember(auth.sessionToken) { mutableStateOf(false) }
+    var seenAnnouncement by remember(auth.email) {
+        mutableStateOf(context.getSharedPreferences("dp_account_notices_v1", android.content.Context.MODE_PRIVATE)
+            .getLong("seen:" + auth.email.lowercase(), 0L))
+    }
+    val latestAnnouncement = data?.let { rowsPro(it, "announcements").maxOfOrNull { row -> row.optLong("id") } } ?: 0L
+    val unread = data?.let { rowsPro(it, "announcements").count { row -> row.optLong("id") > seenAnnouncement } } ?: 0
     LaunchedEffect(auth.sessionToken, refresh) {
         val session = auth
         loading = true
@@ -61,6 +67,10 @@ fun AccountProCard(cardSurface: Color, primaryAccent: Color, textPrimary: Color,
             val member = data?.optJSONObject("member")
             val expires = member?.optLong("expiresAtMs") ?: 0
             val days = (expires - System.currentTimeMillis()) / 86400000L
+            member?.let {
+                Text("Plan: " + it.optString("tier", "none").uppercase(), color = textPrimary, fontWeight = FontWeight.SemiBold)
+            }
+            if (unread > 0) Text("$unread anuncio(s) nuevo(s)", color = primaryAccent)
             if (expires > 0 && days <= 7) {
                 Text(if (expires <= System.currentTimeMillis()) "Membresía vencida" else "Tu membresía vence pronto: ${datePro(expires)}",
                     color = primaryAccent, fontWeight = FontWeight.Bold)
@@ -69,7 +79,14 @@ fun AccountProCard(cardSurface: Color, primaryAccent: Color, textPrimary: Color,
             listOf("Membresía y pagos", "Dispositivo y sesión", "Actividad de cuenta", "Notificaciones y novedades", "Estado de soporte", "Respaldo personal").chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { name ->
-                        OutlinedButton(onClick = { section = name }, enabled = data != null, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = {
+                            section = name
+                            if (name == "Notificaciones y novedades" && latestAnnouncement > seenAnnouncement) {
+                                seenAnnouncement = latestAnnouncement
+                                context.getSharedPreferences("dp_account_notices_v1", android.content.Context.MODE_PRIVATE)
+                                    .edit().putLong("seen:" + auth.email.lowercase(), seenAnnouncement).apply()
+                            }
+                        }, enabled = data != null, modifier = Modifier.weight(1f)) {
                             Text(name, fontSize = 12.sp, color = textPrimary)
                         }
                     }
@@ -108,6 +125,11 @@ fun AccountProCard(cardSurface: Color, primaryAccent: Color, textPrimary: Color,
                             Text("Versión: ${dev?.optString("version").orEmpty()}")
                             Text("Última actividad: ${datePro(dev?.optLong("lastSeenMs") ?: 0)}")
                             Text("El sistema admite una sesión vinculada. Para cambiar de teléfono, inicia sesión en el nuevo.")
+                            Text("Historial de dispositivos", fontWeight = FontWeight.Bold)
+                            rowsPro(d, "devices").forEach {
+                                Text("ID parcial: ${it.optString("suffix")} · ${datePro(it.optLong("last_seen_ms"))}")
+                            }
+                            if (rowsPro(d, "devices").isEmpty()) Text("Sin dispositivos históricos registrados.")
                             OutlinedButton(onClick = { revoke = true; section = "" }) { Text("Cerrar sesión vinculada") }
                         }
                         "Actividad de cuenta" -> {
