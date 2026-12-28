@@ -59,6 +59,75 @@ data class ShopMissionsUiState(
     val error: String? = null
 )
 
+data class ClanSummary(
+    val position: Int = 1,
+    val id: Int = 0,
+    val name: String = "",
+    val tag: String = "",
+    val description: String = "",
+    val inviteCode: String = "",
+    val maxMembers: Int = 15,
+    val memberCount: Int = 0,
+    val totalEarnings: Double = 0.0,
+    val totalOrders: Int = 0,
+    val totalXp: Int = 0,
+    val isMine: Boolean = false
+)
+
+data class ClanMemberItem(
+    val userId: Int = 0,
+    val username: String = "",
+    val role: String = "member",
+    val totalEarnings: Double = 0.0,
+    val acceptedOrders: Int = 0,
+    val xpPoints: Int = 0,
+    val userLevel: Int = 1,
+    val rankTier: String = "Bronce I"
+)
+
+data class MyClanInfo(
+    val id: Int = 0,
+    val name: String = "",
+    val tag: String = "",
+    val description: String = "",
+    val inviteCode: String = "",
+    val maxMembers: Int = 15,
+    val isLeader: Boolean = false,
+    val totalEarnings: Double = 0.0,
+    val totalOrders: Int = 0,
+    val totalXp: Int = 0,
+    val members: List<ClanMemberItem> = emptyList()
+)
+
+data class BlitzChallengeItem(
+    val id: Int = 0,
+    val title: String = "",
+    val description: String = "",
+    val scope: String = "individual",
+    val metric: String = "orders",
+    val targetValue: Double = 1.0,
+    val progress: Double = 0.0,
+    val progressPct: Float = 0f,
+    val completed: Boolean = false,
+    val claimed: Boolean = false,
+    val canClaim: Boolean = false,
+    val requiresClan: Boolean = false,
+    val rewardXp: Int = 0,
+    val rewardDiamonds: Int = 0,
+    val rewardHours: Int = 0,
+    val startsAtMs: Long = 0L,
+    val endsAtMs: Long = 0L
+)
+
+data class ClansBlitzUiState(
+    val isLoading: Boolean = false,
+    val topClans: List<ClanSummary> = emptyList(),
+    val myClan: MyClanInfo? = null,
+    val challenges: List<BlitzChallengeItem> = emptyList(),
+    val cooldownUntilMs: Long = 0L,
+    val error: String? = null
+)
+
 object RankedManager {
     private const val BACKEND_BASE_URL = "https://dashpilot-billing.ofrankandrade.workers.dev"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,6 +137,9 @@ object RankedManager {
 
     private val _shopMissions = MutableStateFlow(ShopMissionsUiState())
     val shopMissions: StateFlow<ShopMissionsUiState> = _shopMissions.asStateFlow()
+
+    private val _clansBlitz = MutableStateFlow(ClansBlitzUiState())
+    val clansBlitz: StateFlow<ClansBlitzUiState> = _clansBlitz.asStateFlow()
 
     fun fetchLeaderboard() {
         _state.value = _state.value.copy(isLoading = true, error = null)
@@ -111,6 +183,215 @@ object RankedManager {
                 _state.value = _state.value.copy(isLoading = false, error = "No se pudo cargar el Ranked: ${e.message}")
             }
         }
+    }
+
+    fun fetchClansAndBlitz() {
+        val auth = AuthManager.state.value
+        _clansBlitz.value = _clansBlitz.value.copy(isLoading = true, error = null)
+        scope.launch {
+            runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/clans/overview").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 12000
+                    if (auth.isLoggedIn && auth.sessionToken.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                    }
+                }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                if (code !in 200..299) error("Error HTTP $code")
+                val json = JSONObject(body)
+
+                val topList = mutableListOf<ClanSummary>()
+                val topArr = json.optJSONArray("topClans")
+                if (topArr != null) {
+                    for (i in 0 until topArr.length()) {
+                        val o = topArr.getJSONObject(i)
+                        topList.add(
+                            ClanSummary(
+                                position = o.optInt("position", i + 1),
+                                id = o.optInt("id", 0),
+                                name = o.optString("name", ""),
+                                tag = o.optString("tag", ""),
+                                description = o.optString("description", ""),
+                                inviteCode = o.optString("inviteCode", ""),
+                                maxMembers = o.optInt("maxMembers", 15),
+                                memberCount = o.optInt("memberCount", 0),
+                                totalEarnings = o.optDouble("totalEarnings", 0.0),
+                                totalOrders = o.optInt("totalOrders", 0),
+                                totalXp = o.optInt("totalXp", 0),
+                                isMine = o.optBoolean("isMine", false)
+                            )
+                        )
+                    }
+                }
+
+                val myObj = json.optJSONObject("myClan")
+                val myClan = if (myObj != null) {
+                    val mList = mutableListOf<ClanMemberItem>()
+                    val mArr = myObj.optJSONArray("members")
+                    if (mArr != null) {
+                        for (i in 0 until mArr.length()) {
+                            val mo = mArr.getJSONObject(i)
+                            mList.add(
+                                ClanMemberItem(
+                                    userId = mo.optInt("userId", 0),
+                                    username = mo.optString("username", "Driver"),
+                                    role = mo.optString("role", "member"),
+                                    totalEarnings = mo.optDouble("totalEarnings", 0.0),
+                                    acceptedOrders = mo.optInt("acceptedOrders", 0),
+                                    xpPoints = mo.optInt("xpPoints", 0),
+                                    userLevel = mo.optInt("userLevel", 1),
+                                    rankTier = mo.optString("rankTier", "Bronce I")
+                                )
+                            )
+                        }
+                    }
+                    MyClanInfo(
+                        id = myObj.optInt("id", 0),
+                        name = myObj.optString("name", ""),
+                        tag = myObj.optString("tag", ""),
+                        description = myObj.optString("description", ""),
+                        inviteCode = myObj.optString("inviteCode", ""),
+                        maxMembers = myObj.optInt("maxMembers", 15),
+                        isLeader = myObj.optBoolean("isLeader", false),
+                        totalEarnings = myObj.optDouble("totalEarnings", 0.0),
+                        totalOrders = myObj.optInt("totalOrders", 0),
+                        totalXp = myObj.optInt("totalXp", 0),
+                        members = mList
+                    )
+                } else null
+
+                val chList = mutableListOf<BlitzChallengeItem>()
+                val chArr = json.optJSONArray("challenges")
+                if (chArr != null) {
+                    for (i in 0 until chArr.length()) {
+                        val co = chArr.getJSONObject(i)
+                        chList.add(
+                            BlitzChallengeItem(
+                                id = co.optInt("id", 0),
+                                title = co.optString("title", ""),
+                                description = co.optString("description", ""),
+                                scope = co.optString("scope", "individual"),
+                                metric = co.optString("metric", "orders"),
+                                targetValue = co.optDouble("targetValue", 1.0),
+                                progress = co.optDouble("progress", 0.0),
+                                progressPct = co.optDouble("progressPct", 0.0).toFloat().coerceIn(0f, 1f),
+                                completed = co.optBoolean("completed", false),
+                                claimed = co.optBoolean("claimed", false),
+                                canClaim = co.optBoolean("canClaim", false),
+                                requiresClan = co.optBoolean("requiresClan", false),
+                                rewardXp = co.optInt("rewardXp", 0),
+                                rewardDiamonds = co.optInt("rewardDiamonds", 0),
+                                rewardHours = co.optInt("rewardHours", 0),
+                                startsAtMs = co.optLong("startsAtMs", 0L),
+                                endsAtMs = co.optLong("endsAtMs", 0L)
+                            )
+                        )
+                    }
+                }
+
+                ClansBlitzUiState(
+                    isLoading = false,
+                    topClans = topList,
+                    myClan = myClan,
+                    challenges = chList,
+                    cooldownUntilMs = json.optLong("cooldownUntilMs", 0L),
+                    error = null
+                )
+            }.onSuccess {
+                _clansBlitz.value = it
+            }.onFailure { e ->
+                _clansBlitz.value = _clansBlitz.value.copy(
+                    isLoading = false,
+                    error = "No se pudieron cargar clanes/retos: ${e.message}"
+                )
+            }
+        }
+    }
+
+    private fun postAuthedClanAction(
+        path: String,
+        payload: JSONObject,
+        onSuccessExtra: (() -> Unit)? = null,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) {
+            onResult(false, "Inicia sesión para realizar esta acción.")
+            return
+        }
+        scope.launch {
+            val result = runCatching {
+                val conn = (URL("$BACKEND_BASE_URL$path").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 12000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                }
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                val json = JSONObject(body.ifBlank { "{}" })
+                if (code in 200..299 && json.optBoolean("ok", true) && !json.has("error")) {
+                    onSuccessExtra?.invoke()
+                    fetchClansAndBlitz()
+                    true to json.optString("message", "Operación completada.")
+                } else {
+                    if (json.has("cooldownUntilMs")) {
+                        _clansBlitz.value = _clansBlitz.value.copy(cooldownUntilMs = json.optLong("cooldownUntilMs", 0L))
+                    }
+                    false to json.optString("error", "Error HTTP $code")
+                }
+            }.getOrElse { e ->
+                false to "Error de conexión: ${e.message}"
+            }
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                onResult(result.first, result.second)
+            }
+        }
+    }
+
+    fun createClan(name: String, tag: String, description: String, onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction(
+            "/clans/create",
+            JSONObject().put("name", name.trim()).put("tag", tag.trim().uppercase()).put("description", description.trim()),
+            onResult = onResult
+        )
+    }
+
+    fun joinClan(codeOrId: String, isInviteCode: Boolean, onResult: (Boolean, String) -> Unit) {
+        val payload = if (isInviteCode) {
+            JSONObject().put("inviteCode", codeOrId.trim().uppercase())
+        } else {
+            JSONObject().put("clanId", codeOrId.toIntOrNull() ?: 0)
+        }
+        postAuthedClanAction("/clans/join", payload, onResult = onResult)
+    }
+
+    fun leaveClan(onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction("/clans/leave", JSONObject(), onResult = onResult)
+    }
+
+    fun claimBlitzReward(context: Context, challengeId: Int, onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction(
+            "/blitz/claim",
+            JSONObject().put("challengeId", challengeId),
+            onSuccessExtra = {
+                AuthManager.syncProfileInBackground(context)
+                fetchLeaderboard()
+            },
+            onResult = onResult
+        )
     }
 
     fun fetchShopAndMissions() {

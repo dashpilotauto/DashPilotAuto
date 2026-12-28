@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.96",
-  "tag": "v2.0.96",
-  "releasedAt": "2026-12-28T10:25:45Z",
+  "versionName": "2.0.97",
+  "tag": "v2.0.97",
+  "releasedAt": "2026-12-28T10:31:28Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32612,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.96/DashPilotAuto-v2.0.96.apk",
-  "changelog": "v2.0.96: Fase 20: Mapa de Calor GPS real ($/hr) y pins manuales",
-  "sha256": "069a2316284e4fb2e56a11787c8b749466476acf678d81c51c716447992b80b0"
+  "versionCode": 32613,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.97/DashPilotAuto-v2.0.97.apk",
+  "changelog": "v2.0.97: Fase 21: Clanes (max 15, enfriamiento 24h), Weekend Blitz y Top 3",
+  "sha256": "bb23ae1f9bf18b8ca25b862329e51f2c812410287c2145342881a9540049fd11"
 }

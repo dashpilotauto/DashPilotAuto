@@ -96,6 +96,7 @@ fun RankedScreen(scrollable: Boolean = true) {
     LaunchedEffect(Unit) {
         RankedManager.fetchLeaderboard()
         RankedManager.fetchShopAndMissions()
+        RankedManager.fetchClansAndBlitz()
     }
 
     val myScore = auth.xpPoints + auth.totalEarnings.toInt()
@@ -159,7 +160,7 @@ fun RankedScreen(scrollable: Boolean = true) {
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("Ranked", "Misiones", "Tienda 💎").forEachIndexed { idx, label ->
+            listOf("Ranked", "Misiones", "Tienda", "Clanes").forEachIndexed { idx, label ->
                 val sel = selectedTab == idx
                 Box(
                     modifier = Modifier
@@ -174,7 +175,8 @@ fun RankedScreen(scrollable: Boolean = true) {
                         text = label,
                         color = if (sel) Color(0xFF04111F) else Color(0xFF94A3B8),
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp
+                        fontSize = 11.sp,
+                        maxLines = 1
                     )
                 }
             }
@@ -406,7 +408,7 @@ fun RankedScreen(scrollable: Boolean = true) {
                     }
                 }
             }
-        } else {
+        } else if (selectedTab == 2) {
             // TIENDA DE DIAMANTES
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 sm.shopItems.forEach { item ->
@@ -449,6 +451,11 @@ fun RankedScreen(scrollable: Boolean = true) {
                     }
                 }
             }
+        } else if (selectedTab == 3) {
+            ClansBlitzSection(onFeedback = { ok, msg ->
+                actionErr = !ok
+                actionMsg = msg
+            })
         }
     }
 }

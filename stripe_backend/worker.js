@@ -771,6 +771,63 @@ tbody tr:hover{background:#ffffff08}
       </div>
 
       <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 style="margin:0">Retos Weekend Blitz (Individual / Clan)</h2>
+          <button type="button" class="blue" onclick="loadBlitzAdmin()">Actualizar Retos</button>
+        </div>
+        <div id="bzStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <input id="bzTitle" placeholder="Título (ej. Blitz Fin de Semana)" style="flex:2;min-width:170px">
+          <input id="bzDesc" placeholder="Descripción corta" style="flex:2;min-width:170px">
+          <select id="bzScope" style="width:125px">
+            <option value="individual">Individual</option>
+            <option value="clan">Clan</option>
+          </select>
+          <select id="bzMetric" style="width:125px">
+            <option value="orders">Órdenes</option>
+            <option value="earnings">USD Ganados</option>
+            <option value="xp">XP</option>
+          </select>
+          <input id="bzTarget" type="number" min="1" value="25" placeholder="Meta" style="width:85px">
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <label style="font-size:12px">Duración (h) <input id="bzDur" type="number" min="1" max="336" value="48" style="width:65px"></label>
+          <label style="font-size:12px">Inicia en (h) <input id="bzStart" type="number" min="0" max="168" value="0" style="width:60px"></label>
+          <label style="font-size:12px">Premio XP <input id="bzXp" type="number" min="0" value="300" style="width:70px"></label>
+          <label style="font-size:12px">Premio 💎 <input id="bzDias" type="number" min="0" value="50" style="width:65px"></label>
+          <label style="font-size:12px">Premio PRO (h) <input id="bzHrs" type="number" min="0" value="6" style="width:60px"></label>
+          <button type="button" onclick="createBlitzChallenge()">Crear Reto Blitz</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Título</th><th>Modo / Meta</th><th>Premio</th><th>Estado / Reclamos</th><th>Acciones</th></tr></thead>
+            <tbody id="bzBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 style="margin:0">Clanes (Máx. 15) y Premios Top 3</h2>
+          <button type="button" class="blue" onclick="loadClansAdmin()">Actualizar Clanes</button>
+        </div>
+        <div id="clPayStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <input id="clTag" placeholder="Etiqueta única (ej. 2026-W52)" style="width:180px">
+          <label style="font-size:12px">#1 h/💎 <input id="clP1H" type="number" value="24" style="width:52px"><input id="clP1D" type="number" value="150" style="width:58px"></label>
+          <label style="font-size:12px">#2 h/💎 <input id="clP2H" type="number" value="12" style="width:52px"><input id="clP2D" type="number" value="90" style="width:58px"></label>
+          <label style="font-size:12px">#3 h/💎 <input id="clP3H" type="number" value="6" style="width:52px"><input id="clP3D" type="number" value="50" style="width:58px"></label>
+          <button type="button" onclick="rewardTopClans()">Premiar Top 3 Clanes</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>#</th><th>Clan</th><th>Código</th><th>Miembros</th><th>Ganancias</th><th>Órdenes / XP</th></tr></thead>
+            <tbody id="clBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>Misiones Diarias</h2>
         <div class="row">
           <input id="mTitle" placeholder="Título (ej. Racha Express)" style="flex:1;min-width:160px">
@@ -1004,7 +1061,7 @@ function showTab(name, el) {
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
-  if (name === "ranked") { loadSeasons(); loadPrizes(); }
+  if (name === "ranked") { loadSeasons(); loadPrizes(); loadBlitzAdmin(); loadClansAdmin(); }
   if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); loadChurnAdmin(); }
   if (name === "tickets") loadTickets();
   el.classList.add("active");
@@ -2350,6 +2407,147 @@ async function saveChurnConfig() {
     if (st) st.textContent = "Error al guardar: " + String(err && err.message ? err.message : err);
   }
 }
+
+async function loadBlitzAdmin() {
+  const tb = $("bzBody");
+  const st = $("bzStatus");
+  if (!tb) return;
+  try {
+    const d = await api("/admin/blitz-challenges");
+    const list = d.challenges || [];
+    tb.replaceChildren();
+    if (st) st.textContent = "Retos registrados: " + list.length;
+    list.forEach(function(ch) {
+      const tr = document.createElement("tr");
+      const now = Date.now();
+      const active = Number(ch.active || 0) === 1;
+      const ended = Number(ch.ends_at_ms || 0) < now;
+      const modeTxt = (ch.scope === "clan" ? "CLAN" : "INDIV") + " · " + ch.target_value + " " + ch.metric;
+      const rewardTxt = "+" + Number(ch.reward_xp || 0) + " XP / " + Number(ch.reward_diamonds || 0) + " 💎 / +" + Number(ch.reward_hours || 0) + "h";
+      const stateTxt = (active ? (ended ? "Finalizado" : "Activo") : "Pausado") + " (" + Number(ch.claim_count || 0) + " recl.)";
+      [ch.title, modeTxt, rewardTxt, stateTxt].forEach(function(val) {
+        const td = document.createElement("td");
+        td.textContent = String(val || "-");
+        tr.appendChild(td);
+      });
+      const actTd = document.createElement("td");
+      const tBtn = document.createElement("button");
+      tBtn.className = "blue";
+      tBtn.style.marginRight = "4px";
+      tBtn.textContent = active ? "Pausar" : "Activar";
+      tBtn.onclick = function() { toggleBlitz(ch.id, !active); };
+      const dBtn = document.createElement("button");
+      dBtn.className = "gray";
+      dBtn.textContent = "Borrar";
+      dBtn.onclick = function() { deleteBlitz(ch.id); };
+      actTd.appendChild(tBtn);
+      actTd.appendChild(dBtn);
+      tr.appendChild(actTd);
+      tb.appendChild(tr);
+    });
+  } catch (err) {
+    if (st) st.textContent = "Error cargando retos: " + String(err && err.message ? err.message : err);
+  }
+}
+async function createBlitzChallenge() {
+  const st = $("bzStatus");
+  try {
+    await api("/admin/blitz-challenge", {
+      title: String($("bzTitle") ? $("bzTitle").value : ""),
+      description: String($("bzDesc") ? $("bzDesc").value : ""),
+      scope: String($("bzScope") ? $("bzScope").value : "individual"),
+      metric: String($("bzMetric") ? $("bzMetric").value : "orders"),
+      targetValue: Number($("bzTarget") ? $("bzTarget").value : 25),
+      durationHours: Number($("bzDur") ? $("bzDur").value : 48),
+      startInHours: Number($("bzStart") ? $("bzStart").value : 0),
+      rewardXp: Number($("bzXp") ? $("bzXp").value : 0),
+      rewardDiamonds: Number($("bzDias") ? $("bzDias").value : 0),
+      rewardHours: Number($("bzHrs") ? $("bzHrs").value : 0)
+    });
+    if ($("bzTitle")) $("bzTitle").value = "";
+    if ($("bzDesc")) $("bzDesc").value = "";
+    if (st) st.textContent = "Reto Weekend Blitz creado.";
+    loadBlitzAdmin();
+  } catch (err) {
+    if (st) st.textContent = "Error creando reto: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleBlitz(id, active) {
+  try {
+    await api("/admin/toggle-blitz", { id: Number(id), active: Boolean(active) });
+    loadBlitzAdmin();
+  } catch (err) {
+    if ($("bzStatus")) $("bzStatus").textContent = "Error: " + String(err && err.message ? err.message : err);
+  }
+}
+async function deleteBlitz(id) {
+  if (!confirm("¿Eliminar este reto Weekend Blitz?")) return;
+  try {
+    await api("/admin/delete-blitz", { id: Number(id) });
+    loadBlitzAdmin();
+  } catch (err) {
+    if ($("bzStatus")) $("bzStatus").textContent = "Error: " + String(err && err.message ? err.message : err);
+  }
+}
+async function loadClansAdmin() {
+  const tb = $("clBody");
+  const st = $("clPayStatus");
+  if (!tb) return;
+  try {
+    const d = await api("/admin/clans");
+    const list = d.clans || [];
+    tb.replaceChildren();
+    if (st) {
+      const pCount = (d.payouts || []).length;
+      st.textContent = "Clanes activos: " + list.length + " · Pagos Top 3 registrados: " + pCount;
+    }
+    list.forEach(function(c) {
+      const tr = document.createElement("tr");
+      [
+        "#" + c.position,
+        "[" + c.tag + "] " + c.name,
+        c.inviteCode,
+        c.memberCount + "/" + c.maxMembers,
+        "$" + Number(c.totalEarnings || 0).toFixed(2),
+        Number(c.totalOrders || 0) + " ord / " + Number(c.totalXp || 0) + " XP"
+      ].forEach(function(val) {
+        const td = document.createElement("td");
+        td.textContent = String(val);
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  } catch (err) {
+    if (st) st.textContent = "Error cargando clanes: " + String(err && err.message ? err.message : err);
+  }
+}
+async function rewardTopClans() {
+  const st = $("clPayStatus");
+  const tag = String($("clTag") ? $("clTag").value : "").trim();
+  if (!tag) {
+    if (st) st.textContent = "Escribe una etiqueta única antes de premiar (ej. 2026-W52).";
+    return;
+  }
+  if (!confirm("¿Acreditar premios a todos los miembros del Top 3 de clanes para '" + tag + "'?")) return;
+  try {
+    const res = await api("/admin/reward-top-clans", {
+      rewardTag: tag,
+      p1Hours: Number($("clP1H") ? $("clP1H").value : 24),
+      p1Diamonds: Number($("clP1D") ? $("clP1D").value : 150),
+      p2Hours: Number($("clP2H") ? $("clP2H").value : 12),
+      p2Diamonds: Number($("clP2D") ? $("clP2D").value : 90),
+      p3Hours: Number($("clP3H") ? $("clP3H").value : 6),
+      p3Diamonds: Number($("clP3D") ? $("clP3D").value : 50)
+    });
+    const info = (res.rewarded || []).map(function(r) {
+      return "#" + r.rank + " [" + r.tag + "] (" + r.members + " miemb.)";
+    }).join(" · ");
+    if (st) st.textContent = "Premios acreditados (" + tag + "): " + info;
+    loadClansAdmin();
+  } catch (err) {
+    if (st) st.textContent = "Error premiando Top 3: " + String(err && err.message ? err.message : err);
+  }
+}
 </script>
 </body>
 </html>`;
@@ -2563,7 +2761,231 @@ async function evaluateChurnRetentionOffer(env, user, prevSeenMs, active) {
   }
 }
 
+const CLAN_MAX_MEMBERS = 15;
+const CLAN_SWITCH_COOLDOWN_MS = 24 * 3600000;
+
+function generateClanInviteCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
+function blitzMetricValue(metric, row) {
+  if (metric === "earnings") return Number(row.total_earnings || 0);
+  if (metric === "xp") return Number(row.xp_points || 0);
+  return Number(row.accepted_orders || 0);
+}
+
+function blitzBaselineValue(metric, row) {
+  if (metric === "earnings") return Number(row.baseline_earnings || 0);
+  if (metric === "xp") return Number(row.baseline_xp || 0);
+  return Number(row.baseline_orders || 0);
+}
+
+async function fetchTopClans(db, limit = 20) {
+  const rows = (await db.prepare(
+    `SELECT c.id, c.name, c.tag, c.description, c.invite_code, c.leader_user_id, c.max_members, c.created_at_ms,
+            COUNT(CASE WHEN u.is_blocked = 0 THEN 1 END) AS member_count,
+            COALESCE(SUM(CASE WHEN u.is_blocked = 0 THEN u.total_earnings ELSE 0 END), 0) AS total_earnings,
+            COALESCE(SUM(CASE WHEN u.is_blocked = 0 THEN u.accepted_orders ELSE 0 END), 0) AS total_orders,
+            COALESCE(SUM(CASE WHEN u.is_blocked = 0 THEN u.xp_points ELSE 0 END), 0) AS total_xp
+     FROM dp_clans c
+     LEFT JOIN dp_clan_members m ON m.clan_id = c.id
+     LEFT JOIN users u ON u.id = m.user_id
+     GROUP BY c.id
+     HAVING member_count > 0
+     ORDER BY total_earnings DESC, total_xp DESC, member_count DESC, c.id ASC
+     LIMIT ?`
+  ).bind(Math.max(1, Math.min(50, Number(limit || 20)))).all()).results || [];
+  return rows.map((r, idx) => ({
+    position: idx + 1,
+    id: Number(r.id),
+    name: String(r.name || ""),
+    tag: String(r.tag || ""),
+    description: String(r.description || ""),
+    inviteCode: String(r.invite_code || ""),
+    leaderUserId: Number(r.leader_user_id || 0),
+    maxMembers: Number(r.max_members || CLAN_MAX_MEMBERS),
+    memberCount: Number(r.member_count || 0),
+    totalEarnings: Number(r.total_earnings || 0),
+    totalOrders: Number(r.total_orders || 0),
+    totalXp: Number(r.total_xp || 0)
+  }));
+}
+
+async function enrollUserInActiveClanBlitz(db, user, clanId, nowMs) {
+  if (!user || !clanId) return;
+  const activeClanChallenges = (await db.prepare(
+    "SELECT id FROM dp_blitz_challenges WHERE active = 1 AND scope = 'clan' AND starts_at_ms <= ? AND ends_at_ms >= ?"
+  ).bind(nowMs, nowMs).all()).results || [];
+  for (const ch of activeClanChallenges) {
+    await db.prepare(
+      `INSERT INTO dp_blitz_progress (challenge_id, user_id, clan_id, baseline_orders, baseline_earnings, baseline_xp, joined_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(challenge_id, user_id) DO UPDATE SET
+         clan_id = excluded.clan_id,
+         baseline_orders = excluded.baseline_orders,
+         baseline_earnings = excluded.baseline_earnings,
+         baseline_xp = excluded.baseline_xp,
+         joined_at_ms = excluded.joined_at_ms`
+    ).bind(
+      Number(ch.id),
+      Number(user.id),
+      Number(clanId),
+      Number(user.accepted_orders || 0),
+      Number(user.total_earnings || 0),
+      Number(user.xp_points || 0),
+      nowMs
+    ).run();
+  }
+}
+
+async function ensureBlitzProgressRows(db, challenges, user, myClanId, nowMs) {
+  if (!user) return;
+  for (const ch of challenges) {
+    if (Number(ch.starts_at_ms || 0) > nowMs) continue;
+    if (ch.scope === "individual") {
+      await db.prepare(
+        `INSERT OR IGNORE INTO dp_blitz_progress (challenge_id, user_id, clan_id, baseline_orders, baseline_earnings, baseline_xp, joined_at_ms)
+         VALUES (?, ?, 0, ?, ?, ?, ?)`
+      ).bind(
+        Number(ch.id),
+        Number(user.id),
+        Number(user.accepted_orders || 0),
+        Number(user.total_earnings || 0),
+        Number(user.xp_points || 0),
+        nowMs
+      ).run();
+    } else if (ch.scope === "clan" && myClanId > 0) {
+      const members = (await db.prepare(
+        `SELECT u.id, u.accepted_orders, u.total_earnings, u.xp_points
+         FROM dp_clan_members m
+         INNER JOIN users u ON u.id = m.user_id
+         WHERE m.clan_id = ? AND u.is_blocked = 0`
+      ).bind(myClanId).all()).results || [];
+      for (const m of members) {
+        await db.prepare(
+          `INSERT OR IGNORE INTO dp_blitz_progress (challenge_id, user_id, clan_id, baseline_orders, baseline_earnings, baseline_xp, joined_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          Number(ch.id),
+          Number(m.id),
+          Number(myClanId),
+          Number(m.accepted_orders || 0),
+          Number(m.total_earnings || 0),
+          Number(m.xp_points || 0),
+          nowMs
+        ).run();
+      }
+    }
+  }
+}
+
+async function computeBlitzProgress(db, ch, user, myClanId) {
+  const metric = String(ch.metric || "orders");
+  if (!user) return 0;
+  if (ch.scope === "individual") {
+    const p = await db.prepare(
+      "SELECT baseline_orders, baseline_earnings, baseline_xp FROM dp_blitz_progress WHERE challenge_id = ? AND user_id = ?"
+    ).bind(Number(ch.id), Number(user.id)).first();
+    if (!p) return 0;
+    return Math.max(0, blitzMetricValue(metric, user) - blitzBaselineValue(metric, p));
+  }
+  if (!myClanId) return 0;
+  const rows = (await db.prepare(
+    `SELECT u.accepted_orders, u.total_earnings, u.xp_points, p.baseline_orders, p.baseline_earnings, p.baseline_xp
+     FROM dp_clan_members m
+     INNER JOIN users u ON u.id = m.user_id
+     INNER JOIN dp_blitz_progress p ON p.challenge_id = ? AND p.user_id = m.user_id AND p.clan_id = m.clan_id
+     WHERE m.clan_id = ? AND u.is_blocked = 0`
+  ).bind(Number(ch.id), myClanId).all()).results || [];
+  let sum = 0;
+  for (const r of rows) {
+    sum += Math.max(0, blitzMetricValue(metric, r) - blitzBaselineValue(metric, r));
+  }
+  return sum;
+}
+
 async function ensureSecuritySchema(db) {
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      tag TEXT NOT NULL UNIQUE,
+      description TEXT DEFAULT '',
+      invite_code TEXT NOT NULL UNIQUE,
+      leader_user_id INTEGER NOT NULL,
+      max_members INTEGER NOT NULL DEFAULT 15,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_members (
+      clan_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'member',
+      joined_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (clan_id, user_id)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_cooldowns (
+      user_id INTEGER PRIMARY KEY,
+      cooldown_until_ms INTEGER NOT NULL,
+      updated_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_blitz_challenges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      scope TEXT NOT NULL DEFAULT 'individual',
+      metric TEXT NOT NULL DEFAULT 'orders',
+      target_value REAL NOT NULL,
+      reward_xp INTEGER DEFAULT 0,
+      reward_diamonds INTEGER DEFAULT 0,
+      reward_hours INTEGER DEFAULT 0,
+      starts_at_ms INTEGER NOT NULL,
+      ends_at_ms INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_blitz_progress (
+      challenge_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      clan_id INTEGER NOT NULL DEFAULT 0,
+      baseline_orders INTEGER NOT NULL DEFAULT 0,
+      baseline_earnings REAL NOT NULL DEFAULT 0,
+      baseline_xp INTEGER NOT NULL DEFAULT 0,
+      joined_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (challenge_id, user_id)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_blitz_claims (
+      challenge_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      claimed_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (challenge_id, user_id)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_payouts (
+      reward_tag TEXT NOT NULL,
+      clan_id INTEGER NOT NULL,
+      rank_pos INTEGER NOT NULL,
+      member_count INTEGER NOT NULL,
+      hours_each INTEGER NOT NULL,
+      diamonds_each INTEGER NOT NULL,
+      rewarded_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (reward_tag, clan_id)
+    )`).run();
+  } catch (_) {}
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS security_alerts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3112,6 +3534,304 @@ async function handleRequest(request, env, ctx = null) {
         isVerified: Boolean(r.is_verified)
       }));
       return json({ leaderboard });
+    }
+
+    if (request.method === "GET" && url.pathname === "/clans/overview") {
+      await ensureSecuritySchema(env.DB);
+      const now = Date.now();
+      const user = await sessionUser(request, env);
+      const topClans = await fetchTopClans(env.DB, 20);
+      let myClan = null;
+      let myClanId = 0;
+      let cooldownUntilMs = 0;
+
+      if (user) {
+        const cdRow = await env.DB.prepare("SELECT cooldown_until_ms FROM dp_clan_cooldowns WHERE user_id = ?").bind(user.id).first();
+        if (cdRow && Number(cdRow.cooldown_until_ms || 0) > now) {
+          cooldownUntilMs = Number(cdRow.cooldown_until_ms);
+        }
+        const memRow = await env.DB.prepare("SELECT clan_id, role FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+        if (memRow) {
+          myClanId = Number(memRow.clan_id || 0);
+          const clan = await env.DB.prepare("SELECT * FROM dp_clans WHERE id = ?").bind(myClanId).first();
+          if (clan) {
+            const members = (await env.DB.prepare(
+              `SELECT u.id, u.username, m.role, m.joined_at_ms, u.total_earnings, u.accepted_orders, u.xp_points, u.user_level, u.rank_tier
+               FROM dp_clan_members m
+               INNER JOIN users u ON u.id = m.user_id
+               WHERE m.clan_id = ? AND u.is_blocked = 0
+               ORDER BY CASE WHEN m.role = 'leader' THEN 0 ELSE 1 END, u.total_earnings DESC, m.joined_at_ms ASC`
+            ).bind(myClanId).all()).results || [];
+            let sumEarn = 0, sumOrd = 0, sumXp = 0;
+            const formattedMembers = members.map(m => {
+              const e = Number(m.total_earnings || 0);
+              const o = Number(m.accepted_orders || 0);
+              const x = Number(m.xp_points || 0);
+              sumEarn += e; sumOrd += o; sumXp += x;
+              return {
+                userId: Number(m.id),
+                username: (m.username && String(m.username).trim()) ? String(m.username).trim() : ("DP-" + String(m.id).padStart(4, "0")),
+                role: String(m.role || "member"),
+                totalEarnings: e,
+                acceptedOrders: o,
+                xpPoints: x,
+                userLevel: Number(m.user_level || 1),
+                rankTier: String(m.rank_tier || "Bronce I")
+              };
+            });
+            myClan = {
+              id: Number(clan.id),
+              name: String(clan.name || ""),
+              tag: String(clan.tag || ""),
+              description: String(clan.description || ""),
+              inviteCode: String(clan.invite_code || ""),
+              leaderUserId: Number(clan.leader_user_id || 0),
+              maxMembers: Number(clan.max_members || CLAN_MAX_MEMBERS),
+              isLeader: Number(clan.leader_user_id || 0) === Number(user.id),
+              totalEarnings: sumEarn,
+              totalOrders: sumOrd,
+              totalXp: sumXp,
+              members: formattedMembers
+            };
+          }
+        }
+      }
+
+      const rawChallenges = (await env.DB.prepare(
+        "SELECT * FROM dp_blitz_challenges WHERE active = 1 AND ends_at_ms >= ? ORDER BY starts_at_ms ASC, id DESC LIMIT 12"
+      ).bind(now - 86400000).all()).results || [];
+
+      if (user) {
+        await ensureBlitzProgressRows(env.DB, rawChallenges, user, myClanId, now);
+      }
+
+      const claimedSet = new Set();
+      if (user && rawChallenges.length > 0) {
+        const claims = (await env.DB.prepare(
+          "SELECT challenge_id FROM dp_blitz_claims WHERE user_id = ?"
+        ).bind(user.id).all()).results || [];
+        claims.forEach(c => claimedSet.add(Number(c.challenge_id)));
+      }
+
+      const challenges = [];
+      for (const ch of rawChallenges) {
+        const target = Math.max(1, Number(ch.target_value || 1));
+        const prog = user ? await computeBlitzProgress(env.DB, ch, user, myClanId) : 0;
+        const clampedProg = Number(ch.metric === "earnings" ? prog.toFixed(2) : Math.round(prog));
+        const pct = Math.max(0, Math.min(1, prog / target));
+        const claimed = claimedSet.has(Number(ch.id));
+        const completed = prog >= target;
+        const requiresClan = ch.scope === "clan" && myClanId === 0;
+        const canClaim = Boolean(user) && !requiresClan && !claimed && completed && now >= Number(ch.starts_at_ms || 0) && now <= Number(ch.ends_at_ms || 0) + 86400000;
+        challenges.push({
+          id: Number(ch.id),
+          title: String(ch.title || ""),
+          description: String(ch.description || ""),
+          scope: String(ch.scope || "individual"),
+          metric: String(ch.metric || "orders"),
+          targetValue: target,
+          progress: clampedProg,
+          progressPct: pct,
+          completed,
+          claimed,
+          canClaim,
+          requiresClan,
+          rewardXp: Number(ch.reward_xp || 0),
+          rewardDiamonds: Number(ch.reward_diamonds || 0),
+          rewardHours: Number(ch.reward_hours || 0),
+          startsAtMs: Number(ch.starts_at_ms || 0),
+          endsAtMs: Number(ch.ends_at_ms || 0)
+        });
+      }
+
+      const decoratedTop = topClans.map(c => ({ ...c, isMine: myClanId > 0 && c.id === myClanId }));
+      return json({
+        ok: true,
+        maxMembers: CLAN_MAX_MEMBERS,
+        cooldownHours: 24,
+        cooldownUntilMs,
+        myClan,
+        topClans: decoratedTop,
+        challenges
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/clans/create") {
+      if (!(await reserveAuthAttempt(request, env, "clan_write", 20))) return json({ error: "Demasiados intentos; espera unos minutos." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const now = Date.now();
+      const existing = await env.DB.prepare("SELECT clan_id FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (existing) return json({ error: "Ya perteneces a un clan. Sal primero para crear uno nuevo." }, 409);
+
+      const cdRow = await env.DB.prepare("SELECT cooldown_until_ms FROM dp_clan_cooldowns WHERE user_id = ?").bind(user.id).first();
+      if (cdRow && Number(cdRow.cooldown_until_ms || 0) > now) {
+        const remMin = Math.ceil((Number(cdRow.cooldown_until_ms) - now) / 60000);
+        const h = Math.floor(remMin / 60), m = remMin % 60;
+        return json({ error: `Enfriamiento activo: espera ${h}h ${m}m para crear o unirte a otro clan.`, cooldownUntilMs: Number(cdRow.cooldown_until_ms) }, 429);
+      }
+
+      const b = await request.json().catch(() => ({}));
+      const name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 32);
+      const tag = String(b.tag || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+      const description = String(b.description || "").trim().slice(0, 140);
+      if (name.length < 3) return json({ error: "El nombre del clan debe tener al menos 3 caracteres." }, 400);
+      if (tag.length < 3) return json({ error: "El TAG debe tener entre 3 y 5 letras o números." }, 400);
+
+      const tagTaken = await env.DB.prepare("SELECT id FROM dp_clans WHERE UPPER(tag) = ?").bind(tag).first();
+      if (tagTaken) return json({ error: "Ese TAG ya está ocupado por otro clan." }, 409);
+
+      let clanId = 0, inviteCode = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        inviteCode = generateClanInviteCode();
+        try {
+          const ins = await env.DB.prepare(
+            "INSERT INTO dp_clans (name, tag, description, invite_code, leader_user_id, max_members, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).bind(name, tag, description, inviteCode, user.id, CLAN_MAX_MEMBERS, now).run();
+          clanId = Number(ins.meta?.last_row_id || 0);
+          if (clanId > 0) break;
+        } catch (err) {
+          if (String(err?.message || "").toLowerCase().includes("tag")) {
+            return json({ error: "Ese TAG ya está ocupado por otro clan." }, 409);
+          }
+        }
+      }
+      if (!clanId) return json({ error: "No se pudo crear el clan. Intenta de nuevo." }, 500);
+
+      await env.DB.prepare(
+        "INSERT INTO dp_clan_members (clan_id, user_id, role, joined_at_ms) VALUES (?, ?, 'leader', ?)"
+      ).bind(clanId, user.id, now).run();
+      await enrollUserInActiveClanBlitz(env.DB, user, clanId, now);
+      return json({ ok: true, clanId, inviteCode, message: `Clan [${tag}] ${name} creado.` });
+    }
+
+    if (request.method === "POST" && url.pathname === "/clans/join") {
+      if (!(await reserveAuthAttempt(request, env, "clan_write", 20))) return json({ error: "Demasiados intentos; espera unos minutos." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const now = Date.now();
+      const existing = await env.DB.prepare("SELECT clan_id FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (existing) return json({ error: "Ya perteneces a un clan." }, 409);
+
+      const cdRow = await env.DB.prepare("SELECT cooldown_until_ms FROM dp_clan_cooldowns WHERE user_id = ?").bind(user.id).first();
+      if (cdRow && Number(cdRow.cooldown_until_ms || 0) > now) {
+        const remMin = Math.ceil((Number(cdRow.cooldown_until_ms) - now) / 60000);
+        const h = Math.floor(remMin / 60), m = remMin % 60;
+        return json({ error: `Enfriamiento activo: espera ${h}h ${m}m para unirte a otro clan.`, cooldownUntilMs: Number(cdRow.cooldown_until_ms) }, 429);
+      }
+
+      const b = await request.json().catch(() => ({}));
+      const inviteCode = String(b.inviteCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const clanIdReq = Number(b.clanId || 0);
+      const clan = inviteCode
+        ? await env.DB.prepare("SELECT * FROM dp_clans WHERE UPPER(invite_code) = ?").bind(inviteCode).first()
+        : clanIdReq > 0
+          ? await env.DB.prepare("SELECT * FROM dp_clans WHERE id = ?").bind(clanIdReq).first()
+          : null;
+      if (!clan) return json({ error: "Clan o código de invitación no encontrado." }, 404);
+
+      const maxMem = Number(clan.max_members || CLAN_MAX_MEMBERS);
+      const ins = await env.DB.prepare(
+        `INSERT INTO dp_clan_members (clan_id, user_id, role, joined_at_ms)
+         SELECT ?, ?, 'member', ?
+         WHERE (SELECT COUNT(*) FROM dp_clan_members WHERE clan_id = ?) < ?`
+      ).bind(clan.id, user.id, now, clan.id, maxMem).run();
+      if (ins.meta?.changes !== 1) return json({ error: `Este clan ya está lleno (${maxMem}/${maxMem}).` }, 409);
+
+      await enrollUserInActiveClanBlitz(env.DB, user, Number(clan.id), now);
+      return json({ ok: true, clanId: Number(clan.id), message: `Te uniste a [${clan.tag}] ${clan.name}.` });
+    }
+
+    if (request.method === "POST" && url.pathname === "/clans/leave") {
+      if (!(await reserveAuthAttempt(request, env, "clan_write", 20))) return json({ error: "Demasiados intentos; espera unos minutos." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const now = Date.now();
+      const mem = await env.DB.prepare("SELECT clan_id, role FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (!mem) return json({ error: "No perteneces a ningún clan." }, 400);
+
+      const clanId = Number(mem.clan_id);
+      const wasLeader = mem.role === "leader";
+      await env.DB.prepare("DELETE FROM dp_clan_members WHERE user_id = ?").bind(user.id).run();
+
+      const cooldownUntil = now + CLAN_SWITCH_COOLDOWN_MS;
+      await env.DB.prepare(
+        `INSERT INTO dp_clan_cooldowns (user_id, cooldown_until_ms, updated_at_ms)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET cooldown_until_ms = excluded.cooldown_until_ms, updated_at_ms = excluded.updated_at_ms`
+      ).bind(user.id, cooldownUntil, now).run();
+
+      const remaining = (await env.DB.prepare(
+        "SELECT user_id FROM dp_clan_members WHERE clan_id = ? ORDER BY joined_at_ms ASC, user_id ASC LIMIT 1"
+      ).bind(clanId).all()).results || [];
+      if (remaining.length === 0) {
+        await env.DB.prepare("DELETE FROM dp_clans WHERE id = ?").bind(clanId).run();
+      } else if (wasLeader) {
+        const nextLeaderId = Number(remaining[0].user_id);
+        await env.DB.prepare("UPDATE dp_clans SET leader_user_id = ? WHERE id = ?").bind(nextLeaderId, clanId).run();
+        await env.DB.prepare("UPDATE dp_clan_members SET role = 'leader' WHERE clan_id = ? AND user_id = ?").bind(clanId, nextLeaderId).run();
+      }
+      return json({ ok: true, cooldownUntilMs: cooldownUntil, message: "Saliste del clan. Enfriamiento de 24h activado antes de unirte a otro." });
+    }
+
+    if (request.method === "POST" && url.pathname === "/blitz/claim") {
+      if (!(await reserveAuthAttempt(request, env, "blitz_claim", 25))) return json({ error: "Demasiados intentos." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const now = Date.now();
+      const b = await request.json().catch(() => ({}));
+      const chId = Number(b.challengeId || 0);
+      if (!chId) return json({ error: "Reto inválido." }, 400);
+
+      const ch = await env.DB.prepare("SELECT * FROM dp_blitz_challenges WHERE id = ? AND active = 1").bind(chId).first();
+      if (!ch) return json({ error: "Reto no encontrado o pausado." }, 404);
+      if (now < Number(ch.starts_at_ms || 0)) return json({ error: "Este reto aún no comienza." }, 400);
+      if (now > Number(ch.ends_at_ms || 0) + 86400000) return json({ error: "El periodo para reclamar ya cerró." }, 400);
+
+      const mem = await env.DB.prepare("SELECT clan_id FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      const myClanId = mem ? Number(mem.clan_id || 0) : 0;
+      if (ch.scope === "clan" && !myClanId) return json({ error: "Debes pertenecer a un clan para reclamar este reto." }, 403);
+
+      await ensureBlitzProgressRows(env.DB, [ch], user, myClanId, now);
+      const progress = await computeBlitzProgress(env.DB, ch, user, myClanId);
+      const target = Math.max(1, Number(ch.target_value || 1));
+      if (progress < target) return json({ error: `Aún no completas la meta (${Math.round(progress)}/${target}).` }, 400);
+
+      const claimIns = await env.DB.prepare(
+        "INSERT OR IGNORE INTO dp_blitz_claims (challenge_id, user_id, claimed_at_ms) VALUES (?, ?, ?)"
+      ).bind(chId, user.id, now).run();
+      if (claimIns.meta?.changes !== 1) return json({ error: "Ya reclamaste la recompensa de este reto." }, 409);
+
+      try {
+        const fresh = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
+        const xpAdd = Math.max(0, Number(ch.reward_xp || 0));
+        const diaAdd = Math.max(0, Number(ch.reward_diamonds || 0));
+        const hrsAdd = Math.max(0, Number(ch.reward_hours || 0));
+        if (xpAdd > 0 || diaAdd > 0) {
+          const nextXp = Number(fresh.xp_points || 0) + xpAdd;
+          const nextDias = Number(fresh.diamonds || 0) + diaAdd;
+          const prog = computeProgressionFromXp(nextXp);
+          await env.DB.prepare("UPDATE users SET xp_points=?, user_level=?, diamonds=?, rank_tier=? WHERE id=?")
+            .bind(nextXp, prog.level, nextDias, prog.rankTier, fresh.id).run();
+        }
+        if (hrsAdd > 0) {
+          const newExp = Math.max(now, Number(fresh.expires_at_ms || 0)) + hrsAdd * 3600000;
+          const tier = fresh.tier && fresh.tier !== "none" ? fresh.tier : "pro";
+          await syncKvAndDb(env, { deviceId: fresh.device_id || "", email: fresh.email, tier, expiresAtMs: newExp, trialUsed: !!fresh.trial_used, isTrial: false, isBlocked: !!fresh.is_blocked });
+        }
+        const parts = [];
+        if (xpAdd > 0) parts.push(`+${xpAdd} XP`);
+        if (diaAdd > 0) parts.push(`+${diaAdd} diamantes`);
+        if (hrsAdd > 0) parts.push(`+${hrsAdd}h PRO`);
+        return json({ ok: true, message: `¡Recompensa reclamada! ${parts.join(" · ") || "Completado"}` });
+      } catch (err) {
+        await env.DB.prepare("DELETE FROM dp_blitz_claims WHERE challenge_id = ? AND user_id = ?").bind(chId, user.id).run();
+        return json({ error: "No se pudo acreditar la recompensa; intenta de nuevo." }, 500);
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/security-alert") {
@@ -4481,6 +5201,104 @@ async function handleRequest(request, env, ctx = null) {
         const nextNum = Number(cfg.season_number || 1) + 1;
         await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('season_number', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(nextNum)).run();
         return json({ ok: true, rewarded: top3.length, winners });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/clans") {
+        await ensureSecuritySchema(env.DB);
+        const clans = await fetchTopClans(env.DB, 30);
+        const payouts = (await env.DB.prepare(
+          "SELECT reward_tag, clan_id, rank_pos, member_count, hours_each, diamonds_each, rewarded_at_ms FROM dp_clan_payouts ORDER BY rewarded_at_ms DESC LIMIT 15"
+        ).all()).results || [];
+        return json({ ok: true, clans, payouts });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/reward-top-clans") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const rewardTag = String(b.rewardTag || "").trim().slice(0, 40);
+        if (!rewardTag) return json({ error: "Ingresa una etiqueta única (ej. 2026-W52)." }, 400);
+        const already = await env.DB.prepare("SELECT reward_tag FROM dp_clan_payouts WHERE reward_tag = ? LIMIT 1").bind(rewardTag).first();
+        if (already) return json({ error: "Ya se entregaron premios para la etiqueta " + rewardTag }, 409);
+
+        const clamp = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v || 0) || 0)));
+        const cfgPrizes = [
+          { hours: clamp(b.p1Hours, 168), diamonds: clamp(b.p1Diamonds, 1000) },
+          { hours: clamp(b.p2Hours, 168), diamonds: clamp(b.p2Diamonds, 1000) },
+          { hours: clamp(b.p3Hours, 168), diamonds: clamp(b.p3Diamonds, 1000) }
+        ];
+        const top3 = (await fetchTopClans(env.DB, 3)).filter(c => c.totalEarnings > 0);
+        if (!top3.length) return json({ error: "No hay clanes con ganancias para premiar." }, 400);
+        const now = Date.now();
+        const rewarded = [];
+        for (let i = 0; i < top3.length; i++) {
+          const clan = top3[i];
+          const pr = cfgPrizes[i];
+          const members = (await env.DB.prepare(
+            "SELECT u.* FROM dp_clan_members m INNER JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? AND u.is_blocked = 0"
+          ).bind(clan.id).all()).results || [];
+          for (const u of members) {
+            if (pr.diamonds > 0) {
+              await env.DB.prepare("UPDATE users SET diamonds = COALESCE(diamonds,0) + ? WHERE id = ?").bind(pr.diamonds, u.id).run();
+            }
+            if (pr.hours > 0 && u.email) {
+              const newExp = Math.max(now, Number(u.expires_at_ms || 0)) + pr.hours * 3600000;
+              const tier = u.tier && u.tier !== "none" ? u.tier : "pro";
+              await syncKvAndDb(env, { deviceId: u.device_id || "", email: u.email, tier, expiresAtMs: newExp, trialUsed: !!u.trial_used, isTrial: false, isBlocked: !!u.is_blocked });
+            }
+          }
+          await env.DB.prepare(
+            "INSERT INTO dp_clan_payouts (reward_tag, clan_id, rank_pos, member_count, hours_each, diamonds_each, rewarded_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).bind(rewardTag, clan.id, i + 1, members.length, pr.hours, pr.diamonds, now).run();
+          rewarded.push({ rank: i + 1, tag: clan.tag, name: clan.name, members: members.length, hoursEach: pr.hours, diamondsEach: pr.diamonds });
+        }
+        return json({ ok: true, rewardTag, rewarded });
+      }
+      if (request.method === "GET" && url.pathname === "/admin/blitz-challenges") {
+        await ensureSecuritySchema(env.DB);
+        const rows = (await env.DB.prepare(
+          `SELECT ch.*, (SELECT COUNT(*) FROM dp_blitz_claims bc WHERE bc.challenge_id = ch.id) AS claim_count
+           FROM dp_blitz_challenges ch ORDER BY ch.id DESC LIMIT 30`
+        ).all()).results || [];
+        return json({ ok: true, challenges: rows });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/blitz-challenge") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const title = String(b.title || "").trim().slice(0, 60);
+        const description = String(b.description || "").trim().slice(0, 160);
+        const scope = b.scope === "clan" ? "clan" : "individual";
+        const metric = ["orders", "earnings", "xp"].includes(b.metric) ? b.metric : "orders";
+        const targetValue = Number(b.targetValue || 0);
+        const durationHours = Math.max(1, Math.min(336, Number(b.durationHours || 48)));
+        const startInHours = Math.max(0, Math.min(168, Number(b.startInHours || 0)));
+        const rewardXp = Math.max(0, Math.min(10000, Math.round(Number(b.rewardXp || 0))));
+        const rewardDiamonds = Math.max(0, Math.min(1000, Math.round(Number(b.rewardDiamonds || 0))));
+        const rewardHours = Math.max(0, Math.min(72, Math.round(Number(b.rewardHours || 0))));
+        if (title.length < 3) return json({ error: "Título mínimo 3 caracteres." }, 400);
+        if (!Number.isFinite(targetValue) || targetValue < 1) return json({ error: "La meta debe ser mayor o igual a 1." }, 400);
+        const now = Date.now();
+        const startsAtMs = now + startInHours * 3600000;
+        const endsAtMs = startsAtMs + durationHours * 3600000;
+        const ins = await env.DB.prepare(
+          `INSERT INTO dp_blitz_challenges (title, description, scope, metric, target_value, reward_xp, reward_diamonds, reward_hours, starts_at_ms, ends_at_ms, active, created_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        ).bind(title, description, scope, metric, targetValue, rewardXp, rewardDiamonds, rewardHours, startsAtMs, endsAtMs, now).run();
+        return json({ ok: true, id: Number(ins.meta?.last_row_id || 0) });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/toggle-blitz") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        await env.DB.prepare("UPDATE dp_blitz_challenges SET active = ? WHERE id = ?").bind(b.active ? 1 : 0, Number(b.id || 0)).run();
+        return json({ ok: true });
+      }
+      if (request.method === "POST" && url.pathname === "/admin/delete-blitz") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const id = Number(b.id || 0);
+        await env.DB.prepare("DELETE FROM dp_blitz_claims WHERE challenge_id = ?").bind(id).run();
+        await env.DB.prepare("DELETE FROM dp_blitz_progress WHERE challenge_id = ?").bind(id).run();
+        await env.DB.prepare("DELETE FROM dp_blitz_challenges WHERE id = ?").bind(id).run();
+        return json({ ok: true });
       }
       if (request.method === "GET" && url.pathname === "/admin/features") {
         await ensureSecuritySchema(env.DB);
