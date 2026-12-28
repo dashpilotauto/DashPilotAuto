@@ -103,14 +103,14 @@ object AuthManager {
         val name = prefs.getString("name", "") ?: ""
         val role = prefs.getString("role", "user") ?: "user"
         val isVerified = prefs.getBoolean("isVerified", false)
-        val sessionToken = prefs.getString("sessionToken", "") ?: ""
+        val sessionToken = SecureSessionStorage.read(prefs, email)
         val refCode = prefs.getString("referralCode", "") ?: ""
         val rank = prefs.getString("rankTier", "Bronce I") ?: "Bronce I"
         val level = prefs.getInt("userLevel", 1)
         val diamonds = prefs.getInt("diamonds", 0)
         val devId = getDeviceId(context)
         _state.value = _state.value.copy(
-            isLoggedIn = email.isNotBlank() || username.isNotBlank(),
+            isLoggedIn = sessionToken.isNotBlank() && (email.isNotBlank() || username.isNotBlank()),
             username = username,
             email = email,
             name = name,
@@ -127,9 +127,14 @@ object AuthManager {
         fetchAppConfig(context)
     }
 
+    private val configInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastConfigSuccess = -60_000L
+
     fun fetchAppConfig(context: Context) {
+        if (android.os.SystemClock.elapsedRealtime() - lastConfigSuccess < 60_000L ||
+            !configInFlight.compareAndSet(false, true)) return
         scope.launch {
-            runCatching {
+            try { runCatching {
                 val conn = (URL("$BACKEND_BASE_URL/app-config").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
@@ -171,7 +176,8 @@ object AuthManager {
                     loginBannerText = json.optString("loginBannerText", ""),
                     activeAnnouncement = announcement
                 )
-            }
+                lastConfigSuccess = android.os.SystemClock.elapsedRealtime()
+            } } finally { configInFlight.set(false) }
         }
     }
 
@@ -185,10 +191,9 @@ object AuthManager {
         scope.launch {
             try {
             runCatching {
-                val pendingAc = AutoclickTelemetry.peekPending(context)
                 val appVer = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
                 val devModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
-                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&appVersion=${java.net.URLEncoder.encode(appVer, "UTF-8")}&deviceModel=${java.net.URLEncoder.encode(devModel, "UTF-8")}&dAccept=${pendingAc.accept}&dReject=${pendingAc.reject}&dNav=${pendingAc.nav}&dMsg=${pendingAc.msg}"
+                val q = "username=${java.net.URLEncoder.encode(cur.username, "UTF-8")}&email=${java.net.URLEncoder.encode(cur.email, "UTF-8")}&deviceId=${java.net.URLEncoder.encode(cur.deviceId, "UTF-8")}&appVersion=${java.net.URLEncoder.encode(appVer, "UTF-8")}&deviceModel=${java.net.URLEncoder.encode(devModel, "UTF-8")}"
                 val conn = (URL("$BACKEND_BASE_URL/sync-profile?$q").openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = false
                     setRequestProperty("Authorization", "Bearer ${cur.sessionToken}")
@@ -214,7 +219,6 @@ object AuthManager {
                 if (code !in 200..299) return@runCatching
                 val json = JSONObject(body)
                 if (!json.optBoolean("ok", false)) return@runCatching
-                AutoclickTelemetry.commitSent(context, pendingAc)
 
                 val isBlocked = json.optBoolean("isBlocked", false)
                 val blockedUntil = json.optLong("blockedUntilMs", 0L)
@@ -277,6 +281,7 @@ object AuthManager {
                     rankTier = rank,
                     acceptedOrders = json.optInt("acceptedOrders", cur.acceptedOrders)
                 )
+                runCatching { AutoclickTelemetry.flush(context, cur, BACKEND_BASE_URL) }
             }
             } finally {
                 profileSyncInFlight.set(false)
@@ -547,7 +552,8 @@ object AuthManager {
             .remove("diamonds")
             .remove("isVerified")
             .remove("sessionToken")
-            .apply()
+            .remove("sessionTokenEncrypted")
+            .commit()
         LicenseManager.clearPaymentHistory()
         _state.value = AuthUiState(
             isLoggedIn = false,
@@ -578,8 +584,8 @@ object AuthManager {
             }
         }
 
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
             .putString("username", username)
             .putString("email", email)
             .putString("name", name)
@@ -589,8 +595,7 @@ object AuthManager {
             .putInt("userLevel", userLevel)
             .putInt("diamonds", diamonds)
             .putBoolean("isVerified", isVerified)
-            .putString("sessionToken", sessionToken)
-            .apply()
+        SecureSessionStorage.write(prefs, editor, email, sessionToken)
     }
 
     private fun postJson(urlStr: String, payload: JSONObject, token: String = ""): Pair<Int, String> {

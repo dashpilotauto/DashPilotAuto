@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         handleWidgetAction(intent)
         super.onCreate(savedInstanceState)
+        com.dashpilotauto.app.billing.CoreNotificationRouter.capture(intent)
         AppPrefs.init(applicationContext)
         AppPrefs.rolloverDailyExpensesIfNewDay(applicationContext)
         DashPilotStateHolder.initContext(applicationContext)
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.dashpilotauto.app.billing.CoreNotificationRouter.capture(intent)
         handleWidgetAction(intent)
     }
 

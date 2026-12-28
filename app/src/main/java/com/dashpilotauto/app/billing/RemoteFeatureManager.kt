@@ -4,6 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
+import org.json.JSONObject
+import com.dashpilotauto.app.BuildConfig
+import com.dashpilotauto.app.engine.FeatureAudience
 
 data class RemoteFeature(
     val id: Int,
@@ -52,18 +55,23 @@ object RemoteFeatureManager {
     private const val PREFS = "dashpilot_remote_features"
     private const val KEY_JSON = "features_json"
 
+    @Volatile private var cacheLoaded = false
     private val _features = MutableStateFlow<List<RemoteFeature>>(emptyList())
     val features: StateFlow<List<RemoteFeature>> = _features
 
+    @Synchronized
     fun loadCached(context: Context) {
-        if (_features.value.isNotEmpty()) return
+        if (cacheLoaded) return
+        cacheLoaded = true
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_JSON, null) ?: return
         runCatching { _features.value = parseArray(JSONArray(raw)) }
     }
 
+    @Synchronized
     fun updateFromJson(array: JSONArray?, context: Context) {
         if (array == null) return
         val parsed = parseArray(array)
+        cacheLoaded = true
         _features.value = parsed
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_JSON, array.toString()).apply()
@@ -71,18 +79,43 @@ object RemoteFeatureManager {
 
     fun activeForTab(tabKey: String, tier: LicenseTier = LicenseManager.state.value.activeTier,
                      source: List<RemoteFeature> = _features.value): List<RemoteFeature> =
-        source.filter { it.tabKey.equals(tabKey, ignoreCase = true) && it.enabled &&
-            when (it.minTier.lowercase()) {
-                "free", "none" -> true
-                "basic" -> tier.includes(LicenseTier.BASIC)
-                "pro" -> tier.includes(LicenseTier.PRO)
-                "elite" -> tier.includes(LicenseTier.ELITE)
-                else -> false
-            } }.sortedWith(compareBy<RemoteFeature> { it.sortOrder }.thenBy { it.id })
+        source.filter { it.tabKey.equals(tabKey, ignoreCase = true) &&
+            permits(it, tier) }.sortedWith(compareBy<RemoteFeature> { it.sortOrder }.thenBy { it.id })
 
-    fun isFeatureEnabled(featureKey: String, defaultValue: Boolean = true): Boolean {
-        val f = _features.value.firstOrNull { it.featureKey.equals(featureKey, ignoreCase = true) }
-        return f?.enabled ?: defaultValue
+    fun isFeatureEnabled(featureKey: String, defaultValue: Boolean = true,
+                         city: String? = null, platform: String? = null): Boolean {
+        val matches = _features.value.filter { it.featureKey.equals(featureKey, ignoreCase = true) }
+        if (matches.isEmpty()) return defaultValue
+        return matches.all { permits(it, LicenseManager.state.value.activeTier, city, platform) }
+    }
+
+    private fun permits(feature: RemoteFeature, tier: LicenseTier, city: String? = null,
+                        platform: String? = null): Boolean {
+        if (!feature.enabled) return false
+        val allowedTier = when (feature.minTier.lowercase()) {
+            "free", "none" -> true
+            "basic" -> tier.includes(LicenseTier.BASIC)
+            "pro" -> tier.includes(LicenseTier.PRO)
+            "elite" -> tier.includes(LicenseTier.ELITE)
+            else -> false
+        }
+        if (!allowedTier) return false
+        return runCatching {
+            val config = JSONObject(feature.configJson)
+            if (!config.has("audience")) return@runCatching true
+            val a = config.getJSONObject("audience")
+            fun list(key: String): Set<String> {
+                if (!a.has(key)) return emptySet()
+                val arr = a.getJSONArray(key)
+                require(arr.length() in 1..500)
+                return (0 until arr.length()).map { arr.getString(it).trim().lowercase() }.toSet()
+            }
+            require(a.keys().asSequence().all { it in setOf("minVersionCode","maxVersionCode","rolloutPercent","users","cities","platforms") })
+            val user = AuthManager.state.value.username
+            FeatureAudience.permits(feature.featureKey, BuildConfig.VERSION_CODE, user, city, platform,
+                a.optInt("minVersionCode", 0), a.optInt("maxVersionCode", Int.MAX_VALUE),
+                a.optInt("rolloutPercent", 100), list("users"), list("cities"), list("platforms"))
+        }.getOrDefault(false)
     }
 
     private fun parseArray(arr: JSONArray): List<RemoteFeature> {
@@ -96,7 +129,7 @@ object RemoteFeatureManager {
                     featureKey = o.optString("feature_key", ""),
                     title = o.optString("title", ""),
                     description = o.optString("description", ""),
-                    enabled = o.optInt("enabled", 1) == 1 || o.optBoolean("enabled", true),
+                    enabled = FeatureAudience.enabledValue(o.opt("enabled")),
                     minTier = o.optString("min_tier", "free"),
                     badge = o.optString("badge", ""),
                     configJson = o.optString("config_json", "{}"),

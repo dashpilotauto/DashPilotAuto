@@ -268,7 +268,7 @@ object OtaAutoUpdaterEngine {
                 .setContentIntent(pendingIntent)
                 .build()
 
-            nm.notify(NOTIF_ID, notif)
+            com.dashpilotauto.app.billing.CoreNotificationRouter.deliver(context, "updates", NOTIF_ID, notif, urgent = true)
         }
     }
 

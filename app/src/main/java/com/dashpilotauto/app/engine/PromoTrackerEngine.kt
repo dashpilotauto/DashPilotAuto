@@ -218,7 +218,7 @@ object PromoTrackerEngine {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
-            nm.notify((System.currentTimeMillis() % 10000).toInt() + 5000, notif)
+            com.dashpilotauto.app.billing.CoreNotificationRouter.deliver(context, "promotions", (System.currentTimeMillis() % 10000).toInt() + 5000, notif)
         }
     }
 

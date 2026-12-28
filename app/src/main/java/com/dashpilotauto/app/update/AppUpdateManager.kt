@@ -281,8 +281,8 @@ object AppUpdateManager {
             .setContentIntent(pi)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notif)
-        prefs.edit().putInt(KEY_NOTIFIED_CODE, info.versionCode).apply()
+        if (com.dashpilotauto.app.billing.CoreNotificationRouter.deliver(context, "updates", NOTIFICATION_ID, notif, urgent = true))
+            prefs.edit().putInt(KEY_NOTIFIED_CODE, info.versionCode).apply()
     }
 
     fun skipUpdate(context: Context, versionCode: Int) {

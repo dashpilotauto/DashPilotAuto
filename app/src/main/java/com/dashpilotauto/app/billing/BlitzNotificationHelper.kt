@@ -22,11 +22,21 @@ object BlitzNotificationHelper {
     private const val ENDING_SOON_MS = 6 * 3_600_000L
     private const val MAX_STORED_EVENTS = 80
 
+    @Synchronized
     fun evaluateAndNotify(context: Context, state: ClansBlitzUiState) {
         if (state.challenges.isEmpty()) return
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val notified = prefs.getStringSet(KEY_NOTIFIED_SET, emptySet()).orEmpty().toMutableList()
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.email.isBlank()) return
+        val owner = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(auth.email.lowercase().toByteArray()).joinToString("") { "%02x".format(it) }
+        val accountKey = "${KEY_NOTIFIED_SET}_$owner"
+        val notified = prefs.getStringSet(accountKey, emptySet()).orEmpty().toMutableList()
+        if (!prefs.getBoolean("legacy_migrated", false)) {
+            notified.addAll(prefs.getStringSet(KEY_NOTIFIED_SET, emptySet()).orEmpty())
+            prefs.edit().putStringSet(accountKey, notified.toSet()).putBoolean("legacy_migrated", true).apply()
+        }
         val now = System.currentTimeMillis()
         var changed = false
 
@@ -84,7 +94,7 @@ object BlitzNotificationHelper {
             while (notified.size > MAX_STORED_EVENTS) {
                 notified.removeAt(0)
             }
-            prefs.edit().putStringSet(KEY_NOTIFIED_SET, notified.toSet()).apply()
+            prefs.edit().putStringSet(accountKey, notified.toSet()).apply()
         }
     }
 
@@ -136,9 +146,6 @@ object BlitzNotificationHelper {
             .setContentIntent(pi)
             .build()
 
-        return runCatching {
-            NotificationManagerCompat.from(context).notify(notifId, notif)
-            true
-        }.getOrDefault(false)
+        return CoreNotificationRouter.deliver(context, "blitz", notifId, notif)
     }
 }

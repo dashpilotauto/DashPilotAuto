@@ -959,6 +959,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val rejectedTodaySum = if (mainHost) rejectedTodaySumLedger else maxOf(rejectedTodaySumLedger, rejectedHolderSum, holderUi.dailyDeclinedMissedPayout)
                 val topGateCode = holderUi.gateRecords.firstOrNull()?.gateCode?.takeIf { it.isNotBlank() && it != "N/A" }
 
+                val motionAllowed = rememberCoreMotionAllowed()
+                CompositionLocalProvider(LocalCoreMotionAllowed provides motionAllowed) {
                 CompactActionBubbleOverlay(
                     state = bubbleState,
                     theme = currentTheme,
@@ -1137,6 +1139,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         stopSelf()
                     }
                 )
+                }
             }
         }
 
@@ -1766,7 +1769,7 @@ private fun CompactActionBubbleOverlay(
                 onDisableBubble()
             },
             modifier = dragModifier,
-            metricMotionEnabled = !isDragging && !nearDiscard
+            metricMotionEnabled = !isDragging && !nearDiscard && LocalCoreMotionAllowed.current
         )
     }
 
@@ -1810,13 +1813,15 @@ private fun CompactActionBubbleOverlay(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(scaledDp(8f, cardScale))
                 ) {
-                    val panelSpinInf = rememberInfiniteTransition(label = "panelDiamondSpin")
-                    val panelSpin by panelSpinInf.animateFloat(
+                    val panelSpin = if (LocalCoreMotionAllowed.current) {
+                        val panelSpinInf = rememberInfiniteTransition(label = "panelDiamondSpin")
+                        panelSpinInf.animateFloat(
                         initialValue = 0f,
                         targetValue = 360f,
                         animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
                         label = "panelSpin"
-                    )
+                        ).value
+                    } else 0f
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2181,7 +2186,7 @@ private fun CompactActionBubbleOverlay(
                         profileName = activeProfileName,
                         cardScale = cardScale,
                         fontScale = fontScale,
-                        metricMotionEnabled = !isDragging && !nearDiscard && state.expanded
+                        metricMotionEnabled = !isDragging && !nearDiscard && state.expanded && LocalCoreMotionAllowed.current
                     )
 
                     Row(
@@ -2852,8 +2857,9 @@ private fun resolveHudLetterSpacing(fontStyleIdx: Int): TextUnit = when (fontSty
 
 @Composable
 private fun rememberMetallicShimmerBrush(primary: Color, secondary: Color): Brush {
-    val inf = rememberInfiniteTransition(label = "hudMetallicShimmer")
-    val progress by inf.animateFloat(
+    val progress = if (LocalCoreMotionAllowed.current) {
+        val inf = rememberInfiniteTransition(label = "hudMetallicShimmer")
+        inf.animateFloat(
         initialValue = -0.35f,
         targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
@@ -2861,7 +2867,8 @@ private fun rememberMetallicShimmerBrush(primary: Color, secondary: Color): Brus
             repeatMode = RepeatMode.Restart
         ),
         label = "hudShimmerShift"
-    )
+        ).value
+    } else 0.5f
     val startX = progress * 420f
     return Brush.linearGradient(
         colors = listOf(
@@ -3134,7 +3141,7 @@ fun BubbleProOfferCard(
     val isEliteOfferCard = state.hasOffer &&
         freshness?.hideMetrics != true &&
         ((telemetry.payout ?: 0.0) >= 20.0 || (telemetry.dollarsPerMile ?: 0.0) >= 2.50)
-    val eliteBorderStroke = if (isEliteOfferCard && !nightDim) {
+    val eliteBorderStroke = if (isEliteOfferCard && !nightDim && LocalCoreMotionAllowed.current) {
         val eliteInf = rememberInfiniteTransition(label = "eliteNeonBorder")
         val eliteAngle by eliteInf.animateFloat(
             initialValue = 0f,
@@ -3306,13 +3313,15 @@ fun BubbleProOfferCard(
                         )
                     }
                     if (isUrgentOffer) {
-                        val urgInf = rememberInfiniteTransition(label = "offerUrgency")
-                        val urgScale by urgInf.animateFloat(
+                        val urgScale = if (LocalCoreMotionAllowed.current) {
+                            val urgInf = rememberInfiniteTransition(label = "offerUrgency")
+                            urgInf.animateFloat(
                             initialValue = 0.94f,
                             targetValue = 1.14f,
                             animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse),
                             label = "urgScale"
-                        )
+                            ).value
+                        } else 1f
                         Surface(
                             color = Color(0xFF7F1D1D),
                             border = BorderStroke(1.4.dp, Color(0xFFFF1744)),
@@ -3475,8 +3484,9 @@ private fun RotatingFacetedDiamond(
     secondaryColor: Color,
     sizeDp: Dp
 ) {
-    val inf = rememberInfiniteTransition(label = "realDiamond3D")
-    val angleRad by inf.animateFloat(
+    val (angleRad, tiltWave) = if (LocalCoreMotionAllowed.current) {
+        val inf = rememberInfiniteTransition(label = "realDiamond3D")
+        val angleRad = inf.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -3484,8 +3494,8 @@ private fun RotatingFacetedDiamond(
             repeatMode = RepeatMode.Restart
         ),
         label = "diamondAngle3D"
-    )
-    val tiltWave by inf.animateFloat(
+        ).value
+        val tiltWave = inf.animateFloat(
         initialValue = -0.22f,
         targetValue = 0.22f,
         animationSpec = infiniteRepeatable(
@@ -3493,7 +3503,9 @@ private fun RotatingFacetedDiamond(
             repeatMode = RepeatMode.Reverse
         ),
         label = "diamondTilt3D"
-    )
+        ).value
+        angleRad to tiltWave
+    } else 0f to 0f
 
     Canvas(modifier = Modifier.size(sizeDp)) {
         val w = size.width
@@ -3922,13 +3934,15 @@ fun UnTimeCircleTenMinBubble(
             val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
             val compactGamif by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
             val compactDiamondColor = Color(compactGamif.tier.primaryHex)
-            val compactSpinInf = rememberInfiniteTransition(label = "compactDiamondSpin")
-            val compactSpin by compactSpinInf.animateFloat(
+            val compactSpin = if (LocalCoreMotionAllowed.current) {
+                val compactSpinInf = rememberInfiniteTransition(label = "compactDiamondSpin")
+                compactSpinInf.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
                 animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
                 label = "compactSpin"
-            )
+                ).value
+            } else 0f
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = Color(0xF00B172A),
@@ -4009,13 +4023,15 @@ fun UnTimeCircleTenMinBubble(
         }
 
         val isTimerUrgent = tenMinActive && remaining in 1..10
-        val timerUrgInf = rememberInfiniteTransition(label = "tenMinUrgency")
-        val timerUrgScale by timerUrgInf.animateFloat(
+        val timerUrgScale = if (isTimerUrgent && LocalCoreMotionAllowed.current) {
+            val timerUrgInf = rememberInfiniteTransition(label = "tenMinUrgency")
+            timerUrgInf.animateFloat(
             initialValue = 1.0f,
             targetValue = if (isTimerUrgent) 1.12f else 1.0f,
             animationSpec = infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse),
             label = "timerUrgScale"
-        )
+            ).value
+        } else 1f
         val timerBackground = when {
             tenMinExpiredAlerting || isTimerUrgent ->
                 Color(0xFF7F1D1D)
@@ -4094,4 +4110,28 @@ fun UnTimeCircleTenMinBubble(
             }
         }
     }
+}
+
+
+private val LocalCoreMotionAllowed = compositionLocalOf { true }
+
+@Composable
+private fun rememberCoreMotionAllowed(): Boolean {
+    val context = LocalContext.current
+    val remoteFeatures by com.dashpilotauto.app.billing.RemoteFeatureManager.features.collectAsState()
+    val policy = remember(remoteFeatures) {
+        com.dashpilotauto.app.billing.RemoteFeatureManager.isFeatureEnabled("core_adaptive_motion")
+    }
+    var allowed by remember { mutableStateOf(true) }
+    LaunchedEffect(context, policy) {
+        if (!policy) { allowed = false; return@LaunchedEffect }
+        val power = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+        while (true) {
+            val severe = if (android.os.Build.VERSION.SDK_INT >= 29)
+                (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE else false
+            allowed = power?.isPowerSaveMode != true && !severe
+            delay(15_000L)
+        }
+    }
+    return allowed && policy
 }

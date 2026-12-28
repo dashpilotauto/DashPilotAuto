@@ -32,11 +32,17 @@ object MembershipExpiryNotice {
         val channel = "dp_membership"
         manager.createNotificationChannel(NotificationChannel(channel, "Membresía DashPilotAuto", NotificationManager.IMPORTANCE_DEFAULT))
         val text = if (threshold == 0) "Tu membresía ha vencido." else "Tu membresía vence en menos de $threshold día(s)."
-        val notification = Notification.Builder(context, channel)
+        val open = android.content.Intent(context, com.dashpilotauto.app.MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("open_dp_membership", true)
+        }
+        val pending = android.app.PendingIntent.getActivity(context, 2087, open,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(context, channel).setContentIntent(pending)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("DashPilotAuto PRO").setContentText(text)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build()
-        manager.notify(2087, notification)
-        prefs.edit().putString(key, marker).apply()
+        if (CoreNotificationRouter.deliver(context, "membership", 2087, notification))
+            prefs.edit().putString(key, marker).apply()
     }
 }

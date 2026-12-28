@@ -706,11 +706,19 @@ fun DashPilotScreen(
     val blitzStartupCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         com.dashpilotauto.app.billing.RankedManager.fetchClansAndBlitz(blitzStartupCtx)
-        val launchIntent = (blitzStartupCtx as? android.app.Activity)?.intent
-        if (launchIntent?.getBooleanExtra("open_clans_tab", false) == true) {
-            launchIntent.removeExtra("open_clans_tab")
-            com.dashpilotauto.app.billing.RankedManager.requestOpenClansTab()
-            open(ProPage.RANKED)
+    }
+    val notificationRoute by com.dashpilotauto.app.billing.CoreNotificationRouter.route.collectAsState()
+    LaunchedEffect(notificationRoute) {
+        when (notificationRoute) {
+            "clans" -> {
+                com.dashpilotauto.app.billing.RankedManager.requestOpenClansTab()
+                open(ProPage.RANKED)
+                com.dashpilotauto.app.billing.CoreNotificationRouter.handled("clans")
+            }
+            "membership" -> {
+                open(ProPage.PAGOS)
+                com.dashpilotauto.app.billing.CoreNotificationRouter.handled("membership")
+            }
         }
     }
     RenewalWarningDialog(onOpenPayments = { open(ProPage.PAGOS) })

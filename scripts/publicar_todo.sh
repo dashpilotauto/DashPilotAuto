@@ -38,6 +38,20 @@ PY
 }
 
 CUR_VER="$(get_ver)"
+TARGET_VER="$CUR_VER"
+if [ "$MODE" = "full" ] || [ "$MODE" = "ota" ]; then
+  TARGET_VER=$(python3 - "$CUR_VER" <<'PYVER'
+import sys
+p=sys.argv[1].split("."); p[-1]=str(int(p[-1])+1); print(".".join(p))
+PYVER
+)
+  if git show-ref --verify --quiet "refs/tags/v$TARGET_VER"; then
+    echo "Etiqueta local existente; no se publicará."; exit 1
+  fi
+  if [ -n "$(git ls-remote --tags origin "refs/tags/v$TARGET_VER")" ]; then
+    echo "Etiqueta remota existente; no se publicará."; exit 1
+  fi
+fi
 echo "=========================================="
 echo " DashPilotAuto | Modo: ${MODE} | Base: v${CUR_VER} | Rama: ${BRANCH}"
 echo " Mensaje: ${MSG}"
@@ -69,7 +83,7 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
   W=(npx --yes wrangler@4.177.0)
   CONFIG="stripe_backend/wrangler.jsonc"
 
-  "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${CUR_VER}" --message "DashPilotAuto v${CUR_VER}: ${MSG}" | tee "$OUT/upload.log"
+  "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${TARGET_VER}" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" | tee "$OUT/upload.log"
 
   VERSION=$(python3 - "$OUT/upload.log" <<'PY'
 import re, sys
@@ -111,7 +125,7 @@ PY
     echo "▶ [AUTO] Ejecutando ACTIVAR (${VERSION}@100%)..."
   fi
 
-  "${W[@]}" versions deploy "${VERSION}@100%" --config "$CONFIG" --message "DashPilotAuto v${CUR_VER}: ${MSG}" --yes
+  "${W[@]}" versions deploy "${VERSION}@100%" --config "$CONFIG" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" --yes
   "${W[@]}" deployments status --name dashpilot-billing
 
   python3 - "$CUR_VER" <<'PY'
@@ -155,6 +169,11 @@ fi
 
 # 5. Rama de respaldo fija backup/vX.Y.Z
 NEW_VER="$(get_ver)"
-git branch -f "backup/v${NEW_VER}" HEAD
-git push -f origin "backup/v${NEW_VER}"
+if git show-ref --verify --quiet "refs/heads/backup/v${NEW_VER}"; then
+  [ "$(git rev-parse "backup/v${NEW_VER}")" = "$(git rev-parse HEAD)" ] || {
+    echo "Respaldo local existente con otro commit. No se sobrescribe."; exit 1; }
+else
+  git branch "backup/v${NEW_VER}" HEAD
+fi
+git push origin "backup/v${NEW_VER}"
 echo "✅ Ciclo completo terminado: v${NEW_VER} publicada en OTA y respaldada en backup/v${NEW_VER} y backup/ultimo-estable."

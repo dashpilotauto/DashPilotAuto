@@ -202,6 +202,37 @@ fun DiagnosticsProCard() {
                 }
 
                 HorizontalDivider()
+                var quiet by remember { mutableStateOf(com.dashpilotauto.app.billing.CoreNotificationRouter.quietEnabled(context)) }
+                var membership by remember { mutableStateOf(com.dashpilotauto.app.billing.CoreNotificationRouter.categoryEnabled(context, "membership")) }
+                var blitz by remember { mutableStateOf(com.dashpilotauto.app.billing.CoreNotificationRouter.categoryEnabled(context, "blitz")) }
+                var pendingOps by remember { mutableStateOf(0L) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        pendingOps = withContext(Dispatchers.IO) {
+                            com.dashpilotauto.app.billing.AutoclickTelemetry.pendingCount(context)
+                        }
+                        delay(10_000L)
+                    }
+                }
+                Text("Core Foundation PRO", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                DiagnosticStatusRow("Eventos operativos / Pending", pendingOps.toString())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Silencio / Quiet hours 22:00–07:00", modifier = Modifier.weight(1f))
+                    Switch(quiet, { quiet = it; com.dashpilotauto.app.billing.CoreNotificationRouter.setQuietEnabled(context, it) })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Membresía / Membership", modifier = Modifier.weight(1f))
+                    Switch(membership, { membership = it; com.dashpilotauto.app.billing.CoreNotificationRouter.setCategoryEnabled(context, "membership", it) })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Weekend Blitz", modifier = Modifier.weight(1f))
+                    Switch(blitz, { blitz = it; com.dashpilotauto.app.billing.CoreNotificationRouter.setCategoryEnabled(context, "blitz", it) })
+                }
+
+                HorizontalDivider()
 
                 Text(
                     text = "Servicios y configuracion",

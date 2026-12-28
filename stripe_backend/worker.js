@@ -4356,6 +4356,37 @@ async function handleRequest(request, env, ctx = null) {
         .bind(String(user.id),String(user.device_id||""),String(b.alertType||"CLIENT_REPORT").slice(0,64),"INFO",String(b.details||"").slice(0,500),Date.now()).run();
       return json({ok:true,reviewRequired:true});
     }
+    // Block 16: durable, account-scoped, idempotent operational counters (not financial rewards).
+    if (request.method === "POST" && url.pathname === "/telemetry/operations") {
+      const user = await sessionUser(request, env);
+      if (!user) return json({error:"Sesión requerida"},401);
+      const raw = await request.text();
+      if (raw.length > 4096) return json({error:"Evento demasiado grande"},413);
+      let body;
+      try { body = JSON.parse(raw); } catch (_) { return json({error:"Evento inválido"},400); }
+      const id = body?.eventId;
+      const counts = ["accept","reject","nav","msg"].map(k => body?.[k]);
+      if (typeof id !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) ||
+          !counts.every(v => Number.isSafeInteger(v) && v >= 0 && v <= 1000) || !counts.some(v=>v>0))
+        return json({error:"Evento inválido"},400);
+      const fingerprint = JSON.stringify(counts);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS dp_operation_receipts (user_id INTEGER NOT NULL,event_id TEXT NOT NULL,fingerprint TEXT NOT NULL,nonce TEXT NOT NULL,created_at_ms INTEGER NOT NULL,PRIMARY KEY(user_id,event_id))").run();
+      const previous = await env.DB.prepare("SELECT fingerprint FROM dp_operation_receipts WHERE user_id=? AND event_id=?").bind(user.id,id).first();
+      if (previous) return previous.fingerprint === fingerprint ? json({ok:true,eventId:id,replayed:true}) : json({error:"Identificador en conflicto"},409);
+      if (!(await reserveAuthAttempt(request,env,"operation-events",120))) return json({error:"Límite temporal"},429);
+      const nonce = crypto.randomUUID(), now = Date.now();
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO dp_operation_receipts(user_id,event_id,fingerprint,nonce,created_at_ms) SELECT id,?,?,?,? FROM users WHERE id=? AND session_token=? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=?")
+          .bind(id,fingerprint,nonce,now,user.id,user.session_token,now),
+        env.DB.prepare("UPDATE users SET autoclick_accept=COALESCE(autoclick_accept,0)+?,autoclick_reject=COALESCE(autoclick_reject,0)+?,autoclick_nav=COALESCE(autoclick_nav,0)+?,autoclick_msg=COALESCE(autoclick_msg,0)+? WHERE id=? AND EXISTS(SELECT 1 FROM dp_operation_receipts WHERE user_id=? AND event_id=? AND nonce=?)")
+          .bind(...counts,user.id,user.id,id,nonce)
+      ]);
+      const receipt = await env.DB.prepare("SELECT fingerprint FROM dp_operation_receipts WHERE user_id=? AND event_id=?").bind(user.id,id).first();
+      if (!receipt) return json({error:"Sesión cambió"},401);
+      if (receipt.fingerprint !== fingerprint) return json({error:"Identificador en conflicto"},409);
+      return json({ok:true,eventId:id});
+    }
+
     if (request.method === "POST" && url.pathname === "/sync-stats") {
       const user=await sessionUser(request,env);
       if(!user)return json({error:"Sesión requerida"},401);
@@ -5836,7 +5867,17 @@ async function handleRequest(request, env, ctx = null) {
           typeof b.tab_key!=="string" || !/^[a-zA-Z0-9_.-]{1,80}$/.test(b.tab_key) ||
           typeof b.title!=="string" || !b.title.trim() || b.title.length>120 ||
           String(b.config_json||"{}").length>16000) return json({error:"Función o membresía inválida"},400);
-        try {const cfg=JSON.parse(b.config_json||"{}");if(!cfg||Array.isArray(cfg)||typeof cfg!=="object")throw Error("config");} catch(_){return json({error:"JSON de configuración inválido"},400);}
+        try {
+          const cfg=JSON.parse(b.config_json||"{}");
+          if(!cfg||Array.isArray(cfg)||typeof cfg!=="object")throw Error("config");
+          if (Object.hasOwn(cfg,"audience")) {
+            const a=cfg.audience;
+            if (!a||Array.isArray(a)||typeof a!=="object"||Object.keys(a).some(k=>!["minVersionCode","maxVersionCode","rolloutPercent","users","cities","platforms"].includes(k))) throw Error("audience");
+            for (const k of ["minVersionCode","maxVersionCode","rolloutPercent"]) if (Object.hasOwn(a,k) && (!Number.isSafeInteger(a[k])||a[k]<0||a[k]>(k==="rolloutPercent"?100:2147483647))) throw Error("range");
+            if ((a.minVersionCode??0)>(a.maxVersionCode??2147483647)) throw Error("version");
+            for (const k of ["users","cities","platforms"]) if (Object.hasOwn(a,k) && (!Array.isArray(a[k])||a[k].length<1||a[k].length>500||a[k].some(v=>typeof v!=="string"||!v.trim()||v.length>100||v.includes("@")||(k==="users"&&!/^DP-[A-Z0-9-]{1,40}$/i.test(v))))) throw Error("targets");
+          }
+        } catch(_){return json({error:"JSON de configuración o audiencia inválida"},400);}
         const now = Date.now();
         if (b.id) {
           await env.DB.prepare(

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.98",
-  "tag": "v2.0.98",
-  "releasedAt": "2026-12-28T10:35:36Z",
+  "versionName": "2.0.99",
+  "tag": "v2.0.99",
+  "releasedAt": "2026-12-28T23:21:43Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32614,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.98/DashPilotAuto-v2.0.98.apk",
-  "changelog": "v2.0.98: Fase 22: alertas Weekend Blitz, notificaciones locales y tarjeta en Inicio",
-  "sha256": "f6f948e446bd2b8a1631672ff5c6571da23b5ffb43f06a1cc82636bb0ec5c909"
+  "versionCode": 32615,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.99/DashPilotAuto-v2.0.99.apk",
+  "changelog": "v2.0.99: Bloque 16 Core Foundation PRO: políticas remotas, cola de eventos, sesión cifrada, rendimiento y notificaciones",
+  "sha256": "d01440fd077a769aa9f5f2e466764cfec8d18b6df8b3366982d0fb8ab635153a"
 }
