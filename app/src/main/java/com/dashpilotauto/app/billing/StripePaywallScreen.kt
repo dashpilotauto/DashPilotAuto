@@ -85,7 +85,7 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
     var selectedTier by remember { mutableStateOf(LicenseTier.PRO) }
 
     LaunchedEffect(Unit) {
-        LicenseManager.initAndSync(context)
+        // DashPilotScreen and AuthManager already initialize/refresh the license.
         LicenseManager.fetchMyPayments(context)
     }
 
@@ -232,6 +232,17 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             )
         }
 
+        // Mensajes de estado o error
+        if (ui.errorMessage.isNotBlank()) {
+            Text(ui.errorMessage, color = Color(0xFFF87171), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        if (ui.statusMessage.isNotBlank()) {
+            Text(ui.statusMessage, color = accent, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        if (ui.errorMessage.isNotBlank() && !ui.isUnlocked) {
+            OutlinedButton(onClick = { LicenseManager.refreshFromServer(context) },
+                enabled = !ui.isLoading, modifier = Modifier.fillMaxWidth()) { Text("Verificar licencia") }
+        }
         // Tarjeta de 3 días gratis (solo si aún no la usó)
         if (!ui.trialAlreadyUsed && !ui.isUnlocked) {
             Column(
@@ -433,13 +444,7 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             }
         }
 
-        // Mensajes de estado o error
-        if (ui.errorMessage.isNotBlank()) {
-            Text(ui.errorMessage, color = Color(0xFFF87171), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
-        if (ui.statusMessage.isNotBlank()) {
-            Text(ui.statusMessage, color = accent, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
+
 
 
         if (myPayments.isNotEmpty()) {

@@ -134,6 +134,27 @@ async function reserveAuthAttempt(request,env,action,limit) {
   if (Math.random()<0.01) await env.DB.prepare("DELETE FROM dp_auth_limits WHERE slot<?").bind(slot-96).run();
   return r.meta?.changes===1;
 }
+async function ensureTrialClaims(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS dp_trial_claims(device_id TEXT PRIMARY KEY,user_id INTEGER UNIQUE NOT NULL,claim TEXT NOT NULL,expires_at_ms INTEGER NOT NULL)").run();
+}
+function licenseFromAccount(user, isTrial=false, extraUsed=false) {
+  const now=Date.now(),blocked=!!user.is_blocked||Number(user.blocked_until_ms||0)>now;
+  const expiry=Number(user.expires_at_ms||0);
+  const active=!blocked&&(user.role==="admin"||(["basic","pro","elite"].includes(user.tier)&&expiry>now));
+  return {active,tier:active?(user.role==="admin"?"elite":user.tier):"none",expiresAtMs:active?(user.role==="admin"?now+3650*86400000:expiry):0,
+    trialUsed:!!user.trial_used||extraUsed,isTrial:active&&isTrial};
+}
+async function accountTrialInfo(env,user,deviceId,record) {
+  let claim=null,other=null;
+  try {
+    await ensureTrialClaims(env.DB);
+    claim=await env.DB.prepare("SELECT user_id,expires_at_ms FROM dp_trial_claims WHERE user_id=?").bind(user.id).first();
+    other=await env.DB.prepare("SELECT user_id FROM dp_trial_claims WHERE device_id=?").bind(deviceId).first();
+  } catch (_) { /* current D1 membership remains authoritative */ }
+  const legacyTrial=record?.isTrial===true&&Number(record.expiresAtMs)===Number(user.expires_at_ms)&&!!user.trial_used;
+  return licenseFromAccount(user,!!(claim&&Number(claim.expires_at_ms)===Number(user.expires_at_ms))||legacyTrial,
+    !!record?.trialUsed||!!other);
+}
 async function rememberDevice(env,user,deviceId) {
   if(!deviceId)return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS dp_device_history (user_id INTEGER NOT NULL,device_key TEXT NOT NULL,suffix TEXT NOT NULL,first_seen_ms INTEGER NOT NULL,last_seen_ms INTEGER NOT NULL,PRIMARY KEY(user_id,device_key))").run();
@@ -2784,6 +2805,12 @@ async function handleRequest(request, env) {
     if (request.method === "GET" && url.pathname === "/license-status") {
       const deviceId = url.searchParams.get("deviceId");
       if (!deviceId) return json({ error: "Falta deviceId" }, 400);
+      if(sessionHeader(request)){
+        const user=await sessionUser(request,env);
+        if(!user||String(user.device_id||"")!==deviceId)return json({error:"Sesión o dispositivo no coinciden"},401);
+        let record=null;try{record=await env.LICENSES_KV.get(`dev:${deviceId}`,{type:"json"});}catch(_){}
+        return json(await accountTrialInfo(env,user,deviceId,record));
+      }
       const record = await env.LICENSES_KV.get(`dev:${deviceId}`, { type: "json" });
       if (!record || record.blocked || Number(record.blockedUntilMs || 0) > Date.now()) {
         return json({ active: false, tier: "none", expiresAtMs: 0, trialUsed: !!record?.trialUsed, isTrial: false });
@@ -2796,23 +2823,57 @@ async function handleRequest(request, env) {
     }
 
     if (request.method === "POST" && url.pathname === "/start-trial") {
-      const { deviceId } = await request.json();
-      if (typeof deviceId!=="string" || !deviceId || deviceId.length>256) return json({ error: "Falta deviceId" }, 400);
-      const linked=await env.DB.prepare("SELECT * FROM users WHERE device_id=? LIMIT 2").bind(deviceId).all();
-      const accounts=linked.results||[];
-      if(accounts.length>1)return json({error:"Dispositivo requiere revisión"},409);
-      if(accounts.length===1){
-        const u=await sessionUser(request,env);
-        if(!u||u.id!==accounts[0].id)return json({error:"Sesión vinculada requerida"},401);
-        if(u.trial_used||Number(u.expires_at_ms||0)>Date.now())return json({error:"Prueba ya utilizada o plan vigente.",trialUsed:!!u.trial_used},403);
+      const { deviceId } = await request.json().catch(()=>({}));
+      if (typeof deviceId!=="string" || !deviceId || deviceId==="unknown-device" || deviceId.length>256) return json({error:"Dispositivo no identificado"},400);
+      const linked=(await env.DB.prepare("SELECT id FROM users WHERE device_id=? LIMIT 1").bind(deviceId).first());
+      const existing=await env.LICENSES_KV.get(`dev:${deviceId}`,{type:"json"});
+      const token=sessionHeader(request);
+      if(!token){
+        // Compatibility with older guest clients; no guest mutation of registered accounts.
+        if(linked)return json({error:"Inicia sesión para activar la prueba."},401);
+        if(existing?.blocked||Number(existing?.blockedUntilMs||0)>Date.now())return json({error:"Dispositivo suspendido"},403);
+        if(existing?.trialUsed||Number(existing?.expiresAtMs||0)>Date.now())return json({error:"Prueba ya utilizada o plan vigente.",trialUsed:!!existing?.trialUsed},403);
+        const expiresAtMs=Date.now()+72*3600000;
+        await env.LICENSES_KV.put(`dev:${deviceId}`,JSON.stringify({tier:"pro",expiresAtMs,trialUsed:true,isTrial:true,blocked:false,blockedUntilMs:0}));
+        return json({active:true,tier:"pro",expiresAtMs,trialUsed:true,isTrial:true});
       }
-      const existing = await env.LICENSES_KV.get(`dev:${deviceId}`, { type: "json" });
-      if(existing?.blocked || Number(existing?.blockedUntilMs||0)>Date.now())return json({error:"Dispositivo suspendido"},403);
-      if(existing && Number(existing.expiresAtMs||0)>Date.now())return json({error:"Plan vigente"},409);
-      if (existing && existing.trialUsed) return json({ error: "Los 3 días gratis ya fueron usados.", trialUsed: true }, 403);
-      const expiresAtMs = Date.now() + 72 * 3600000;
-      await syncKvAndDb(env, { deviceId, tier: "pro", expiresAtMs, trialUsed: true, isTrial: true, isBlocked: false });
-      return json({ active: true, tier: "pro", expiresAtMs, trialUsed: true, isTrial: true });
+      const user=await sessionUser(request,env);
+      if(!user||String(user.device_id||"")!==deviceId)return json({error:"La sesión no corresponde a este dispositivo. Vuelve a iniciar sesión."},401);
+      await ensureTrialClaims(env.DB);
+      const now=Date.now();
+      // Existing active membership (including a retry) returns the real expiration, never extends it.
+      if(Number(user.expires_at_ms||0)>now||user.role==="admin"){
+        const current=await accountTrialInfo(env,user,deviceId,existing);
+        if(current.isTrial){
+          try{await env.LICENSES_KV.put(`dev:${deviceId}`,JSON.stringify({...current,blocked:false,blockedUntilMs:0}));}catch(_){}
+        }
+        return json(current);
+      }
+      if(user.trial_used||existing?.trialUsed)return json({error:"Los 3 días gratis ya fueron utilizados.",trialUsed:true},403);
+      if(existing?.blocked||Number(existing?.blockedUntilMs||0)>now)return json({error:"Dispositivo suspendido"},403);
+      if(Number(existing?.expiresAtMs||0)>now)return json({error:"El dispositivo tiene otro plan vigente. Consulta soporte."},409);
+      const expiresAtMs=now+72*3600000,claim=crypto.randomUUID();
+      // D1 batch is transactional. Unique account and device claims prevent concurrent/repeated grants.
+      await env.DB.batch([
+        env.DB.prepare(`INSERT OR IGNORE INTO dp_trial_claims(device_id,user_id,claim,expires_at_ms)
+          SELECT ?,id,?,? FROM users WHERE id=? AND session_token=? AND device_id=? AND COALESCE(trial_used,0)=0
+          AND COALESCE(expires_at_ms,0)<=? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=?
+          AND NOT EXISTS(SELECT 1 FROM users AS other WHERE other.device_id=? AND other.id<>? AND
+            (COALESCE(other.trial_used,0)<>0 OR COALESCE(other.expires_at_ms,0)>? OR other.is_blocked=1 OR COALESCE(other.blocked_until_ms,0)>?))`)
+          .bind(deviceId,claim,expiresAtMs,user.id,token,deviceId,now,now,deviceId,user.id,now,now),
+        env.DB.prepare(`UPDATE users SET tier='pro',expires_at_ms=?,trial_used=1 WHERE id=? AND session_token=? AND device_id=?
+          AND EXISTS(SELECT 1 FROM dp_trial_claims WHERE device_id=? AND user_id=? AND claim=?)`)
+          .bind(expiresAtMs,user.id,token,deviceId,deviceId,user.id,claim)
+      ]);
+      const fresh=await sessionUser(request,env);
+      if(!fresh||fresh.device_id!==deviceId)return json({error:"La sesión cambió."},401);
+      const result=await accountTrialInfo(env,fresh,deviceId,existing);
+      if(!result.active)return json({error:"Prueba no disponible para esta cuenta o dispositivo. Contacta soporte si es un error.",trialUsed:result.trialUsed},403);
+      // Do not report failure after a committed D1 grant. Authenticated status works even during KV propagation.
+      if(result.isTrial){
+        try { await env.LICENSES_KV.put(`dev:${deviceId}`,JSON.stringify({...result,blocked:false,blockedUntilMs:0})); } catch (_) {}
+      }
+      return json(result);
     }
 
 

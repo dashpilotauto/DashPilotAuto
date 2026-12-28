@@ -44,6 +44,9 @@ object LicenseManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val licenseLock = Any()
+    private var licenseGeneration = 0L
+    private var trialInFlight = false
     private val _state = MutableStateFlow(LicenseUiState())
     val state: StateFlow<LicenseUiState> = _state.asStateFlow()
     private val _plans = MutableStateFlow(BillingCatalog.allPlans)
@@ -100,7 +103,9 @@ object LicenseManager {
         }
     }
 
-    fun clearLocalLicense(context: Context) {
+    fun clearLocalLicense(context: Context) = synchronized(licenseLock) {
+        licenseGeneration++
+        trialInFlight = false
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         _state.value = LicenseUiState(
             deviceId = getDeviceId(context),
@@ -274,46 +279,50 @@ object LicenseManager {
             initAndSync(appCtx)
             return
         }
-
-        _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Verificando licencia...")
+        val session = AuthManager.state.value
+        val generation = synchronized(licenseLock) {
+            if (trialInFlight) return
+            ++licenseGeneration
+            _state.value = _state.value.copy(isLoading = true, statusMessage = "Verificando licencia...")
+            licenseGeneration
+        }
         scope.launch {
-            runCatching {
-                val url = URL("$BACKEND_BASE_URL/license-status?deviceId=$devId")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+            val result = runCatching {
+                val encodedId = java.net.URLEncoder.encode(devId, "UTF-8")
+                val conn = (URL("$BACKEND_BASE_URL/license-status?deviceId=$encodedId").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    if (session.sessionToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${session.sessionToken}")
                     connectTimeout = 12000
                     readTimeout = 15000
                 }
-                if (conn.responseCode != 200) error("Servidor respondió HTTP ${conn.responseCode}")
-                val raw = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-
-                val json = JSONObject(raw)
-                val tier = LicenseTier.fromId(json.optString("tier", "none"))
-                val expiresAt = json.optLong("expiresAtMs", 0L)
-                val trialUsed = json.optBoolean("trialUsed", false)
-                val isTrial = json.optBoolean("isTrial", false)
-                val active = json.optBoolean("active", false) && expiresAt > System.currentTimeMillis()
-
-                saveCache(appCtx, if (active) tier else LicenseTier.NONE, expiresAt, trialUsed, isTrial)
-                runCatching { MembershipExpiryNotice.maybeNotify(appCtx, expiresAt) }
-
-                _state.value = _state.value.copy(
-                    deviceId = devId,
-                    activeTier = if (active) tier else LicenseTier.NONE,
-                    isTrialActive = active && isTrial,
-                    trialAlreadyUsed = trialUsed,
-                    expiresAtMs = expiresAt,
-                    isLoading = false,
-                    statusMessage = if (active) "✅ Licencia ${tier.displayName} activa" else "Sin licencia activa en este dispositivo",
-                    errorMessage = ""
-                )
-            }.onFailure { err ->
-                _state.value = _state.value.copy(
-                    isLoading = false,
-                    statusMessage = "",
-                    errorMessage = "No se pudo verificar con el servidor: ${err.localizedMessage ?: "sin conexión"}"
-                )
+                try {
+                    if (conn.responseCode != 200) error("Servidor respondió HTTP ${conn.responseCode}")
+                    JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                } finally { conn.disconnect() }
+            }
+            synchronized(licenseLock) {
+                if (generation != licenseGeneration || trialInFlight ||
+                    AuthManager.state.value.sessionToken != session.sessionToken) return@synchronized
+                result.onSuccess { json ->
+                    val tier = LicenseTier.fromId(json.optString("tier", "none"))
+                    val expiresAt = json.optLong("expiresAtMs", 0L)
+                    val trialUsed = json.optBoolean("trialUsed", false)
+                    val isTrial = json.optBoolean("isTrial", false)
+                    val active = json.optBoolean("active", false) && tier != LicenseTier.NONE && expiresAt > System.currentTimeMillis()
+                    saveCache(appCtx, if (active) tier else LicenseTier.NONE, expiresAt, trialUsed, isTrial)
+                    runCatching { MembershipExpiryNotice.maybeNotify(appCtx, expiresAt) }
+                    _state.value = _state.value.copy(
+                        deviceId = devId, activeTier = if (active) tier else LicenseTier.NONE,
+                        isTrialActive = active && isTrial, trialAlreadyUsed = trialUsed, expiresAtMs = expiresAt,
+                        isLoading = false,
+                        statusMessage = if (active) "Licencia ${tier.displayName} activa" else "Sin licencia activa en este dispositivo",
+                        errorMessage = if (active) "" else _state.value.errorMessage
+                    )
+                }.onFailure { err ->
+                    _state.value = _state.value.copy(isLoading = false, statusMessage = "",
+                        errorMessage = _state.value.errorMessage.ifBlank { "No se pudo verificar la licencia: ${err.message ?: "sin conexión"}" })
+                }
             }
         }
     }
@@ -322,59 +331,67 @@ object LicenseManager {
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
         val session = AuthManager.state.value
-        if (_state.value.trialAlreadyUsed) {
-            _state.value = _state.value.copy(errorMessage = "Los 3 días gratis ya fueron usados en este dispositivo.")
-            return
+        val generation = synchronized(licenseLock) {
+            if (trialInFlight) return
+            if (!session.isLoggedIn || session.sessionToken.isBlank()) {
+                _state.value = _state.value.copy(errorMessage = "Inicia sesión para activar la prueba gratuita.")
+                return
+            }
+            if (_state.value.trialAlreadyUsed || _state.value.isUnlocked) {
+                _state.value = _state.value.copy(errorMessage = "Ya tienes un plan activo o utilizaste la prueba. Verifica tu licencia.")
+                return
+            }
+            trialInFlight = true
+            licenseGeneration++
+            _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Activando 3 días gratis...")
+            licenseGeneration
         }
-
-        _state.value = _state.value.copy(isLoading = true, errorMessage = "", statusMessage = "Activando 3 días gratis...")
         scope.launch {
-            runCatching {
-                val url = URL("$BACKEND_BASE_URL/start-trial")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+            val result = runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/start-trial").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     instanceFollowRedirects = false
-                    if (session.sessionToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${session.sessionToken}")
+                    setRequestProperty("Authorization", "Bearer ${session.sessionToken}")
                     doOutput = true
                     connectTimeout = 12000
                     readTimeout = 15000
                     setRequestProperty("Content-Type", "application/json")
                 }
-                val body = JSONObject().put("deviceId", devId).toString()
-                conn.outputStream.use { it.write(body.toByteArray()) }
-
-                val code = conn.responseCode
-                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                    ?.bufferedReader()?.use { it.readText() } ?: "{}"
-                conn.disconnect()
-
-                val json = JSONObject(raw)
-                if (code !in 200..299) {
-                    val msg = json.optString("error", "No se pudo activar la prueba gratuita.")
-                    if (json.optBoolean("trialUsed", false)) {
-                        saveCache(appCtx, LicenseTier.NONE, 0L, true, false)
-                        _state.value = _state.value.copy(trialAlreadyUsed = true)
+                try {
+                    conn.outputStream.use { it.write(JSONObject().put("deviceId", devId).toString().toByteArray(Charsets.UTF_8)) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val json = stream?.bufferedReader()?.use { JSONObject(it.readText()) } ?: JSONObject()
+                    code to json
+                } finally { conn.disconnect() }
+            }
+            synchronized(licenseLock) {
+                if (generation != licenseGeneration) return@synchronized
+                trialInFlight = false
+                if (AuthManager.state.value.sessionToken != session.sessionToken) return@synchronized
+                result.onSuccess { (code, json) ->
+                    val tier = LicenseTier.fromId(json.optString("tier", "none"))
+                    val expiry = json.optLong("expiresAtMs", 0L)
+                    val isTrial = json.optBoolean("isTrial", false)
+                    val used = json.optBoolean("trialUsed", false)
+                    if (code in 200..299 && json.optBoolean("active") && tier != LicenseTier.NONE && expiry > System.currentTimeMillis()) {
+                        saveCache(appCtx, tier, expiry, used, isTrial)
+                        val message = if (isTrial) "¡Prueba PRO de 3 días activa!" else "Tu membresía está activa."
+                        _state.value = _state.value.copy(deviceId = devId, activeTier = tier, expiresAtMs = expiry,
+                            isTrialActive = isTrial, trialAlreadyUsed = used, isLoading = false, statusMessage = message, errorMessage = "")
+                        mainHandler.post {
+                            if (AuthManager.state.value.sessionToken == session.sessionToken)
+                                android.widget.Toast.makeText(appCtx, message, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        AuthManager.syncProfileInBackground(appCtx)
+                    } else {
+                        _state.value = _state.value.copy(isLoading = false, trialAlreadyUsed = _state.value.trialAlreadyUsed || used,
+                            statusMessage = "", errorMessage = json.optString("error").ifBlank { "No se confirmó una licencia activa (HTTP $code). Verifica tu licencia." })
                     }
-                    error(msg)
+                }.onFailure { err ->
+                    _state.value = _state.value.copy(isLoading = false, statusMessage = "", errorMessage =
+                        "No se pudo confirmar la activación: ${err.message ?: "sin conexión"}. Pulsa Verificar licencia antes de reintentar.")
                 }
-
-                val expiresAt = json.optLong("expiresAtMs", System.currentTimeMillis() + 72L * 3600L * 1000L)
-                saveCache(appCtx, LicenseTier.PRO, expiresAt, true, true)
-                _state.value = _state.value.copy(
-                    activeTier = LicenseTier.PRO,
-                    isTrialActive = true,
-                    trialAlreadyUsed = true,
-                    expiresAtMs = expiresAt,
-                    isLoading = false,
-                    statusMessage = "🎉 ¡3 días gratis activados!",
-                    errorMessage = ""
-                )
-            }.onFailure { err ->
-                _state.value = _state.value.copy(
-                    isLoading = false,
-                    statusMessage = "",
-                    errorMessage = err.localizedMessage ?: "Error al activar prueba gratuita"
-                )
             }
         }
     }
