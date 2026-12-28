@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
-# Flujo maestro DashPilotAuto: Guardar + Verificar + Worker (RESPALDAR/ACTIVAR) + OTA GitHub (PUBLICAR) + Respaldos + ADB
+# Flujo maestro DashPilotAuto (Auto): Verificar -> RESPALDAR -> ACTIVAR (Worker) -> PUBLICAR (OTA + Git + ADB)
+# Se detiene inmediatamente ante cualquier error (set -euo pipefail).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE="full"
-case "${1:-}" in
-  --worker-only) MODE="worker"; shift ;;
-  --ota-only)    MODE="ota"; shift ;;
-  -h|--help)
-    echo "Uso:"
-    echo "  ./scripts/publicar_todo.sh \"Mensaje\"                # Todo: Worker + APK + Commit + Tag + OTA + ADB"
-    echo "  ./scripts/publicar_todo.sh --ota-only \"Mensaje\"     # Solo App: APK + Commit + Tag + OTA + ADB"
-    echo "  ./scripts/publicar_todo.sh --worker-only \"Mensaje\"  # Solo Cloudflare Worker + Commit/Push de worker.js"
-    exit 0
-    ;;
-esac
+INTERACTIVE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --worker-only) MODE="worker"; shift ;;
+    --ota-only)    MODE="ota"; shift ;;
+    --interactive) INTERACTIVE=1; shift ;;
+    -h|--help)
+      echo "Uso:"
+      echo "  ./scripts/publicar_todo.sh \"Mensaje\"                # Auto: Worker + APK + Commit + Tag + OTA + ADB"
+      echo "  ./scripts/publicar_todo.sh --ota-only \"Mensaje\"     # Auto solo App: APK + Commit + Tag + OTA + ADB"
+      echo "  ./scripts/publicar_todo.sh --worker-only \"Mensaje\"  # Auto solo Worker + Commit/Push"
+      echo "  ./scripts/publicar_todo.sh --interactive \"Mensaje\"  # Con confirmaciones manuales"
+      exit 0
+      ;;
+    *) break ;;
+  esac
+done
 
 MSG="${1:-Actualización DashPilotAuto PRO}"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
@@ -46,11 +53,13 @@ gh auth status
 
 # 2. Cloudflare Worker (RESPALDAR -> ACTIVAR)
 if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
-  echo ""
-  echo "El export D1 puede interrumpir consultas brevemente. No restaurar SQL automáticamente."
-  printf 'Escribe RESPALDAR para exportar D1/KV y subir versión del Worker sin tráfico: '
-  read -r answer
-  [ "$answer" = "RESPALDAR" ] || { echo "Cancelado."; exit 1; }
+  if [ "$INTERACTIVE" -eq 1 ]; then
+    printf 'Escribe RESPALDAR para exportar D1/KV y subir versión del Worker sin tráfico: '
+    read -r answer
+    [ "$answer" = "RESPALDAR" ] || { echo "Cancelado."; exit 1; }
+  else
+    echo "▶ [AUTO] Ejecutando RESPALDAR (D1/KV + upload Worker)..."
+  fi
 
   python3 scripts/backup_cloudflare_pro.py --confirm
 
@@ -93,10 +102,14 @@ assert ("DB", "d1") in pairs and ("LICENSES_KV", "kv_namespace") in pairs, "Falt
 print("✅ Bindings y secretos de producción verificados.")
 PY
 
-  echo "Worker subido: ${VERSION} (aún sin tráfico)"
-  printf 'Escribe ACTIVAR para desplegar en producción (100%%): '
-  read -r answer
-  [ "$answer" = "ACTIVAR" ] || { echo "Worker queda subido, no desplegado."; exit 1; }
+  if [ "$INTERACTIVE" -eq 1 ]; then
+    echo "Worker subido: ${VERSION} (aún sin tráfico)"
+    printf 'Escribe ACTIVAR para desplegar en producción (100%%): '
+    read -r answer
+    [ "$answer" = "ACTIVAR" ] || { echo "Worker queda subido, no desplegado."; exit 1; }
+  else
+    echo "▶ [AUTO] Ejecutando ACTIVAR (${VERSION}@100%)..."
+  fi
 
   "${W[@]}" versions deploy "${VERSION}@100%" --config "$CONFIG" --message "DashPilotAuto v${CUR_VER}: ${MSG}" --yes
   "${W[@]}" deployments status --name dashpilot-billing
@@ -120,7 +133,7 @@ print("✅ Smoke test de producción OK.")
 PY
 fi
 
-# 3. Si es --worker-only, guardar worker.js en Git y terminar
+# 3. Si es --worker-only, guardar cambios en Git y terminar
 if [ "$MODE" = "worker" ]; then
   git add stripe_backend/worker.js scripts/publicar_todo.sh 2>/dev/null || true
   if ! git diff --cached --quiet; then
@@ -131,11 +144,16 @@ if [ "$MODE" = "worker" ]; then
   exit 0
 fi
 
-# 4. Compilar, subir versión, firmar APK, commit + tag + OTA en GitHub + ADB (pide PUBLICAR)
+# 4. Compilar, subir versión, firmar APK, commit + tag + OTA en GitHub + ADB
 chmod +x scripts/release_ota.sh
-bash scripts/release_ota.sh "$MSG"
+if [ "$INTERACTIVE" -eq 1 ]; then
+  bash scripts/release_ota.sh "$MSG"
+else
+  echo "▶ [AUTO] Ejecutando PUBLICAR (APK + Tag + OTA GitHub + ADB)..."
+  printf 'PUBLICAR\n' | bash scripts/release_ota.sh "$MSG"
+fi
 
-# 5. Crear y subir rama de respaldo fija backup/vX.Y.Z además de backup/ultimo-estable
+# 5. Rama de respaldo fija backup/vX.Y.Z
 NEW_VER="$(get_ver)"
 git branch -f "backup/v${NEW_VER}" HEAD
 git push -f origin "backup/v${NEW_VER}"

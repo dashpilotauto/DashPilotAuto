@@ -69,6 +69,9 @@ object LicenseManager {
         _appliedDiscountPercent.value = 0
     }
 
+    private val _appliedCouponLabel = MutableStateFlow("")
+    val appliedCouponLabel: StateFlow<String> = _appliedCouponLabel.asStateFlow()
+
     fun validateCoupon(code: String, onResult: (Boolean, String) -> Unit) {
         val clean = code.trim().uppercase()
         if (clean.isBlank()) {
@@ -89,13 +92,75 @@ object LicenseManager {
                 conn.disconnect()
                 val json = JSONObject(body)
                 if (codeResp in 200..299 && json.optBoolean("valid", false)) {
+                    val rType = json.optString("rewardType", "percent")
                     val pct = json.optInt("discountPercent", 0)
-                    _appliedCouponCode.value = clean
-                    _appliedDiscountPercent.value = pct
-                    onResult(true, "¡Cupón $clean aplicado! $pct% de descuento.")
+                    val rVal = json.optDouble("rewardValue", pct.toDouble())
+                    if (rType == "fixed_usd") {
+                        _appliedCouponCode.value = clean
+                        _appliedDiscountPercent.value = 0
+                        val lbl = "-$${"%.2f".format(rVal)} USD"
+                        _appliedCouponLabel.value = lbl
+                        onResult(true, "¡Cupón $clean aplicado! $lbl en Stripe.")
+                    } else if (rType == "percent") {
+                        _appliedCouponCode.value = clean
+                        _appliedDiscountPercent.value = pct
+                        _appliedCouponLabel.value = "-$pct%"
+                        onResult(true, "¡Cupón $clean aplicado! $pct% de descuento.")
+                    } else {
+                        clearCoupon()
+                        _appliedCouponLabel.value = ""
+                        onResult(false, "Este cupón es de tiempo gratis. Usa el botón Canjear para acreditarlo.")
+                    }
                 } else {
                     clearCoupon()
+                    _appliedCouponLabel.value = ""
                     onResult(false, json.optString("error", "Cupón inválido."))
+                }
+            }.onFailure { e ->
+                onResult(false, "Error de conexión: ${e.message}")
+            }
+        }
+    }
+
+    fun redeemTimeCoupon(context: Context, code: String, onResult: (Boolean, String) -> Unit) {
+        val clean = code.trim().uppercase()
+        if (clean.isBlank()) {
+            onResult(false, "Código de cupón vacío.")
+            return
+        }
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) {
+            onResult(false, "Inicia sesión para canjear este cupón.")
+            return
+        }
+        scope.launch {
+            runCatching {
+                val payload = JSONObject()
+                    .put("code", clean)
+                    .put("email", auth.email)
+                    .put("username", auth.username)
+                    .put("deviceId", auth.deviceId.ifBlank { getDeviceId(context) })
+                    .toString()
+                val conn = (URL("$BACKEND_BASE_URL/redeem-coupon").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                }
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val codeResp = conn.responseCode
+                val body = (if (codeResp in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                val json = JSONObject(body.ifBlank { "{}" })
+                if (codeResp in 200..299 && json.optBoolean("ok", true) && !json.has("error")) {
+                    AuthManager.clearRetentionOffer()
+                    AuthManager.syncProfileInBackground(context)
+                    onResult(true, json.optString("message", "¡Cupón $clean canjeado con éxito!"))
+                } else {
+                    onResult(false, json.optString("error", "No se pudo canjear el cupón."))
                 }
             }.onFailure { e ->
                 onResult(false, "Error de conexión: ${e.message}")

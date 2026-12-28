@@ -29,6 +29,19 @@ data class AppRemoteConfig(
     val activeAnnouncement: GlobalAnnouncement? = null
 )
 
+data class RetentionOffer(
+    val triggerType: String = "",
+    val code: String = "",
+    val rewardType: String = "fixed_usd",
+    val rewardValue: Double = 0.0,
+    val timeUnit: String = "hours",
+    val rewardTier: String = "pro",
+    val rewardLabel: String = "",
+    val expiresAtMs: Long = 0L,
+    val title: String = "",
+    val message: String = ""
+)
+
 data class AuthUiState(
     val isPermanentlyBlocked: Boolean = false,
     val tempBlockedUntilMs: Long = 0L,
@@ -62,6 +75,13 @@ data class AuthUiState(
 object AuthManager {
     private const val PREFS_NAME = "dashpilot_auth_prefs"
     private const val BACKEND_BASE_URL = "https://dashpilot-billing.ofrankandrade.workers.dev"
+
+    private val _retentionOffer = MutableStateFlow<RetentionOffer?>(null)
+    val retentionOffer: StateFlow<RetentionOffer?> = _retentionOffer.asStateFlow()
+
+    fun clearRetentionOffer() {
+        _retentionOffer.value = null
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(AuthUiState())
@@ -220,6 +240,21 @@ object AuthManager {
                 val level = json.optInt("userLevel", cur.userLevel)
                 val diamonds = json.optInt("diamonds", cur.diamonds)
 
+                val retObj = json.optJSONObject("retentionOffer")
+                _retentionOffer.value = if (retObj != null && retObj.optString("code", "").isNotBlank() && retObj.optLong("expiresAtMs", 0L) > System.currentTimeMillis()) {
+                    RetentionOffer(
+                        triggerType = retObj.optString("triggerType", ""),
+                        code = retObj.optString("code", ""),
+                        rewardType = retObj.optString("rewardType", "fixed_usd"),
+                        rewardValue = retObj.optDouble("rewardValue", 0.0),
+                        timeUnit = retObj.optString("timeUnit", "hours"),
+                        rewardTier = retObj.optString("rewardTier", "pro"),
+                        rewardLabel = retObj.optString("rewardLabel", ""),
+                        expiresAtMs = retObj.optLong("expiresAtMs", 0L),
+                        title = retObj.optString("title", "Oferta exclusiva"),
+                        message = retObj.optString("message", "")
+                    )
+                } else null
                 saveSession(context, assignedUser, savedEmail, savedName, role, myCode, rank, level, diamonds, isVer, cur.sessionToken, restoreProfile = false)
                 _state.value = _state.value.copy(
                     username = assignedUser,

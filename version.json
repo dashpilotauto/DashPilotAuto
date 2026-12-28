@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.94",
-  "tag": "v2.0.94",
-  "releasedAt": "2026-12-28T10:11:21Z",
+  "versionName": "2.0.95",
+  "tag": "v2.0.95",
+  "releasedAt": "2026-12-28T10:22:27Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32610,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.94/DashPilotAuto-v2.0.94.apk",
-  "changelog": "v2.0.94: Fase 18B: OCR remoto y telemetría de fallos en Android",
-  "sha256": "d3c243da0d3667166e32a8307ae97f2fd0b639c26a6d8b1721572416f8c8944e"
+  "versionCode": 32611,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.95/DashPilotAuto-v2.0.95.apk",
+  "changelog": "v2.0.95: Fase 19: exportador fiscal PDF, rango de fechas y tarifa IRS dinámica",
+  "sha256": "0fa6b29b080b7dbe19e3beabccf3649b38cbd19650329f80a005c94ba0f6be98"
 }

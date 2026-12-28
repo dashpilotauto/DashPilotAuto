@@ -77,6 +77,9 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
     val checkoutUrl by LicenseManager.inAppCheckoutUrl.collectAsState()
     val appliedCoupon by LicenseManager.appliedCouponCode.collectAsState()
     val discountPct by LicenseManager.appliedDiscountPercent.collectAsState()
+    val appliedCouponLabel by LicenseManager.appliedCouponLabel.collectAsState()
+    val retentionOffer by AuthManager.retentionOffer.collectAsState()
+    var retentionBusy by remember { mutableStateOf(false) }
     val myPayments by LicenseManager.paymentHistory.collectAsState()
     var couponInput by remember { mutableStateOf("") }
     var couponMsg by remember { mutableStateOf("") }
@@ -158,6 +161,77 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        val activeRetention = retentionOffer?.takeIf {
+            it.code.isNotBlank() && it.expiresAtMs > System.currentTimeMillis()
+        }
+        if (activeRetention != null) {
+            val remHours = ((activeRetention.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(60_000L) / 3_600_000L).coerceAtLeast(1L)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF2B1C06), Color(0xFF1A1228))),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .border(1.5.dp, amber.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    "OFERTA EXCLUSIVA • ${activeRetention.rewardLabel}",
+                    color = amber,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    activeRetention.title.ifBlank { "Beneficio especial para tu cuenta" },
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (activeRetention.message.isNotBlank()) {
+                    Text(activeRetention.message, color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                }
+                Text(
+                    "Código: ${activeRetention.code} • Expira en ${remHours}h",
+                    color = Color(0xFFFDE68A),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Button(
+                    enabled = !retentionBusy,
+                    onClick = {
+                        retentionBusy = true
+                        if (activeRetention.rewardType == "time") {
+                            LicenseManager.redeemTimeCoupon(context, activeRetention.code) { ok, msg ->
+                                retentionBusy = false
+                                couponErr = !ok
+                                couponMsg = msg
+                            }
+                        } else {
+                            couponInput = activeRetention.code
+                            LicenseManager.validateCoupon(activeRetention.code) { ok, msg ->
+                                retentionBusy = false
+                                couponErr = !ok
+                                couponMsg = msg
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = amber),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (retentionBusy) "Aplicando..."
+                        else if (activeRetention.rewardType == "time") "Canjear ${activeRetention.rewardLabel} ahora"
+                        else "Aplicar ${activeRetention.rewardLabel} al pago",
+                        color = Color(0xFF111827),
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+
         // Cabecera Premium de Estado
         Column(
             modifier = Modifier
@@ -358,7 +432,7 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
-                .border(1.dp, if (discountPct > 0) accent else Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .border(1.dp, if (appliedCoupon.isNotBlank()) accent else Color(0xFF1E293B), RoundedCornerShape(16.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -383,8 +457,9 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
                     Text("Aplicar", color = Color(0xFF04111F), fontWeight = FontWeight.Bold)
                 }
             }
-            if (discountPct > 0) {
-                Text("Cupón $appliedCoupon activo: -$discountPct% aplicado al pagar.", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (appliedCoupon.isNotBlank()) {
+                val activeLbl = appliedCouponLabel.ifBlank { if (discountPct > 0) "-$discountPct%" else "descuento" }
+                Text("Cupón $appliedCoupon activo ($activeLbl) aplicado al pagar.", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             } else if (couponMsg.isNotBlank()) {
                 Text(couponMsg, color = if (couponErr) Color(0xFFF87171) else accent, fontSize = 12.sp)
             }
