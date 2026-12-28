@@ -508,6 +508,19 @@ tbody tr:hover{background:#ffffff08}
         <div id="metricsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div>
       </div>
 
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Métricas SaaS y Alertas Operativas</h2>
+          <div class="row">
+            <button type="button" class="blue" onclick="loadSaasMetrics()">Actualizar SaaS</button>
+            <button type="button" class="gray" id="testAlertBtn" onclick="testOpsAlert()">Probar Alerta (Telegram / Discord)</button>
+          </div>
+        </div>
+        <div id="opsAlertStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:10px"></div>
+        <div id="saasMetricsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px"></div>
+        <p id="saasMetricsNote" style="font-size:11px;color:#94a3b8;margin:10px 0 0"></p>
+      </div>
+
       <div class="card" style="overflow-x:auto">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
           <h2 style="margin:0">Registro de Auditoría (/admin)</h2>
@@ -941,7 +954,7 @@ function showTab(name, el) {
   $("tab-" + name).classList.add("active");
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); }
-  if (name === "audit") loadAuditMetrics();
+  if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); }
   if (name === "tickets") loadTickets();
   el.classList.add("active");
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t === el)));
@@ -2016,6 +2029,110 @@ setInterval(function() {
   const c = $("topClock");
   if (c) c.textContent = new Date().toLocaleTimeString();
 }, 1000);
+
+function fmtUsdCents(cents) {
+  return "$" + (Number(cents || 0) / 100).toFixed(2);
+}
+function renderSaasCard(grid, label, value, color) {
+  const box = document.createElement("div");
+  box.style.cssText = "background:#14161a;border:1px solid #353740;border-radius:12px;padding:12px";
+  const lbl = document.createElement("div");
+  lbl.style.cssText = "font-size:11px;color:#b3b5bf";
+  lbl.textContent = label;
+  const val = document.createElement("div");
+  val.style.cssText = "font-size:20px;font-weight:800;margin-top:4px;color:" + color;
+  val.textContent = value;
+  box.appendChild(lbl);
+  box.appendChild(val);
+  grid.appendChild(box);
+}
+async function loadSaasMetrics() {
+  const grid = $("saasMetricsGrid");
+  const note = $("saasMetricsNote");
+  if (!grid) return;
+  try {
+    const d = await api("/admin/finance-summary");
+    const s = d.saas || {};
+    const tc = s.trialConversion || {};
+    const items = [
+      ["MRR planes (>=30d)", fmtUsdCents(s.planMrrCents), "#4ade80"],
+      ["Pases cortos activos", fmtUsdCents(s.shortPassActiveCents), "#38bdf8"],
+      ["Ingresos 7d (" + Number(s.payments7d || 0) + ")", fmtUsdCents(s.revenue7dCents), "#60a5fa"],
+      ["Ingresos 30d (" + Number(s.payments30d || 0) + ")", fmtUsdCents(s.revenue30dCents), "#a78bfa"],
+      ["Ticket medio 30d", fmtUsdCents(s.avgTicket30dCents), "#f8fafc"],
+      ["ARPU 30d", fmtUsdCents(s.arpu30dCents), "#cbd5e1"],
+      ["LTV histórico", fmtUsdCents(s.ltvAllTimeCents), "#facc15"],
+      ["Recompras", Number(s.repeatBuyerRatePct || 0).toFixed(1) + "%", "#2dd4bf"],
+      ["Conv. prueba 72h", Number(tc.conversionPct || 0).toFixed(1) + "% (" + Number(tc.trialsConverted || 0) + "/" + Number(tc.trialsTotal || 0) + ")", "#22c55e"],
+      ["Licencias activas", String(Number(s.activeLicenses || 0)) + " (" + Number(s.activePaidUsers || 0) + " pago / " + Number(s.activeTrials || 0) + " trial)", "#86efac"],
+      ["Vencen en 24h", String(Number(s.expiring24h || 0)), "#fbbf24"],
+      ["Vencidos 30d / Bloq.", String(Number(s.expiredLast30d || 0)) + " / " + String(Number(s.blockedUsers || 0)), "#fca5a5"]
+    ];
+    grid.replaceChildren();
+    for (let i = 0; i < items.length; i++) {
+      renderSaasCard(grid, items[i][0], items[i][1], items[i][2]);
+    }
+    if (note) {
+      const tiers = (d.rows || []).map(function(r) {
+        return String(r.tier || "none").toUpperCase() + ": " + fmtUsdCents(r.amount_cents) + " (" + Number(r.payments || 0) + ")";
+      }).join(" · ");
+      note.textContent = "Histórico: " + fmtUsdCents(s.revenueAllTimeCents) + " en " + Number(s.paymentsAllTime || 0) + " pagos (" + Number(s.uniqueBuyersAllTime || 0) + " compradores)." + (tiers ? " Por plan (30d): " + tiers + "." : "") + " Conversión basada en: " + String(tc.source || "n/a") + ".";
+    }
+  } catch (err) {
+    grid.replaceChildren();
+    if (note) note.textContent = "No se pudieron cargar métricas SaaS: " + String(err && err.message ? err.message : err);
+  }
+}
+async function testOpsAlert() {
+  const statusEl = $("opsAlertStatus");
+  const btn = $("testAlertBtn");
+  const key = adminKey || String($("key").value || "").trim();
+  if (!key) {
+    if (statusEl) statusEl.textContent = "Ingresa tu clave administrativa primero.";
+    return;
+  }
+  const labels = {
+    ok: "OK",
+    not_configured: "sin configurar",
+    network_error: "error de red",
+    invalid_url: "URL inválida"
+  };
+  function fmtCh(v) {
+    const s = String(v || "n/a");
+    if (labels[s]) return labels[s];
+    if (s.indexOf("http_") === 0) return "HTTP " + s.slice(5);
+    return s;
+  }
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = "Enviando alerta de prueba...";
+  try {
+    const res = await fetch("/admin/test-alert", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "x-admin-key": key },
+      body: "{}"
+    });
+    const d = await res.json().catch(function() { return {}; });
+    if (res.status === 403) {
+      if (statusEl) statusEl.textContent = "Solo el rol owner puede enviar alertas de prueba.";
+      return;
+    }
+    const ch = d.channels || {};
+    const summary = "Telegram: " + fmtCh(ch.telegram) + " · Discord: " + fmtCh(ch.discord);
+    if (d.ok) {
+      if (statusEl) statusEl.textContent = "Alerta enviada — " + summary;
+      if (typeof showToast === "function") showToast("Alerta de prueba enviada.", "ok");
+    } else if (!d.configured && res.status === 400) {
+      if (statusEl) statusEl.textContent = "Sin canales configurados (" + summary + "). Configura TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID o DISCORD_WEBHOOK_URL.";
+    } else {
+      if (statusEl) statusEl.textContent = "Fallo al enviar — " + (d.error ? String(d.error) + " · " : "") + summary;
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "Error de conexión: " + String(err && err.message ? err.message : err);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 </script>
 </body>
 </html>`;
@@ -2259,11 +2376,70 @@ const STAFF_ROUTES = {
 function adminRoleAllowed(role, method, route) {
   return role === "owner" || !!STAFF_ROUTES[role]?.[method]?.includes(route);
 }
+const _opsAlertCooldown = new Map();
+function maskEmailForAlert(email) {
+  const s = String(email || "").trim().toLowerCase();
+  const at = s.indexOf("@");
+  if (at <= 0) return "";
+  return `${s.slice(0, 2)}***@${s.slice(at + 1)}`;
+}
+function shouldSendAlert(key, cooldownMs) {
+  if (!cooldownMs) return true;
+  const now = Date.now();
+  const prev = _opsAlertCooldown.get(key) || 0;
+  if (now - prev < cooldownMs) return false;
+  if (_opsAlertCooldown.size > 200) _opsAlertCooldown.clear();
+  _opsAlertCooldown.set(key, now);
+  return true;
+}
+async function dispatchOpsAlert(env, title, lines = []) {
+  const tgToken = String(env?.TELEGRAM_BOT_TOKEN || "").trim();
+  const tgChat = String(env?.TELEGRAM_CHAT_ID || "").trim();
+  const discordUrl = String(env?.DISCORD_WEBHOOK_URL || "").trim();
+  const result = { telegram: "not_configured", discord: "not_configured" };
+  const text = [`[DashPilotAuto] ${String(title || "Alerta").slice(0, 140)}`, ...lines.map(l => String(l).slice(0, 260))].join("\n").slice(0, 1800);
+  const tasks = [];
+  if (tgToken && tgChat) {
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: tgChat, text, disable_web_page_preview: true })
+      })
+        .then(r => { result.telegram = r.ok ? "ok" : `http_${r.status}`; })
+        .catch(() => { result.telegram = "network_error"; })
+    );
+  }
+  if (discordUrl.startsWith("https://discord.com/api/webhooks/") || discordUrl.startsWith("https://discordapp.com/api/webhooks/")) {
+    tasks.push(
+      fetch(discordUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text })
+      })
+        .then(r => { result.discord = r.ok ? "ok" : `http_${r.status}`; })
+        .catch(() => { result.discord = "network_error"; })
+    );
+  } else if (discordUrl) {
+    result.discord = "invalid_url";
+  }
+  if (tasks.length) await Promise.allSettled(tasks);
+  return result;
+}
+function sendOpsAlert(env, ctx, key, title, lines = [], cooldownMs = 60000) {
+  const hasTg = Boolean(String(env?.TELEGRAM_BOT_TOKEN || "").trim() && String(env?.TELEGRAM_CHAT_ID || "").trim());
+  const hasDc = Boolean(String(env?.DISCORD_WEBHOOK_URL || "").trim());
+  if (!hasTg && !hasDc) return;
+  if (!shouldSendAlert(String(key || title), cooldownMs)) return;
+  const task = dispatchOpsAlert(env, title, lines).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const u = new URL(request.url);
     try {
-      const response = await handleRequest(request,env);
+      const response = await handleRequest(request, env, ctx);
       if (u.pathname.startsWith("/admin/") && request.method === "POST") {
         const actor = adminRole(request,env);
         if (actor) {
@@ -2274,7 +2450,11 @@ export default {
         }
       }
       return response;
-    } catch (_) {
+    } catch (err) {
+      sendOpsAlert(env, ctx, `err503:${u.pathname}`, "Error 503 en Worker", [
+        `Ruta: ${request.method} ${u.pathname}`,
+        `Tipo: ${String(err?.name || "Error")}`
+      ], 60000);
       return new Response(JSON.stringify({error:"Servicio temporalmente no disponible."}), {status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
   }
@@ -2395,7 +2575,7 @@ async function fulfillStripePayment(env, s) {
   return {status:200};
 }
 
-async function handleRequest(request, env) {
+async function handleRequest(request, env, ctx = null) {
     const url = new URL(request.url);
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -3067,6 +3247,11 @@ async function handleRequest(request, env) {
       await env.DB.prepare(
         "INSERT INTO support_tickets (username, email, device_id, app_version, subject, message, status, admin_reply, created_at_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, 'open', '', ?, ?)"
       ).bind(username, email, deviceId, appVersion, subject, message, now, now).run();
+      sendOpsAlert(env, ctx, `ticket:${email}`, "Nuevo ticket de soporte", [
+        `Usuario: ${username || "N/A"} (${maskEmailForAlert(email)})`,
+        `Versión: ${appVersion || "?"}`,
+        `Asunto: ${subject}`
+      ], 15000);
       return json({ ok: true, message: "Ticket enviado a soporte." });
     }
 
@@ -3265,6 +3450,24 @@ async function handleRequest(request, env) {
       const session=event.data?.object;
       if (session?.payment_status!=="paid") return json({received:true,pending:true});
       const result=await fulfillStripePayment(env,session);
+      if (result.status===200 && !result.duplicate) {
+        const amt=((Number(session?.amount_total||0))/100).toFixed(2);
+        const pId=String(session?.metadata?.planId||"plan");
+        const tier=String(session?.metadata?.tier||"");
+        const rawEmail=String(session?.metadata?.email||session?.customer_details?.email||"").trim();
+        sendOpsAlert(env, ctx, `pay:${session.id}`, "Pago Stripe confirmado", [
+          `Plan: ${pId}${tier ? " (" + tier + ")" : ""}`,
+          `Monto: $${amt} USD`,
+          `Cuenta: ${maskEmailForAlert(rawEmail) || "Invitado"}`,
+          `Sesión: ...${String(session?.id||"").slice(-8)}`
+        ], 0);
+      } else if (result.status===409 || result.status>=500) {
+        sendOpsAlert(env, ctx, `webhook:${result.status}:${session?.id||""}`, `Alerta Stripe Webhook (${result.status})`, [
+          `Motivo: ${String(result.error||"Revisar conciliación")}`,
+          `Plan: ${String(session?.metadata?.planId||"?")}`,
+          `Sesión: ...${String(session?.id||"").slice(-8)}`
+        ], 30000);
+      }
       return result.status===200 ? json({received:true,duplicate:!!result.duplicate}) : json({error:result.error},result.status);
     }
 
@@ -3288,8 +3491,86 @@ async function handleRequest(request, env) {
         return json({ok:true,counts,days,periodDays:30,source:"payments, UTC"});
       }
       if (url.pathname === "/admin/finance-summary" && request.method === "GET") {
-        const rows = (await env.DB.prepare("SELECT tier,COUNT(*) AS payments,COALESCE(SUM(amount_cents),0) AS amount_cents FROM payments WHERE created_at_ms>=? GROUP BY tier").bind(Date.now()-30*86400000).all()).results||[];
-        return json({periodDays:30,rows});
+        const now = Date.now();
+        const d7 = now - 7 * 86400000;
+        const d30 = now - 30 * 86400000;
+        const next24h = now + 86400000;
+        const rows = (await env.DB.prepare("SELECT tier,COUNT(*) AS payments,COALESCE(SUM(amount_cents),0) AS amount_cents FROM payments WHERE created_at_ms>=? GROUP BY tier").bind(d30).all()).results || [];
+        const win7 = (await env.DB.prepare("SELECT COUNT(*) AS payments, COALESCE(SUM(amount_cents),0) AS amount_cents FROM payments WHERE created_at_ms>=?").bind(d7).first()) || {};
+        const win30 = (await env.DB.prepare("SELECT COUNT(*) AS payments, COALESCE(SUM(amount_cents),0) AS amount_cents, COUNT(DISTINCT CASE WHEN TRIM(COALESCE(user_email,''))<>'' THEN LOWER(TRIM(user_email)) ELSE 'dev:'||COALESCE(device_id,'') END) AS buyers FROM payments WHERE created_at_ms>=?").bind(d30).first()) || {};
+        const allTime = (await env.DB.prepare("SELECT COUNT(*) AS payments, COALESCE(SUM(amount_cents),0) AS amount_cents, COUNT(DISTINCT CASE WHEN TRIM(COALESCE(user_email,''))<>'' THEN LOWER(TRIM(user_email)) ELSE 'dev:'||COALESCE(device_id,'') END) AS buyers FROM payments").first()) || {};
+        const repeatRow = (await env.DB.prepare("SELECT COUNT(*) AS cnt FROM (SELECT CASE WHEN TRIM(COALESCE(user_email,''))<>'' THEN LOWER(TRIM(user_email)) ELSE 'dev:'||COALESCE(device_id,'') END AS b FROM payments GROUP BY b HAVING COUNT(*)>=2)").first()) || {};
+        const activePays = (await env.DB.prepare("SELECT amount_cents, duration_hours FROM payments WHERE duration_hours>0 AND (created_at_ms + duration_hours*3600000) > ?").bind(now).all()).results || [];
+        let planMrrCents = 0;
+        let shortPassActiveCents = 0;
+        for (const p of activePays) {
+          const amt = Number(p.amount_cents || 0);
+          const hrs = Number(p.duration_hours || 0);
+          if (hrs >= 720) planMrrCents += Math.round(amt * (720 / hrs));
+          else if (hrs > 0) shortPassActiveCents += amt;
+        }
+        const userStats = (await env.DB.prepare(`SELECT
+          COUNT(*) AS total_users,
+          SUM(CASE WHEN (is_blocked=1 OR COALESCE(blocked_until_ms,0)>?) THEN 1 ELSE 0 END) AS blocked_users,
+          SUM(CASE WHEN is_blocked=0 AND COALESCE(blocked_until_ms,0)<=? AND tier IN ('basic','pro','elite') AND expires_at_ms>? THEN 1 ELSE 0 END) AS active_licenses,
+          SUM(CASE WHEN is_blocked=0 AND COALESCE(blocked_until_ms,0)<=? AND tier IN ('basic','pro','elite') AND expires_at_ms>? AND expires_at_ms<=? THEN 1 ELSE 0 END) AS expiring_24h,
+          SUM(CASE WHEN expires_at_ms>=? AND expires_at_ms<? THEN 1 ELSE 0 END) AS expired_30d
+          FROM users WHERE COALESCE(role,'user')<>'admin'`).bind(now, now, now, now, now, next24h, d30, now).first()) || {};
+        let activeTrials = 0;
+        let trialConversion = { source: "unavailable", trialsTotal: 0, trialsConverted: 0, conversionPct: 0 };
+        try {
+          const atRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM users u INNER JOIN dp_trial_claims tc ON tc.user_id=u.id AND tc.expires_at_ms=u.expires_at_ms WHERE COALESCE(u.role,'user')<>'admin' AND u.is_blocked=0 AND COALESCE(u.blocked_until_ms,0)<=? AND u.expires_at_ms>?").bind(now, now).first();
+          activeTrials = Number(atRow?.cnt || 0);
+          const tcRow = await env.DB.prepare(`SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN EXISTS(SELECT 1 FROM payments p WHERE TRIM(COALESCE(p.user_email,''))<>'' AND LOWER(TRIM(p.user_email))=LOWER(TRIM(u.email))) THEN 1 ELSE 0 END) AS converted
+            FROM dp_trial_claims tc INNER JOIN users u ON u.id=tc.user_id WHERE COALESCE(u.role,'user')<>'admin'`).first();
+          const tTotal = Number(tcRow?.total || 0);
+          const tConv = Number(tcRow?.converted || 0);
+          trialConversion = { source: "dp_trial_claims", trialsTotal: tTotal, trialsConverted: tConv, conversionPct: tTotal > 0 ? Number(((tConv / tTotal) * 100).toFixed(1)) : 0 };
+        } catch (_) {}
+        const payments7d = Number(win7.payments || 0);
+        const revenue7dCents = Number(win7.amount_cents || 0);
+        const payments30d = Number(win30.payments || 0);
+        const revenue30dCents = Number(win30.amount_cents || 0);
+        const payingUsers30d = Number(win30.buyers || 0);
+        const paymentsAllTime = Number(allTime.payments || 0);
+        const revenueAllTimeCents = Number(allTime.amount_cents || 0);
+        const uniqueBuyersAllTime = Number(allTime.buyers || 0);
+        const repeatBuyers = Number(repeatRow.cnt || 0);
+        const activeLicenses = Number(userStats.active_licenses || 0);
+        return json({
+          periodDays: 30,
+          rows,
+          saas: {
+            revenue7dCents, payments7d,
+            revenue30dCents, payments30d, payingUsers30d,
+            avgTicket30dCents: payments30d > 0 ? Math.round(revenue30dCents / payments30d) : 0,
+            arpu30dCents: payingUsers30d > 0 ? Math.round(revenue30dCents / payingUsers30d) : 0,
+            revenueAllTimeCents, paymentsAllTime, uniqueBuyersAllTime,
+            ltvAllTimeCents: uniqueBuyersAllTime > 0 ? Math.round(revenueAllTimeCents / uniqueBuyersAllTime) : 0,
+            repeatBuyerRatePct: uniqueBuyersAllTime > 0 ? Number(((repeatBuyers / uniqueBuyersAllTime) * 100).toFixed(1)) : 0,
+            planMrrCents,
+            shortPassActiveCents,
+            totalUsers: Number(userStats.total_users || 0),
+            activeLicenses,
+            activeTrials,
+            activePaidUsers: Math.max(0, activeLicenses - activeTrials),
+            expiring24h: Number(userStats.expiring_24h || 0),
+            expiredLast30d: Number(userStats.expired_30d || 0),
+            blockedUsers: Number(userStats.blocked_users || 0),
+            trialConversion
+          }
+        });
+      }
+      if (url.pathname === "/admin/test-alert" && request.method === "POST") {
+        if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);
+        const res = await dispatchOpsAlert(env, "Prueba de alerta operativa", [
+          "Origen: /admin/test-alert",
+          `Fecha UTC: ${new Date().toISOString()}`
+        ]);
+        const anyConfigured = res.telegram !== "not_configured" || res.discord !== "not_configured";
+        return json({ ok: res.telegram === "ok" || res.discord === "ok", configured: anyConfigured, channels: res }, anyConfigured ? 200 : 400);
       }
       if (url.pathname === "/admin/activity-pro" && request.method === "GET") {
         await ensureAccountPro(env.DB);
