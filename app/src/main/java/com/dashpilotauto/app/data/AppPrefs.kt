@@ -443,6 +443,7 @@ object AppPrefs {
         com.dashpilotauto.app.engine.MasterConfigAndBackupEngine.init(context)
         com.dashpilotauto.app.engine.RouteIntelligenceHudEngine.init(context)
         com.dashpilotauto.app.engine.SamsungHealthAndAutoEngine.init(context)
+        com.dashpilotauto.app.engine.GpsHeatmapEngine.init(context)
         _bubbleEffectFlow.value = loadBubbleEffectFromPrefs()
         _messageTemplates.value = loadTemplatesFromPrefs()
         _dynamicVarsEnabledFlow.value = prefs.getBoolean("msg_dynamic_vars_on", true)

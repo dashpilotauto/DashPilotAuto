@@ -575,6 +575,12 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     }
                 }
 
+                com.dashpilotauto.app.ui.GpsHeatmapCard(
+                    textPrimary = theme.textPrimary,
+                    textSecondary = theme.textSecondary,
+                    accentColor = theme.secondaryAccent
+                )
+
                 if (rejectRanking.isNotEmpty()) {
                     Text("Tiendas más rechazadas (toca para bloquear):", color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     rejectRanking.take(4).forEach { (storeName, count) ->

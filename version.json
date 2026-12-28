@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.95",
-  "tag": "v2.0.95",
-  "releasedAt": "2026-12-28T10:22:27Z",
+  "versionName": "2.0.96",
+  "tag": "v2.0.96",
+  "releasedAt": "2026-12-28T10:25:45Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32611,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.95/DashPilotAuto-v2.0.95.apk",
-  "changelog": "v2.0.95: Fase 19: exportador fiscal PDF, rango de fechas y tarifa IRS dinámica",
-  "sha256": "0fa6b29b080b7dbe19e3beabccf3649b38cbd19650329f80a005c94ba0f6be98"
+  "versionCode": 32612,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.96/DashPilotAuto-v2.0.96.apk",
+  "changelog": "v2.0.96: Fase 20: Mapa de Calor GPS real ($/hr) y pins manuales",
+  "sha256": "069a2316284e4fb2e56a11787c8b749466476acf678d81c51c716447992b80b0"
 }
