@@ -775,6 +775,18 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
         </div>
         <div id="ocrRulesStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
         <textarea id="ocrRulesEditor" rows="9" style="width:100%;font-family:monospace;font-size:12px" placeholder="JSON de reglas OCR remotas"></textarea>
+        <h3 style="font-size:14px;margin:14px 0 6px;color:#f8fafc">Previsualizar etiquetas Multi-App</h3>
+        <p class="muted">Ensayo local de etiquetas exactas, sin publicar ni almacenar la muestra. Los datos económicos se comprueban en el laboratorio Android.</p>
+        <select id="dpPlatformReviewSelect">
+          <option value="com.doordash.driverapp">DoorDash</option>
+          <option value="com.ubercab.driver">Uber Eats</option>
+          <option value="com.instacart.shopper">Instacart</option>
+          <option value="com.walmart.sparkdriver">Spark</option>
+          <option value="com.amazon.rabbit">Amazon Flex</option>
+        </select>
+        <textarea id="dpPlatformReviewSample" rows="3" maxlength="2400" placeholder="Texto anonimizado, una etiqueta por línea"></textarea>
+        <button type="button" class="gray" id="dpPlatformReviewBtn">Probar etiquetas</button>
+        <div id="dpPlatformReviewResult" role="status" aria-live="polite"></div>
         <h3 style="font-size:14px;margin:14px 0 6px;color:#f8fafc">Fallos de lectura reportados (últimos 7 días)</h3>
         <div id="ocrTelemetryBox" style="font-size:12px;color:#b3b5bf">Sin datos cargados.</div>
       </div>
@@ -2500,6 +2512,23 @@ async function testOpsAlert() {
 }
 
 let OCR_DEFAULTS_CACHE = null;
+const dpPlatformReviewBtn = document.getElementById("dpPlatformReviewBtn");
+if (dpPlatformReviewBtn && typeof dpPlatformReviewBtn.addEventListener === "function") dpPlatformReviewBtn.addEventListener("click", function() {
+  const result = document.getElementById("dpPlatformReviewResult");
+  try {
+    const pkg = document.getElementById("dpPlatformReviewSelect").value;
+    const rules = JSON.parse(document.getElementById("ocrRulesEditor").value);
+    const labels = rules.platformProfiles?.[pkg]?.offerLabels || OCR_DEFAULTS_CACHE?.platformProfiles?.[pkg]?.offerLabels;
+    if (!Array.isArray(labels) || labels.length > 20 || labels.some(v => typeof v !== "string" || !v.trim() || v.length > 48))
+      throw new Error("Revisar etiquetas del perfil");
+    const normalized = labels.map(v => v.trim().toLowerCase());
+    const sample = document.getElementById("dpPlatformReviewSample").value.slice(0,2400).split(String.fromCharCode(10)).map(v => v.trim().toLowerCase());
+    const matched = normalized.filter(v => sample.includes(v));
+    result.textContent = matched.length ? "Candidato de oferta (no verificado): " + matched.join(", ") : "Sin coincidencias de etiquetas";
+  } catch (e) {
+    result.textContent = "No se pudo evaluar la muestra: " + String(e.message || e);
+  }
+});
 async function loadOcrAdmin() {
   const ed = $("ocrRulesEditor");
   const st = $("ocrRulesStatus");
@@ -3007,7 +3036,28 @@ if (typeof navigator !== "undefined" && navigator && "serviceWorker" in navigato
 </html>`;
 
 
+const MULTI_APP_LABEL_DEFAULTS = {
+  "com.doordash.driverapp": ["accept","aceptar","decline","rechazar"],
+  "com.ubercab.driver": ["accept","aceptar","delivery request","solicitud de entrega","match"],
+  "com.instacart.shopper": ["accept batch","view batch","aceptar lote","aceptar pedido"],
+  "com.walmart.sparkdriver": ["accept offer","aceptar oferta","accept","aceptar","round robin"],
+  "com.amazon.rabbit": ["accept","aceptar","reserve","reservar","schedule block"]
+};
+function sanitizePlatformProfiles(input) {
+  const out = {};
+  const source = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  for (const [pkg, defaults] of Object.entries(MULTI_APP_LABEL_DEFAULTS)) {
+    const supplied = source[pkg]?.offerLabels;
+    if (supplied !== undefined && (!Array.isArray(supplied) || !supplied.length || supplied.length > 20 ||
+        supplied.some(v => typeof v !== "string" || !v.trim() || v.length > 48))) {
+      throw new Error("Etiquetas de oferta inválidas: " + pkg);
+    }
+    out[pkg] = {offerLabels: [...new Set((supplied || defaults).map(v => v.trim().toLowerCase()))]};
+  }
+  return out;
+}
 const DEFAULT_OCR_RULES = {
+  platformProfiles: sanitizePlatformProfiles(null),
   version: 1,
   payoutRegex: "\\$\\s*(\\d+(?:\\.\\d{1,2})?)",
   milesRegex: "(\\d+(?:\\.\\d+)?)\\s*(?:mi|miles|millas)",
@@ -3023,7 +3073,8 @@ function sanitizeOcrRules(input) {
   const src = input && typeof input === "object" ? input : {};
   const regexFields = ["payoutRegex", "milesRegex", "minutesRegex", "stopsRegex"];
   const kwFields = ["acceptKeywords", "declineKeywords", "confirmDeclineKeywords", "arKeywords"];
-  const out = { version: Math.max(1, Math.min(9999, Number(src.version || DEFAULT_OCR_RULES.version) || 1)) };
+  const out = { version: Math.max(1, Math.min(9999, Math.trunc(Number(src.version || DEFAULT_OCR_RULES.version) || 1))),
+    platformProfiles: sanitizePlatformProfiles(src.platformProfiles) };
   for (const f of regexFields) {
     const val = typeof src[f] === "string" && src[f].trim() ? src[f].trim() : DEFAULT_OCR_RULES[f];
     if (val.length > 240) throw new Error("Regex demasiado largo en " + f);

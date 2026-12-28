@@ -680,8 +680,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        VoiceCommandController.onPauseAutoclick = { handler.post { AppPrefs.setBotPaused(applicationContext, true) } }
-        VoiceCommandController.onResumeAutoclick = { handler.post { AppPrefs.setBotPaused(applicationContext, false) } }
+        VoiceCommandController.onPauseAutoclick = { handler.post { DriverQuickActions.setPaused(applicationContext, true) } }
+        VoiceCommandController.onResumeAutoclick = { handler.post { DriverQuickActions.setPaused(applicationContext, false) } }
         VoiceCommandController.onScanScreen = {
             handler.post {
                 AppPrefs.requestImmediateScan()
@@ -806,7 +806,54 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var multiAppLastScan = 0L
+    private var multiAppLastPackage = ""
+    private fun reviewOtherPlatform(event: AccessibilityEvent): Boolean {
+        val pkg = event.packageName?.toString().orEmpty()
+        val platform = com.dashpilotauto.app.engine.DeliveryPlatform.fromPackage(pkg) ?: return false
+        if (platform == com.dashpilotauto.app.engine.DeliveryPlatform.DOORDASH) return false
+        val runtime = com.dashpilotauto.app.data.DriverIntelligenceRuntime
+        if (!isMainHost() || !scanServiceConnected || !runtime.enabledForAccount() ||
+            !com.dashpilotauto.app.billing.RemoteFeatureManager.isFeatureEnabled("multi_app_review", platform = platform.androidPackage) ||
+            !com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
+            runtime.clear()
+            return true
+        }
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return true
+        val now = SystemClock.elapsedRealtime()
+        if (pkg == multiAppLastPackage && now - multiAppLastScan < 1000L) return true
+        multiAppLastScan = now
+        multiAppLastPackage = pkg
+        val root = rootInActiveWindow
+        if (root == null || root.packageName?.toString() != pkg) { runtime.clear(); return true }
+        val labels = ArrayList<String>()
+        var visited = 0
+        fun walk(node: AccessibilityNodeInfo, depth: Int) {
+            if (visited >= 180 || depth >= 25 || node.packageName?.toString() != pkg) return
+            visited++
+            if (node.isVisibleToUser && !node.isPassword && !node.isEditable) {
+                node.text?.toString()?.take(200)?.let { labels.add(it) }
+                node.contentDescription?.toString()?.take(200)?.let { labels.add(it) }
+                for (i in 0 until minOf(node.childCount, 180)) {
+                    if (visited >= 180) break
+                    val child = node.getChild(i) ?: continue
+                    try { walk(child, depth + 1) } finally { child.recycle() }
+                }
+            }
+        }
+        runCatching {
+            walk(root, 0)
+            if (visited < 180 && rootInActiveWindow?.packageName?.toString() == pkg) runtime.publish(applicationContext, platform, labels.distinct())
+            else runtime.clear()
+        }.onFailure { runtime.clear() }
+        return true
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && reviewOtherPlatform(event)) return
+        if (event?.packageName?.toString() == "com.doordash.driverapp")
+            com.dashpilotauto.app.data.DriverIntelligenceRuntime.clear()
         if (isMainHost() && event != null) {
             when (event.eventType) {
                 AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> {

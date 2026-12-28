@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.99",
-  "tag": "v2.0.99",
-  "releasedAt": "2026-12-28T23:21:43Z",
+  "versionName": "2.1.0",
+  "tag": "v2.1.0",
+  "releasedAt": "2026-12-28T23:45:02Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32615,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.99/DashPilotAuto-v2.0.99.apk",
-  "changelog": "v2.0.99: Bloque 16 Core Foundation PRO: políticas remotas, cola de eventos, sesión cifrada, rendimiento y notificaciones",
-  "sha256": "d01440fd077a769aa9f5f2e466764cfec8d18b6df8b3366982d0fb8ab635153a"
+  "versionCode": 32616,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.0/DashPilotAuto-v2.1.0.apk",
+  "changelog": "v2.1.0: Intelligence & Driver PRO: lectura Multi-App, retorno, peajes, mapas y controles Android",
+  "sha256": "4e8969cf297a77e66729ec1d4615c354bdd848120984894bb95f2f3697fd1e8b"
 }

@@ -40,7 +40,8 @@ object RemoteOcrRulesManager {
         val acceptKeywords: List<String> = DEFAULT_ACCEPT,
         val declineKeywords: List<String> = DEFAULT_DECLINE,
         val confirmDeclineKeywords: List<String> = DEFAULT_CONFIRM_DECLINE,
-        val arKeywords: List<String> = DEFAULT_AR
+        val arKeywords: List<String> = DEFAULT_AR,
+        val platformCues: Map<String, Set<String>> = emptyMap()
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -82,6 +83,9 @@ object RemoteOcrRulesManager {
                 .apply()
         }
     }
+
+    fun reviewCues(context: Context, platform: com.dashpilotauto.app.engine.DeliveryPlatform): Set<String> =
+        ensureLoaded(context).platformCues[platform.androidPackage] ?: platform.cues
 
     fun payoutRegex(context: Context): Regex = ensureLoaded(context).payoutRegex
     fun milesRegex(context: Context): Regex = ensureLoaded(context).milesRegex
@@ -166,7 +170,11 @@ object RemoteOcrRulesManager {
             acceptKeywords = parseKeywords(obj.optJSONArray("acceptKeywords"), DEFAULT_ACCEPT),
             declineKeywords = parseKeywords(obj.optJSONArray("declineKeywords"), DEFAULT_DECLINE),
             confirmDeclineKeywords = parseKeywords(obj.optJSONArray("confirmDeclineKeywords"), DEFAULT_CONFIRM_DECLINE),
-            arKeywords = parseKeywords(obj.optJSONArray("arKeywords"), DEFAULT_AR)
+            arKeywords = parseKeywords(obj.optJSONArray("arKeywords"), DEFAULT_AR),
+            platformCues = com.dashpilotauto.app.engine.DeliveryPlatform.entries.associate { platform ->
+                val profile = obj.optJSONObject("platformProfiles")?.optJSONObject(platform.androidPackage)
+                platform.androidPackage to parseKeywords(profile?.optJSONArray("offerLabels"), platform.cues.toList()).toSet()
+            }
         )
     }
 }

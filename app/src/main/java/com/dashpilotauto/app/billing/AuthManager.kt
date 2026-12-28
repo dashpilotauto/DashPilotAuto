@@ -524,6 +524,7 @@ object AuthManager {
     }
 
     fun logout(context: Context) {
+        com.dashpilotauto.app.data.DriverIntelligenceRuntime.reset()
         val previous = _state.value
         val prevEmail = previous.email
         if (previous.isLoggedIn && previous.sessionToken.isNotBlank()) {

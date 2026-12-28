@@ -949,9 +949,15 @@ fun DashPilotScreen(
                                 item { OrderAssistantTabScreen(theme) }
                             }
                             ProPage.PROMOS -> item { PromosTabScreen(theme) }
-                            ProPage.OFFER_LAB -> item { SmartOfferLabCard(theme) }
+                            ProPage.OFFER_LAB -> {
+                                item { MultiPlatformReviewCard() }
+                                item { MarginalReviewCard() }
+                                item { SmartOfferLabCard(theme) }
+                            }
                             ProPage.ROUTES -> {
                                 item { ProRouteControls(theme) }
+                                item { JourneyReviewCard() }
+                                item { GpsHeatmapCard(theme.textPrimary, theme.textSecondary, theme.primaryAccent, theme.cardSurface) }
                                 item { RouteIntelligenceHudCard(light, theme.secondaryAccent, bubbleState.payout,
                                     bubbleState.miles, bubbleState.minutes, bubbleState.hasOffer, bubbleState.capturedAtMs) }
                             }
@@ -1051,7 +1057,10 @@ fun DashPilotScreen(
                                     Text("Abrir Ajustes de Accesibilidad")
                                 } }
                             }
-                            ProPage.DIAGNOSTICS -> item { DiagnosticsProCard() }
+                            ProPage.DIAGNOSTICS -> {
+                                item { DriverStreetControlsCard() }
+                                item { DiagnosticsProCard() }
+                            }
                             ProPage.UPDATES -> item { UpdatesTabSection(theme) }
                         }
                     }

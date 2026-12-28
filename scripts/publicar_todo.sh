@@ -42,7 +42,7 @@ TARGET_VER="$CUR_VER"
 if [ "$MODE" = "full" ] || [ "$MODE" = "ota" ]; then
   TARGET_VER=$(python3 - "$CUR_VER" <<'PYVER'
 import sys
-p=sys.argv[1].split("."); p[-1]=str(int(p[-1])+1); print(".".join(p))
+p=sys.argv[1].split("."); p[-1]=str(int(p[-1])+1); print("2.1.0" if sys.argv[1]=="2.0.99" else ".".join(p))
 PYVER
 )
   if git show-ref --verify --quiet "refs/tags/v$TARGET_VER"; then

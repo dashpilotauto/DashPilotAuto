@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
+const {sanitizeOcrRules,sanitizePlatformProfiles}=await import('data:text/javascript;base64,'+Buffer.from(source+'\nexport {sanitizeOcrRules,sanitizePlatformProfiles};').toString('base64'));
+const base=sanitizeOcrRules({});
+assert.equal(Object.keys(base.platformProfiles).length,5);
+assert.ok(base.payoutRegex);
+const config=sanitizeOcrRules({version:2,platformProfiles:{'com.ubercab.driver':{offerLabels:[' Accept ','New offer','accept']}}});
+assert.deepEqual(config.platformProfiles['com.ubercab.driver'].offerLabels,['accept','new offer']);
+assert.equal(config.version,2);
+assert.ok(!Object.hasOwn(sanitizePlatformProfiles({'untrusted.package':{offerLabels:['accept']}}),'untrusted.package'));
+assert.throws(()=>sanitizeOcrRules({platformProfiles:{'com.ubercab.driver':{offerLabels:[]}}}));
+assert.throws(()=>sanitizeOcrRules({platformProfiles:{'com.ubercab.driver':{offerLabels:[{}]}}}));
+console.log('OK: perfiles permitidos, etiquetas literales, deduplicación, validación y reglas legadas');

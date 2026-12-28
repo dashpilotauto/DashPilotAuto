@@ -14,6 +14,7 @@ n=re.search(r'versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"',s)
 c=re.search(r'versionCode\s*=\s*(\d+)',s)
 assert n and c, "Versiones Gradle incompatibles"
 v=n.group(1); parts=v.split(".");parts[-1]=str(int(parts[-1])+1)
+if v == "2.0.99": parts = ["2","1","0"]
 print(v,c.group(1),".".join(parts),int(c.group(1))+1)
 PY
 )

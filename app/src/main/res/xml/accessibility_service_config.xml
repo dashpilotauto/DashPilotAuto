@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/app_name"
     android:notificationTimeout="80"
-    android:packageNames="com.doordash.driverapp,com.dashersim.pro" />
+    android:packageNames="com.doordash.driverapp,com.dashersim.pro,com.ubercab.driver,com.instacart.shopper,com.walmart.sparkdriver,com.amazon.rabbit" />

@@ -74,6 +74,16 @@
         </service>
 
         <service
+            android:name=".service.DriverRadarTile"
+            android:exported="true"
+            android:label="DashPilot Radar"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
             android:name=".service.DashPilotAccessibilityService"
             android:exported="false"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
