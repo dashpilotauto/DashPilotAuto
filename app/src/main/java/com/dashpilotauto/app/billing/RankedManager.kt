@@ -141,6 +141,18 @@ object RankedManager {
     private val _clansBlitz = MutableStateFlow(ClansBlitzUiState())
     val clansBlitz: StateFlow<ClansBlitzUiState> = _clansBlitz.asStateFlow()
 
+    private val _openClansTabSignal = MutableStateFlow(0)
+    val openClansTabSignal: StateFlow<Int> = _openClansTabSignal.asStateFlow()
+    private val clansFetchInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun requestOpenClansTab() {
+        _openClansTabSignal.value += 1
+    }
+
+    fun acknowledgeOpenClansTab() {
+        _openClansTabSignal.value = 0
+    }
+
     fun fetchLeaderboard() {
         _state.value = _state.value.copy(isLoading = true, error = null)
         scope.launch {
@@ -185,10 +197,13 @@ object RankedManager {
         }
     }
 
-    fun fetchClansAndBlitz() {
+    fun fetchClansAndBlitz(context: Context? = null) {
+        if (!clansFetchInFlight.compareAndSet(false, true)) return
+        val appCtx = context?.applicationContext
         val auth = AuthManager.state.value
         _clansBlitz.value = _clansBlitz.value.copy(isLoading = true, error = null)
         scope.launch {
+            try {
             runCatching {
                 val conn = (URL("$BACKEND_BASE_URL/clans/overview").openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = false
@@ -305,11 +320,17 @@ object RankedManager {
                 )
             }.onSuccess {
                 _clansBlitz.value = it
+                if (appCtx != null) {
+                    runCatching { BlitzNotificationHelper.evaluateAndNotify(appCtx, it) }
+                }
             }.onFailure { e ->
                 _clansBlitz.value = _clansBlitz.value.copy(
                     isLoading = false,
                     error = "No se pudieron cargar clanes/retos: ${e.message}"
                 )
+            }
+            } finally {
+                clansFetchInFlight.set(false)
             }
         }
     }

@@ -96,7 +96,14 @@ fun RankedScreen(scrollable: Boolean = true) {
     LaunchedEffect(Unit) {
         RankedManager.fetchLeaderboard()
         RankedManager.fetchShopAndMissions()
-        RankedManager.fetchClansAndBlitz()
+        RankedManager.fetchClansAndBlitz(context)
+    }
+    val openClansSignal by RankedManager.openClansTabSignal.collectAsState()
+    LaunchedEffect(openClansSignal) {
+        if (openClansSignal > 0) {
+            selectedTab = 3
+            RankedManager.acknowledgeOpenClansTab()
+        }
     }
 
     val myScore = auth.xpPoints + auth.totalEarnings.toInt()

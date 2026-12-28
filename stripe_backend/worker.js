@@ -3703,6 +3703,11 @@ async function handleRequest(request, env, ctx = null) {
         "INSERT INTO dp_clan_members (clan_id, user_id, role, joined_at_ms) VALUES (?, ?, 'leader', ?)"
       ).bind(clanId, user.id, now).run();
       await enrollUserInActiveClanBlitz(env.DB, user, clanId, now);
+      sendOpsAlert(env, ctx, `clan_create:${clanId}`, "Nuevo clan creado", [
+        `Clan: [${tag}] ${name}`,
+        `Líder: ${user.username || ("DP-" + user.id)} (${maskEmailForAlert(user.email)})`,
+        `Código: ${inviteCode}`
+      ], 10000);
       return json({ ok: true, clanId, inviteCode, message: `Clan [${tag}] ${name} creado.` });
     }
 
@@ -3827,6 +3832,11 @@ async function handleRequest(request, env, ctx = null) {
         if (xpAdd > 0) parts.push(`+${xpAdd} XP`);
         if (diaAdd > 0) parts.push(`+${diaAdd} diamantes`);
         if (hrsAdd > 0) parts.push(`+${hrsAdd}h PRO`);
+        sendOpsAlert(env, ctx, `blitz_claim:${chId}:${user.id}`, "Reto Weekend Blitz reclamado", [
+          `Reto: ${ch.title} (${ch.scope})`,
+          `Usuario: ${user.username || ("DP-" + user.id)} (${maskEmailForAlert(user.email)})`,
+          `Premio: ${parts.join(" · ") || "Completado"}`
+        ], 60000);
         return json({ ok: true, message: `¡Recompensa reclamada! ${parts.join(" · ") || "Completado"}` });
       } catch (err) {
         await env.DB.prepare("DELETE FROM dp_blitz_claims WHERE challenge_id = ? AND user_id = ?").bind(chId, user.id).run();
@@ -5250,6 +5260,10 @@ async function handleRequest(request, env, ctx = null) {
           ).bind(rewardTag, clan.id, i + 1, members.length, pr.hours, pr.diamonds, now).run();
           rewarded.push({ rank: i + 1, tag: clan.tag, name: clan.name, members: members.length, hoursEach: pr.hours, diamondsEach: pr.diamonds });
         }
+        sendOpsAlert(env, ctx, `clan_payout:${rewardTag}`, "Premios Top 3 de clanes entregados", [
+          `Etiqueta: ${rewardTag}`,
+          ...rewarded.map(r => `#${r.rank} [${r.tag}] ${r.name}: ${r.members} miemb. (+${r.hoursEach}h / ${r.diamondsEach} 💎)`)
+        ], 5000);
         return json({ ok: true, rewardTag, rewarded });
       }
       if (request.method === "GET" && url.pathname === "/admin/blitz-challenges") {
@@ -5283,7 +5297,14 @@ async function handleRequest(request, env, ctx = null) {
           `INSERT INTO dp_blitz_challenges (title, description, scope, metric, target_value, reward_xp, reward_diamonds, reward_hours, starts_at_ms, ends_at_ms, active, created_at_ms)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
         ).bind(title, description, scope, metric, targetValue, rewardXp, rewardDiamonds, rewardHours, startsAtMs, endsAtMs, now).run();
-        return json({ ok: true, id: Number(ins.meta?.last_row_id || 0) });
+        const newBlitzId = Number(ins.meta?.last_row_id || 0);
+        sendOpsAlert(env, ctx, `blitz_new:${newBlitzId}`, "Nuevo reto Weekend Blitz publicado", [
+          `Título: ${title}`,
+          `Modo: ${scope.toUpperCase()} · Meta: ${targetValue} ${metric}`,
+          `Premio: +${rewardXp} XP / ${rewardDiamonds} 💎 / +${rewardHours}h PRO`,
+          `Duración: ${durationHours}h (inicia en ${startInHours}h)`
+        ], 5000);
+        return json({ ok: true, id: newBlitzId });
       }
       if (request.method === "POST" && url.pathname === "/admin/toggle-blitz") {
         if (adminRole(request, env) !== "owner") return json({ error: "Solo owner" }, 403);

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.0.97",
-  "tag": "v2.0.97",
-  "releasedAt": "2026-12-28T10:31:28Z",
+  "versionName": "2.0.98",
+  "tag": "v2.0.98",
+  "releasedAt": "2026-12-28T10:35:36Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32613,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.97/DashPilotAuto-v2.0.97.apk",
-  "changelog": "v2.0.97: Fase 21: Clanes (max 15, enfriamiento 24h), Weekend Blitz y Top 3",
-  "sha256": "bb23ae1f9bf18b8ca25b862329e51f2c812410287c2145342881a9540049fd11"
+  "versionCode": 32614,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.0.98/DashPilotAuto-v2.0.98.apk",
+  "changelog": "v2.0.98: Fase 22: alertas Weekend Blitz, notificaciones locales y tarjeta en Inicio",
+  "sha256": "f6f948e446bd2b8a1631672ff5c6571da23b5ffb43f06a1cc82636bb0ec5c909"
 }

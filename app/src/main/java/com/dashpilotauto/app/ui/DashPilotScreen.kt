@@ -703,6 +703,16 @@ fun DashPilotScreen(
     val totalMiles = remember(accepted) { accepted.sumOf { it.miles } }
 
     fun open(target: ProPage) { search = ""; area = target.area; page = target }
+    val blitzStartupCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        com.dashpilotauto.app.billing.RankedManager.fetchClansAndBlitz(blitzStartupCtx)
+        val launchIntent = (blitzStartupCtx as? android.app.Activity)?.intent
+        if (launchIntent?.getBooleanExtra("open_clans_tab", false) == true) {
+            launchIntent.removeExtra("open_clans_tab")
+            com.dashpilotauto.app.billing.RankedManager.requestOpenClansTab()
+            open(ProPage.RANKED)
+        }
+    }
     RenewalWarningDialog(onOpenPayments = { open(ProPage.PAGOS) })
     fun back() {
         if (search.isNotEmpty()) search = ""
@@ -780,7 +790,15 @@ fun DashPilotScreen(
                 )
             }
             if (page == ProPage.SUMMARY) {
-                CommandCenterProHome(theme = theme, history = history, modifier = Modifier.weight(1f))
+                CommandCenterProHome(
+                    theme = theme,
+                    history = history,
+                    modifier = Modifier.weight(1f),
+                    onOpenClans = {
+                        com.dashpilotauto.app.billing.RankedManager.requestOpenClansTab()
+                        open(ProPage.RANKED)
+                    }
+                )
             } else {
                 key(area, page) {
                     LazyColumn(

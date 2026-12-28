@@ -53,7 +53,8 @@ private fun proNumber(value: Double?): String {
 fun CommandCenterProHome(
     theme: AppThemeStyle,
     history: List<OrderHistoryRecord>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenClans: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -134,6 +135,13 @@ fun CommandCenterProHome(
             Arrangement.spacedBy(12.dp)
     ) {
         item { Text(dateText, color = theme.textSecondary, fontSize = 12.sp) }
+
+        item(key = "home_clan_blitz_card") {
+            HomeClanBlitzCard(
+                theme = theme,
+                onOpenClans = onOpenClans
+            )
+        }
 
         item {
 
