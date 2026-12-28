@@ -223,11 +223,50 @@ e("logout").onclick=()=>{key="";e("result").textContent="";e("actions").hidden=t
 e("send").onclick=()=>{if(confirm("¿Responder al ticket?"))run("/admin/reply-ticket",{id:Number(e("ticket").value),reply:e("message").value,status:"answered"})};
 </script></html>`;
 
+const ADMIN_ICON_SVG = '<svg width="512" height="512" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><rect width="108" height="108" fill="#B91C1C"/><path d="M26,34h36c13,0 21,8 21,20s-8,20 -21,20H26V34zM39,45v18h22c5.5,0 9,-3.5 9,-9s-3.5,-9 -9,-9H39z" fill="#FFFFFF"/><path d="M26,81h56v7H26z" fill="#FACC15"/></svg>';
+const ADMIN_ICON_192_B64 = "iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAACF0lEQVR42u3cwQ2DMBBEUZrIjf57SA+piAu0gCJZMLPP+g2s9YgSDNm++y793WYLBJAAEkACSAJIAAkgASQBJIAEkACSABJAAkgASQAJIAEkgASQBJAAEkACSAJIAAkgASQBJIAEkACSABJAAkgACSAJIAEkgASQBJAAEkACSAJIAAkgASQBJIAEkACSABJAAkgACaBHOysWQABRBRBJAJEEEED9jABiCCCMABoOKNcQQBgBxBBAAIUaAoghgBgCCKBQQwAxBBBAAAEUaggghgACCCCAQg21ASq+DAAaAWipJIAGAVrBCKBxgOoNARTGCKChgFoHBMiAAOWcHPXNCFDemAABBBBAAAEUOilAAPWMCRBAAAEEEEAAAQQQQAABBBBAAAEEkBuJAPn4AQgggAACCCAPlNlcAwJkQIC81gOQFwsBAogegILoADQF0LlsvfO7nT+YilkAAVT46xIggACiByCAQk/3AAIIIHoAAij08VyA6AGIHoAAStQDED0AoQMQQKF6AEIHIHoAGgiogA5A3ADEDUBlgIqtvB2QABJAEkACSAAJIAkgASSABJAEkFoBHb+PbgYQQAABBBBAAAEEEEAAAQQQQAABBBBAAAkggAACCCCHqQJIAAkgCSABJIAEkASQABJAAkgASQAJIAEkgCSABJAAEkASQAJIAAkgCSABJIAEkACyCwJIAAkgASQBJIAU0gU0DndmFrH+CwAAAABJRU5ErkJggg==";
+const ADMIN_ICON_512_B64 = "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";
+const ADMIN_SW_JS = [
+  'const CACHE_NAME = "dp-admin-static-v1";',
+  'const STATIC_URLS = ["/admin/manifest.webmanifest", "/admin/icon.svg", "/admin/icon-192.png", "/admin/icon-512.png"];',
+  'const OFFLINE_HTML = "<!doctype html><html lang=\'es\'><meta charset=\'utf-8\'><meta name=\'viewport\' content=\'width=device-width,initial-scale=1\'><title>DP Admin - Sin conexion</title><body style=\'background:#121317;color:#f8fafc;font-family:system-ui;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center\'><div><h2 style=\'margin:0 0 8px\'>Sin conexion</h2><p style=\'color:#b3b5bf;margin:0 0 18px\'>Conecta tu telefono a internet para abrir el panel administrador.</p><button onclick=\'location.reload()\' style=\'background:#b91c1c;color:#fff;border:none;padding:12px 20px;border-radius:10px;font-weight:700\'>Reintentar</button></div></body></html>";',
+  'self.addEventListener("install", function(e) { e.waitUntil(caches.open(CACHE_NAME).then(function(c) { return Promise.allSettled(STATIC_URLS.map(function(u) { return c.add(u); })); }).then(function() { return self.skipWaiting(); })); });',
+  'self.addEventListener("activate", function(e) { e.waitUntil(caches.keys().then(function(keys) { return Promise.all(keys.filter(function(k) { return k.indexOf("dp-admin-static-") === 0 && k !== CACHE_NAME; }).map(function(k) { return caches.delete(k); })); }).then(function() { return self.clients.claim(); })); });',
+  'self.addEventListener("fetch", function(e) {',
+  '  if (e.request.method !== "GET") return;',
+  '  var u = new URL(e.request.url);',
+  '  if (u.origin !== self.location.origin) return;',
+  '  if (u.pathname === "/admin" && e.request.mode === "navigate") {',
+  '    e.respondWith(fetch(e.request).catch(function() { return new Response(OFFLINE_HTML, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }); }));',
+  '    return;',
+  '  }',
+  '  if (STATIC_URLS.indexOf(u.pathname) !== -1) {',
+  '    e.respondWith(caches.match(e.request).then(function(hit) { return hit || fetch(e.request).then(function(res) { if (res && res.ok) { var cp = res.clone(); caches.open(CACHE_NAME).then(function(c) { c.put(e.request, cp); }); } return res; }); }));',
+  '  }',
+  '});'
+].join("\n");
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DashPilotAuto — Panel Admin PRO v2</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b91c1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DP Admin">
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/admin/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/admin/icon-192.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/admin/icon-192.png">
+<title>DashPilotAuto — Panel Admin PRO v3</title>
 <style>
   :root{
     --bg:#040814;--bg2:#091124;--card:rgba(15,23,42,.78);--card2:rgba(19,31,56,.85);
@@ -397,9 +436,189 @@ button:disabled{opacity:.55;cursor:wait}
 tbody tr:hover{background:#ffffff08}
 @media(max-width:900px){.tab{width:auto;flex:1 1 130px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.main-area{min-width:0;width:100%}.row{flex-wrap:wrap}.user-tools>*{max-width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* PWA Install Buttons (Desktop + Mobile) */
+.install-btn{
+  width:100%;margin-top:10px;padding:11px 14px;border-radius:12px;
+  background:#1f2937!important;border:1px solid rgba(56,189,248,.45)!important;
+  color:#e0f2fe!important;font-weight:700;font-size:13px;cursor:pointer;
+}
+.install-btn-sm{
+  background:rgba(56,189,248,.16)!important;border:1px solid rgba(56,189,248,.48)!important;
+  color:#e0f2fe!important;font-weight:700;font-size:12px;
+}
+.is-standalone .install-btn,.is-standalone .install-btn-sm,.is-standalone #mInstallTopBtn{display:none!important}
+
+/* Elementos exclusivos de vista móvil (ocultos en escritorio) */
+.m-topbar,.m-bottomnav,#drawerBackdrop,.sb-close,.m-desktop-btn{display:none}
+.m-icon-btn{
+  min-width:40px;min-height:40px;padding:0;border-radius:11px;
+  background:#23262e!important;border:1px solid #3c404a!important;
+  color:#f8fafc!important;font-size:17px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;
+}
+.m-brand-logo{
+  width:30px;height:30px;border-radius:9px;background:#b91c1c;
+  display:grid;place-items:center;flex-shrink:0;
+}
+.m-title-wrap{flex:1;min-width:0}
+.m-title{font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-subtitle{font-size:10px;color:#b3b5bf;display:flex;align-items:center;gap:5px}
+.m-status-dot{width:6px;height:6px;border-radius:50%;background:#22c55e;flex-shrink:0}
+.m-bnav-btn{
+  position:relative;background:transparent!important;border:none!important;
+  color:#9ea3b0!important;padding:5px 2px!important;border-radius:10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:10px!important;font-weight:700!important;min-height:48px;transform:none!important;
+}
+.m-bnav-btn .ico{font-size:17px;line-height:1.1}
+.m-bnav-btn.active{color:#fff!important;background:rgba(185,28,28,.24)!important}
+.m-badge{
+  position:absolute;top:3px;right:calc(50% - 21px);min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;
+  display:none;align-items:center;justify-content:center;line-height:1;
+}
+.m-badge.show{display:inline-flex}
+
+/* ======== VISTA MÓVIL COMPLETA (teléfonos / pantallas <= 900px) ======== */
+body.mobile-view{overflow-x:hidden;font-size:14px;-webkit-tap-highlight-color:transparent}
+body.mobile-view .login-gate{padding:16px;align-items:center}
+body.mobile-view .login-box{padding:26px 20px;border-radius:22px;max-width:100%}
+body.mobile-view .login-box input{font-size:16px!important;min-height:48px}
+body.mobile-view .login-btn{min-height:48px;font-size:15px}
+
+body.mobile-view .app-shell.visible{display:block}
+body.mobile-view .m-topbar{
+  display:flex;align-items:center;gap:8px;position:fixed;top:0;left:0;right:0;z-index:150;
+  height:calc(58px + env(safe-area-inset-top));
+  padding:env(safe-area-inset-top) 12px 0;
+  background:rgba(25,27,33,.97);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+}
+body.mobile-view .m-bottomnav{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+  position:fixed;bottom:0;left:0;right:0;z-index:150;
+  padding:5px 4px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(25,27,33,.98);backdrop-filter:blur(14px);
+  border-top:1px solid var(--border);
+}
+body.mobile-view #drawerBackdrop{
+  position:fixed;inset:0;z-index:190;background:rgba(0,0,0,.64);backdrop-filter:blur(3px);
+}
+body.mobile-view.drawer-open #drawerBackdrop{display:block}
+body.mobile-view .sidebar{
+  position:fixed;top:0;left:0;bottom:0;z-index:200;
+  width:min(85vw,310px);height:100dvh;max-height:100dvh;
+  padding:calc(16px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+  border-right:1px solid var(--border);border-bottom:none;
+  transform:translateX(-105%);transition:transform .22s ease;
+  box-shadow:18px 0 48px rgba(0,0,0,.65);
+}
+body.mobile-view.drawer-open .sidebar{transform:translateX(0)}
+body.mobile-view .sb-close{
+  display:inline-flex;align-items:center;justify-content:center;margin-left:auto;
+  min-width:36px;min-height:36px;padding:0;background:#262933!important;border:1px solid #3f4350!important;color:#fff!important;
+}
+body.mobile-view .tabs{flex-direction:column;flex-wrap:nowrap;gap:6px;overflow-y:auto}
+body.mobile-view .tab{width:100%!important;flex:0 0 auto!important;min-height:44px;font-size:14px;padding:10px 12px}
+
+body.mobile-view .main-area{
+  padding:calc(68px + env(safe-area-inset-top)) 11px calc(86px + env(safe-area-inset-bottom));
+  max-width:100%;width:100%;
+}
+body.mobile-view .topbar{padding:10px 12px;margin-bottom:12px;border-radius:14px;gap:8px}
+body.mobile-view #currentSection,body.mobile-view #topClock{display:none}
+body.mobile-view .m-desktop-btn{display:inline-flex}
+body.mobile-view .topbar .row{width:100%;justify-content:space-between}
+body.mobile-view .topbar button{flex:1;min-height:36px;padding:7px 9px;font-size:12px}
+
+body.mobile-view .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+body.mobile-view .stat{padding:11px 12px;border-radius:13px}
+body.mobile-view .stat span{font-size:11px}
+body.mobile-view .stat b{font-size:20px;margin-top:3px}
+
+body.mobile-view .card{padding:14px 12px;border-radius:15px;margin-bottom:12px;overflow-x:visible!important}
+body.mobile-view .card h2{font-size:15px;margin-bottom:10px}
+body.mobile-view .card .row{gap:8px}
+body.mobile-view .card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+body.mobile-view .card select,
+body.mobile-view .card textarea{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  font-size:16px!important;min-height:42px;
+}
+body.mobile-view .card input[type="checkbox"]{width:20px!important;height:20px!important;flex-shrink:0}
+body.mobile-view .card .row > button{width:100%;min-height:42px;font-size:13px}
+body.mobile-view .card .row > .row{width:100%}
+body.mobile-view .card .row > .row > button{flex:1 1 calc(50% - 4px);min-height:40px;font-size:12px}
+body.mobile-view .card .row > label{width:100%;display:flex;flex-direction:column;gap:4px;font-size:12px}
+body.mobile-view .card .row > label:has(input[type="checkbox"]){flex-direction:row;align-items:center;gap:8px}
+body.mobile-view .user-tools{flex-direction:column;align-items:stretch}
+body.mobile-view .user-pager{justify-content:space-between}
+body.mobile-view #userCount{width:100%;margin-right:0;text-align:center}
+body.mobile-view .user-pager button{flex:1;min-height:40px}
+
+/* Tablas transformadas automáticamente a tarjetas apiladas */
+body.mobile-view .card > div[style*="overflow-x:auto"]{overflow-x:visible!important}
+body.mobile-view table,
+body.mobile-view thead,
+body.mobile-view tbody,
+body.mobile-view tr,
+body.mobile-view td{display:block;width:100%}
+body.mobile-view thead{display:none}
+body.mobile-view tbody tr{
+  background:#14161a;border:1px solid #353740;border-radius:13px;
+  padding:10px 12px;margin-bottom:10px;
+}
+body.mobile-view tbody tr:hover{background:#14161a}
+body.mobile-view tbody td{
+  display:flex;flex-direction:column;gap:3px;
+  border-bottom:1px solid rgba(148,163,184,.12);
+  padding:7px 0;text-align:left;overflow-wrap:anywhere;font-size:13px;
+}
+body.mobile-view tbody td:last-child{border-bottom:none;padding-bottom:2px}
+body.mobile-view tbody td[data-label]:not([data-label=""])::before{
+  content:attr(data-label);font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+}
+body.mobile-view tbody td.row{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;padding-top:10px}
+body.mobile-view tbody td.row::before{width:100%;margin-bottom:2px}
+body.mobile-view tbody td.row button{flex:1 1 calc(50% - 4px);min-height:40px;font-size:12px;padding:8px 6px}
+body.mobile-view tbody tr.empty-row td::before{display:none}
+body.mobile-view tbody tr.empty-row td{text-align:center}
+
+/* Modal Editar Usuario como Bottom Sheet */
+body.mobile-view .modal-bg{padding:0;align-items:flex-end}
+body.mobile-view .modal{
+  max-width:100%;width:100%;max-height:92dvh;
+  border-radius:22px 22px 0 0;padding:18px 14px calc(18px + env(safe-area-inset-bottom));
+}
+body.mobile-view .grid2{grid-template-columns:1fr;gap:10px}
+body.mobile-view .modal input:not([type="checkbox"]),
+body.mobile-view .modal select,
+body.mobile-view .modal textarea{width:100%!important;font-size:16px!important;min-height:42px}
+body.mobile-view .modal > .row:last-child{
+  position:sticky;bottom:0;background:#191b21;
+  padding:12px 0 calc(6px + env(safe-area-inset-bottom));margin-top:14px;
+  border-top:1px solid var(--border);
+}
+body.mobile-view .modal > .row:last-child button{flex:1;min-height:44px}
+
+/* Toasts sobre la barra inferior */
+body.mobile-view #toastBox{
+  left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));align-items:stretch;
+}
+body.mobile-view .toast{text-align:center}
+
+/* Vista escritorio forzada desde un teléfono */
+body.desktop-view .app-shell.visible{flex-direction:row}
+body.desktop-view .sidebar{width:258px;height:100vh;position:sticky;top:0;border-right:1px solid var(--border);border-bottom:none}
+body.desktop-view .tabs{flex-direction:column}
+body.desktop-view .tab{width:100%}
+body.desktop-view .grid2{grid-template-columns:1fr 1fr}
+body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 </style>
 </head>
 <body>
+<div id="drawerBackdrop" onclick="closeMobileDrawer()"></div>
 <div id="toastBox"></div>
 
 <!-- PANTALLA DE ACCESO ADMIN PRO -->
@@ -414,6 +633,7 @@ tbody tr:hover{background:#ffffff08}
     </div>
     <button class="login-btn" onclick="loadData()">Acceder al panel</button>
     <p id="msg" style="color:#94a3b8;font-size:13px;margin:12px 0 0;min-height:18px"></p>
+    <button type="button" id="installBtnLogin" class="install-btn" onclick="promptInstallAdmin()">📲 Instalar Panel Admin</button>
     <div class="sec-pill"><span class="live-dot"></span> Conexión Cifrada • Cloudflare Edge</div>
   </div>
 </div>
@@ -427,23 +647,45 @@ tbody tr:hover{background:#ffffff08}
         <div class="sb-title">DashPilotAuto</div>
         <div class="sb-ver">ADMIN PRO v3</div>
       </div>
+      <button type="button" class="sb-close" aria-label="Cerrar menú" onclick="closeMobileDrawer()">✕</button>
     </div>
     <nav class="tabs">
-      <button type="button" class="tab active" onclick="showTab('users',this)">👥 Usuarios y Control</button>
-      <button type="button" class="tab" id="alertsTabBtn" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</button>
-      <button type="button" class="tab" id="ticketsTabBtn" onclick="showTab('tickets',this)">💬 Soporte / Tickets</button>
-      <button type="button" class="tab" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
-      <button type="button" class="tab" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
-      <button type="button" class="tab" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
-      <button type="button" class="tab" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
-      <button type="button" class="tab" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
-      <button type="button" class="tab" onclick="showTab('config',this)">🎁 Referidos y Config</button>
+      <button type="button" class="tab active" data-tab="users" onclick="showTab('users',this)">👥 Usuarios y Control</button>
+      <button type="button" class="tab" id="alertsTabBtn" data-tab="alerts" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</button>
+      <button type="button" class="tab" id="ticketsTabBtn" data-tab="tickets" onclick="showTab('tickets',this)">💬 Soporte / Tickets</button>
+      <button type="button" class="tab" data-tab="audit" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
+      <button type="button" class="tab" data-tab="announcements" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
+      <button type="button" class="tab" data-tab="ranked" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
+      <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
+      <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
+      <button type="button" class="tab" data-tab="config" onclick="showTab('config',this)">🎁 Referidos y Config</button>
     </nav>
     <div class="sb-footer">
-      <button class="blue" onclick="loadData()">↻ Sincronizar Todo</button>
-      <button class="gray" onclick="logoutAdmin()">Cerrar Sesión</button>
+      <button type="button" id="installBtnSidebar" class="install-btn-sm" onclick="promptInstallAdmin()">📲 Instalar App</button>
+      <button type="button" id="viewModeToggleBtn" class="gray" onclick="toggleViewMode()">📱 Vista móvil</button>
+      <button type="button" class="blue" onclick="loadData()">↻ Sincronizar Todo</button>
+      <button type="button" class="gray" onclick="logoutAdmin()">Cerrar Sesión</button>
     </div>
   </aside>
+
+  <header class="m-topbar" aria-label="Barra móvil">
+    <button type="button" class="m-icon-btn" aria-label="Abrir menú" onclick="openMobileDrawer()">☰</button>
+    <div class="m-brand-logo"><svg width="20" height="20" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><rect width="108" height="108" rx="18" fill="#B91C1C"/><path d="M26,34h36c13,0 21,8 21,20s-8,20 -21,20H26V34zM39,45v18h22c5.5,0 9,-3.5 9,-9s-3.5,-9 -9,-9H39z" fill="#FFFFFF"/><path d="M26,81h56v7H26z" fill="#FACC15"/></svg></div>
+    <div class="m-title-wrap">
+      <div id="mSectionTitle" class="m-title">Usuarios y control</div>
+      <div class="m-subtitle"><span class="m-status-dot"></span><span>DP Admin PRO</span></div>
+    </div>
+    <button type="button" id="mInstallTopBtn" class="m-icon-btn" aria-label="Instalar panel" onclick="promptInstallAdmin()">📲</button>
+    <button type="button" class="m-icon-btn" aria-label="Sincronizar" onclick="loadData()">↻</button>
+  </header>
+
+  <nav class="m-bottomnav" aria-label="Navegación móvil">
+    <button type="button" class="m-bnav-btn active" data-mtab="users" onclick="showTab('users',null)"><span class="ico">👥</span><span>Usuarios</span></button>
+    <button type="button" class="m-bnav-btn" data-mtab="alerts" onclick="showTab('alerts',null)"><span class="ico">🛡️</span><span>Alertas</span><span id="mBadgeAlerts" class="m-badge">0</span></button>
+    <button type="button" class="m-bnav-btn" data-mtab="tickets" onclick="showTab('tickets',null)"><span class="ico">💬</span><span>Tickets</span><span id="mBadgeTickets" class="m-badge">0</span></button>
+    <button type="button" class="m-bnav-btn" data-mtab="audit" onclick="showTab('audit',null)"><span class="ico">📊</span><span>Métricas</span></button>
+    <button type="button" class="m-bnav-btn" onclick="openMobileDrawer()"><span class="ico">☰</span><span>Más</span></button>
+  </nav>
 
   <main class="main-area">
     <header class="topbar">
@@ -452,7 +694,8 @@ tbody tr:hover{background:#ffffff08}
         <span id="topClock" style="color:var(--muted);font-size:12px;font-weight:600"></span>
       </div>
       <div class="row">
-        <button class="gray" onclick="exportUsersCsv()">Exportar filtro CSV</button>
+        <button type="button" class="gray m-desktop-btn" onclick="toggleViewMode()">🖥 Escritorio</button>
+        <button class="gray" onclick="exportUsersCsv()">Exportar CSV</button>
         <button class="blue" onclick="loadData()">↻ Actualizar</button>
       </div>
     </header>
@@ -1057,17 +1300,31 @@ window.addEventListener("unhandledrejection", e => { showToast("Error: " + Strin
 
 
 function showTab(name, el) {
-  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-  $("tab-" + name).classList.add("active");
+  var targetSec = $("tab-" + name);
+  if (!targetSec) return;
+  document.querySelectorAll(".section").forEach(function(s) { s.classList.remove("active"); });
+  document.querySelectorAll(".tab").forEach(function(t) { t.classList.remove("active"); });
+  document.querySelectorAll(".m-bnav-btn").forEach(function(b) { b.classList.remove("active"); });
+  targetSec.classList.add("active");
+  var sideBtn = el || (typeof document.querySelector === "function" ? document.querySelector('.sidebar .tab[data-tab="' + name + '"]') : null);
+  if (sideBtn) {
+    sideBtn.classList.add("active");
+    document.querySelectorAll(".tab").forEach(function(t) { t.setAttribute("aria-pressed", String(t === sideBtn)); });
+    var titleTxt = sideBtn.textContent.trim();
+    if ($("currentSection")) $("currentSection").textContent = titleTxt;
+    if ($("mSectionTitle")) $("mSectionTitle").textContent = titleTxt;
+  }
+  var mobBtn = typeof document.querySelector === "function" ? document.querySelector('.m-bnav-btn[data-mtab="' + name + '"]') : null;
+  if (mobBtn) mobBtn.classList.add("active");
   if (name === "features") loadFeatures();
   if (name === "ranked") { loadSeasons(); loadPrizes(); loadBlitzAdmin(); loadClansAdmin(); }
   if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); loadChurnAdmin(); }
   if (name === "tickets") loadTickets();
-  el.classList.add("active");
-  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t === el)));
-  $("currentSection").textContent = el.textContent.trim();
   if (name === "alerts") loadAlerts();
+  if (typeof closeMobileDrawer === "function") closeMobileDrawer();
+  if (document.body && document.body.classList && document.body.classList.contains("mobile-view")) {
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
+  }
 }
 
 async function api(path, body) {
@@ -2548,6 +2805,203 @@ async function rewardTopClans() {
     if (st) st.textContent = "Error premiando Top 3: " + String(err && err.message ? err.message : err);
   }
 }
+
+var DP_VIEW_MODE_KEY = "dp_admin_view_mode";
+var deferredInstallPrompt = null;
+
+function getNavUA() {
+  try {
+    return (typeof navigator !== "undefined" && navigator && navigator.userAgent) ? String(navigator.userAgent) : "";
+  } catch (_) {
+    return "";
+  }
+}
+function isStandaloneMode() {
+  try {
+    var dm = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    var ios = typeof window !== "undefined" && window.navigator && window.navigator.standalone;
+    return Boolean(dm || ios);
+  } catch (_) {
+    return false;
+  }
+}
+function isIosSafari() {
+  return /iPhone|iPad|iPod/i.test(getNavUA());
+}
+function shouldUseMobileView() {
+  var saved = "auto";
+  try { saved = localStorage.getItem(DP_VIEW_MODE_KEY) || "auto"; } catch (_) {}
+  if (saved === "mobile") return true;
+  if (saved === "desktop") return false;
+  var ua = /Android|iPhone|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(getNavUA());
+  var w = (typeof window !== "undefined" && Number(window.innerWidth)) ? Number(window.innerWidth) : 1280;
+  var sw = (typeof window !== "undefined" && window.screen && Number(window.screen.width)) ? Number(window.screen.width) : 9999;
+  var narrow = w <= 900;
+  var touch = false;
+  try {
+    touch = Boolean(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(sw, w) <= 1024);
+  } catch (_) {}
+  return Boolean(ua || narrow || touch);
+}
+function applyResponsiveMode() {
+  if (typeof document === "undefined" || !document.body || !document.body.classList) return;
+  var useMob = shouldUseMobileView();
+  document.body.classList.toggle("mobile-view", useMob);
+  document.body.classList.toggle("desktop-view", !useMob);
+  if (!useMob) closeMobileDrawer();
+  var tBtn = $("viewModeToggleBtn");
+  if (tBtn) tBtn.textContent = useMob ? "🖥 Cambiar a escritorio" : "📱 Cambiar a vista móvil";
+  document.body.classList.toggle("is-standalone", isStandaloneMode());
+}
+function toggleViewMode() {
+  if (typeof document === "undefined" || !document.body || !document.body.classList) return;
+  var currentlyMob = document.body.classList.contains("mobile-view");
+  var next = currentlyMob ? "desktop" : "mobile";
+  try { localStorage.setItem(DP_VIEW_MODE_KEY, next); } catch (_) {}
+  applyResponsiveMode();
+  showToast(next === "mobile" ? "Vista móvil activada." : "Vista escritorio activada.", "ok");
+}
+function openMobileDrawer() {
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    document.body.classList.add("drawer-open");
+  }
+}
+function closeMobileDrawer() {
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    document.body.classList.remove("drawer-open");
+  }
+}
+function extractBadgeCount(txt) {
+  var s = String(txt || "");
+  var a = s.lastIndexOf("(");
+  var b = s.lastIndexOf(")");
+  if (a !== -1 && b > a + 1) {
+    var n = parseInt(s.slice(a + 1, b), 10);
+    return n > 0 ? n : 0;
+  }
+  return 0;
+}
+function syncMobileBadges() {
+  var pairs = [["alertsTabBtn", "mBadgeAlerts"], ["ticketsTabBtn", "mBadgeTickets"]];
+  for (var i = 0; i < pairs.length; i++) {
+    var src = $(pairs[i][0]);
+    var dst = $(pairs[i][1]);
+    if (!src || !dst || !dst.classList) continue;
+    var n = extractBadgeCount(src.textContent);
+    dst.textContent = n > 99 ? "99+" : String(n);
+    dst.classList.toggle("show", n > 0);
+  }
+}
+function labelTable(tbl) {
+  if (!tbl || !tbl.tHead || !tbl.tBodies || !tbl.tBodies.length) return;
+  var headRow = tbl.tHead.rows && tbl.tHead.rows[0];
+  if (!headRow) return;
+  var headers = [];
+  for (var i = 0; i < headRow.cells.length; i++) {
+    headers.push(String(headRow.cells[i].textContent || "").trim());
+  }
+  for (var b = 0; b < tbl.tBodies.length; b++) {
+    var rows = tbl.tBodies[b].rows;
+    for (var r = 0; r < rows.length; r++) {
+      var tr = rows[r];
+      var cells = tr.cells;
+      if (cells.length === 1 && cells[0].colSpan > 1) {
+        tr.classList.add("empty-row");
+        cells[0].removeAttribute("data-label");
+        continue;
+      }
+      tr.classList.remove("empty-row");
+      for (var c = 0; c < cells.length; c++) {
+        var lbl = headers[c] || "";
+        if (cells[c].getAttribute("data-label") !== lbl) {
+          cells[c].setAttribute("data-label", lbl);
+        }
+      }
+    }
+  }
+}
+var labelTimer = null;
+function scheduleLabelTables() {
+  if (labelTimer || typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  labelTimer = setTimeout(function() {
+    labelTimer = null;
+    var tables = document.querySelectorAll("#panel table");
+    for (var i = 0; i < tables.length; i++) labelTable(tables[i]);
+    syncMobileBadges();
+  }, 60);
+}
+function updateInstallButtons() {
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    document.body.classList.toggle("is-standalone", isStandaloneMode());
+  }
+  var ids = ["installBtnLogin", "installBtnSidebar", "mInstallTopBtn"];
+  for (var i = 0; i < ids.length; i++) {
+    var el = $(ids[i]);
+    if (!el) continue;
+    el.title = deferredInstallPrompt ? "Instalar Panel Admin" : "Cómo instalar en este navegador";
+  }
+}
+function promptInstallAdmin() {
+  if (isStandaloneMode()) {
+    showToast("El panel ya está instalado.", "ok");
+    return;
+  }
+  if (deferredInstallPrompt) {
+    var ev = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    ev.prompt();
+    ev.userChoice.then(function(choice) {
+      if (choice && choice.outcome === "accepted") {
+        showToast("Instalando DashPilotAuto Admin...", "ok");
+      }
+      updateInstallButtons();
+    }).catch(function() { updateInstallButtons(); });
+    return;
+  }
+  var NL = String.fromCharCode(10);
+  if (isIosSafari()) {
+    alert("Para instalar en iPhone/iPad:" + NL + "1. Toca el botón Compartir en Safari." + NL + "2. Elige 'Agregar a pantalla de inicio'." + NL + "3. Pulsa 'Agregar'.");
+    return;
+  }
+  alert("Para instalar el Panel Admin:" + NL + "1. Abre el menú de tu navegador (⋮)." + NL + "2. Toca 'Instalar aplicación' o 'Agregar a pantalla de inicio'.");
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeinstallprompt", function(e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButtons();
+  });
+  window.addEventListener("appinstalled", function() {
+    deferredInstallPrompt = null;
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.add("is-standalone");
+    }
+    showToast("DP Admin instalado en tu dispositivo.", "ok");
+  });
+  var resizeTimer = null;
+  window.addEventListener("resize", function() {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(applyResponsiveMode, 120);
+  });
+  window.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") {
+      closeMobileDrawer();
+      if ($("editModal") && $("editModal").style.display === "flex") closeEdit();
+    }
+  });
+}
+if (typeof document !== "undefined" && document.body && document.body.classList) {
+  applyResponsiveMode();
+  updateInstallButtons();
+  scheduleLabelTables();
+  if (typeof window !== "undefined" && window.MutationObserver && $("panel")) {
+    var panelObs = new MutationObserver(scheduleLabelTables);
+    panelObs.observe($("panel"), { childList: true, subtree: true, characterData: true });
+  }
+}
+if (typeof navigator !== "undefined" && navigator && "serviceWorker" in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+  navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(function() {});
+}
 </script>
 </body>
 </html>`;
@@ -3458,6 +3912,54 @@ async function handleRequest(request, env, ctx = null) {
     }
     if (request.method === "GET" && url.pathname === "/admin") {
       return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" } });
+    }
+    if (request.method === "GET" && url.pathname === "/admin/manifest.webmanifest") {
+      const manifest = {
+        name: "DashPilotAuto Admin PRO",
+        short_name: "DP Admin",
+        description: "Panel administrador de DashPilotAuto con vista móvil y escritorio.",
+        start_url: "/admin",
+        scope: "/admin",
+        display: "standalone",
+        orientation: "any",
+        background_color: "#121317",
+        theme_color: "#b91c1c",
+        lang: "es",
+        icons: [
+          { src: "/admin/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/admin/icon-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+          { src: "/admin/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/admin/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/admin/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
+        ]
+      };
+      return new Response(JSON.stringify(manifest), {
+        headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" }
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/admin/sw.js") {
+      return new Response(ADMIN_SW_JS, {
+        headers: {
+          "Content-Type": "application/javascript; charset=utf-8",
+          "Service-Worker-Allowed": "/admin",
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        }
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/admin/icon.svg") {
+      return new Response(ADMIN_ICON_SVG, {
+        headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/admin/icon-192.png") {
+      return new Response(b64ToBytes(ADMIN_ICON_192_B64), {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/admin/icon-512.png") {
+      return new Response(b64ToBytes(ADMIN_ICON_512_B64), {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+      });
     }
 
     if (request.method === "GET" && url.pathname === "/plans") {
