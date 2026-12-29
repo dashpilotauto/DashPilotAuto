@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.12",
-  "tag": "v2.1.12",
-  "releasedAt": "2026-12-29T05:31:31Z",
+  "versionName": "2.1.13",
+  "tag": "v2.1.13",
+  "releasedAt": "2026-12-29T06:25:11Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32628,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.12/DashPilotAuto-v2.1.12.apk",
-  "changelog": "v2.1.12: Centro de Ventas v2.2.4: CRUD completo con iconos para Planes, Tienda y Recargas Wallet",
-  "sha256": "1f873a70173a4486b8a664f8ed7732bd574e078584bb99259ed84e1bc9600d12"
+  "versionCode": 32629,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.13/DashPilotAuto-v2.1.13.apk",
+  "changelog": "v2.1.13: Bloque 1 y 2 PRO: Driver Intelligence, Recompensas XP/Diamantes y Comunidad",
+  "sha256": "d4a3ece85d67f05d1ec5dd3440782d685909afeb5e4bc557f32fae9ef8ad029e"
 }
