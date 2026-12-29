@@ -20,6 +20,9 @@ object CoreNotificationRouter {
         } else if (intent.getBooleanExtra("open_dp_membership", false)) {
             intent.removeExtra("open_dp_membership")
             _route.value = "membership"
+        } else if (intent.getBooleanExtra("open_wallet_tab", false)) {
+            intent.removeExtra("open_wallet_tab")
+            _route.value = "wallet"
         }
     }
     fun handled(value: String) { if (_route.value == value) _route.value = null }

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.8",
-  "tag": "v2.1.8",
-  "releasedAt": "2026-12-29T02:09:28Z",
+  "versionName": "2.1.9",
+  "tag": "v2.1.9",
+  "releasedAt": "2026-12-29T04:39:56Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32624,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.8/DashPilotAuto-v2.1.8.apk",
-  "changelog": "v2.1.8: Super Suite v2.1.8: Admin Cmd+K/Ops/D1-KV, Proteccion Calle, Clanes Chat/Duelos/DashPass y Stripe Portal/Flash",
-  "sha256": "9e172583bd71bfea663bad5932146195cd2975592a461efdbe8b3dc56d15d594"
+  "versionCode": 32625,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.9/DashPilotAuto-v2.1.9.apk",
+  "changelog": "v2.1.9: Entrega 2 v2.2.1: Pestana Wallet Multi-Activo, Recargas Stripe, Tienda DashPass/Pases, Boveda y P2P con PIN",
+  "sha256": "c5892c0776ab1820c41bf2d8a124538f44b99b7794a0b2802395f916864ec9ad"
 }

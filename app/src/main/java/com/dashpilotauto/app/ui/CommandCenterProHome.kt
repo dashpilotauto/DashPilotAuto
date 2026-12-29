@@ -54,7 +54,8 @@ fun CommandCenterProHome(
     theme: AppThemeStyle,
     history: List<OrderHistoryRecord>,
     modifier: Modifier = Modifier,
-    onOpenClans: () -> Unit = {}
+    onOpenClans: () -> Unit = {},
+    onOpenWallet: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -135,6 +136,13 @@ fun CommandCenterProHome(
             Arrangement.spacedBy(12.dp)
     ) {
         item { Text(dateText, color = theme.textSecondary, fontSize = 12.sp) }
+
+        item(key = "home_wallet_strip_card") {
+            HomeWalletStripCard(
+                theme = theme,
+                onOpenWallet = onOpenWallet
+            )
+        }
 
         item(key = "home_clan_blitz_card") {
             HomeClanBlitzCard(

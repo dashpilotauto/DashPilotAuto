@@ -580,6 +580,7 @@ private enum class ProPage(
 ) {
     FILTERS(ProArea.OFFERS, "Filtros y AR", "Rentabilidad, aceptación y reglas inteligentes", Icons.Rounded.Tune),
     PAGOS(ProArea.SETTINGS, "Pagos PRO", "Licencia, planes Stripe y 3 días gratis", Icons.Rounded.Star),
+    WALLET(ProArea.SETTINGS, "Wallet & Tienda", "Saldo USD, DP Tokens, pases, regalos y P2P", Icons.Rounded.AccountBalanceWallet),
     CUENTA(ProArea.SETTINGS, "Mi Cuenta", "Registro, inicio de sesión y respaldo", Icons.Rounded.Person),
     RANKED(ProArea.ACTIVITY, "Ranked Global", "Top drivers, insignias y jerarquías", Icons.Rounded.EmojiEvents),
     STORES(ProArea.OFFERS, "Restaurantes", "Lista negra y preferencias", Icons.Rounded.Storefront),
@@ -805,7 +806,8 @@ fun DashPilotScreen(
                     onOpenClans = {
                         com.dashpilotauto.app.billing.RankedManager.requestOpenClansTab()
                         open(ProPage.RANKED)
-                    }
+                    },
+                    onOpenWallet = { open(ProPage.WALLET) }
                 )
             } else {
                 key(area, page) {
@@ -1024,7 +1026,22 @@ fun DashPilotScreen(
                                 item { BubbleTabSection(theme) }
                                 item { RouteIntelligenceProPanel() }
                             }
+                            ProPage.WALLET -> {
+                                item(key = "wallet_hub_220") {
+                                    com.dashpilotauto.app.billing.WalletHubScreen(
+                                        theme = theme,
+                                        onOpenPayments = { open(ProPage.PAGOS) },
+                                        onOpenRanked = { open(ProPage.RANKED) }
+                                    )
+                                }
+                            }
                             ProPage.PAGOS -> {
+                                item(key = "open_wallet_quick_cta") {
+                                    com.dashpilotauto.app.ui.HomeWalletStripCard(
+                                        theme = theme,
+                                        onOpenWallet = { open(ProPage.WALLET) }
+                                    )
+                                }
                                 item(key = "redeem_gift_coupon_card") {
                                     RedeemGiftCouponCard(
                                         cardSurface = theme.cardSurface,
