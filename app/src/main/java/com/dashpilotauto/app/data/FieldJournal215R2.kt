@@ -46,6 +46,19 @@ object FieldJournal215R2 {
     }
     @Synchronized fun remove(context: Context, auth: AuthUiState, id: String): List<Row> =
         write(context, auth, read(context, auth).filterNot { it.id == id })
+    @Synchronized fun mergeEncryptedBackup(context: Context, auth: AuthUiState, incoming: List<Row>): List<Row> {
+        require(incoming.size <= 300)
+        val all = linkedMapOf<String, Row>()
+        for (r in read(context, auth) + incoming) {
+            require(r.kind in kinds && r.note.length in 1..120 && r.value.length in 1..120 &&
+                r.timestamp > 0L && runCatching { UUID.fromString(r.id).toString() == r.id }.getOrDefault(false))
+            val previous = all[r.id]
+            require(previous == null || previous == r) { "Conflicto en un registro; no se modificó el diario." }
+            all[r.id] = r
+        }
+        require(all.size <= 300) { "La combinación supera el límite del diario." }
+        return write(context, auth, all.values.sortedByDescending { it.timestamp })
+    }
     private fun write(context: Context, auth: AuthUiState, rows: List<Row>): List<Row> {
         val a = JSONArray()
         rows.forEach { r -> a.put(JSONObject().put("id",r.id).put("kind",r.kind).put("note",r.note).put("value",r.value).put("time",r.timestamp)) }

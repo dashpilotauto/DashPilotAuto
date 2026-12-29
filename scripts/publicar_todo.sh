@@ -6,11 +6,13 @@ cd "$(dirname "$0")/.."
 
 MODE="full"
 INTERACTIVE=0
+CANARY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --worker-only) MODE="worker"; shift ;;
     --ota-only)    MODE="ota"; shift ;;
     --interactive) INTERACTIVE=1; shift ;;
+    --canary) CANARY=1; INTERACTIVE=1; shift ;;
     -h|--help)
       echo "Uso:"
       echo "  ./scripts/publicar_todo.sh \"Mensaje\"                # Auto: Worker + APK + Commit + Tag + OTA + ADB"
@@ -51,6 +53,9 @@ PYVER
   if [ -n "$(git ls-remote --tags origin "refs/tags/v$TARGET_VER")" ]; then
     echo "Etiqueta remota existente; no se publicará."; exit 1
   fi
+fi
+if [ "$CUR_VER" = "2.1.5" ] && [ "$MODE" != "full" ]; then
+  echo "La edición v2.1.6 necesita el ciclo completo (Worker, migración y OTA)."; exit 1
 fi
 echo "=========================================="
 echo " DashPilotAuto | Modo: ${MODE} | Base: v${CUR_VER} | Rama: ${BRANCH}"
@@ -95,6 +100,13 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
     echo "Aplicando únicamente migración nueva 0215r2; 0215 ya aplicada."
     "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0215r2_driver_pulse.sql
   fi
+  if [ "$TARGET_VER" = "2.1.6" ]; then
+    test -f stripe_backend/migrations/0216_workspace.sql || { echo "Falta migración 0216."; exit 1; }
+    echo "Aplicando solo migración aditiva 0216."
+    "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0216_workspace.sql
+  fi
+  "${W[@]}" deployments status --name dashpilot-billing --json > "$OUT/previous-deployment.json"
+  echo "Referencia de recuperación anterior: $OUT/previous-deployment.json"
   "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${TARGET_VER}" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" | tee "$OUT/upload.log"
 
   VERSION=$(python3 - "$OUT/upload.log" <<'PY'
@@ -128,11 +140,41 @@ assert ("DB", "d1") in pairs and ("LICENSES_KV", "kv_namespace") in pairs, "Falt
 print("✅ Bindings y secretos de producción verificados.")
 PY
 
+  if [ "$CANARY" -eq 1 ]; then
+    PREVIOUS=$(python3 - "$OUT/previous-deployment.json" <<'PYPREV'
+import json,re,sys
+d=json.load(open(sys.argv[1]))
+if isinstance(d,list) and len(d)==1: d=d[0]
+if isinstance(d,dict) and "deployment" in d: d=d["deployment"]
+versions=d.get("versions",[]) if isinstance(d,dict) else []
+assert len(versions)==1 and float(versions[0].get("percentage",0))==100, "Se requiere versión anterior única al 100%"
+v=versions[0].get("version_id") or versions[0].get("id")
+assert isinstance(v,str) and re.fullmatch(r"[a-fA-F0-9-]{36}",v), "No se verificó ID anterior"
+print(v)
+PYPREV
+)
+    echo "Anterior: $PREVIOUS; nueva: $VERSION"
+    printf 'Escribe CANARY para asignar 10%% de tráfico real: '
+    read -r answer
+    [ "$answer" = "CANARY" ] || { echo "Worker subido sin tráfico."; exit 1; }
+    "${W[@]}" versions deploy "$PREVIOUS@90%" "$VERSION@10%" --config "$CONFIG" --message "Canary $TARGET_VER" --yes
+    echo "Revisa métricas y servicios manualmente. OTA aún no publicada."
+    echo "Recuperación manual: npx --yes wrangler@4.177.0 versions deploy $PREVIOUS@100% --config stripe_backend/wrangler.jsonc --yes"
+    printf 'Escribe PROMOVER si las comprobaciones fueron correctas; cualquier otra respuesta revierte el Worker: '
+    read -r answer
+    if [ "$answer" != "PROMOVER" ]; then
+      "${W[@]}" versions deploy "$PREVIOUS@100%" --config "$CONFIG" --message "Canary cancelado" --yes
+      exit 1
+    fi
+  fi
   if [ "$INTERACTIVE" -eq 1 ]; then
     echo "Worker subido: ${VERSION} (aún sin tráfico)"
     printf 'Escribe ACTIVAR para desplegar en producción (100%%): '
     read -r answer
-    [ "$answer" = "ACTIVAR" ] || { echo "Worker queda subido, no desplegado."; exit 1; }
+    if [ "$answer" != "ACTIVAR" ]; then
+      if [ "$CANARY" -eq 1 ]; then "${W[@]}" versions deploy "$PREVIOUS@100%" --config "$CONFIG" --message "Promoción cancelada" --yes; fi
+      echo "Publicación cancelada."; exit 1
+    fi
   else
     echo "▶ [AUTO] Ejecutando ACTIVAR (${VERSION}@100%)..."
   fi
@@ -155,12 +197,12 @@ for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 
         data = json.load(e)
     print(path, code)
     assert code == expected and isinstance(data, dict), "Comprobación de producción fallida en " + path
-if ver in ("2.1.2","2.1.3","2.1.4"):
+if ver in ("2.1.2","2.1.3","2.1.4","2.1.5"):
     req = urllib.request.Request(base + "/companion", headers={"User-Agent": "DashPilotAuto-Diagnostic/2.1.3", "Accept": "text/html"})
     with urllib.request.urlopen(req, timeout=20) as res:
         assert res.status == 200 and "DashPilot Web Companion" in res.read().decode("utf-8")
     print("/companion", 200)
-if ver in ("2.1.3","2.1.4"):
+if ver in ("2.1.3","2.1.4","2.1.5"):
     for path in ["/user/wallet-214","/user/privacy-214","/admin/pro-214/overview"]:
         req=urllib.request.Request(base+path,headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"application/json"})
         try:
@@ -171,16 +213,18 @@ if ver in ("2.1.3","2.1.4"):
             print(path,e.code)
     req=urllib.request.Request(base+"/admin/pro-214",headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"text/html"})
     with urllib.request.urlopen(req,timeout=20) as res:
-        assert res.status==200 and "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy","") and ("Centro de gobierno PRO" if ver=="2.1.4" else "Seguridad e infraestructura") in res.read().decode("utf-8")
+        assert res.status==200 and "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy","") and ("Centro de gobierno PRO" if ver in ("2.1.4","2.1.5") else "Seguridad e infraestructura") in res.read().decode("utf-8")
     print("/admin/pro-214",200)
-if ver == "2.1.4":
+if ver in ("2.1.4","2.1.5"):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             return None
     opener = urllib.request.build_opener(NoRedirect())
     import time
-    for path in ["/admin/pro-214/governance","/community/moderation-215","/user/moderation-215","/community/pulse-215r2","/user/moderation-215/"]:
-        req=urllib.request.Request(base+path+"?dp_probe="+str(time.time_ns()),headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.5-R2","Accept":"application/json","Cache-Control":"no-cache"})
+    old_paths=["/admin/pro-214/governance","/community/moderation-215","/user/moderation-215","/community/pulse-215r2","/user/moderation-215/"]
+    new_paths=["/user/journal-sync-216","/community/filters-216","/community/challenge-216","/user/fleet-216","/user/entitlements-216","/user/journal-sync-216/","/admin/pro-214/workspace-216"] if ver=="2.1.5" else []
+    for path in old_paths+new_paths:
+        req=urllib.request.Request(base+path+"?dp_probe="+str(time.time_ns()),headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.6","Accept":"application/json","Cache-Control":"no-cache"})
         try:
             response=opener.open(req,timeout=20)
         except urllib.error.HTTPError as e:
@@ -196,7 +240,7 @@ if ver == "2.1.4":
             print(path,"HTTP",code,"tipo",content,"marca",marker,"JSON",isinstance(data,dict),flush=True)
             assert code==401 and "application/json" in content and isinstance(data,dict) and isinstance(data.get("error"),str), "Protección no verificada: "+path
             if not path.startswith("/admin/"):
-                assert marker=="215r2-protected", "No se verificó el Worker R2: "+path
+                assert marker==("216-protected" if path in new_paths else "215r2-protected"), "No se verificó el Worker esperado: "+path
     with urllib.request.urlopen(urllib.request.Request(base+"/status/incidents-215",headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.5","Accept":"application/json"}),timeout=20) as res:
         assert res.status==200 and isinstance(json.load(res).get("incidents"),list)
         print("/status/incidents-215",200)

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.5",
-  "tag": "v2.1.5",
-  "releasedAt": "2026-12-29T01:01:15Z",
+  "versionName": "2.1.6",
+  "tag": "v2.1.6",
+  "releasedAt": "2026-12-29T01:27:37Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32621,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.5/DashPilotAuto-v2.1.5.apk",
-  "changelog": "v2.1.5: Recuperacion integral R2: seguridad, comunidad, diario del conductor, contabilidad y auditoria",
-  "sha256": "3032d610a8f5169f56415bfcb14857829bba55b923519d4996185b7cab2b79ff"
+  "versionCode": 32622,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.6/DashPilotAuto-v2.1.6.apk",
+  "changelog": "v2.1.6: Integracion PRO v2.1.6: comunidad, seguridad, contabilidad, flotas, administracion y OTA",
+  "sha256": "25ffe79f955521c8a69ba9a4f103e73c49ac48b9b3781fbbde40c7ed738c5e01"
 }

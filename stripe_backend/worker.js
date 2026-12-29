@@ -35,7 +35,7 @@ function adminHtml214(req){
  const environment=new URL(req.url).hostname==='dashpilot-billing.ofrankandrade.workers.dev'?'PRODUCCIÓN':'ENTORNO NO CONFIRMADO';
  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DashPilot | Centro de gobierno</title>
 <style nonce="${nonce}">*{box-sizing:border-box}body{background:#101216;color:#f3f4f7;font:15px system-ui;margin:0}main{max-width:1060px;margin:auto;padding:24px}header{display:flex;align-items:end;justify-content:space-between;gap:16px;border-bottom:1px solid #343841;padding-bottom:16px;flex-wrap:wrap}h1{font-size:28px;margin:6px 0}h2{font-size:19px;margin:0 0 12px}h3{font-size:16px}p{color:#c4c9d1;line-height:1.5;overflow-wrap:anywhere}section{background:#1a1e25;border:1px solid #363d48;border-radius:14px;margin:14px 0;padding:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}.grid section{margin:0}.item{padding:10px 0;border-bottom:1px solid #363d48}.item:last-child{border:0}button,input,select{font:inherit;border-radius:8px;padding:10px;margin:4px 4px 4px 0;max-width:100%}button{background:#b92334;color:white;border:1px solid #df4a5b;cursor:pointer}button:disabled{opacity:.45;cursor:default}button.secondary{background:#292f38;border:1px solid #454e5c}input,select{background:#101216;color:white;border:1px solid #58616f}label{display:block;color:#c4c9d1}a{color:#fda7ad}.tag{color:#fdaf65;font-size:13px}.muted{color:#c4c9d1;font-size:13px}#status{min-height:24px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}.bar{display:flex;flex-wrap:wrap;gap:6px}input[type=password]{width:min(100%,350px)}@media(max-width:600px){main{padding:14px}h1{font-size:24px}.bar button{flex:1}}</style></head>
-<body><main><header><div><a href="/admin">Administración anterior</a><h1>Centro de gobierno PRO</h1><span class="tag">${environment} · v2.1.5 · sin operaciones monetarias</span></div><a href="/status/incidents-215">Estado comunicado</a></header>
+<body><main><header><div><a href="/admin">Administración anterior</a><h1>Centro de gobierno PRO</h1><span class="tag">${environment} · v2.1.6 · sin operaciones monetarias</span></div><a href="/status/incidents-215">Estado comunicado</a></header>
 <section><h2>Sesión administrativa</h2><form id="login"><label for="key">Clave de tu rol</label><input id="key" type="password" autocomplete="off" required maxlength="512"><label for="otp">Código TOTP del propietario (si está configurado)</label><input id="otp" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"><button type="submit">Iniciar sesión</button></form><div class="bar"><button id="refresh" class="secondary">Actualizar</button><button id="logout" class="secondary">Cerrar</button></div><p id="status" role="status"></p></section><div id="data" class="grid">Inicia sesión para consultar los datos.</div></main>
 <script nonce="${nonce}">
 const $=id=>document.getElementById(id);let busy=false;
@@ -46,7 +46,7 @@ function button(parent,label,fn){const b=document.createElement("button");b.type
 function select(parent,values){const s=document.createElement("select");for(const val of values){const o=document.createElement("option");o.value=val;o.textContent=val;s.append(o)}parent.append(s);return s}
 function item(section,text){const d=document.createElement("div");d.className="item";line(d,text);section.append(d);return d}
 async function action(path,body,label){if(busy||!confirm(label+"?"))return;busy=true;try{await call(path,"POST",{...body,confirm:true});await refresh(true)}catch(e){$("status").textContent=e.message}finally{busy=false}}
-function render(old,j){$("data").replaceChildren();const s=box("Sesiones y permisos");line(s,"Rol: "+j.role+" · sesiones del mismo rol: "+j.ownRoleSessions);line(s,old.permissions.join(" · "));if(j.ownerOtpConfigured!==undefined)line(s,j.ownerOtpConfigured?"TOTP del propietario configurado":"TOTP del propietario no configurado");if(j.sessions)for(const x of j.sessions)line(s,x.role+": "+x.count);button(s,"Revocar otras sesiones de mi rol",()=>action("revoke-role",{reason:"security_review"},"Revocar otras sesiones de esta consola"));if(j.privacy){const p=box("Solicitudes de privacidad");if(!j.privacy.length)line(p,"Sin solicitudes pendientes.");for(const a of j.privacy){const row=item(p,"#"+a.id+" · cuenta "+a.user_id+" · "+a.kind+" · "+a.state);const next=a.state==="pending"?"reviewing":"pending";button(row,next==="reviewing"?"Iniciar revisión":"Devolver a pendiente",()=>action("privacy-review",{id:a.id,expected:a.state,next,reason:next==="reviewing"?"review_started":"needs_information"},"Cambiar estado de revisión; no se procesarán datos"))}}if(j.moderation){const p=box("Moderación de avisos");if(!j.moderation.length)line(p,"Sin reportes pendientes.");for(const a of j.moderation){const row=item(p,"#"+a.id+" · clan "+a.clan_id+" · "+a.reason+" · "+a.state);if(a.state==="pending")button(row,"Revisar",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"reviewing",reason:"review_started"},"Iniciar revisión"));else{button(row,"Descartar: sin infracción",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"dismissed",reason:"no_violation"},"Archivar reporte sin sanción"));button(row,"Descartar: duplicado",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"dismissed",reason:"duplicate"},"Archivar reporte duplicado"))}}}if(j.incidents){const p=box("Incidentes comunicados");line(p,"Registro manual, no disponibilidad medida.");const svc=select(p,j.services),reason=select(p,j.incidentReasons);button(p,"Abrir incidente",()=>action("incident-open",{service:svc.value,reason:reason.value},"Publicar aviso de investigación"));for(const a of j.incidents){const row=item(p,"#"+a.id+" · "+a.service+" · "+a.state+" · "+a.reason);if(a.state!=="resolved"){const states=select(row,j.incidentStates.filter(x=>x!==a.state)),why=select(row,j.incidentReasons);button(row,"Actualizar",()=>action("incident-update",{id:a.id,revision:a.revision,next:states.value,reason:why.value},"Publicar actualización del incidente"))}}}if(old.wallet){const p=box("Economía virtual");line(p,"Asientos: "+old.wallet.ledgerEntries);line(p,old.wallet.note)}if(old.metrics){const p=box("Infraestructura");line(p,old.metrics.sampling);for(const a of old.metrics.rows)line(p,a.route+" · HTTP "+a.status_group+"xx · "+a.samples+" muestras · media "+Math.round(a.total_ms/a.samples)+" ms");for(const a of old.metrics.webhooksPending)line(p,a.event_type+" · HTTP "+a.status+" · "+a.attempts+" intentos");line(p,"Costos: "+old.metrics.providerCosts+" · replay: "+old.metrics.webhookReplay)}if(j.audit){const p=box("Auditoría de gobierno");const panel=document.createElement("div");p.append(panel);let cursor=null;function show(rows){panel.replaceChildren();for(const a of rows)line(panel,new Date(a.created_at_ms).toLocaleString()+" · "+a.role+" · "+a.action+" · "+a.target+" · "+a.before_state+" → "+a.after_state+" · "+a.reason)}show(j.audit);const next=button(p,"Consultar historial",async()=>{try{const r=await call("audit-page"+(cursor?"?before="+encodeURIComponent(cursor):""));show(r.rows);cursor=r.next;next.textContent=cursor?"Página anterior en el tiempo":"Fin del historial";next.disabled=!cursor}catch(e){$("status").textContent=e.message}})}}
+function render(old,j){$("data").replaceChildren();const s=box("Sesiones y permisos");line(s,"Rol: "+j.role+" · sesiones del mismo rol: "+j.ownRoleSessions);line(s,old.permissions.join(" · "));if(j.ownerOtpConfigured!==undefined)line(s,j.ownerOtpConfigured?"TOTP del propietario configurado":"TOTP del propietario no configurado");if(j.sessions)for(const x of j.sessions)line(s,x.role+": "+x.count);button(s,"Revocar otras sesiones de mi rol",()=>action("revoke-role",{reason:"security_review"},"Revocar otras sesiones de esta consola"));if(j.privacy){const p=box("Solicitudes de privacidad");if(!j.privacy.length)line(p,"Sin solicitudes pendientes.");for(const a of j.privacy){const row=item(p,"#"+a.id+" · cuenta "+a.user_id+" · "+a.kind+" · "+a.state);const next=a.state==="pending"?"reviewing":"pending";button(row,next==="reviewing"?"Iniciar revisión":"Devolver a pendiente",()=>action("privacy-review",{id:a.id,expected:a.state,next,reason:next==="reviewing"?"review_started":"needs_information"},"Cambiar estado de revisión; no se procesarán datos"))}}if(j.moderation){const p=box("Moderación de avisos");if(!j.moderation.length)line(p,"Sin reportes pendientes.");for(const a of j.moderation){const row=item(p,"#"+a.id+" · clan "+a.clan_id+" · "+a.reason+" · "+a.state);if(a.state==="pending")button(row,"Revisar",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"reviewing",reason:"review_started"},"Iniciar revisión"));else{button(row,"Descartar: sin infracción",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"dismissed",reason:"no_violation"},"Archivar reporte sin sanción"));button(row,"Descartar: duplicado",()=>action("moderation-review",{id:a.id,revision:a.revision,next:"dismissed",reason:"duplicate"},"Archivar reporte duplicado"))}}}if(j.incidents){const p=box("Incidentes comunicados");line(p,"Registro manual, no disponibilidad medida.");const svc=select(p,j.services),reason=select(p,j.incidentReasons);button(p,"Abrir incidente",()=>action("incident-open",{service:svc.value,reason:reason.value},"Publicar aviso de investigación"));for(const a of j.incidents){const row=item(p,"#"+a.id+" · "+a.service+" · "+a.state+" · "+a.reason);if(a.state!=="resolved"){const states=select(row,j.incidentStates.filter(x=>x!==a.state)),why=select(row,j.incidentReasons);button(row,"Actualizar",()=>action("incident-update",{id:a.id,revision:a.revision,next:states.value,reason:why.value},"Publicar actualización del incidente"))}}}if(old.wallet){const p=box("Economía virtual");line(p,"Asientos: "+old.wallet.ledgerEntries);line(p,old.wallet.note)}if(old.metrics){const p=box("Infraestructura");line(p,old.metrics.sampling);for(const a of old.metrics.rows)line(p,a.route+" · HTTP "+a.status_group+"xx · "+a.samples+" muestras · media "+Math.round(a.total_ms/a.samples)+" ms");for(const a of old.metrics.webhooksPending)line(p,a.event_type+" · HTTP "+a.status+" · "+a.attempts+" intentos");line(p,"Costos: "+old.metrics.providerCosts+" · replay: "+old.metrics.webhookReplay)}if(j.role!=="finance"){const w=box("Operaciones 2.1.6");const target=document.createElement("div");w.append(target);button(w,"Consultar operaciones y filtros",async()=>{try{const d=await call("workspace-216");target.replaceChildren();if(d.counts)for(const [k,v] of Object.entries(d.counts))line(target,k+": "+v);for(const a of (d.filters||[])){const row=item(target,"#"+a.id+" · "+a.profile+" · "+a.state+" · "+a.min_pay_cents+" ¢ · "+a.min_mile_cents+" ¢/mi · "+a.max_miles+" mi");button(row,a.state==="active"?"Ocultar":"Restaurar",()=>action("filter-review-216",{id:a.id,revision:a.revision,next:a.state==="active"?"hidden":"active"},"Modificar visibilidad"))}}catch(e){$("status").textContent=e.message}})}if(j.audit){const p=box("Auditoría de gobierno");const panel=document.createElement("div");p.append(panel);let cursor=null;function show(rows){panel.replaceChildren();for(const a of rows)line(panel,new Date(a.created_at_ms).toLocaleString()+" · "+a.role+" · "+a.action+" · "+a.target+" · "+a.before_state+" → "+a.after_state+" · "+a.reason)}show(j.audit);const next=button(p,"Consultar historial",async()=>{try{const r=await call("audit-page"+(cursor?"?before="+encodeURIComponent(cursor):""));show(r.rows);cursor=r.next;next.textContent=cursor?"Página anterior en el tiempo":"Fin del historial";next.disabled=!cursor}catch(e){$("status").textContent=e.message}})}}
 async function refresh(force=false){if(busy&&!force)return;try{const [a,j]=await Promise.all([call("overview"),call("governance")]);render(a,j);$("status").textContent="Sesión activa: "+j.role}catch(e){$("data").textContent="Sin datos";$("status").textContent=e.message}}
 $("login").addEventListener("submit",async e=>{e.preventDefault();if(busy)return;busy=true;const k=$("key").value,o=$("otp").value;$("key").value="";$("otp").value="";try{await call("login","POST",null,k,o);await refresh(true)}catch(e){$("status").textContent=e.message}finally{busy=false}});$("refresh").addEventListener("click",()=>refresh());$("logout").addEventListener("click",async()=>{if(busy)return;busy=true;try{await call("logout","POST");await refresh(true)}catch(e){$("status").textContent=e.message}finally{busy=false}});refresh();
 </script></body></html>`;
@@ -79,6 +79,7 @@ async function safetyRoute214(req,env,deps){
    await db.batch([db.prepare('DELETE FROM dp_admin_session_214 WHERE token_hash=?').bind(session.hash),db.prepare('INSERT INTO dp_admin_audit_214(actor_role,action,target,before_state,after_state,created_at_ms) VALUES(?,?,?,?,?,?)').bind(session.role,'logout','console214','active','revoked',Date.now())]);
    return json214({ok:true},200,{'Set-Cookie':cookie214('',0)});
   }
+  if(['workspace-216','filter-review-216'].includes(path.split('/').pop()))return adminWorkspace216(req,env,session,path.split('/').pop());
   if(['governance','audit-page','revoke-role','privacy-review','moderation-review','incident-open','incident-update'].includes(path.split('/').pop()))return governance215(req,env,deps,session,path.split('/').pop());
   if(!path.endsWith('/overview')||method!=='GET')return json214({error:'Ruta no encontrada'},404);
   const permissions=ROLES_214[session.role], data={ok:true,role:session.role,permissions,environment:new URL(req.url).hostname==='dashpilot-billing.ofrankandrade.workers.dev'?'production':'unconfirmed',monetaryOperations:false};
@@ -91,6 +92,7 @@ async function safetyRoute214(req,env,deps){
  }
  const user=await deps.sessionUser(req,env);
  if(!user)return json214({error:'Sesión requerida'},401);
+ if(WORKSPACE_PATHS216.includes(path))return workspace216(req,env,deps,user,path);
  if(path==='/community/moderation-215'||path==='/user/moderation-215')return reportClan215(req,env,deps,user);
  if(path==='/community/pulse-215r2')return pulse215r2(req,env,deps,user);
  if(path==='/user/wallet-214'&&method==='GET'){
@@ -112,7 +114,7 @@ async function safetyRoute214(req,env,deps){
 }
 function observe214(req,status,start,env,ctx){
  const route=new URL(req.url).pathname;
- if(!ctx||typeof ctx.waitUntil!=='function'||!['/plans','/app-config','/stripe-webhook','/user/account-pro','/status','/companion','/user/wallet-214'].includes(route)||Math.random()>=1/RATE_214)return;
+ if(!ctx||typeof ctx.waitUntil!=='function'||!['/plans','/app-config','/stripe-webhook','/user/account-pro','/status','/companion','/user/wallet-214','/user/journal-sync-216','/community/filters-216','/community/challenge-216','/user/fleet-216','/user/entitlements-216'].includes(route)||Math.random()>=1/RATE_214)return;
  const ms=Math.max(0,Math.min(600000,Date.now()-start)),hour=Math.floor(Date.now()/3600000);
  ctx.waitUntil((async()=>{
   await env.DB.prepare('INSERT INTO dp_metrics_hour_214(hour,route,status_group,samples,total_ms,max_ms) VALUES(?,?,?,1,?,?) ON CONFLICT(hour,route,status_group) DO UPDATE SET samples=samples+1,total_ms=total_ms+excluded.total_ms,max_ms=MAX(max_ms,excluded.max_ms)').bind(hour,route,Math.floor(status/100),ms,ms).run();
@@ -288,6 +290,121 @@ async function pulse215r2(req,env,deps,user){
  // Only show aggregate group of >=3 distinct eligible accounts; suppress levels individually to avoid exposing small cells.
  const rows=await rows214(db.prepare("SELECT p.area,p.platform,COUNT(*) reports,CASE WHEN SUM(CASE WHEN p.level='high' THEN 1 ELSE 0 END)*2>COUNT(*) THEN 'high' WHEN SUM(CASE WHEN p.level='low' THEN 1 ELSE 0 END)*2>COUNT(*) THEN 'low' ELSE 'mixed' END signal FROM dp_driver_pulse_215r2 p JOIN users u ON u.id=p.user_id WHERE p.slot=? AND u.is_blocked=0 AND COALESCE(u.blocked_until_ms,0)<=? GROUP BY p.area,p.platform HAVING COUNT(*)>=3 ORDER BY reports DESC LIMIT 50").bind(slot,Date.now()));
  return json214({ok:true,areas:PULSE_AREAS_R2,platforms:PULSE_PLATFORMS_R2,levels:PULSE_LEVELS_R2,rows,source:'Observaciones voluntarias de la hora en curso; no son demanda real verificada ni recomendaciones de ruta.'});
+}
+
+// 2.1.6: private cloud journal, structured filter exchange, training and personal fleet inventory.
+// No economic credits, automatic decision changes, public identities or paid prizes.
+const FILTER_PROFILES216=['city','long_distance','shopping','balanced'];
+const VEHICLE_TYPES216=['car','hybrid','ev','motorcycle','bicycle','van'];
+const WORKSPACE_PATHS216=['/user/journal-sync-216','/community/filters-216','/community/challenge-216','/user/fleet-216','/user/entitlements-216'];
+function integer216(n,min,max){return Number.isSafeInteger(n)&&n>=min&&n<=max;}
+async function body216(req,max=4096){
+ if(!(req.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return null;
+ const reader=req.body?.getReader();if(!reader)return null;
+ let size=0;const chunks=[];
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();return null;}chunks.push(value);}
+ const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length;}
+ const b=JSON.parse(new TextDecoder().decode(bytes));return b&&typeof b==='object'&&!Array.isArray(b)?b:null;}catch{return null;}
+}
+const validRevision216=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const b64216=(s,min,max)=>typeof s==='string'&&s.length>=min&&s.length<=max&&/^[A-Za-z0-9_-]+={0,2}$/.test(s);
+function validEnvelope216(e){
+ return e&&e.v===1&&e.kdf==='PBKDF2-SHA256-310000'&&b64216(e.salt,22,24)&&b64216(e.iv,16,16)&&b64216(e.data,24,400000)&&Object.keys(e).length===5;
+}
+async function workspace216(req,env,deps,user,path){
+ const db=env.DB,now=Date.now(),method=req.method;
+ if(path==='/user/entitlements-216'){
+  if(method!=='GET')return json214({error:'Método no permitido'},405);
+  return json214({ok:true,membership:deps.licenseFromAccount(user),features:{journalSync:true,filterExchange:true,training:true,vehicleInventory:true},monetaryOperations:false,notice:'La membresía vigente no cambia. No se crean pases, transferencias ni cargos.'});
+ }
+ if(path==='/user/journal-sync-216'){
+  const get=()=>db.prepare('SELECT revision,envelope,updated_at_ms FROM dp_journal_sync_216 WHERE user_id=?').bind(user.id).first();
+  if(method==='GET'){const r=await get();return json214({ok:true,revision:r?.revision||null,envelope:r?.envelope?JSON.parse(r.envelope):null,updatedAtMs:r?.updated_at_ms||0});}
+  if(method!=='POST')return json214({error:'Método no permitido'},405);
+  if(!await deps.reserveAuthAttempt(req,env,'journal216:'+user.id,10))return json214({error:'Límite temporal'},429);
+  const b=await body216(req,410000);
+  if(!b||b.confirm!==true||!(b.expectedRevision===null||validRevision216(b.expectedRevision))||!['save','delete'].includes(b.action)||(b.action==='save'&&!validEnvelope216(b.envelope)))return json214({error:'Solicitud inválida'},400);
+  const revision=random214(),envelope=b.action==='save'?JSON.stringify(b.envelope):null;
+  const r=b.expectedRevision===null
+    ?await db.prepare('INSERT INTO dp_journal_sync_216(user_id,revision,envelope,updated_at_ms) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(user.id,revision,envelope,now).run()
+    :await db.prepare('UPDATE dp_journal_sync_216 SET revision=?,envelope=?,updated_at_ms=? WHERE user_id=? AND revision=?').bind(revision,envelope,now,user.id,b.expectedRevision).run();
+  if(r.meta?.changes!==1)return json214({error:'La copia cambió; consulta la revisión antes de continuar'},409);
+  return json214({ok:true,revision,updatedAtMs:now,hasBackup:envelope!==null});
+ }
+ if(path==='/community/filters-216'){
+  if(method==='GET'){
+   const after=new URL(req.url).searchParams.get('after')||'0';
+   if(!/^\d{1,15}$/.test(after))return json214({error:'Cursor inválido'},400);
+   const rows=await rows214(db.prepare("SELECT m.id,m.profile,m.min_pay_cents,m.min_mile_cents,m.max_miles FROM dp_filter_market_216 m JOIN users u ON u.id=m.user_id WHERE m.state='active' AND m.id>? AND u.is_blocked=0 AND COALESCE(u.blocked_until_ms,0)<=? ORDER BY m.id LIMIT 31").bind(Number(after),now));
+   const own=await rows214(db.prepare('SELECT id,profile,min_pay_cents,min_mile_cents,max_miles,state,revision FROM dp_filter_market_216 WHERE user_id=? ORDER BY id').bind(user.id));
+   const page=rows.slice(0,30);return json214({ok:true,rows:page,next:rows.length>30?page[29].id:null,own,profiles:FILTER_PROFILES216});
+  }
+  if(method!=='POST')return json214({error:'Método no permitido'},405);
+  if(!await deps.reserveAuthAttempt(req,env,'filter216:'+user.id,12))return json214({error:'Límite temporal'},429);
+  const b=await body216(req);if(!b||b.confirm!==true)return json214({error:'Confirmación requerida'},400);
+  if(b.action==='publish'){
+   if(!FILTER_PROFILES216.includes(b.profile)||!integer216(b.minPayCents,0,10000)||!integer216(b.minMileCents,0,2000)||!integer216(b.maxMiles,1,100))return json214({error:'Parámetros inválidos'},400);
+   const r=await db.prepare("INSERT INTO dp_filter_market_216(user_id,profile,min_pay_cents,min_mile_cents,max_miles,state,updated_at_ms) VALUES(?,?,?,?,?,'active',?) ON CONFLICT(user_id,profile) DO UPDATE SET min_pay_cents=excluded.min_pay_cents,min_mile_cents=excluded.min_mile_cents,max_miles=excluded.max_miles,state='active',revision=revision+1,updated_at_ms=excluded.updated_at_ms WHERE state<>'hidden'").bind(user.id,b.profile,b.minPayCents,b.minMileCents,b.maxMiles,now).run();
+   if(!r.meta?.changes)return json214({error:'Publicación moderada'},409);
+  }else if(b.action==='archive'&&integer216(b.id,1,Number.MAX_SAFE_INTEGER)&&integer216(b.revision,0,Number.MAX_SAFE_INTEGER)){
+   const r=await db.prepare("UPDATE dp_filter_market_216 SET state='archived',revision=revision+1,updated_at_ms=? WHERE id=? AND user_id=? AND revision=? AND state='active'").bind(now,b.id,user.id,b.revision).run();
+   if(!r.meta?.changes)return json214({error:'Publicación no disponible o modificada'},409);
+  }else return json214({error:'Acción inválida'},400);
+  return json214({ok:true});
+ }
+ if(path==='/community/challenge-216'){
+  // One server-verified training completion per UTC week; no XP, earnings, ranking or cash.
+  const week=Math.floor((now+3*86400000)/604800000);
+  if(method==='POST'){
+   if(!await deps.reserveAuthAttempt(req,env,'challenge216:'+user.id,8))return json214({error:'Límite temporal'},429);
+   const b=await body216(req);
+   if(!b||b.confirm!==true||b.answer!=='verify_before_action')return json214({error:'Revisa la respuesta: verifica la información antes de actuar'},400);
+   const member=await db.prepare('SELECT clan_id FROM dp_clan_members WHERE user_id=?').bind(user.id).first();
+   await db.prepare('INSERT INTO dp_challenge_216(user_id,week,clan_id,completed_at_ms) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(user.id,week,member?.clan_id||null,now).run();
+  }else if(method!=='GET')return json214({error:'Método no permitido'},405);
+  const own=await db.prepare('SELECT completed_at_ms FROM dp_challenge_216 WHERE user_id=? AND week=?').bind(user.id,week).first();
+  const member=await db.prepare('SELECT clan_id FROM dp_clan_members WHERE user_id=?').bind(user.id).first();
+  const n=member?Number((await db.prepare('SELECT COUNT(*) n FROM dp_challenge_216 c JOIN users u ON u.id=c.user_id JOIN dp_clan_members m ON m.user_id=c.user_id AND m.clan_id=c.clan_id WHERE c.week=? AND c.clan_id=? AND u.is_blocked=0 AND COALESCE(u.blocked_until_ms,0)<=?').bind(week,member.clan_id,now).first())?.n||0):0;
+  return json214({ok:true,week,completed:!!own,clanCompleted:n>=3?n:null,question:'Una oferta tiene información incompleta. ¿Qué haces?',options:['verify_before_action','guess','repeat_click'],reward:'Reconocimiento simbólico no transferible; no altera Ranked.'});
+ }
+ if(path==='/user/fleet-216'){
+  if(method==='POST'){
+   if(!await deps.reserveAuthAttempt(req,env,'fleet216:'+user.id,12))return json214({error:'Límite temporal'},429);
+   const b=await body216(req);
+   if(!b||b.confirm!==true||!integer216(b.slot,1,8))return json214({error:'Solicitud inválida'},400);
+   if(b.action==='delete')await db.prepare('DELETE FROM dp_fleet_assets_216 WHERE user_id=? AND slot=?').bind(user.id,b.slot).run();
+   else if(b.action==='save'&&VEHICLE_TYPES216.includes(b.type)&&integer216(b.odometer,0,1000000)&&integer216(b.maintenanceAt,0,1000000)){
+    await db.prepare('INSERT INTO dp_fleet_assets_216 VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,slot) DO UPDATE SET type=excluded.type,odometer=excluded.odometer,maintenance_at=excluded.maintenance_at,updated_at_ms=excluded.updated_at_ms').bind(user.id,b.slot,b.type,b.odometer,b.maintenanceAt,now).run();
+   }else return json214({error:'Datos inválidos'},400);
+  }else if(method!=='GET')return json214({error:'Método no permitido'},405);
+  return json214({ok:true,types:VEHICLE_TYPES216,vehicles:await rows214(db.prepare('SELECT slot,type,odometer,maintenance_at,updated_at_ms FROM dp_fleet_assets_216 WHERE user_id=? ORDER BY slot').bind(user.id))});
+ }
+ return json214({error:'Ruta no encontrada'},404);
+}
+async function adminWorkspace216(req,env,session,action){
+ const db=env.DB,role=session.role,now=Date.now(),owner=role==='owner',moderator=owner||role==='support';
+ if(action==='workspace-216'&&req.method==='GET'){
+  if(!owner&&!moderator&&role!=='operations')return json214({error:'Permiso insuficiente'},403);
+  const result={ok:true};
+  if(owner||role==='operations'){
+   result.counts={};for(const [key,q] of Object.entries({encryptedBackups:'SELECT COUNT(*) n FROM dp_journal_sync_216 WHERE envelope IS NOT NULL',presets:"SELECT COUNT(*) n FROM dp_filter_market_216 WHERE state='active'",training:'SELECT COUNT(*) n FROM dp_challenge_216',vehicles:'SELECT COUNT(*) n FROM dp_fleet_assets_216'}))result.counts[key]=Number((await db.prepare(q).first())?.n||0);
+  }
+  if(moderator)result.filters=await rows214(db.prepare("SELECT id,profile,min_pay_cents,min_mile_cents,max_miles,state,revision FROM dp_filter_market_216 WHERE state IN ('active','hidden') ORDER BY id DESC LIMIT 50"));
+  return json214(result);
+ }
+ if(action==='filter-review-216'&&req.method==='POST'){
+  if(!moderator)return json214({error:'Permiso insuficiente'},403);
+  const b=await body216(req);
+  if(!b||b.confirm!==true||!integer216(b.id,1,Number.MAX_SAFE_INTEGER)||!integer216(b.revision,0,Number.MAX_SAFE_INTEGER)||!['hidden','active'].includes(b.next))return json214({error:'Solicitud inválida'},400);
+  const old=b.next==='hidden'?'active':'hidden';
+  const result=await db.batch([
+   db.prepare('INSERT INTO dp_governance_audit_215(operation_id,role,action,target,before_state,after_state,reason,created_at_ms) SELECT ?,?,?,CAST(id AS TEXT),state,?,?,? FROM dp_filter_market_216 WHERE id=? AND revision=? AND state=?').bind(random214(),role,'filter-review-216',b.next,'manual_review',now,b.id,b.revision,old),
+   db.prepare('UPDATE dp_filter_market_216 SET state=?,revision=revision+1,updated_at_ms=? WHERE id=? AND revision=? AND state=?').bind(b.next,now,b.id,b.revision,old)
+  ]);
+  if(!result[1].meta?.changes)return json214({error:'Publicación modificada'},409);
+  return json214({ok:true});
+ }
+ return json214({error:'Ruta no encontrada'},404);
 }
 return { safetyRoute214, observe214, webhookObserve214 };
 })();
@@ -4353,11 +4470,15 @@ export default {
     const u = new URL(request.url);
     try {
       const protectedPaths215r2=["/community/moderation-215","/user/moderation-215","/community/pulse-215r2"];
+      const paths216=["/user/journal-sync-216","/community/filters-216","/community/challenge-216","/user/fleet-216","/user/entitlements-216"];
+      protectedPaths215r2.push(...paths216);
+      const marker216=paths216.some(p=>u.pathname===p||u.pathname.startsWith(p+"/"))?"216-protected":"215r2-protected";
       if(protectedPaths215r2.some(p=>u.pathname===p||u.pathname.startsWith(p+"/"))){
-        if(!sessionHeader(request))return new Response(JSON.stringify({error:"Sesión requerida"}),{status:401,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-DP-Route":"215r2-protected","Vary":"Authorization"}});
-        if(!protectedPaths215r2.includes(u.pathname))return new Response(JSON.stringify({error:"Ruta no encontrada"}),{status:404,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-DP-Route":"215r2-protected"}});
+        if(!sessionHeader(request))return new Response(JSON.stringify({error:"Sesión requerida"}),{status:401,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-DP-Route":marker216,"Vary":"Authorization"}});
+        if(!protectedPaths215r2.includes(u.pathname))return new Response(JSON.stringify({error:"Ruta no encontrada"}),{status:404,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-DP-Route":marker216}});
         const r=await safetyRoute214(request,env,{sessionUser,adminRole,reserveAuthAttempt,licenseFromAccount});
-        const hdr=new Headers(r.headers);hdr.set("X-DP-Route","215r2-protected");hdr.set("Cache-Control","no-store");hdr.set("Vary","Authorization");
+        observe214(request,r.status,started214,env,ctx);
+        const hdr=new Headers(r.headers);hdr.set("X-DP-Route",marker216);hdr.set("Cache-Control","no-store");hdr.set("Vary","Authorization");
         return new Response(r.body,{status:r.status,headers:hdr});
       }
       const response = await handleRequest(request, env, ctx);

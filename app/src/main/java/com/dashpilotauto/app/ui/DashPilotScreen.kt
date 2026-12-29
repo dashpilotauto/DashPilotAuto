@@ -973,14 +973,21 @@ fun DashPilotScreen(
                                 item { GamificationTabScreen(theme) }
                                 item(key = "community_212") { Community212Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "pulse_215r2") { Pulse215R2Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "market_216") { Workspace216Card(theme.cardSurface, theme.textPrimary, "filters") }
                                 item(key = "training_212") { Training212Card(theme.cardSurface, theme.textPrimary) }
                             }
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
-                            ProPage.PROTECTION -> item { DriverProtectionTabScreen(theme) }
+                            ProPage.PROTECTION -> {
+                                item { DriverProtectionTabScreen(theme) }
+                                item(key = "thermal_216") { Thermal216Card(theme.cardSurface, theme.textPrimary) }
+                            }
                             ProPage.HISTORY -> {
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "driver_ledger_211") { DriverLedger211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "field_journal_215r2") { FieldJournal215R2Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "journal_sync_216") { JournalSync216Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "evidence_216") { EvidenceVault216Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "fleet_216") { Workspace216Card(theme.cardSurface, theme.textPrimary, "fleet") }
                                 item(key = "weekly_shift_report_card") {
                                     WeeklyShiftReportCard(
                                         cardSurface = theme.cardSurface,
@@ -1034,6 +1041,7 @@ fun DashPilotScreen(
                                 }
                                 item(key = "web_companion_213") { WebCompanion213Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "safety_214") { Safety214Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "entitlement_216") { Workspace216Card(theme.cardSurface, theme.textPrimary, "rights") }
                                 item(key = "account_pro_backup") {
                                     CloudBackupCard(theme.cardSurface, theme.primaryAccent, theme.textPrimary, theme.textSecondary)
                                 }
@@ -1057,6 +1065,7 @@ fun DashPilotScreen(
                             ProPage.RANKED -> {
                                 item { com.dashpilotauto.app.billing.RankedScreen(scrollable = false) }
                                 item(key = "clan_notice_212") { Community212Card(theme.cardSurface, theme.textPrimary, clan = true) }
+                                item(key = "challenge_216") { Workspace216Card(theme.cardSurface, theme.textPrimary, "challenge") }
                             }
                             ProPage.VOICE -> {
                                 item { VoiceStudioProCard() }
