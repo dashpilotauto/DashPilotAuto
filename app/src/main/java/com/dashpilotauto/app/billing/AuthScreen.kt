@@ -239,6 +239,14 @@ fun AuthScreen(scrollable: Boolean = true) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        com.dashpilotauto.app.ui.ProScreenTopBanner(
+            badge = "ACCESO SEGURO DASHPILOTAUTO",
+            title = "Inicia Sesión o Crea tu Cuenta",
+            subtitle = "Sincroniza tu membresía, Wallet, XP, Diamantes y respaldos en la nube",
+            accent = Color(0xFF38BDF8)
+        )
+        Spacer(Modifier.height(10.dp))
+
         // Same official mark as the adaptive launcher.
         Image(
             painter = painterResource(R.drawable.ic_dashpilot_logo),

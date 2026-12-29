@@ -61,7 +61,22 @@ fun AccountProCard(cardSurface: Color, primaryAccent: Color, textPrimary: Color,
     Surface(color = cardSurface, shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, primaryAccent.copy(alpha = .4f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Mi cuenta PRO", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            val rwState by com.dashpilotauto.app.bloque2.RewardsPerformanceEngine.state.collectAsState()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("👤 Mi Cuenta PRO", color = textPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Text(auth.email.ifBlank { "Cuenta activa" }, color = textSecondary, fontSize = 11.sp)
+                }
+                Surface(color = primaryAccent.copy(alpha = 0.18f), shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        "⚡ ${rwState.totalXp} XP · 💎 ${rwState.totalDiamonds}",
+                        color = primaryAccent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotBlank()) Text(error, color = textSecondary, fontSize = 12.sp)
             val member = data?.optJSONObject("member")

@@ -1,4 +1,5 @@
 package com.dashpilotauto.app.ui
+
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
@@ -1113,6 +1114,10 @@ fun DashPilotScreen(
                                         theme = theme,
                                         onOpenWallet = { open(ProPage.WALLET) }
                                     )
+                                }
+
+                                item(key = "home_pro_suite_launcher") {
+                                    HomeProSuiteLauncherCard(theme)
                                 }
                                 item(key = "redeem_gift_coupon_card") {
                                     RedeemGiftCouponCard(

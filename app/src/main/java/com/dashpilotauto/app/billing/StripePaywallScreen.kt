@@ -150,6 +150,14 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
             .fillMaxWidth()
             .then(
                 if (scrollable) {
+        com.dashpilotauto.app.ui.ProScreenTopBanner(
+            badge = "MEMBRESÍAS Y PAGOS SEGUROS",
+            title = "Activa tu Plan DashPilotAuto PRO",
+            subtitle = "Pago directo con Stripe · Activación automática al instante · Planes sincronizados",
+            accent = Color(0xFF22C55E)
+        )
+        Spacer(Modifier.height(10.dp))
+
                     Modifier
                         .fillMaxSize()
                         .background(bgBrush)
