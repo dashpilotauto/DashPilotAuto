@@ -29,3 +29,9 @@ enum class DataReliability(val label: String) {
         }
     }
 }
+
+
+object Bloque2BridgeRegistry {
+    @Volatile
+    var current: Bloque2RewardsBridgeContract = UnavailableBloque2RewardsBridge
+}

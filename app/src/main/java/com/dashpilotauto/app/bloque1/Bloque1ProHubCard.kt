@@ -97,7 +97,7 @@ fun Bloque1ProHubCard(theme: AppThemeStyle) {
                         Text("Modo nocturno adaptativo", color = theme.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = hudState.autoNightModeEnabled, onCheckedChange = { v -> AdaptiveVisualEnginePro.update(context) { it.copy(autoNightModeEnabled = v) } })
                     }
-                    Text(UnavailableBloque2RewardsBridge.statusMessage, color = theme.textSecondary, fontSize = 10.sp)
+                    Text(Bloque2BridgeRegistry.current.statusMessage, color = theme.secondaryAccent, fontSize = 10.sp)
                 }
                 1 -> {
                     Text("Navegación externa y Audio Ducking", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
