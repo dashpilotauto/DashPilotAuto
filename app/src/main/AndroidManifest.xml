@@ -171,7 +171,7 @@
 
     
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".update.OtaFileProvider"
             android:authorities="${applicationId}.ota.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
