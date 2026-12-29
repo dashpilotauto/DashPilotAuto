@@ -91,9 +91,25 @@ for target in [p,Path("release_out/version.json"),Path(f"release_builds/{tag}/ve
 PY
 # Only known source paths and release metadata, not arbitrary files or local secrets.
 git add -- app/src app/build.gradle.kts scripts stripe_backend version.json
-if [ -n "$(git diff --cached --name-only | grep -Ei '(^|/)(\.env([.]|$)|secrets?[^/]*\.json$|[^/]*\.(pem|p12|jks|keystore|sql)$)' || true)" ]; then
-  echo "Hay archivos privados en el índice. Retíralos antes de publicar."; exit 1
-fi
+# SQL backups remain forbidden. Only the exact reviewed schema migration may be committed.
+python3 - <<'PYCHECK'
+import hashlib, re, subprocess, sys
+paths = subprocess.check_output(["git","diff","--cached","--name-only","-z"]).decode().split("\0")
+private = re.compile(r"(^|/)(\.env([.]|$)|secrets?[^/]*\.json$|[^/]*\.(pem|p12|jks|keystore|sql)$)", re.I)
+approved = {"stripe_backend/migrations/0213_commercial.sql": "6adda7daefd17332ee773c555791f720b9e10a194679a334014924c47ee737e6"} 
+blocked = []
+for path in filter(None, paths):
+    if not private.search(path): continue
+    if path in approved:
+        staged = subprocess.run(["git","show",":"+path],capture_output=True)
+        if staged.returncode == 0 and hashlib.sha256(staged.stdout).hexdigest() == approved[path]:
+            print("Migración SQL revisada:", path)
+            continue
+    blocked.append(path)
+if blocked:
+    for path in blocked: print("Archivo privado o no aprobado:",path,file=sys.stderr)
+    sys.exit(1)
+PYCHECK
 phase=publish
 git commit -m "release: $TAG ($NEW_CODE) - $CHANGELOG"
 git tag -a "$TAG" -m "Release $TAG"

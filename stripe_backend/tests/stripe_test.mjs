@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const db=new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE payments(id INTEGER PRIMARY KEY AUTOINCREMENT,user_email TEXT DEFAULT '',device_id TEXT NOT NULL,plan_id TEXT NOT NULL,tier TEXT NOT NULL,amount_cents INTEGER NOT NULL,duration_hours INTEGER NOT NULL,stripe_session_id TEXT UNIQUE,created_at_ms INTEGER NOT NULL);
 CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,device_id TEXT DEFAULT '',tier TEXT DEFAULT 'none',expires_at_ms INTEGER DEFAULT 0,trial_used INTEGER DEFAULT 0,is_blocked INTEGER DEFAULT 0,blocked_until_ms INTEGER DEFAULT 0);

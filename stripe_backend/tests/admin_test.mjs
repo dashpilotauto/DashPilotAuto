@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {webcrypto} from 'node:crypto';
 if (!globalThis.crypto) globalThis.crypto=webcrypto;
 const code=fs.readFileSync(new URL('../worker.js', import.meta.url),'utf8');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(code.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const secret='test-key-never-production';
 const user={id:1,email:'test@example.invalid',username:'<img src=x onerror=alert(1)>',device_id:'d1',password_hash:'private-hash',session_token:'private-token',is_blocked:1,expires_at_ms:0};
 const db={prepare(sql){return{bind(){return this},async all(){return {results: sql.includes('FROM users')?[user]:[]}},async first(){return user},async run(){if(sql.includes('dp_auth_limits'))return {meta:{changes:1}};throw Error('Unexpected write')}}}};

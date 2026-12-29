@@ -68,7 +68,7 @@ gh auth status
 # 2. Cloudflare Worker (RESPALDAR -> ACTIVAR)
 if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
   if [ "$INTERACTIVE" -eq 1 ]; then
-    printf 'Escribe RESPALDAR para exportar D1/KV y subir versión del Worker sin tráfico: '
+    printf 'Escribe RESPALDAR para exportar D1/KV, aplicar migraciones aditivas previstas y subir versión del Worker sin tráfico: '
     read -r answer
     [ "$answer" = "RESPALDAR" ] || { echo "Cancelado."; exit 1; }
   else
@@ -82,6 +82,10 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
   OUT=$(mktemp -d "$HOME/DashPilotAuto_Backups/publish_${CUR_VER}.XXXXXX")
   W=(npx --yes wrangler@4.177.0)
   CONFIG="stripe_backend/wrangler.jsonc"
+  if [ "$TARGET_VER" = "2.1.3" ] && [ -f stripe_backend/migrations/0213_commercial.sql ]; then
+    echo "Aplicando migración aditiva 0213, después del respaldo D1/KV."
+    "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0213_commercial.sql
+  fi
 
   "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${TARGET_VER}" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" | tee "$OUT/upload.log"
 
@@ -132,7 +136,7 @@ PY
 import json, sys, urllib.request, urllib.error
 ver = sys.argv[1]
 base = "https://dashpilot-billing.ofrankandrade.workers.dev"
-for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 401), ("/user/account-pro", 401), ("/community/overview", 401), ("/admin/community-212", 401), ("/status", 200)]:
+for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 401), ("/user/account-pro", 401), ("/community/overview", 401), ("/admin/community-212", 401), ("/status", 200), ("/admin/commercial-213", 401)]:
     req = urllib.request.Request(base + path, headers={"User-Agent": f"DashPilotAuto-Diagnostic/{ver}", "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as f:
@@ -143,6 +147,11 @@ for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 
         data = json.load(e)
     print(path, code)
     assert code == expected and isinstance(data, dict), "Comprobación de producción fallida en " + path
+if ver == "2.1.2":
+    req = urllib.request.Request(base + "/companion", headers={"User-Agent": "DashPilotAuto-Diagnostic/2.1.3", "Accept": "text/html"})
+    with urllib.request.urlopen(req, timeout=20) as res:
+        assert res.status == 200 and "DashPilot Web Companion" in res.read().decode("utf-8")
+    print("/companion", 200)
 print("✅ Smoke test de producción OK.")
 PY
 fi

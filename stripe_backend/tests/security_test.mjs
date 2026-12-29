@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {default:worker,hashPassword,verifyPassword}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {default:worker,hashPassword,verifyPassword}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const pass="LocalTestPassword123";
 const old=createHash('sha256').update('dp_salt_v1::'+pass).digest('hex');
 const a=await hashPassword(pass),b=await hashPassword(pass);

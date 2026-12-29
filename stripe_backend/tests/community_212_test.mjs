@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 const src=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(src.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const sql=new DatabaseSync(':memory:');
 sql.exec("CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,session_token TEXT,is_blocked INTEGER DEFAULT 0,blocked_until_ms INTEGER DEFAULT 0); CREATE TABLE dp_clan_members(clan_id INTEGER,user_id INTEGER UNIQUE,role TEXT,joined_at_ms INTEGER DEFAULT 0,PRIMARY KEY(clan_id,user_id));");
 for(let i=1;i<=4;i++)sql.prepare('INSERT INTO users(id,email,session_token) VALUES(?,?,?)').run(i,'test'+i+'@example.invalid','token'+i);

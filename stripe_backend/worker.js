@@ -1,3 +1,150 @@
+// BEGIN COMMERCIAL213 EMBEDDED (source: stripe_backend/src/commercial213.mjs)
+const { commercialRoute213, recordCheckout213, purgeCompanion213, maintenance213 } = (() => {
+// Commercial reporting and a short-lived, read-only web companion.
+// Existing billing is the source of truth; this module cannot grant entitlements or initiate payments.
+const READY=new WeakMap();
+const HEX=/^[a-f0-9]{64}$/;
+const CODE=/^[a-f0-9]{40}$/;
+const DAY=86400000;
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,"0")).join("");
+async function schema(db){
+  if(READY.has(db))return READY.get(db);
+  const task=(async()=>{
+    for(const q of [
+      "CREATE TABLE IF NOT EXISTS dp_web_companion_213 (user_id INTEGER PRIMARY KEY,code_hash TEXT NOT NULL,session_hash TEXT NOT NULL,code_expiry INTEGER NOT NULL,web_hash TEXT NOT NULL DEFAULT '',web_expiry INTEGER NOT NULL DEFAULT 0)",
+      "CREATE INDEX IF NOT EXISTS dp_web_companion_213_code ON dp_web_companion_213(code_hash)",
+      "CREATE INDEX IF NOT EXISTS dp_web_companion_213_web ON dp_web_companion_213(web_hash)",
+      "CREATE TABLE IF NOT EXISTS dp_checkout_observed_213 (session_id TEXT PRIMARY KEY,plan_id TEXT NOT NULL,created_at_ms INTEGER NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS dp_checkout_observed_213_created ON dp_checkout_observed_213(created_at_ms)",
+      "CREATE TABLE IF NOT EXISTS dp_commercial_maintenance_213 (id INTEGER PRIMARY KEY AUTOINCREMENT,source TEXT NOT NULL,at_ms INTEGER NOT NULL,expired_pairs INTEGER NOT NULL,old_checkouts INTEGER NOT NULL)"
+    ])await db.prepare(q).run();
+  })();
+  READY.set(db,task);
+  try{await task;}catch(e){READY.delete(db);throw e;}
+}
+async function body213(request){
+  if(!(request.headers.get("content-type")||"").toLowerCase().startsWith("application/json"))return null;
+  const reader=request.body?.getReader();if(!reader)return null;
+  const chunks=[];let size=0;
+  try{for(;;){const x=await reader.read();if(x.done)break;size+=x.value.byteLength;if(size>1024){await reader.cancel();return null;}chunks.push(x.value);}}
+  catch(_){return null;}
+  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  try{const result=JSON.parse(new TextDecoder().decode(bytes));return result&&typeof result==="object"&&!Array.isArray(result)?result:null;}
+  catch(_){return null;}
+}
+function bearer(req){return /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get("Authorization")||"")?.[1]||"";}
+async function current(db,id,sessionHash,now){
+  const user=await db.prepare("SELECT id,email,session_token,tier,expires_at_ms,role FROM users WHERE id=? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=?").bind(id,now).first();
+  if(!user||!user.session_token||await digest(user.session_token)!==sessionHash)return null;
+  return user;
+}
+async function recordCheckout213(db,sessionId,planId,now=Date.now()){
+  if(typeof sessionId!=="string"||!/^cs_[A-Za-z0-9_]{8,200}$/.test(sessionId)||typeof planId!=="string"||planId.length>80)return;
+  await schema(db);
+  await db.prepare("INSERT OR IGNORE INTO dp_checkout_observed_213(session_id,plan_id,created_at_ms) VALUES(?,?,?)").bind(sessionId,planId,now).run();
+}
+async function purgeCompanion213(db,userId){
+  await schema(db);
+  await db.prepare("DELETE FROM dp_web_companion_213 WHERE user_id=?").bind(userId).run();
+}
+async function maintenance213(db,source="manual",now=Date.now()){
+  await schema(db);
+  // Bounded deletes. A replay deletes only remaining expired records; never touches payments.
+  const rows=await db.batch([
+    db.prepare("DELETE FROM dp_web_companion_213 WHERE user_id IN (SELECT user_id FROM dp_web_companion_213 WHERE code_expiry<=? AND web_expiry<=? LIMIT 1000)").bind(now,now),
+    db.prepare("DELETE FROM dp_checkout_observed_213 WHERE session_id IN (SELECT session_id FROM dp_checkout_observed_213 WHERE created_at_ms<? LIMIT 1000)").bind(now-90*DAY)
+  ]);
+  const expiredPairs=Number(rows[0]?.meta?.changes||0),oldCheckouts=Number(rows[1]?.meta?.changes||0);
+  await db.prepare("INSERT INTO dp_commercial_maintenance_213(source,at_ms,expired_pairs,old_checkouts) VALUES(?,?,?,?)").bind(source,now,expiredPairs,oldCheckouts).run();
+  await db.prepare("DELETE FROM dp_commercial_maintenance_213 WHERE id IN (SELECT id FROM dp_commercial_maintenance_213 WHERE at_ms<? LIMIT 1000)").bind(now-90*DAY).run();
+  return {expiredPairs,oldCheckouts};
+}
+async function report(db,now){
+  const from=now-30*DAY,prior=now-60*DAY;
+  const periods=(await db.prepare("SELECT CASE WHEN created_at_ms>=? THEN 'current' ELSE 'previous' END AS period,COUNT(*) AS payments,COALESCE(SUM(amount_cents),0) AS cents FROM payments WHERE created_at_ms>=? AND created_at_ms<=? GROUP BY period").bind(from,prior,now).all()).results||[];
+  const plans=(await db.prepare("SELECT plan_id,COUNT(*) AS payments,SUM(amount_cents) AS cents FROM payments WHERE created_at_ms>=? AND created_at_ms<=? GROUP BY plan_id ORDER BY cents DESC LIMIT 40").bind(from,now).all()).results||[];
+  const memberships=(await db.prepare("SELECT tier,COUNT(*) AS accounts,SUM(CASE WHEN expires_at_ms>? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=? AND tier IN ('basic','pro','elite') THEN 1 ELSE 0 END) AS active,SUM(CASE WHEN expires_at_ms>? AND expires_at_ms<=? AND is_blocked=0 AND COALESCE(blocked_until_ms,0)<=? AND tier IN ('basic','pro','elite') THEN 1 ELSE 0 END) AS expiring FROM users GROUP BY tier").bind(now,now,now,now+7*DAY,now).all()).results||[];
+  const funnel=(await db.prepare("SELECT c.plan_id,COUNT(*) AS opened,SUM(CASE WHEN p.id IS NOT NULL THEN 1 ELSE 0 END) AS recorded FROM dp_checkout_observed_213 c LEFT JOIN payments p ON p.stripe_session_id=c.session_id WHERE c.created_at_ms>=? AND c.created_at_ms<=? GROUP BY c.plan_id ORDER BY opened DESC LIMIT 40").bind(from,now).all()).results||[];
+  // Aggregated cohort counts by registration calendar month (no identity returned).
+  const cohorts=(await db.prepare("WITH buyers AS (SELECT DISTINCT LOWER(user_email) AS email FROM payments WHERE TRIM(COALESCE(user_email,''))<>'' AND created_at_ms<=?) SELECT strftime('%Y-%m',u.created_at_ms/1000,'unixepoch') AS month,COUNT(*) AS registrations,SUM(CASE WHEN b.email IS NOT NULL THEN 1 ELSE 0 END) AS paid_accounts FROM users u LEFT JOIN buyers b ON b.email=LOWER(u.email) WHERE u.created_at_ms>=? AND u.created_at_ms<=? GROUP BY month ORDER BY month DESC LIMIT 7").bind(now,now-186*DAY,now).all()).results||[];
+  const maintenance=(await db.prepare("SELECT source,at_ms,expired_pairs,old_checkouts FROM dp_commercial_maintenance_213 ORDER BY id DESC LIMIT 5").all()).results||[];
+  return {ok:true,asOfMs:now,periodDays:30,periods,plans,memberships,funnel,cohorts,maintenance,source:"Registros D1; importes brutos registrados, no saldo Stripe, beneficio ni ingreso recurrente."};
+}
+async function commercialRoute213(request,env,json,deps){
+  const path=new URL(request.url).pathname,method=request.method,db=env.DB,now=Date.now();
+  if(path==="/companion"&&method==="GET")return new Response(COMPANION_HTML,{
+    headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+  if(path.startsWith("/admin/")){
+    const role=deps.adminRole(request,env);
+    if(!role)return json({error:"No autorizado"},401);
+    if(path==="/admin/commercial-213"&&method==="GET"){
+      if(!["owner","finance"].includes(role))return json({error:"Permiso insuficiente"},403);
+      await schema(db);return json(await report(db,now));
+    }
+    if(path==="/admin/commercial-maintenance-213"&&method==="POST"){
+      if(!["owner","operations"].includes(role))return json({error:"Permiso insuficiente"},403);
+      const data=await body213(request);if(data?.confirm!==true)return json({error:"Confirmación requerida"},400);
+      return json({ok:true,...await maintenance213(db,"admin:"+role,now)});
+    }
+    return json({error:"Ruta no encontrada"},404);
+  }
+  if(method!=="POST")return json({error:"Método no permitido"},405);
+  if(path==="/user/web-pair-213"||path==="/user/web-revoke-213"){
+    const user=await deps.sessionUser(request,env);
+    if(!user)return json({error:"Sesión requerida"},401);
+    if(!(await deps.reserveAuthAttempt(request,env,"web_pair_213",20)))return json({error:"Demasiados intentos"},429);
+    await schema(db);
+    if(path.endsWith("revoke-213")){await purgeCompanion213(db,user.id);return json({ok:true});}
+    const code=random(20),sessionHash=await digest(user.session_token);
+    await db.prepare("INSERT INTO dp_web_companion_213(user_id,code_hash,session_hash,code_expiry,web_hash,web_expiry) VALUES(?,?,?,?,'',0) ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,session_hash=excluded.session_hash,code_expiry=excluded.code_expiry,web_hash='',web_expiry=0").bind(user.id,await digest(code),sessionHash,now+300000).run();
+    return json({ok:true,code,expiresAtMs:now+300000});
+  }
+  if(path==="/companion/exchange"){
+    if(!(await deps.reserveAuthAttempt(request,env,"web_exchange_213",30)))return json({error:"Demasiados intentos"},429);
+    const data=await body213(request),code=data?.code;
+    if(typeof code!=="string"||!CODE.test(code))return json({error:"Código inválido o vencido"},401);
+    await schema(db);
+    const hash=await digest(code),pair=await db.prepare("SELECT user_id,session_hash FROM dp_web_companion_213 WHERE code_hash=? AND code_expiry>? AND web_hash=''").bind(hash,now).first();
+    if(!pair||!await current(db,pair.user_id,pair.session_hash,now))return json({error:"Código inválido o vencido"},401);
+    const token=random(32),expiry=now+30*60000;
+    const changed=await db.prepare("UPDATE dp_web_companion_213 SET code_hash='',code_expiry=0,web_hash=?,web_expiry=? WHERE user_id=? AND code_hash=? AND session_hash=? AND code_expiry>? AND web_hash=''").bind(await digest(token),expiry,pair.user_id,hash,pair.session_hash,now).run();
+    if(changed.meta?.changes!==1)return json({error:"Código inválido o vencido"},401);
+    return json({ok:true,token,expiresAtMs:expiry});
+  }
+  if(path==="/companion/read"||path==="/companion/logout"){
+    const token=bearer(request);if(!HEX.test(token))return json({error:"Vinculación requerida"},401);
+    if(!(await deps.reserveAuthAttempt(request,env,"web_read_213",120)))return json({error:"Demasiados intentos"},429);
+    await schema(db);
+    const hash=await digest(token),pair=await db.prepare("SELECT user_id,session_hash FROM dp_web_companion_213 WHERE web_hash=? AND web_expiry>?").bind(hash,now).first();
+    const user=pair?await current(db,pair.user_id,pair.session_hash,now):null;
+    if(!user)return json({error:"Vinculación vencida o revocada"},401);
+    if(path.endsWith("/logout")){await db.prepare("DELETE FROM dp_web_companion_213 WHERE user_id=? AND web_hash=?").bind(user.id,hash).run();return json({ok:true});}
+    const payments=(await db.prepare("SELECT plan_id,tier,amount_cents,duration_hours,created_at_ms FROM payments WHERE LOWER(user_email)=? ORDER BY id DESC LIMIT 20").bind(String(user.email).toLowerCase()).all()).results||[];
+    const entitlement=deps.licenseFromAccount(user);
+    return json({ok:true,member:{active:entitlement.active,tier:entitlement.tier,expiresAtMs:entitlement.expiresAtMs},payments});
+  }
+  return json({error:"Ruta no encontrada"},404);
+}
+const COMPANION_HTML=`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DashPilot Web Companion</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101216;color:#f3f4f6;font:16px system-ui}main{max-width:880px;margin:auto;padding:32px 20px}header{display:flex;align-items:center;gap:12px;margin-bottom:32px}.mark{width:40px;height:40px;border-radius:11px;background:#b91c1c;display:grid;place-items:center;font-weight:800}h1{font-size:26px;margin:0}h2{font-size:19px}section{background:#191d25;border:1px solid #303847;border-radius:16px;padding:24px;margin:16px 0}input,button{font:inherit;padding:12px;border-radius:9px;border:1px solid #455164}input{width:100%;margin:10px 0;background:#12151b}button{background:#be123c;color:white;cursor:pointer}button:disabled{opacity:.5}p{color:#c0c8d4;line-height:1.5}.line{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #303847;padding:12px 0;flex-wrap:wrap}.badge{font-size:13px;color:#fda4af}button.secondary{background:#293140}a{color:#fda4af}</style>
+<main><header><div class="mark">DP</div><div><h1>DashPilot Web Companion</h1><span class="badge">Cuenta · solo lectura</span></div></header>
+<section id="pair"><h2>Vincular desde Android</h2><p>En Mi Cuenta, genera un código temporal. Dura 5 minutos y solo puede usarse una vez. No introduzcas contraseña ni clave de administración.</p><label for="code">Código de vinculación</label><input id="code" autocomplete="off" maxlength="48" spellcheck="false"><button id="connect">Vincular</button></section>
+<section id="account" hidden><h2>Membresía actual</h2><div id="membership"></div><h2>Últimos pagos registrados</h2><p>Importes registrados en USD; no son facturas ni ingresos de conducción.</p><div id="payments"></div><button id="refresh" class="secondary">Actualizar</button> <button id="csv" class="secondary">Exportar últimos pagos CSV</button> <button id="logout" class="secondary">Cerrar vinculación</button></section><p id="status" role="status" aria-live="polite"></p></main>
+<script>
+const e=id=>document.getElementById(id);let token="",busy=false,paymentRows=[];
+async function call(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok||!d.ok){const x=new Error(d.error||"No disponible");x.status=r.status;throw x;}return d;}
+function reset(){token="";paymentRows=[];e("account").hidden=true;e("pair").hidden=false;e("membership").replaceChildren();e("payments").replaceChildren();}
+function line(box,left,right){const row=document.createElement("div"),a=document.createElement("span"),b=document.createElement("strong");row.className="line";a.textContent=left;b.textContent=right;row.append(a,b);box.appendChild(row);}
+async function load(){const d=await call("/companion/read");e("membership").replaceChildren();e("payments").replaceChildren();line(e("membership"),"Plan",d.member.tier);line(e("membership"),"Acceso",d.member.active?"Activo":"Sin acceso");if(d.member.expiresAtMs)line(e("membership"),"Vence",new Date(d.member.expiresAtMs).toLocaleString());paymentRows=Array.isArray(d.payments)?d.payments:[];for(const p of paymentRows)line(e("payments"),p.plan_id+" · "+new Date(p.created_at_ms).toLocaleDateString(),"$"+(Number(p.amount_cents)/100).toFixed(2));if(!d.payments.length)line(e("payments"),"Sin pagos registrados","");e("pair").hidden=true;e("account").hidden=false;}
+async function run(fn){if(busy)return;busy=true;for(const b of document.querySelectorAll("button"))b.disabled=true;e("status").textContent="Procesando…";try{await fn();e("status").textContent="";}catch(x){if(x.status===401)reset();e("status").textContent=x.message||"Error";}finally{busy=false;for(const b of document.querySelectorAll("button"))b.disabled=false;}}
+function csvCell(value){let v=String(value??"").replace(/[\\r\\n\\t]/g," ").trim();if(/^[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
+e("csv").onclick=()=>{if(!token||!paymentRows.length)return;const data=["fecha_utc,plan,nivel,importe_usd,duracion_horas"];for(const p of paymentRows)data.push([new Date(p.created_at_ms).toISOString(),p.plan_id,p.tier,(Number(p.amount_cents)/100).toFixed(2),p.duration_hours].map(csvCell).join(","));const uri=URL.createObjectURL(new Blob([data.join("\\n")],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=uri;a.download="dashpilot_pagos.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(uri),1000);};
+e("connect").onclick=()=>run(async()=>{const code=e("code").value.replace(/\\s+/g,"").toLowerCase();e("code").value="";const d=await call("/companion/exchange",{code});token=d.token;await load();});e("refresh").onclick=()=>run(load);e("logout").onclick=()=>run(async()=>{try{await call("/companion/logout");}finally{reset();}});window.addEventListener("pagehide",()=>{reset();e("code").value="";});
+</script></html>`;
+return { commercialRoute213, recordCheckout213, purgeCompanion213, maintenance213 };
+})();
+// END COMMERCIAL213 EMBEDDED
 /**
  * Cloudflare Worker PRO v2 para DashPilotAuto
  * Incluye: ID de Usuario, 2 Admins Principales, 16 Rangos, Niveles y Diamantes,
@@ -657,6 +804,7 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       <button type="button" class="tab" data-tab="announcements" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
       <button type="button" class="tab" data-tab="ranked" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
       <button type="button" class="tab" data-tab="community212" onclick="showTab('community212',this)">Comunidad y estado</button>
+      <button type="button" class="tab" data-tab="commercial213" onclick="showTab('commercial213',this)">Comercial y membresías</button>
       <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
       <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
       <button type="button" class="tab" data-tab="config" onclick="showTab('config',this)">🎁 Referidos y Config</button>
@@ -935,6 +1083,14 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
     </div>
 
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
+    <div id="tab-commercial213" class="section">
+      <h2>Centro comercial PRO</h2>
+      <p>Pagos registrados en USD, cuentas y conversiones observadas. No incluye conciliación de reembolsos, comisiones o saldo Stripe.</p>
+      <button type="button" onclick="loadCommercial213()">Actualizar informe</button>
+      <button type="button" onclick="cleanCommercial213()">Limpiar registros vencidos</button>
+      <p id="commercial213Status" role="status"></p>
+      <div id="commercial213Body"></div>
+    </div>
     <div id="tab-community212" class="section">
       <h2>Comunidad y estado de servicios</h2>
       <p>Votos de usuarios y posibles incidentes agregados. El estado publicado es manual, no disponibilidad medida.</p>
@@ -1342,6 +1498,7 @@ function showTab(name, el) {
   if (name === "tickets") loadTickets();
   if (name === "alerts") loadAlerts();
   if (name === "community212") loadCommunity212();
+  if (name === "commercial213") loadCommercial213();
   if (typeof closeMobileDrawer === "function") closeMobileDrawer();
   if (document.body && document.body.classList && document.body.classList.contains("mobile-view")) {
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
@@ -2311,6 +2468,53 @@ async function saveProPolicy() {
   if (!confirm("¿Guardar política de nuevos inicios de sesión?")) return;
   await api("/admin/config",{maintenance_mode:$("proMaintenance").checked?"1":"0",minimum_version_code:$("proMinVersion").value||"0",release_notes:$("proNotes").value});
 }
+async function loadCommercial213(){
+  const box=$("commercial213Body"),status=$("commercial213Status");box.replaceChildren();status.textContent="Cargando...";
+  const line=(value)=>{const p=document.createElement("p");p.textContent=value;box.appendChild(p);};
+  const money=cents=>"$"+(Number(cents||0)/100).toFixed(2);
+  const heading=t=>{const h=document.createElement("h3");h.textContent=t;box.appendChild(h);};
+  try{
+    const d=await api("/admin/commercial-213");status.textContent="Consultado: "+new Date(d.asOfMs).toLocaleString();
+    heading("Comparación de 30 días");
+    const current=(d.periods||[]).find(r=>r.period==="current")||{},previous=(d.periods||[]).find(r=>r.period==="previous")||{};
+    line("Actual: "+money(current.cents)+" · "+Number(current.payments||0)+" pagos");
+    line("Anterior: "+money(previous.cents)+" · "+Number(previous.payments||0)+" pagos");
+    line("Diferencia: "+money(Number(current.cents||0)-Number(previous.cents||0)));
+    heading("Planes · últimos 30 días");
+    for(const r of d.plans||[])line(r.plan_id+" · "+r.payments+" pagos · "+money(r.cents));
+    heading("Membresías por nivel");
+    for(const r of d.memberships||[])line(r.tier+" · "+r.accounts+" cuentas · "+Number(r.active||0)+" activas · "+Number(r.expiring||0)+" vencen en 7 días");
+    heading("Checkout observado desde la nueva versión");
+    for(const r of d.funnel||[])line(r.plan_id+" · "+r.opened+" sesiones creadas · "+Number(r.recorded||0)+" con pago registrado");
+    if(!(d.funnel||[]).length)line("Aún no hay sesiones observadas.");
+    line("Una sesión no conciliada no significa abandono; este informe no modifica el cobro.");
+    heading("Cohortes de registro · compradores observados");
+    for(const r of d.cohorts||[])line(r.month+" · "+r.registrations+" altas · "+Number(r.paid_accounts||0)+" con pago registrado en algún momento");
+    heading("Mantenimiento reciente");
+    for(const r of d.maintenance||[])line(new Date(r.at_ms).toLocaleString()+" · "+r.source+" · "+r.expired_pairs+" vínculos y "+r.old_checkouts+" observaciones retirados");
+  }catch(e){status.textContent=String(e.message||e);}
+}
+async function cleanCommercial213(){
+  if(!confirm("¿Limpiar hasta 1000 vínculos caducados y 1000 observaciones de checkout antiguas? Los pagos no se modifican."))return;
+  try{await api("/admin/commercial-maintenance-213",{confirm:true});await loadCommercial213();}
+  catch(e){$("commercial213Status").textContent=String(e.message||e);}
+}
+if(typeof document.addEventListener==="function")document.addEventListener("keydown",function(event){
+  if(!(event.metaKey||event.ctrlKey)||event.key.toLowerCase()!=="k")return;
+  if(!$("panel")?.classList.contains("visible"))return;
+  event.preventDefault();
+  let dialog=$("command213");
+  if(!dialog){
+    dialog=document.createElement("dialog");dialog.id="command213";dialog.style.cssText="width:min(90vw,500px);background:#1a1e28;color:white;border:1px solid #475569;border-radius:14px;padding:20px";
+    const input=document.createElement("input"),results=document.createElement("div"),close=document.createElement("button");
+    input.placeholder="Buscar módulo administrativo";input.setAttribute("aria-label",input.placeholder);input.style.width="100%";close.textContent="Cerrar";
+    const render=()=>{results.replaceChildren();const term=input.value.toLowerCase();document.querySelectorAll(".sidebar .tab[data-tab]").forEach(tab=>{
+      if(!tab.textContent.toLowerCase().includes(term)||tab.hidden)return;const btn=document.createElement("button");btn.textContent=tab.textContent;btn.style.cssText="display:block;width:100%;margin-top:6px;text-align:left";btn.onclick=()=>{dialog.close();tab.click();};results.appendChild(btn);
+    });};
+    input.oninput=render;close.onclick=()=>dialog.close();dialog.append(input,results,close);document.body.appendChild(dialog);render();
+  }
+  if(!dialog.open){dialog.showModal();dialog.querySelector("input").focus();}
+});
 async function loadCommunity212(){
   const box=$("community212Results");box.replaceChildren();
   const line=(value)=>{const p=document.createElement("p");p.textContent=value;box.appendChild(p);};
@@ -2467,13 +2671,13 @@ async function loadSaasMetrics() {
     const s = d.saas || {};
     const tc = s.trialConversion || {};
     const items = [
-      ["MRR planes (>=30d)", fmtUsdCents(s.planMrrCents), "#4ade80"],
+      ["Equivalente 30d de planes prepagados", fmtUsdCents(s.planMrrCents), "#4ade80"],
       ["Pases cortos activos", fmtUsdCents(s.shortPassActiveCents), "#38bdf8"],
-      ["Ingresos 7d (" + Number(s.payments7d || 0) + ")", fmtUsdCents(s.revenue7dCents), "#60a5fa"],
-      ["Ingresos 30d (" + Number(s.payments30d || 0) + ")", fmtUsdCents(s.revenue30dCents), "#a78bfa"],
+      ["Pagos registrados 7d (" + Number(s.payments7d || 0) + ")", fmtUsdCents(s.revenue7dCents), "#60a5fa"],
+      ["Pagos registrados 30d (" + Number(s.payments30d || 0) + ")", fmtUsdCents(s.revenue30dCents), "#a78bfa"],
       ["Ticket medio 30d", fmtUsdCents(s.avgTicket30dCents), "#f8fafc"],
-      ["ARPU 30d", fmtUsdCents(s.arpu30dCents), "#cbd5e1"],
-      ["LTV histórico", fmtUsdCents(s.ltvAllTimeCents), "#facc15"],
+      ["Promedio por comprador 30d", fmtUsdCents(s.arpu30dCents), "#cbd5e1"],
+      ["Promedio histórico por comprador", fmtUsdCents(s.ltvAllTimeCents), "#facc15"],
       ["Recompras", Number(s.repeatBuyerRatePct || 0).toFixed(1) + "%", "#2dd4bf"],
       ["Conv. prueba 72h", Number(tc.conversionPct || 0).toFixed(1) + "% (" + Number(tc.trialsConverted || 0) + "/" + Number(tc.trialsTotal || 0) + ")", "#22c55e"],
       ["Licencias activas", String(Number(s.activeLicenses || 0)) + " (" + Number(s.activePaidUsers || 0) + " pago / " + Number(s.activeTrials || 0) + " trial)", "#86efac"],
@@ -3783,8 +3987,8 @@ function adminRole(request, env) {
 }
 const STAFF_ROUTES = {
   support: { GET: ["/admin/tickets"], POST:["/admin/reply-ticket"] },
-  finance: { GET: ["/admin/finance-summary"], POST:[] },
-  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts","/admin/ocr-telemetry","/admin/community-212"], POST:["/admin/resolve-alert","/admin/community-212"] }
+  finance: { GET: ["/admin/finance-summary","/admin/commercial-213"], POST:[] },
+  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts","/admin/ocr-telemetry","/admin/community-212"], POST:["/admin/resolve-alert","/admin/community-212","/admin/commercial-maintenance-213"] }
 };
 function adminRoleAllowed(role, method, route) {
   return role === "owner" || !!STAFF_ROUTES[role]?.[method]?.includes(route);
@@ -3870,6 +4074,13 @@ export default {
       ], 60000);
       return new Response(JSON.stringify({error:"Servicio temporalmente no disponible."}), {status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
+  },
+  async scheduled(controller,env,ctx) {
+    const work=maintenance213(env.DB,"scheduled").catch(error=>{
+      sendOpsAlert(env,ctx,"commercial-maintenance-213","Error mantenimiento comercial",["Tipo: "+String(error?.name||"Error")],3600000);
+      throw error;
+    });
+    if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(work);else await work;
   }
 };
 async function verifyStripeWebhook(request, env) {
@@ -4122,6 +4333,9 @@ async function handleRequest(request, env, ctx = null) {
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+    if (["/companion","/companion/exchange","/companion/read","/companion/logout","/user/web-pair-213","/user/web-revoke-213","/admin/commercial-213","/admin/commercial-maintenance-213"].includes(url.pathname)) {
+      return commercialRoute213(request,env,json,{sessionUser,adminRole,reserveAuthAttempt,licenseFromAccount});
+    }
     if (["/community/overview","/community/vote","/community/report","/community/clan-notice","/admin/community-212","/status"].includes(url.pathname)) {
       return communityRoute212(request,env,json);
     }
@@ -5393,6 +5607,9 @@ async function handleRequest(request, env, ctx = null) {
       });
       const session = await resp.json();
       if (!resp.ok) return json({ error: session.error?.message || "Error Stripe" }, 500);
+      // Telemetry is isolated from the payment path: reporting failure cannot prevent checkout.
+      const observed=recordCheckout213(env.DB,session.id,planId).catch(()=>{});
+      if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(observed);else await observed;
       return json({ checkoutUrl: session.url });
     }
 
@@ -5760,6 +5977,7 @@ async function handleRequest(request, env, ctx = null) {
         const u = email ? await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first() : null;
         if (!u || (deviceId && deviceId !== u.device_id)) return json({ error: "Usuario o dispositivo no coincide." },404);
         await communitySchema212(env.DB);
+        await purgeCompanion213(env.DB,u.id);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM dp_roadmap_votes_212 WHERE user_id=?").bind(u.id),
           env.DB.prepare("DELETE FROM dp_outages_212 WHERE user_id=?").bind(u.id),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const db=new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,username TEXT,device_id TEXT,session_token TEXT,is_blocked INTEGER DEFAULT 0,blocked_until_ms INTEGER DEFAULT 0,trial_used INTEGER DEFAULT 0,expires_at_ms INTEGER DEFAULT 0,tier TEXT DEFAULT 'none',role TEXT DEFAULT 'user');
 INSERT INTO users(id,email,device_id,session_token) VALUES(1,'a@example.invalid','deviceA','a'),(2,'b@example.invalid','deviceA','b'),(3,'c@example.invalid','deviceC','c'),(4,'d@example.invalid','deviceD','d'),(5,'e@example.invalid','deviceE','e');`);

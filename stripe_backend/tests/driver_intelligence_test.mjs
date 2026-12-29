@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {sanitizeOcrRules,sanitizePlatformProfiles}=await import('data:text/javascript;base64,'+Buffer.from(source+'\nexport {sanitizeOcrRules,sanitizePlatformProfiles};').toString('base64'));
+const {sanitizeOcrRules,sanitizePlatformProfiles}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)+'\nexport {sanitizeOcrRules,sanitizePlatformProfiles};').toString('base64'));
 const base=sanitizeOcrRules({});
 assert.equal(Object.keys(base.platformProfiles).length,5);
 assert.ok(base.payoutRegex);

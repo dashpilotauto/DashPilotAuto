@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 if(!globalThis.crypto) globalThis.crypto=webcrypto;
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
-const {default:worker,base32Bytes,totpCode}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {default:worker,base32Bytes,totpCode}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("./src/commercial213.mjs",new URL("../src/commercial213.mjs",import.meta.url).href)).toString('base64'));
 const secret=new TextEncoder().encode('12345678901234567890');
 assert.equal(base32Bytes(secret),'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
 assert.equal(await totpCode(secret,1),'287082'); // RFC 6238 example truncated to 6 digits

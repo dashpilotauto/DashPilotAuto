@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.2",
-  "tag": "v2.1.2",
-  "releasedAt": "2026-12-29T00:07:43Z",
+  "versionName": "2.1.3",
+  "tag": "v2.1.3",
+  "releasedAt": "2026-12-29T00:24:12Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32618,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.2/DashPilotAuto-v2.1.2.apk",
-  "changelog": "v2.1.2: Comunidad PRO, avisos de clan, Roadmap, reportes agregados, entrenamiento, estado y auditoria",
-  "sha256": "8dc5743b6c4e7a339c839823778d62e691e650dbe8b802f76df9c98b5ee33680"
+  "versionCode": 32619,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.3/DashPilotAuto-v2.1.3.apk",
+  "changelog": "v2.1.3: Commercial Web PRO: Worker autonomo y reparacion OTA R1",
+  "sha256": "199fe7428e48280219043aff359f731879610b074e67995be04ca3d966c8a941"
 }

@@ -1,0 +1,423 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DashPilot Commercial & Web Companion",
+    "version": "2.1.3",
+    "description": "Contratos del módulo nuevo. No incorpora pagos ni suscripciones."
+  },
+  "paths": {
+    "/user/web-pair-213": {
+      "post": {
+        "summary": "Generar código de un solo uso (5 minutos); revoca vinculación previa",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "expiresAtMs"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{40}$"
+                    },
+                    "expiresAtMs": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "AndroidBearer": []
+          }
+        ]
+      }
+    },
+    "/user/web-revoke-213": {
+      "post": {
+        "summary": "Revocar acceso web sin modificar Android",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "AndroidBearer": []
+          }
+        ]
+      }
+    },
+    "/companion/exchange": {
+      "post": {
+        "summary": "Consumir código para sesión limitada de 30 minutos",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "token",
+                    "expiresAtMs"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "token": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "expiresAtMs": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companion/read": {
+      "post": {
+        "summary": "Consultar membresía y últimos 20 pagos propios",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "member",
+                    "payments"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "member": {
+                      "type": "object",
+                      "required": [
+                        "active",
+                        "tier",
+                        "expiresAtMs"
+                      ],
+                      "properties": {
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "tier": {
+                          "type": "string"
+                        },
+                        "expiresAtMs": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "payments": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "WebBearer": []
+          }
+        ]
+      }
+    },
+    "/companion/logout": {
+      "post": {
+        "summary": "Revocar vínculo web",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "WebBearer": []
+          }
+        ]
+      }
+    },
+    "/admin/commercial-213": {
+      "get": {
+        "summary": "Informe agregado; owner o finanzas",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "periods",
+                    "plans",
+                    "memberships",
+                    "funnel",
+                    "cohorts",
+                    "maintenance"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "periods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "funnel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "cohorts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "maintenance": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ]
+      }
+    },
+    "/admin/commercial-maintenance-213": {
+      "post": {
+        "summary": "Limpieza limitada; owner u operaciones",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión o autorización requerida"
+          },
+          "403": {
+            "description": "Permisos insuficientes"
+          },
+          "429": {
+            "description": "Límite de frecuencia"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AndroidBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Sesión Android existente"
+      },
+      "WebBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token limitado de vinculación web"
+      },
+      "AdminKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-admin-key"
+      }
+    }
+  }
+}

@@ -1030,6 +1030,7 @@ fun DashPilotScreen(
                                 item(key = "account_pro_center") {
                                     AccountProCard(theme.cardSurface, theme.primaryAccent, theme.textPrimary, theme.textSecondary)
                                 }
+                                item(key = "web_companion_213") { WebCompanion213Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "account_pro_backup") {
                                     CloudBackupCard(theme.cardSurface, theme.primaryAccent, theme.textPrimary, theme.textSecondary)
                                 }
