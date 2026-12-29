@@ -87,6 +87,10 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
     "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0213_commercial.sql
   fi
 
+  if [ "$TARGET_VER" = "2.1.4" ] && [ -f stripe_backend/migrations/0214_safety_foundation.sql ]; then
+    echo "Aplicando migración aditiva 0214 después del respaldo."
+    "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0214_safety_foundation.sql
+  fi
   "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${TARGET_VER}" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" | tee "$OUT/upload.log"
 
   VERSION=$(python3 - "$OUT/upload.log" <<'PY'
@@ -147,11 +151,24 @@ for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 
         data = json.load(e)
     print(path, code)
     assert code == expected and isinstance(data, dict), "Comprobación de producción fallida en " + path
-if ver == "2.1.2":
+if ver in ("2.1.2","2.1.3"):
     req = urllib.request.Request(base + "/companion", headers={"User-Agent": "DashPilotAuto-Diagnostic/2.1.3", "Accept": "text/html"})
     with urllib.request.urlopen(req, timeout=20) as res:
         assert res.status == 200 and "DashPilot Web Companion" in res.read().decode("utf-8")
     print("/companion", 200)
+if ver == "2.1.3":
+    for path in ["/user/wallet-214","/user/privacy-214","/admin/pro-214/overview"]:
+        req=urllib.request.Request(base+path,headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"application/json"})
+        try:
+            with urllib.request.urlopen(req,timeout=20) as res:
+                raise RuntimeError("Ruta protegida permitió acceso: "+path)
+        except urllib.error.HTTPError as e:
+            assert e.code==401 and isinstance(json.load(e),dict), "Ruta no disponible o sin protección: "+path
+            print(path,e.code)
+    req=urllib.request.Request(base+"/admin/pro-214",headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"text/html"})
+    with urllib.request.urlopen(req,timeout=20) as res:
+        assert res.status==200 and "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy","") and "Seguridad e infraestructura" in res.read().decode("utf-8")
+    print("/admin/pro-214",200)
 print("✅ Smoke test de producción OK.")
 PY
 fi

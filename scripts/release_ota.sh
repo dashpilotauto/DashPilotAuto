@@ -96,7 +96,7 @@ python3 - <<'PYCHECK'
 import hashlib, re, subprocess, sys
 paths = subprocess.check_output(["git","diff","--cached","--name-only","-z"]).decode().split("\0")
 private = re.compile(r"(^|/)(\.env([.]|$)|secrets?[^/]*\.json$|[^/]*\.(pem|p12|jks|keystore|sql)$)", re.I)
-approved = {"stripe_backend/migrations/0213_commercial.sql": "6adda7daefd17332ee773c555791f720b9e10a194679a334014924c47ee737e6"} 
+approved = {"stripe_backend/migrations/0213_commercial.sql": "6adda7daefd17332ee773c555791f720b9e10a194679a334014924c47ee737e6", "stripe_backend/migrations/0214_safety_foundation.sql": "58521e20cfa561a91a55db86e1bac921b05cc85e4c24679fb1b1b1df4fe6de55"} 
 blocked = []
 for path in filter(None, paths):
     if not private.search(path): continue

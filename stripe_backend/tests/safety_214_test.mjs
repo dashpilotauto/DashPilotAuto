@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
+const inner=fs.readFileSync(new URL('../src/safety214.mjs',import.meta.url),'utf8').replace(/^export (?=(?:async )?function )/gm,'').trimEnd();
+assert.ok(source.includes('\n'+inner+'\nreturn { safetyRoute214, observe214, webhookObserve214 };'));
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+import {webhookObserve214} from '../src/safety214.mjs';
+const sql=new DatabaseSync(':memory:');
+sql.exec("CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,session_token TEXT,is_blocked INTEGER DEFAULT 0,blocked_until_ms INTEGER DEFAULT 0,tier TEXT,expires_at_ms INTEGER,role TEXT,diamonds INTEGER,xp_points INTEGER);");
+const migration=fs.readFileSync(new URL('../migrations/0214_safety_foundation.sql',import.meta.url),'utf8');
+sql.exec(migration);sql.exec(migration);
+for(let i=1;i<=2;i++)sql.prepare("INSERT INTO users(id,email,session_token,tier,expires_at_ms,role,diamonds,xp_points) VALUES(?,?,?,'pro',?,'user',?,?)").run(i,'u'+i+'@example.invalid','token'+i,Date.now()+100000,i*10,i*100);
+sql.prepare("INSERT INTO dp_wallet_ledger_214 VALUES('sample','promo_credit',0,1,5,?)").run(Date.now());
+assert.throws(()=>sql.exec("UPDATE dp_wallet_ledger_214 SET units=999"));
+assert.throws(()=>sql.exec("DELETE FROM dp_wallet_ledger_214"));
+assert.throws(()=>sql.exec("INSERT INTO dp_wallet_ledger_214 VALUES('invalid','promo_credit',1,1,5,0)"));
+const DB={prepare(query){let args=[];return {bind(...a){args=a;return this},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}},async run(){const x=sql.prepare(query).run(...args);return {meta:{changes:Number(x.changes),last_row_id:Number(x.lastInsertRowid)}}}}}};
+DB.batch=async list=>{sql.exec('BEGIN');try{const rows=[];for(const s of list)rows.push(await s.run());sql.exec('COMMIT');return rows;}catch(e){sql.exec('ROLLBACK');throw e;}};
+const env={DB,ADMIN_KEY:'owner-test',ADMIN_FINANCE_KEY:'finance-test-xxxxxxxxxxxxxxxxx',ADMIN_OPERATIONS_KEY:'operations-test-xxxxxxxxxxxxx',ADMIN_SUPPORT_KEY:'support-test-xxxxxxxxxxxxxxxxx',ACCOUNT_TOTP_KEY:'a'.repeat(64)};
+async function req(path,{token='',key='',body,method=body===undefined?'GET':'POST',cookie='',origin='https://test.invalid',ctx}={}){
+ const r=await worker.fetch(new Request('https://test.invalid'+path,{method,headers:{Authorization:token?'Bearer '+token:'','x-admin-key':key,'Content-Type':'application/json','Cookie':cookie,'Origin':origin,'X-DP-Intent':'admin214'},body:body===undefined?undefined:JSON.stringify(body)}),env,ctx);
+ const type=r.headers.get('content-type');return {status:r.status,headers:r.headers,data:type.includes('application/json')?await r.json():await r.text()};
+}
+assert.equal((await req('/user/wallet-214')).status,401);
+const a=await req('/user/wallet-214',{token:'token1'});assert.equal(a.status,200);assert.equal(a.data.balances.promo_credit,5);assert.equal(a.data.diamonds,10);assert.equal(a.data.operationsEnabled,false);
+assert.equal((await req('/user/wallet-214',{token:'token2'})).data.balances.promo_credit,0);
+assert.equal((await req('/user/wallet-214',{token:'token1',body:{amount:100}})).status,404);
+assert.equal((await req('/user/privacy-214',{token:'token1',body:{kind:'delete'}})).status,400);
+for(let i=0;i<2;i++)assert.equal((await req('/user/privacy-214',{token:'token1',body:{kind:'delete',confirm:true}})).data.requests.length,1);
+assert.equal((await req('/user/privacy-214',{token:'token2'})).data.requests.length,0);
+assert.equal(sql.prepare('SELECT COUNT(*) n FROM users').get().n,2);
+const html=await req('/admin/pro-214');assert.equal(html.status,200);assert.ok(html.headers.get('content-security-policy').includes("frame-ancestors 'none'"));assert.ok(!html.headers.get('content-security-policy').includes('unsafe-inline'));
+assert.equal((await req('/admin/pro-214/overview',{key:env.ADMIN_KEY})).status,401);
+assert.equal((await req('/admin/pro-214/login',{key:env.ADMIN_KEY,method:'POST',origin:'https://attacker.invalid'})).status,403);
+async function login(key){const r=await req('/admin/pro-214/login',{key,method:'POST'});assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.ok(c.includes('HttpOnly')&&c.includes('Secure')&&c.includes('SameSite=Strict'));return c.split(';')[0];}
+const owner=await login(env.ADMIN_KEY),finance=await login(env.ADMIN_FINANCE_KEY),support=await login(env.ADMIN_SUPPORT_KEY),operations=await login(env.ADMIN_OPERATIONS_KEY);
+const o=await req('/admin/pro-214/overview',{cookie:owner});assert.equal(o.status,200);assert.equal(o.data.privacy.pending.length,1);assert.equal(o.data.security.activeSessions,4);
+const f=await req('/admin/pro-214/overview',{cookie:finance});assert.equal(f.data.wallet.enabled,false);assert.equal(f.data.privacy,undefined);assert.equal(f.data.security,undefined);
+const s=await req('/admin/pro-214/overview',{cookie:support});assert.equal(s.data.privacy.pending,undefined);assert.equal(s.data.wallet,undefined);
+const op=await req('/admin/pro-214/overview',{cookie:operations});assert.ok(op.data.metrics.sampling.includes('1/16'));assert.equal(op.data.privacy,undefined);
+assert.equal((await req('/admin/pro-214/logout',{cookie:owner,method:'POST',origin:'https://other.invalid'})).status,403);
+assert.equal((await req('/admin/pro-214/logout',{cookie:owner,method:'POST'})).status,200);
+assert.equal((await req('/admin/pro-214/overview',{cookie:owner})).status,401);
+env.ADMIN_FINANCE_KEY+='rotated';assert.equal((await req('/admin/pro-214/overview',{cookie:finance})).status,401);
+sql.exec('UPDATE dp_admin_session_214 SET expires_at_ms=0');assert.equal((await req('/admin/pro-214/overview',{cookie:support})).status,401);
+assert.throws(()=>sql.exec('DELETE FROM dp_admin_audit_214'));
+const savedRandom=Math.random;const tasks=[];try{Math.random=()=>0;await req('/user/wallet-214',{token:'token1',ctx:{waitUntil(p){tasks.push(p)}}});await Promise.all(tasks);}finally{Math.random=savedRandom;}
+assert.equal(sql.prepare("SELECT samples FROM dp_metrics_hour_214 WHERE route='/user/wallet-214'").get().samples,1);
+const event={id:'evt_test214',type:'checkout.session.completed',livemode:true,data:{object:{email:'private@example.invalid'}}};
+await webhookObserve214(DB,event,503);await webhookObserve214(DB,event,409);
+assert.equal(sql.prepare('SELECT attempts FROM dp_webhook_dlq_214').get().attempts,2);
+assert.equal(sql.prepare('SELECT event_hash FROM dp_webhook_dlq_214').get().event_hash.length,64);
+assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM dp_webhook_dlq_214').all()).includes('private@example'));
+await webhookObserve214(DB,event,200);assert.ok(sql.prepare('SELECT resolved_at_ms FROM dp_webhook_dlq_214').get().resolved_at_ms);
+await webhookObserve214(DB,{...event,id:'evt_test_disabled',livemode:false},503);
+assert.equal(sql.prepare('SELECT COUNT(*) n FROM dp_webhook_dlq_214').get().n,1);
+sql.close();console.log('OK 214: ledger inmutable, activos separados, aislamiento, privacidad idempotente, cookie segura, CSRF, roles, revocación, rotación, expiración, auditoría y métricas muestreadas.');

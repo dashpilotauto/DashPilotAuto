@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.3",
-  "tag": "v2.1.3",
-  "releasedAt": "2026-12-29T00:24:12Z",
+  "versionName": "2.1.4",
+  "tag": "v2.1.4",
+  "releasedAt": "2026-12-29T00:34:02Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32619,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.3/DashPilotAuto-v2.1.3.apk",
-  "changelog": "v2.1.3: Commercial Web PRO: Worker autonomo y reparacion OTA R1",
-  "sha256": "199fe7428e48280219043aff359f731879610b074e67995be04ca3d966c8a941"
+  "versionCode": 32620,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.4/DashPilotAuto-v2.1.4.apk",
+  "changelog": "v2.1.4: Wallet Foundation, Security PRO e Infrastructure PRO v2.1.4",
+  "sha256": "7d16005b909fd55ce3babeffd6b61b3198fc7a5171a88a9d4d7ed878050efd47"
 }
