@@ -290,25 +290,37 @@ fun WalletHubScreen(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            pol.topupTiersCents.forEach { cents ->
-                                val active = customUsdInput.isBlank() && selectedTopupCents == cents
-                                Box(
+                            val displayPacks = pol.topupPacks.ifEmpty {
+                                pol.topupTiersCents.mapIndexed { idx, c -> WalletTopupPack(idx + 1, "", "💵", "", c) }
+                            }
+                            displayPacks.forEach { pk ->
+                                val active = customUsdInput.isBlank() && selectedTopupCents == pk.amountCents
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(if (active) emerald else Color(0xFF0B1220))
                                         .border(1.dp, if (active) emerald else Color(0xFF334155), RoundedCornerShape(12.dp))
                                         .clickable {
                                             customUsdInput = ""
-                                            selectedTopupCents = cents
+                                            selectedTopupCents = pk.amountCents
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .padding(horizontal = 13.dp, vertical = 9.dp)
                                 ) {
                                     Text(
-                                        WalletMath220.formatUsdCents(cents),
+                                        "${pk.icon} ${WalletMath220.formatUsdCents(pk.amountCents)}",
                                         color = if (active) Color(0xFF041D0B) else Color.White,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 13.sp
                                     )
+                                    if (pk.badge.isNotBlank()) {
+                                        Text(
+                                            pk.badge,
+                                            color = if (active) Color(0xFF041D0B) else amber,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.sp
+                                        )
+                                    }
                                 }
                             }
                         }

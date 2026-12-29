@@ -1270,6 +1270,15 @@ body.mobile-view .ep-header{padding:14px 12px}
 body.mobile-view .ep-tabs{padding:8px 10px}
 body.mobile-view .ep-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 body.mobile-view .ep-footer button{flex:1;min-height:42px}
+/* Centro de Ventas 224 + Selector de Iconos */
+.sales-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sales-stab{background:#181e2c!important;color:#9aa4b8!important;border:1px solid rgba(148,163,184,.22)!important;padding:9px 14px!important;border-radius:12px!important;font-size:12.5px!important;font-weight:700!important}
+.sales-stab.active{background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(34,197,94,.16))!important;color:#fff!important;border-color:rgba(56,189,248,.65)!important}
+.sales-pane{display:none}
+.sales-pane.active{display:block}
+.icon-picker{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 10px}
+.icon-chip{background:#0c111c!important;border:1px solid rgba(148,163,184,.25)!important;border-radius:9px!important;padding:5px 8px!important;font-size:16px!important;line-height:1!important;cursor:pointer}
+.icon-chip:hover{border-color:#38bdf8!important;transform:scale(1.08)}
 </style>
 </head>
 <body>
@@ -1312,6 +1321,7 @@ body.mobile-view .ep-footer button{flex:1;min-height:42px}
       <button type="button" class="tab" id="ticketsTabBtn" data-tab="tickets" onclick="showTab('tickets',this)">💬 Soporte / Tickets</button>
       <button type="button" class="tab" data-tab="ops218" onclick="showTab('ops218',this)">⚡ Centro Ops & SaaS</button>
       <div class="sb-group-lbl">Economía y Tienda</div>
+      <button type="button" class="tab" data-tab="sales224" onclick="showTab('sales224',this)">🏷️ Centro de Ventas</button>
       <button type="button" class="tab" data-tab="wallet220" onclick="showTab('wallet220',this)">👛 Wallet y Ledger</button>
       <button type="button" class="tab" data-tab="store220" onclick="showTab('store220',this)">🛍️ Tienda y Pases</button>
       <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
@@ -1603,6 +1613,119 @@ body.mobile-view .ep-footer button{flex:1;min-height:42px}
     </div>
 
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
+    <div id="tab-sales224" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <div>
+            <h2 style="margin:0">🏷️ Centro de Ventas y Pagos (Todo en Uno)</h2>
+            <div style="font-size:12px;color:#9aa4b8;margin-top:3px">Crea, edita, pausa o elimina planes, artículos de tienda y recargas Wallet con icono propio.</div>
+          </div>
+          <button type="button" class="blue" onclick="loadSalesCenter224()">↻ Sincronizar Ventas</button>
+        </div>
+        <div id="sales224Status" role="status" aria-live="polite" style="font-size:12px;color:#9aa4b8;margin-bottom:10px"></div>
+        <div class="sales-subtabs" role="tablist">
+          <button type="button" class="sales-stab active" data-spane="plans" onclick="switchSalesPane224('plans',this)">💳 Planes y Membresías</button>
+          <button type="button" class="sales-stab" data-spane="store" onclick="switchSalesPane224('store',this)">🛍️ Tienda, Pases y DashPass</button>
+          <button type="button" class="sales-stab" data-spane="topups" onclick="switchSalesPane224('topups',this)">💵 Recargas Wallet</button>
+        </div>
+
+        <!-- SUB-PESTANA 1: PLANES DE MEMBRESIA -->
+        <div id="sales-pane-plans" class="sales-pane active">
+          <input type="hidden" id="spEditOriginalId">
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <input id="spIcon" value="⚡" style="width:58px;text-align:center;font-size:16px" title="Icono">
+            <input id="spPlanId" placeholder="ID único (ej. pro_weekend)" style="width:165px">
+            <select id="spTier" style="width:115px">
+              <option value="basic">BASIC</option>
+              <option value="pro" selected>PRO</option>
+              <option value="elite">ELITE</option>
+            </select>
+            <select id="spDuration" style="width:125px">
+              <option value="hourly">Por Hora</option>
+              <option value="daily">Por Día</option>
+              <option value="weekly">Semanal</option>
+              <option value="monthly" selected>Mensual</option>
+              <option value="annual">Anual</option>
+            </select>
+            <label style="font-size:12px">Horas <input id="spHours" type="number" min="1" value="720" style="width:74px"></label>
+            <label style="font-size:12px">$ USD <input id="spUsd" type="number" step="0.01" min="0.50" value="4.49" style="width:78px"></label>
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <input id="spLabel" placeholder="Etiqueta visible (ej. Mensual PRO)" style="flex:1;min-width:160px">
+            <input id="spName" placeholder="Nombre en recibo Stripe (ej. DashPilotAuto PRO - Mensual)" style="flex:2;min-width:200px">
+            <input id="spBadge" placeholder="Badge (ej. Más vendido)" style="width:140px">
+            <label style="font-size:12px">Orden <input id="spOrder" type="number" min="0" value="10" style="width:64px"></label>
+            <button type="button" class="emerald" onclick="saveSalesPlan224()">💾 Guardar Plan</button>
+            <button type="button" class="gray" onclick="resetSalesPlanForm224()">Limpiar</button>
+          </div>
+          <div class="icon-picker" id="spIconPicker"></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Plan</th><th>Tier / Duración</th><th>Precio</th><th>Badge</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="spBody224"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-PESTANA 2: TIENDA, PASES Y DASHPASS -->
+        <div id="sales-pane-store" class="sales-pane">
+          <input type="hidden" id="ssId">
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <input id="ssIcon" value="🎟️" style="width:58px;text-align:center;font-size:16px" title="Icono">
+            <input id="ssKey" placeholder="Clave única (ej. pass_12h_pro)" style="width:165px">
+            <select id="ssCat" style="width:145px">
+              <option value="dashpass">🎟️ DashPass PRO</option>
+              <option value="pass">⚡ Pase Consumible</option>
+              <option value="bundle">📦 Bundle / Combo</option>
+              <option value="tokens">🪙 Pack DP Tokens</option>
+              <option value="theme">🎨 Tema Exclusivo</option>
+              <option value="title_effect">✨ Efecto Título</option>
+              <option value="cosmetic">💎 Cosmético</option>
+            </select>
+            <input id="ssTitle" placeholder="Nombre visible del producto" style="flex:2;min-width:170px">
+            <input id="ssBadge" placeholder="Badge (ej. POPULAR)" style="width:125px">
+          </div>
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <input id="ssDesc" placeholder="Descripción corta para la app" style="flex:2;min-width:180px">
+            <label style="font-size:12px">$ USD <input id="ssUsd" type="number" step="0.01" min="0" value="4.99" style="width:76px"></label>
+            <label style="font-size:12px">🪙 Tokens <input id="ssTok" type="number" min="0" value="0" style="width:76px"></label>
+            <label style="font-size:12px">💎 <input id="ssDia" type="number" min="0" value="0" style="width:70px"></label>
+            <input id="ssPayload" placeholder='Payload JSON ej. {"hours":12,"tier":"pro"}' value="{}" style="flex:1;min-width:180px">
+            <button type="button" class="emerald" onclick="saveSalesStore224()">💾 Guardar Artículo</button>
+            <button type="button" class="gray" onclick="resetSalesStoreForm224()">Limpiar</button>
+          </div>
+          <div class="icon-picker" id="ssIconPicker"></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Producto</th><th>Categoría</th><th>Precios</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="ssBody224"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-PESTANA 3: PAQUETES DE RECARGA WALLET -->
+        <div id="sales-pane-topups" class="sales-pane">
+          <input type="hidden" id="suId">
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <input id="suIcon" value="💵" style="width:58px;text-align:center;font-size:16px" title="Icono">
+            <input id="suTitle" placeholder="Etiqueta (ej. Recarga Popular $25)" style="flex:2;min-width:180px">
+            <label style="font-size:12px">$ USD ($5–$250) <input id="suUsd" type="number" step="0.50" min="5" max="250" value="25" style="width:86px"></label>
+            <input id="suBadge" placeholder="Badge (ej. +10% BONO)" style="width:140px">
+            <label style="font-size:12px">Orden <input id="suOrder" type="number" min="0" value="1" style="width:64px"></label>
+            <button type="button" class="emerald" onclick="saveSalesTopup224()">💾 Guardar Recarga</button>
+            <button type="button" class="gray" onclick="resetSalesTopupForm224()">Limpiar</button>
+          </div>
+          <div class="icon-picker" id="suIconPicker"></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Paquete</th><th>Monto USD</th><th>Badge</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="suBody224"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="tab-wallet220" class="section">
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -2301,6 +2424,7 @@ function showTab(name, el) {
   if (name === "community212") loadCommunity212();
   if (name === "commercial213") loadCommercial213();
   if (name === "ops218") { loadOpsCenter218(); loadKvInspector218(); loadFlashAdmin218(); loadDuelsAdmin218(); }
+  if (name === "sales224") loadSalesCenter224();
   if (name === "wallet220") loadWalletAdmin220();
   if (name === "store220") loadStoreAdmin220();
   if (name === "ux220") loadUxAdmin220();
@@ -4102,7 +4226,7 @@ function renderCmdPalette() {
   var tabDefs = [
     ["users", "Usuarios y Control"], ["alerts", "Centro de Alertas"], ["tickets", "Soporte / Tickets"],
     ["audit", "Auditoría y Métricas"], ["announcements", "Anuncios y Banners"], ["ranked", "Ranked, Clanes y Blitz"],
-    ["community212", "Comunidad y Estado"], ["commercial213", "Comercial y Membresías"], ["ops218", "Centro Ops, D1-KV, Flash y Duelos"], ["wallet220", "Wallet, Ledger y Gift Drops"], ["store220", "Tienda, DashPass y Pases"], ["ux220", "Tutorial y Badges UX"],
+    ["community212", "Comunidad y Estado"], ["commercial213", "Comercial y Membresías"], ["ops218", "Centro Ops, D1-KV, Flash y Duelos"], ["sales224", "Centro de Ventas (Planes, Tienda y Recargas)"], ["wallet220", "Wallet, Ledger y Gift Drops"], ["store220", "Tienda, DashPass y Pases"], ["ux220", "Tutorial y Badges UX"],
     ["payments", "Pagos y Cupones"], ["features", "Funciones por Pestaña"], ["config", "Referidos y Config"]
   ];
   tabDefs.forEach(function(td) {
@@ -4656,6 +4780,282 @@ async function saveUxAdmin220() {
   });
   if (st) st.textContent = "Configuración de Tutorial y Badges publicada en /app-config.";
 }
+
+var CACHE_SALES_PLANS_224 = [];
+var CACHE_SALES_STORE_224 = [];
+var CACHE_SALES_TOPUPS_224 = [];
+var SALES_ICONS_224 = ["⚡","💎","👑","🎟️","🔥","🚀","🪙","📦","🎨","✨","💳","💵","🎁","🛡️","🏆","🌟","⏱️","🏁"];
+
+function renderIconPicker224(containerId, inputId) {
+  var box = $(containerId);
+  if (!box || typeof document === "undefined" || typeof document.createElement !== "function") return;
+  box.replaceChildren();
+  SALES_ICONS_224.forEach(function(ico) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-chip";
+    b.textContent = ico;
+    b.onclick = function() { if ($(inputId)) $(inputId).value = ico; };
+    box.appendChild(b);
+  });
+}
+function switchSalesPane224(name, btn) {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  document.querySelectorAll(".sales-pane").forEach(function(p) { p.classList.remove("active"); });
+  document.querySelectorAll(".sales-stab").forEach(function(t) { t.classList.remove("active"); });
+  var target = $("sales-pane-" + name);
+  if (target) target.classList.add("active");
+  if (btn && btn.classList) btn.classList.add("active");
+}
+async function loadSalesCenter224() {
+  renderIconPicker224("spIconPicker", "spIcon");
+  renderIconPicker224("ssIconPicker", "ssIcon");
+  renderIconPicker224("suIconPicker", "suIcon");
+  var st = $("sales224Status");
+  if (st) st.textContent = "Cargando planes, catálogo y recargas...";
+  try {
+    var res = await Promise.all([
+      api("/admin/sales-plans-224"),
+      api("/admin/store-catalog-220"),
+      api("/admin/sales-topups-224")
+    ]);
+    CACHE_SALES_PLANS_224 = res[0].plans || [];
+    CACHE_SALES_STORE_224 = res[1].items || [];
+    CACHE_SALES_TOPUPS_224 = res[2].packs || [];
+    renderSalesPlans224();
+    renderSalesStore224();
+    renderSalesTopups224();
+    if (st) st.textContent = "Planes: " + CACHE_SALES_PLANS_224.length + " · Tienda: " + CACHE_SALES_STORE_224.length + " · Recargas: " + CACHE_SALES_TOPUPS_224.length;
+  } catch (err) {
+    if (st) st.textContent = "Error cargando Centro de Ventas: " + String(err && err.message ? err.message : err);
+  }
+}
+function renderSalesPlans224() {
+  var tb = $("spBody224");
+  if (!tb) return;
+  tb.replaceChildren();
+  CACHE_SALES_PLANS_224.forEach(function(p) {
+    var tr = document.createElement("tr");
+    var isAct = Number(p.active || 0) === 1;
+    [
+      String(p.icon || "⭐") + " " + String(p.label || p.plan_id) + " (" + String(p.plan_id) + ")",
+      String(p.tier || "").toUpperCase() + " · " + String(p.duration || "") + " (" + Number(p.duration_hours || 0) + "h)",
+      "$" + (Number(p.amount_cents || 0) / 100).toFixed(2),
+      String(p.badge || "-"),
+      isAct ? "ACTIVO" : "PAUSADO"
+    ].forEach(function(v) {
+      var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    var tdA = document.createElement("td"); tdA.className = "row";
+    var eB = document.createElement("button"); eB.type = "button"; eB.className = "blue"; eB.textContent = "Editar";
+    eB.onclick = function() { editSalesPlan224(p.plan_id); };
+    var tB = document.createElement("button"); tB.type = "button"; tB.className = isAct ? "amber" : "emerald"; tB.textContent = isAct ? "Pausar" : "Activar";
+    tB.onclick = function() { toggleSalesPlan224(p.plan_id, !isAct); };
+    var dB = document.createElement("button"); dB.type = "button"; dB.className = "gray"; dB.textContent = "Eliminar";
+    dB.onclick = function() { deleteSalesPlan224(p.plan_id); };
+    tdA.appendChild(eB); tdA.appendChild(tB); tdA.appendChild(dB);
+    tr.appendChild(tdA); tb.appendChild(tr);
+  });
+}
+function editSalesPlan224(planId) {
+  var p = CACHE_SALES_PLANS_224.find(function(x) { return x.plan_id === planId; });
+  if (!p) return;
+  if ($("spEditOriginalId")) $("spEditOriginalId").value = p.plan_id;
+  if ($("spPlanId")) $("spPlanId").value = p.plan_id;
+  if ($("spIcon")) $("spIcon").value = p.icon || "⭐";
+  if ($("spTier")) $("spTier").value = p.tier || "pro";
+  if ($("spDuration")) $("spDuration").value = p.duration || "monthly";
+  if ($("spHours")) $("spHours").value = String(p.duration_hours || 24);
+  if ($("spUsd")) $("spUsd").value = (Number(p.amount_cents || 0) / 100).toFixed(2);
+  if ($("spLabel")) $("spLabel").value = p.label || "";
+  if ($("spName")) $("spName").value = p.name || "";
+  if ($("spBadge")) $("spBadge").value = p.badge || "";
+  if ($("spOrder")) $("spOrder").value = String(p.sort_order || 0);
+}
+function resetSalesPlanForm224() {
+  ["spEditOriginalId","spPlanId","spLabel","spName","spBadge"].forEach(function(k) { if ($(k)) $(k).value = ""; });
+  if ($("spIcon")) $("spIcon").value = "⚡";
+  if ($("spHours")) $("spHours").value = "720";
+  if ($("spUsd")) $("spUsd").value = "4.49";
+}
+async function saveSalesPlan224() {
+  try {
+    await api("/admin/sales-plans-224", {
+      originalPlanId: String($("spEditOriginalId") ? $("spEditOriginalId").value : ""),
+      planId: String($("spPlanId") ? $("spPlanId").value : ""),
+      icon: String($("spIcon") ? $("spIcon").value : "⭐"),
+      tier: String($("spTier") ? $("spTier").value : "pro"),
+      duration: String($("spDuration") ? $("spDuration").value : "monthly"),
+      durationHours: Number($("spHours") ? $("spHours").value : 24),
+      amountCents: Math.round(Number($("spUsd") ? $("spUsd").value : 0) * 100),
+      label: String($("spLabel") ? $("spLabel").value : ""),
+      name: String($("spName") ? $("spName").value : ""),
+      badge: String($("spBadge") ? $("spBadge").value : ""),
+      sortOrder: Number($("spOrder") ? $("spOrder").value : 10)
+    });
+    resetSalesPlanForm224();
+    loadSalesCenter224();
+  } catch (err) {
+    if ($("sales224Status")) $("sales224Status").textContent = "Error guardando plan: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleSalesPlan224(planId, active) {
+  await api("/admin/sales-plans-224", { togglePlanId: planId, active: Boolean(active) });
+  loadSalesCenter224();
+}
+async function deleteSalesPlan224(planId) {
+  if (!confirm("¿Eliminar el plan '" + planId + "'?")) return;
+  await api("/admin/sales-plans-224", { deletePlanId: planId });
+  loadSalesCenter224();
+}
+
+function renderSalesStore224() {
+  var tb = $("ssBody224");
+  if (!tb) return;
+  tb.replaceChildren();
+  CACHE_SALES_STORE_224.forEach(function(it) {
+    var tr = document.createElement("tr");
+    var isAct = Number(it.active || 0) === 1;
+    var pr = "$" + (Number(it.price_usd_cents || 0) / 100).toFixed(2) + " / " + Number(it.price_tokens || 0) + " 🪙 / " + Number(it.price_diamonds || 0) + " 💎";
+    [
+      String(it.icon || "🛍️") + " " + String(it.title) + " (" + String(it.item_key) + ")",
+      String(it.category || ""),
+      pr,
+      isAct ? "ACTIVO" : "PAUSADO"
+    ].forEach(function(v) {
+      var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    var tdA = document.createElement("td"); tdA.className = "row";
+    var eB = document.createElement("button"); eB.type = "button"; eB.className = "blue"; eB.textContent = "Editar";
+    eB.onclick = function() { editSalesStore224(it.id); };
+    var tB = document.createElement("button"); tB.type = "button"; tB.className = isAct ? "amber" : "emerald"; tB.textContent = isAct ? "Pausar" : "Activar";
+    tB.onclick = function() { toggleSalesStore224(it.id, !isAct); };
+    var dB = document.createElement("button"); dB.type = "button"; dB.className = "gray"; dB.textContent = "Eliminar";
+    dB.onclick = function() { deleteSalesStore224(it.id); };
+    tdA.appendChild(eB); tdA.appendChild(tB); tdA.appendChild(dB);
+    tr.appendChild(tdA); tb.appendChild(tr);
+  });
+}
+function editSalesStore224(id) {
+  var it = CACHE_SALES_STORE_224.find(function(x) { return Number(x.id) === Number(id); });
+  if (!it) return;
+  if ($("ssId")) $("ssId").value = it.id;
+  if ($("ssIcon")) $("ssIcon").value = it.icon || "🛍️";
+  if ($("ssKey")) $("ssKey").value = it.item_key || "";
+  if ($("ssCat")) $("ssCat").value = it.category || "pass";
+  if ($("ssTitle")) $("ssTitle").value = it.title || "";
+  if ($("ssBadge")) $("ssBadge").value = it.badge || "";
+  if ($("ssDesc")) $("ssDesc").value = it.description || "";
+  if ($("ssUsd")) $("ssUsd").value = (Number(it.price_usd_cents || 0) / 100).toFixed(2);
+  if ($("ssTok")) $("ssTok").value = String(it.price_tokens || 0);
+  if ($("ssDia")) $("ssDia").value = String(it.price_diamonds || 0);
+  if ($("ssPayload")) $("ssPayload").value = it.payload_json || "{}";
+}
+function resetSalesStoreForm224() {
+  ["ssId","ssKey","ssTitle","ssBadge","ssDesc"].forEach(function(k) { if ($(k)) $(k).value = ""; });
+  if ($("ssIcon")) $("ssIcon").value = "🎟️";
+  if ($("ssUsd")) $("ssUsd").value = "4.99";
+  if ($("ssTok")) $("ssTok").value = "0";
+  if ($("ssDia")) $("ssDia").value = "0";
+  if ($("ssPayload")) $("ssPayload").value = "{}";
+}
+async function saveSalesStore224() {
+  try {
+    await api("/admin/store-catalog-220", {
+      id: $("ssId") && $("ssId").value ? Number($("ssId").value) : null,
+      itemKey: String($("ssKey") ? $("ssKey").value : ""),
+      category: String($("ssCat") ? $("ssCat").value : "pass"),
+      icon: String($("ssIcon") ? $("ssIcon").value : "🛍️"),
+      title: String($("ssTitle") ? $("ssTitle").value : ""),
+      badge: String($("ssBadge") ? $("ssBadge").value : ""),
+      description: String($("ssDesc") ? $("ssDesc").value : ""),
+      priceUsdCents: Math.round(Number($("ssUsd") ? $("ssUsd").value : 0) * 100),
+      priceTokens: Number($("ssTok") ? $("ssTok").value : 0),
+      priceDiamonds: Number($("ssDia") ? $("ssDia").value : 0),
+      payloadJson: String($("ssPayload") ? $("ssPayload").value : "{}")
+    });
+    resetSalesStoreForm224();
+    loadSalesCenter224();
+  } catch (err) {
+    if ($("sales224Status")) $("sales224Status").textContent = "Error guardando artículo: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleSalesStore224(id, active) {
+  await api("/admin/store-catalog-220", { toggleId: Number(id), active: Boolean(active) });
+  loadSalesCenter224();
+}
+async function deleteSalesStore224(id) {
+  if (!confirm("¿Eliminar este artículo de la tienda?")) return;
+  await api("/admin/store-catalog-220", { deleteId: Number(id) });
+  loadSalesCenter224();
+}
+
+function renderSalesTopups224() {
+  var tb = $("suBody224");
+  if (!tb) return;
+  tb.replaceChildren();
+  CACHE_SALES_TOPUPS_224.forEach(function(pk) {
+    var tr = document.createElement("tr");
+    var isAct = Number(pk.active || 0) === 1;
+    [
+      String(pk.icon || "💵") + " " + String(pk.title || ""),
+      "$" + (Number(pk.amount_cents || 0) / 100).toFixed(2),
+      String(pk.badge || "-"),
+      isAct ? "ACTIVO" : "PAUSADO"
+    ].forEach(function(v) {
+      var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    var tdA = document.createElement("td"); tdA.className = "row";
+    var eB = document.createElement("button"); eB.type = "button"; eB.className = "blue"; eB.textContent = "Editar";
+    eB.onclick = function() { editSalesTopup224(pk.id); };
+    var tB = document.createElement("button"); tB.type = "button"; tB.className = isAct ? "amber" : "emerald"; tB.textContent = isAct ? "Pausar" : "Activar";
+    tB.onclick = function() { toggleSalesTopup224(pk.id, !isAct); };
+    var dB = document.createElement("button"); dB.type = "button"; dB.className = "gray"; dB.textContent = "Eliminar";
+    dB.onclick = function() { deleteSalesTopup224(pk.id); };
+    tdA.appendChild(eB); tdA.appendChild(tB); tdA.appendChild(dB);
+    tr.appendChild(tdA); tb.appendChild(tr);
+  });
+}
+function editSalesTopup224(id) {
+  var pk = CACHE_SALES_TOPUPS_224.find(function(x) { return Number(x.id) === Number(id); });
+  if (!pk) return;
+  if ($("suId")) $("suId").value = pk.id;
+  if ($("suIcon")) $("suIcon").value = pk.icon || "💵";
+  if ($("suTitle")) $("suTitle").value = pk.title || "";
+  if ($("suUsd")) $("suUsd").value = (Number(pk.amount_cents || 0) / 100).toFixed(2);
+  if ($("suBadge")) $("suBadge").value = pk.badge || "";
+  if ($("suOrder")) $("suOrder").value = String(pk.sort_order || 0);
+}
+function resetSalesTopupForm224() {
+  ["suId","suTitle","suBadge"].forEach(function(k) { if ($(k)) $(k).value = ""; });
+  if ($("suIcon")) $("suIcon").value = "💵";
+  if ($("suUsd")) $("suUsd").value = "25";
+}
+async function saveSalesTopup224() {
+  try {
+    await api("/admin/sales-topups-224", {
+      id: $("suId") && $("suId").value ? Number($("suId").value) : null,
+      icon: String($("suIcon") ? $("suIcon").value : "💵"),
+      title: String($("suTitle") ? $("suTitle").value : ""),
+      amountCents: Math.round(Number($("suUsd") ? $("suUsd").value : 5) * 100),
+      badge: String($("suBadge") ? $("suBadge").value : ""),
+      sortOrder: Number($("suOrder") ? $("suOrder").value : 0)
+    });
+    resetSalesTopupForm224();
+    loadSalesCenter224();
+  } catch (err) {
+    if ($("sales224Status")) $("sales224Status").textContent = "Error guardando recarga: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleSalesTopup224(id, active) {
+  await api("/admin/sales-topups-224", { toggleId: Number(id), active: Boolean(active) });
+  loadSalesCenter224();
+}
+async function deleteSalesTopup224(id) {
+  if (!confirm("¿Eliminar este paquete de recarga?")) return;
+  await api("/admin/sales-topups-224", { deleteId: Number(id) });
+  loadSalesCenter224();
+}
 </script>
 </body>
 </html>`;
@@ -5036,6 +5436,149 @@ async function computeBlitzProgress(db, ch, user, myClanId) {
     sum += Math.max(0, blitzMetricValue(metric, r) - blitzBaselineValue(metric, r));
   }
   return sum;
+}
+
+const DEFAULT_PLAN_ICONS_224 = {
+  basic: "🛡️",
+  pro: "⚡",
+  elite: "👑"
+};
+
+const DEFAULT_TOPUP_PACKS_224 = [
+  ["Recarga Rápida $5", "💵", "", 500, 1],
+  ["Recarga $10", "💳", "", 1000, 2],
+  ["Recarga Popular $25", "🔥", "+BONO", 2500, 3],
+  ["Recarga PRO $50", "🚀", "TOP", 5000, 4],
+  ["Recarga VIP $100", "👑", "MAX", 10000, 5]
+];
+
+async function ensureSalesSchema224(db) {
+  if (!db) return;
+  try {
+    await db.prepare(
+      `CREATE TABLE IF NOT EXISTS dp_billing_plans_224 (
+        plan_id TEXT PRIMARY KEY, tier TEXT NOT NULL, duration TEXT NOT NULL,
+        duration_hours INTEGER NOT NULL, label TEXT NOT NULL, name TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL, badge TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT '⭐', sort_order INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1, updated_at_ms INTEGER NOT NULL DEFAULT 0
+      )`
+    ).run();
+    const pCnt = await db.prepare("SELECT COUNT(*) AS c FROM dp_billing_plans_224").first();
+    if (!pCnt || Number(pCnt.c || 0) === 0) {
+      const now = Date.now();
+      let idx = 1;
+      for (const [planId, item] of Object.entries(PRICE_MAP)) {
+        const ico = DEFAULT_PLAN_ICONS_224[item.tier] || "⭐";
+        await db.prepare(
+          "INSERT OR IGNORE INTO dp_billing_plans_224 (plan_id, tier, duration, duration_hours, label, name, amount_cents, badge, icon, sort_order, active, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)"
+        ).bind(planId, item.tier, item.duration, item.durationHours, item.label || "", item.name || planId, item.amountCents, item.badge || "", ico, idx++, now).run();
+      }
+    }
+  } catch (_) {}
+  try {
+    await db.prepare(
+      `CREATE TABLE IF NOT EXISTS dp_topup_packs_224 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, icon TEXT NOT NULL DEFAULT '💵',
+        badge TEXT NOT NULL DEFAULT '', amount_cents INTEGER NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+        updated_at_ms INTEGER NOT NULL DEFAULT 0
+      )`
+    ).run();
+    const tCnt = await db.prepare("SELECT COUNT(*) AS c FROM dp_topup_packs_224").first();
+    if (!tCnt || Number(tCnt.c || 0) === 0) {
+      const now = Date.now();
+      for (const row of DEFAULT_TOPUP_PACKS_224) {
+        await db.prepare(
+          "INSERT INTO dp_topup_packs_224 (title, icon, badge, amount_cents, sort_order, active, updated_at_ms) VALUES (?, ?, ?, ?, ?, 1, ?)"
+        ).bind(row[0], row[1], row[2], row[3], row[4], now).run();
+      }
+    }
+  } catch (_) {}
+}
+
+async function getActiveBillingPlans224(db) {
+  try {
+    if (db) {
+      await ensureSalesSchema224(db);
+      const rows = (await db.prepare(
+        "SELECT plan_id, tier, duration, duration_hours, label, name, amount_cents, badge, icon FROM dp_billing_plans_224 WHERE active = 1 ORDER BY sort_order ASC, amount_cents ASC"
+      ).all()).results || [];
+      if (rows.length > 0) {
+        return rows.map(r => ({
+          planId: String(r.plan_id),
+          tier: String(r.tier),
+          duration: String(r.duration),
+          durationHours: Number(r.duration_hours || 24),
+          label: String(r.label || ""),
+          name: String(r.name || r.label || r.plan_id),
+          amountCents: Number(r.amount_cents || 0),
+          priceUsd: `$${(Number(r.amount_cents || 0) / 100).toFixed(2)}`,
+          badge: String(r.badge || ""),
+          icon: String(r.icon || DEFAULT_PLAN_ICONS_224[r.tier] || "⭐")
+        }));
+      }
+    }
+  } catch (_) {}
+  return Object.entries(PRICE_MAP).map(([planId, item]) => ({
+    planId,
+    tier: item.tier,
+    duration: item.duration,
+    durationHours: item.durationHours,
+    label: item.label || "",
+    name: item.name || planId,
+    amountCents: item.amountCents,
+    priceUsd: `$${(item.amountCents / 100).toFixed(2)}`,
+    badge: item.badge || "",
+    icon: DEFAULT_PLAN_ICONS_224[item.tier] || "⭐"
+  }));
+}
+
+async function resolveBillingPlan224(db, planId, includeInactive = false) {
+  if (typeof planId !== "string" || !planId) return null;
+  try {
+    if (db) {
+      await ensureSalesSchema224(db);
+      const sql = includeInactive
+        ? "SELECT * FROM dp_billing_plans_224 WHERE plan_id = ? LIMIT 1"
+        : "SELECT * FROM dp_billing_plans_224 WHERE plan_id = ? AND active = 1 LIMIT 1";
+      const r = await db.prepare(sql).bind(planId).first();
+      if (r) {
+        return {
+          tier: String(r.tier),
+          duration: String(r.duration),
+          durationHours: Number(r.duration_hours || 24),
+          label: String(r.label || ""),
+          name: String(r.name || r.label || planId),
+          amountCents: Number(r.amount_cents || 0),
+          badge: String(r.badge || ""),
+          icon: String(r.icon || "⭐")
+        };
+      }
+    }
+  } catch (_) {}
+  return Object.prototype.hasOwnProperty.call(PRICE_MAP, planId) ? PRICE_MAP[planId] : null;
+}
+
+async function getActiveTopupPacks224(db) {
+  try {
+    if (db) {
+      await ensureSalesSchema224(db);
+      const rows = (await db.prepare(
+        "SELECT id, title, icon, badge, amount_cents FROM dp_topup_packs_224 WHERE active = 1 ORDER BY sort_order ASC, amount_cents ASC"
+      ).all()).results || [];
+      if (rows.length > 0) {
+        return rows.map(r => ({
+          id: Number(r.id),
+          title: String(r.title || ""),
+          icon: String(r.icon || "💵"),
+          badge: String(r.badge || ""),
+          amountCents: Number(r.amount_cents || 500)
+        }));
+      }
+    }
+  } catch (_) {}
+  return DEFAULT_TOPUP_PACKS_224.map((r, i) => ({ id: i + 1, title: r[0], icon: r[1], badge: r[2], amountCents: r[3] }));
 }
 
 const DEFAULT_WALLET_POLICY_220 = {
@@ -6211,11 +6754,7 @@ async function handleRequest(request, env, ctx = null) {
     }
 
     if (request.method === "GET" && url.pathname === "/plans") {
-      const plans = Object.entries(PRICE_MAP).map(([planId, item]) => ({
-        planId, tier: item.tier, duration: item.duration, durationHours: item.durationHours,
-        label: item.label || "", amountCents: item.amountCents,
-        priceUsd: `$${(item.amountCents / 100).toFixed(2)}`, badge: item.badge || ""
-      }));
+      const plans = await getActiveBillingPlans224(env.DB);
       return json({ plans });
     }
 
@@ -6802,7 +7341,12 @@ async function handleRequest(request, env, ctx = null) {
       const user = await sessionUser(request, env);
       if (!user) return json({ error: "Sesión requerida." }, 401);
       const cfg = await getConfigMap(env);
-      const policy = getWalletPolicy220(cfg);
+      const topupPacks = await getActiveTopupPacks224(env.DB);
+      const policy = {
+        ...getWalletPolicy220(cfg),
+        topupTiersCents: topupPacks.map(p => p.amountCents),
+        topupPacks
+      };
       const acct = await ensureWalletAccount220(env.DB, user.id);
       const passes = (await env.DB.prepare(
         "SELECT id, pass_code, title, tier, duration_hours, status, source, created_at_ms, activated_at_ms FROM dp_user_passes_220 WHERE user_id = ? ORDER BY CASE status WHEN 'stored' THEN 0 ELSE 1 END, id DESC LIMIT 30"
@@ -8019,7 +8563,7 @@ async function handleRequest(request, env, ctx = null) {
     if (request.method === "POST" && url.pathname === "/create-checkout") {
       const { deviceId, planId, tier, durationHours, email = "", couponCode = "", billingMode = "payment" } = await request.json();
       if (!String(env.STRIPE_WEBHOOK_SECRET||"").startsWith("whsec_")) return json({error:"Pagos temporalmente no disponibles"},503);
-      const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,planId) ? PRICE_MAP[planId] : null;
+      const item = await resolveBillingPlan224(env.DB, planId, false);
       if (typeof deviceId!=="string" || !deviceId || deviceId.length>256 || !item) return json({ error: "Plan o deviceId inválido" }, 400);
       const cleanEmail = String(email || "").trim().toLowerCase();
       const linked = cleanEmail
@@ -8553,6 +9097,10 @@ async function handleRequest(request, env, ctx = null) {
           await env.DB.prepare("DELETE FROM dp_store_catalog_220 WHERE id = ?").bind(Number(b.deleteId)).run();
           return json({ ok: true });
         }
+        if (Number(b.toggleId || 0) > 0) {
+          await env.DB.prepare("UPDATE dp_store_catalog_220 SET active = ?, updated_at_ms = ? WHERE id = ?").bind(b.active ? 1 : 0, Date.now(), Number(b.toggleId)).run();
+          return json({ ok: true });
+        }
         const key = String(b.itemKey || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
         const title = String(b.title || "").trim().slice(0, 80);
         if (!key || !title) return json({ error: "Clave y título requeridos." }, 400);
@@ -8588,6 +9136,79 @@ async function handleRequest(request, env, ctx = null) {
           "INSERT INTO dp_gift_drops_220 (code, creator_user_id, title, reward_type, reward_value, reward_tier, max_claims, claimed_count, message, expires_at_ms, active, created_at_ms) VALUES (?, 0, ?, ?, ?, 'pro', ?, 0, '', ?, 1, ?)"
         ).bind(code, title, rType, rVal, maxC, now + days * 86400000, now).run();
         return json({ ok: true, code });
+      }
+      if (url.pathname === "/admin/sales-plans-224" && request.method === "GET") {
+        await ensureSalesSchema224(env.DB);
+        const plans = (await env.DB.prepare("SELECT * FROM dp_billing_plans_224 ORDER BY sort_order ASC, amount_cents ASC").all()).results || [];
+        return json({ ok: true, plans });
+      }
+      if (url.pathname === "/admin/sales-plans-224" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSalesSchema224(env.DB);
+        const b = await request.json().catch(() => ({}));
+        if (b.deletePlanId) {
+          await env.DB.prepare("DELETE FROM dp_billing_plans_224 WHERE plan_id = ?").bind(String(b.deletePlanId)).run();
+          return json({ ok: true });
+        }
+        if (b.togglePlanId) {
+          await env.DB.prepare("UPDATE dp_billing_plans_224 SET active = ?, updated_at_ms = ? WHERE plan_id = ?").bind(b.active ? 1 : 0, Date.now(), String(b.togglePlanId)).run();
+          return json({ ok: true });
+        }
+        const planId = String(b.planId || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 48);
+        const tier = ["basic", "pro", "elite"].includes(b.tier) ? b.tier : "pro";
+        const duration = ["hourly", "daily", "weekly", "monthly", "annual"].includes(b.duration) ? b.duration : "monthly";
+        const durationHours = Math.max(1, Math.min(87600, Math.round(Number(b.durationHours || 24))));
+        const amountCents = Math.max(50, Math.min(100000, Math.round(Number(b.amountCents || 0))));
+        const label = String(b.label || "").trim().slice(0, 48);
+        const name = String(b.name || "").trim().slice(0, 96) || `DashPilotAuto ${tier.toUpperCase()} - ${label || planId}`;
+        const badge = String(b.badge || "").trim().slice(0, 24);
+        const icon = String(b.icon || DEFAULT_PLAN_ICONS_224[tier] || "⭐").trim().slice(0, 8) || "⭐";
+        const sortOrder = Math.max(0, Math.min(999, Math.round(Number(b.sortOrder || 10))));
+        if (!planId || !label) return json({ error: "ID de plan y etiqueta son obligatorios." }, 400);
+        const now = Date.now();
+        const origId = String(b.originalPlanId || "").trim();
+        if (origId && origId !== planId) {
+          await env.DB.prepare("DELETE FROM dp_billing_plans_224 WHERE plan_id = ?").bind(origId).run();
+        }
+        await env.DB.prepare(
+          `INSERT INTO dp_billing_plans_224 (plan_id, tier, duration, duration_hours, label, name, amount_cents, badge, icon, sort_order, active, updated_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+           ON CONFLICT(plan_id) DO UPDATE SET tier=excluded.tier, duration=excluded.duration, duration_hours=excluded.duration_hours, label=excluded.label, name=excluded.name, amount_cents=excluded.amount_cents, badge=excluded.badge, icon=excluded.icon, sort_order=excluded.sort_order, active=1, updated_at_ms=excluded.updated_at_ms`
+        ).bind(planId, tier, duration, durationHours, label, name, amountCents, badge, icon, sortOrder, now).run();
+        return json({ ok: true, planId });
+      }
+      if (url.pathname === "/admin/sales-topups-224" && request.method === "GET") {
+        await ensureSalesSchema224(env.DB);
+        const packs = (await env.DB.prepare("SELECT * FROM dp_topup_packs_224 ORDER BY sort_order ASC, amount_cents ASC").all()).results || [];
+        return json({ ok: true, packs });
+      }
+      if (url.pathname === "/admin/sales-topups-224" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSalesSchema224(env.DB);
+        const b = await request.json().catch(() => ({}));
+        if (Number(b.deleteId || 0) > 0) {
+          await env.DB.prepare("DELETE FROM dp_topup_packs_224 WHERE id = ?").bind(Number(b.deleteId)).run();
+          return json({ ok: true });
+        }
+        if (Number(b.toggleId || 0) > 0) {
+          await env.DB.prepare("UPDATE dp_topup_packs_224 SET active = ?, updated_at_ms = ? WHERE id = ?").bind(b.active ? 1 : 0, Date.now(), Number(b.toggleId)).run();
+          return json({ ok: true });
+        }
+        const title = String(b.title || "").trim().slice(0, 64);
+        const icon = String(b.icon || "💵").trim().slice(0, 8) || "💵";
+        const badge = String(b.badge || "").trim().slice(0, 20);
+        const amountCents = Math.round(Number(b.amountCents || 0));
+        const sortOrder = Math.max(0, Math.min(999, Math.round(Number(b.sortOrder || 0))));
+        if (!title || amountCents < 500 || amountCents > 25000) return json({ error: "Título y monto entre $5 y $250 son obligatorios." }, 400);
+        const now = Date.now();
+        if (b.id) {
+          await env.DB.prepare("UPDATE dp_topup_packs_224 SET title=?, icon=?, badge=?, amount_cents=?, sort_order=?, active=1, updated_at_ms=? WHERE id=?")
+            .bind(title, icon, badge, amountCents, sortOrder, now, Number(b.id)).run();
+        } else {
+          await env.DB.prepare("INSERT INTO dp_topup_packs_224 (title, icon, badge, amount_cents, sort_order, active, updated_at_ms) VALUES (?, ?, ?, ?, ?, 1, ?)")
+            .bind(title, icon, badge, amountCents, sortOrder, now).run();
+        }
+        return json({ ok: true });
       }
       if (url.pathname === "/admin/ux-config-220" && request.method === "GET") {
         const cfg = await getConfigMap(env);

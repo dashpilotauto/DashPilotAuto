@@ -72,7 +72,8 @@ data class BillingPlanOption(
     val priceUsd: String,
     val badge: String = "",
     val customLabel: String = "",
-    val customDurationHours: Int = 0
+    val customDurationHours: Int = 0,
+    val icon: String = ""
 ) {
     val displayLabel: String get() = customLabel.ifBlank { duration.label }
     val effectiveHours: Int get() = if (customDurationHours > 0) customDurationHours else duration.durationHours.toInt()

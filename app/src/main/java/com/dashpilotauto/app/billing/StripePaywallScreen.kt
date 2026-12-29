@@ -554,7 +554,7 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = plan.displayLabel,
+                            text = (if (plan.icon.isNotBlank()) "${plan.icon} " else "") + plan.displayLabel,
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp

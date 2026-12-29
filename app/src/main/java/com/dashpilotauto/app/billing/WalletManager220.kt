@@ -34,6 +34,14 @@ data class WalletAccountInfo(
     val dashPassProUnlocked: Boolean = false
 )
 
+data class WalletTopupPack(
+    val id: Int = 0,
+    val title: String = "",
+    val icon: String = "💵",
+    val badge: String = "",
+    val amountCents: Int = 500
+)
+
 data class WalletPolicyInfo(
     val p2pTokensEnabled: Boolean = true,
     val p2pUsdEnabled: Boolean = false,
@@ -42,7 +50,8 @@ data class WalletPolicyInfo(
     val cashbackPct: Int = 5,
     val topupBonusPct: Int = 10,
     val topupTokensPerUsd: Int = 10,
-    val topupTiersCents: List<Int> = listOf(500, 1000, 2500, 5000, 10000)
+    val topupTiersCents: List<Int> = listOf(500, 1000, 2500, 5000, 10000),
+    val topupPacks: List<WalletTopupPack> = emptyList()
 )
 
 data class WalletPassItem(
@@ -234,7 +243,25 @@ object WalletManager220 {
                             cashbackPct = p.optInt("cashbackPct", 5),
                             topupBonusPct = p.optInt("topupBonusPct", 10),
                             topupTokensPerUsd = p.optInt("topupTokensPerUsd", 10),
-                            topupTiersCents = tiers.ifEmpty { listOf(500, 1000, 2500, 5000, 10000) }
+                            topupTiersCents = tiers.ifEmpty { listOf(500, 1000, 2500, 5000, 10000) },
+                            topupPacks = buildList {
+                                val pkArr = p.optJSONArray("topupPacks")
+                                if (pkArr != null) {
+                                    for (i in 0 until pkArr.length()) {
+                                        val pk = pkArr.optJSONObject(i) ?: continue
+                                        val c = pk.optInt("amountCents", 0)
+                                        if (c >= 500) add(
+                                            WalletTopupPack(
+                                                id = pk.optInt("id", i + 1),
+                                                title = pk.optString("title", ""),
+                                                icon = pk.optString("icon", "💵"),
+                                                badge = pk.optString("badge", ""),
+                                                amountCents = c
+                                            )
+                                        )
+                                    }
+                                }
+                            }
                         )
                     } else next.policy
 

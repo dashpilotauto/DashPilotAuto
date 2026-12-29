@@ -270,8 +270,9 @@ object LicenseManager {
                     val badge = o.optString("badge", "")
                     val customLabel = o.optString("label", "")
                     val customHours = o.optInt("durationHours", 0)
+                    val icon = o.optString("icon", "")
                     if (planId.isNotBlank() && priceUsd.isNotBlank() && tier != LicenseTier.NONE) {
-                        loaded.add(BillingPlanOption(planId, tier, dur, priceUsd, badge, customLabel, customHours))
+                        loaded.add(BillingPlanOption(planId, tier, dur, priceUsd, badge, customLabel, customHours, icon = icon))
                     }
                 }
                 if (loaded.isNotEmpty()) {
