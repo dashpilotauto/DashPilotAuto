@@ -656,6 +656,7 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       <button type="button" class="tab" data-tab="audit" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
       <button type="button" class="tab" data-tab="announcements" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
       <button type="button" class="tab" data-tab="ranked" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
+      <button type="button" class="tab" data-tab="community212" onclick="showTab('community212',this)">Comunidad y estado</button>
       <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
       <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
       <button type="button" class="tab" data-tab="config" onclick="showTab('config',this)">🎁 Referidos y Config</button>
@@ -934,6 +935,13 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
     </div>
 
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
+    <div id="tab-community212" class="section">
+      <h2>Comunidad y estado de servicios</h2>
+      <p>Votos de usuarios y posibles incidentes agregados. El estado publicado es manual, no disponibilidad medida.</p>
+      <button type="button" onclick="loadCommunity212()">Actualizar</button>
+      <div id="community212Results"></div>
+      <div id="community212Status"></div>
+    </div>
     <div id="tab-ranked" class="section">
       <div class="card">
         <h2>Gestor de Temporadas (<span id="sSeason">Temporada 1</span>)</h2>
@@ -1333,6 +1341,7 @@ function showTab(name, el) {
   if (name === "audit") { loadAuditMetrics(); loadSaasMetrics(); loadOcrAdmin(); loadChurnAdmin(); }
   if (name === "tickets") loadTickets();
   if (name === "alerts") loadAlerts();
+  if (name === "community212") loadCommunity212();
   if (typeof closeMobileDrawer === "function") closeMobileDrawer();
   if (document.body && document.body.classList && document.body.classList.contains("mobile-view")) {
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
@@ -2301,6 +2310,32 @@ setInterval(function() {
 async function saveProPolicy() {
   if (!confirm("¿Guardar política de nuevos inicios de sesión?")) return;
   await api("/admin/config",{maintenance_mode:$("proMaintenance").checked?"1":"0",minimum_version_code:$("proMinVersion").value||"0",release_notes:$("proNotes").value});
+}
+async function loadCommunity212(){
+  const box=$("community212Results");box.replaceChildren();
+  const line=(value)=>{const p=document.createElement("p");p.textContent=value;box.appendChild(p);};
+  function editor(label,states,current,action){
+    const row=document.createElement("div"),text=document.createElement("span"),select=document.createElement("select"),btn=document.createElement("button");
+    text.textContent=label+" ";for(const value of states){const opt=document.createElement("option");opt.value=value;opt.textContent=value;select.appendChild(opt);}
+    if(states.includes(current))select.value=current;
+    btn.textContent="Publicar";btn.onclick=async()=>{if(!confirm("¿Publicar este estado?"))return;try{await api("/admin/community-212",Object.assign({},action,{state:select.value,confirm:true}));await loadCommunity212();}catch(e){$("community212Status").textContent=String(e.message||e);}};
+    row.append(text,select,btn);box.appendChild(row);
+  }
+  try{
+    const d=await api("/admin/community-212");$("community212Status").textContent="";
+    line("Roadmap · votos por función");
+    for(const x of d.ideas||[])editor(x.title+" · "+x.votes,d.states,x.state,{action:"roadmap",idea:x.id});
+    line("Reportes comunitarios (al menos 3 cuentas, ventana de hasta dos horas)");
+    for(const x of d.incidents||[])line(x.platform+" · "+x.area+" · "+x.reports);
+    if(!(d.incidents||[]).length)line("Sin grupos visibles. No implica ausencia de fallas.");
+    line("Estado manual de los servicios · sin medición automática");
+    for(const service of ["DashPilotAuto",...(d.platforms||[])]){
+      const last=(d.services||[]).find(x=>x.service===service);
+      editor(service+(last?" · "+new Date(last.updated_at_ms).toLocaleString():" · sin publicar"),["investigando","degradado","mantenimiento","resuelto","operativo"],last?.state,{action:"status",service:service});
+    }
+    line("Auditoría reciente (rol, acción, estado y fecha)");
+    for(const row of d.audit||[])line(row.actor+" · "+row.action+" · "+row.target+" · "+row.state+" · "+new Date(row.created_at_ms).toLocaleString());
+  }catch(e){$("community212Status").textContent=String(e.message||e);}
 }
 async function showOverviewPro(){
   const d=await api("/admin/overview-pro"), box=$("proOverview");
@@ -3749,7 +3784,7 @@ function adminRole(request, env) {
 const STAFF_ROUTES = {
   support: { GET: ["/admin/tickets"], POST:["/admin/reply-ticket"] },
   finance: { GET: ["/admin/finance-summary"], POST:[] },
-  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts","/admin/ocr-telemetry"], POST:["/admin/resolve-alert"] }
+  operations: { GET: ["/admin/health-pro","/admin/features","/admin/alerts","/admin/ocr-telemetry","/admin/community-212"], POST:["/admin/resolve-alert","/admin/community-212"] }
 };
 function adminRoleAllowed(role, method, route) {
   return role === "owner" || !!STAFF_ROUTES[role]?.[method]?.includes(route);
@@ -3953,11 +3988,143 @@ async function fulfillStripePayment(env, s) {
   return {status:200};
 }
 
+// Community 2.1.2: fixed vocabulary, isolated from rankings, wallet and payments.
+const COMMUNITY_IDEAS_212 = {
+  receipts:"Escaneo de recibos", mileage:"Millaje de trabajo verificable", maps:"Mapas personales de rentabilidad",
+  presets:"Biblioteca de filtros", accessibility:"Mejoras de accesibilidad", vehicles:"Registro de mantenimiento"
+};
+const COMMUNITY_STATES_212 = ["propuesta","evaluacion","planificada","desarrollo","pruebas","publicada"];
+const COMMUNITY_PLATFORMS_212 = ["DoorDash","Uber Eats","Spark","Instacart","Amazon Flex"];
+const COMMUNITY_AREAS_212 = ["Dallas–Fort Worth","Houston","Austin","San Antonio","Atlanta","Chicago","Los Angeles","Miami","Nueva York","Otra región"];
+const COMMUNITY_NOTICES_212 = {welcome:"¡Bienvenidos al clan!", meeting:"Revisemos los objetivos del clan.", support:"Compartamos consejos de trabajo seguro.", rest:"Recuerda hacer pausas y descansar.", event:"Revisa los eventos activos del clan."};
+const COMMUNITY_INCIDENTS_212 = ["operativo","investigando","degradado","mantenimiento","resuelto"];
+const COMMUNITY_SCHEMA_READY_212 = new WeakMap();
+async function communitySchema212(db) {
+  const previous=COMMUNITY_SCHEMA_READY_212.get(db);
+  if(previous)return previous;
+  const task=(async()=>{for (const sql of [
+    "CREATE TABLE IF NOT EXISTS dp_roadmap_votes_212 (user_id INTEGER NOT NULL,idea TEXT NOT NULL,PRIMARY KEY(user_id,idea))",
+    "CREATE TABLE IF NOT EXISTS dp_roadmap_status_212 (idea TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at_ms INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS dp_outages_212 (user_id INTEGER NOT NULL,platform TEXT NOT NULL,area TEXT NOT NULL,slot INTEGER NOT NULL,PRIMARY KEY(user_id,platform,slot))",
+    "CREATE INDEX IF NOT EXISTS dp_outages_212_slot ON dp_outages_212(slot)",
+    "CREATE TABLE IF NOT EXISTS dp_clan_notice_212 (clan_id INTEGER PRIMARY KEY,notice TEXT NOT NULL,updated_at_ms INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS dp_service_status_212 (service TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at_ms INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS dp_community_audit_212 (id INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,state TEXT NOT NULL,created_at_ms INTEGER NOT NULL)"
+  ]) await db.prepare(sql).run();})();
+  COMMUNITY_SCHEMA_READY_212.set(db,task);
+  try{await task;}catch(e){COMMUNITY_SCHEMA_READY_212.delete(db);throw e;}
+}
+function communityOwn212(obj,key) { return typeof key==="string" && Object.prototype.hasOwnProperty.call(obj,key); }
+async function communityBody212(request) {
+  if (!(request.headers.get("content-type")||"").toLowerCase().startsWith("application/json")) return null;
+  // Limit actual bytes even when the client omits Content-Length.
+  const reader=request.body?.getReader(); if(!reader)return null;
+  let total=0;const chunks=[];
+  try { for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>2048){await reader.cancel();return null;}chunks.push(value);} }
+  catch(_){return null;}
+  const bytes=new Uint8Array(total);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
+  try{const b=JSON.parse(new TextDecoder().decode(bytes));return b&&typeof b==="object"&&!Array.isArray(b)?b:null;}catch(_){return null;}
+}
+async function communitySnapshot212(db,userId,now) {
+  const slot=Math.floor(now/3600000);
+  const votes=(await db.prepare("SELECT v.idea,COUNT(*) AS votes,MAX(CASE WHEN v.user_id=? THEN 1 ELSE 0 END) AS mine FROM dp_roadmap_votes_212 v JOIN users u ON u.id=v.user_id WHERE u.is_blocked=0 GROUP BY v.idea").bind(userId).all()).results||[];
+  const states=(await db.prepare("SELECT idea,state FROM dp_roadmap_status_212").all()).results||[];
+  const ideas=Object.entries(COMMUNITY_IDEAS_212).map(([id,title])=>({id,title,votes:Number(votes.find(v=>v.idea===id)?.votes||0),mine:!!votes.find(v=>v.idea===id)?.mine,state:states.find(s=>s.idea===id)?.state||"propuesta"}));
+  const incidents=(await db.prepare("SELECT o.platform,o.area,COUNT(DISTINCT o.user_id) AS reports FROM dp_outages_212 o JOIN users u ON u.id=o.user_id WHERE o.slot>=? AND u.is_blocked=0 GROUP BY o.platform,o.area HAVING COUNT(DISTINCT o.user_id)>=3 ORDER BY reports DESC LIMIT 50").bind(slot-1).all()).results||[];
+  const mine=(await db.prepare("SELECT platform FROM dp_outages_212 WHERE user_id=? AND slot=?").bind(userId,slot).all()).results||[];
+  return {ideas,incidents,reported:mine.map(r=>r.platform),platforms:COMMUNITY_PLATFORMS_212,areas:COMMUNITY_AREAS_212,states:COMMUNITY_STATES_212};
+}
+async function communityRoute212(request,env,json) {
+  const path=new URL(request.url).pathname, method=request.method, now=Date.now(),db=env.DB;
+  const admin=path.startsWith("/admin/");
+  let actor="";
+  if(path==="/status" && method==="GET"){
+    const exists=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dp_service_status_212'").first();
+    const services=exists?(await db.prepare("SELECT service,state,updated_at_ms FROM dp_service_status_212").all()).results||[]:[];
+    return json({ok:true,source:"Estado comunicado manualmente; no es monitorización de disponibilidad.",services});
+  }
+  if(admin){
+    const role=adminRole(request,env);
+    if(!role)return json({error:"No autorizado"},401);
+    if(role!=="owner"&&role!=="operations")return json({error:"Permiso insuficiente"},403);
+    actor=role;
+  }
+  const user=admin?null:await sessionUser(request,env);
+  if(!admin&&!user)return json({error:"Sesión requerida"},401);
+  if(!["GET","POST"].includes(method))return json({error:"Método no permitido"},405);
+  await communitySchema212(db);
+  if(method==="GET"){
+    if(path==="/community/overview"||path==="/admin/community-212"){
+      const snapshot=await communitySnapshot212(db,user?.id||0,now);
+      const services=(await db.prepare("SELECT service,state,updated_at_ms FROM dp_service_status_212").all()).results||[];
+      const audit=admin?(await db.prepare("SELECT actor,action,target,state,created_at_ms FROM dp_community_audit_212 ORDER BY id DESC LIMIT 30").all()).results||[]:undefined;
+      return json({ok:true,...snapshot,services,...(admin?{audit}: {})});
+    }
+    if(path==="/community/clan-notice"){
+      await ensureSecuritySchema(db);
+      const member=await db.prepare("SELECT clan_id,role FROM dp_clan_members WHERE user_id=?").bind(user.id).first();
+      if(!member)return json({ok:true,member:false});
+      const notice=await db.prepare("SELECT n.notice,n.updated_at_ms FROM dp_clan_notice_212 n JOIN dp_clan_members m ON m.clan_id=n.clan_id WHERE m.user_id=? AND n.updated_at_ms>=?").bind(user.id,now-7*86400000).first();
+      return json({ok:true,member:true,canEdit:member.role==="leader",notice:notice?COMMUNITY_NOTICES_212[notice.notice]||"": "",updatedAtMs:notice?.updated_at_ms||0,templates:COMMUNITY_NOTICES_212});
+    }
+    return json({error:"Ruta no encontrada"},404);
+  }
+  const body=await communityBody212(request);
+  if(!body)return json({error:"Solicitud inválida"},400);
+  if(path==="/community/vote"){
+    if(!communityOwn212(COMMUNITY_IDEAS_212,body.idea)||typeof body.enabled!=="boolean")return json({error:"Voto inválido"},400);
+    if(!(await reserveAuthAttempt(request,env,"community_vote_212",90)))return json({error:"Espera antes de votar de nuevo"},429);
+    if(body.enabled)await db.prepare("INSERT OR IGNORE INTO dp_roadmap_votes_212(user_id,idea) VALUES(?,?)").bind(user.id,body.idea).run();
+    else await db.prepare("DELETE FROM dp_roadmap_votes_212 WHERE user_id=? AND idea=?").bind(user.id,body.idea).run();
+    return json({ok:true});
+  }
+  if(path==="/community/report"){
+    if(!COMMUNITY_PLATFORMS_212.includes(body.platform)||!COMMUNITY_AREAS_212.includes(body.area))return json({error:"Plataforma o región inválida"},400);
+    if(!(await reserveAuthAttempt(request,env,"community_report_212",30)))return json({error:"Espera antes de reportar"},429);
+    const slot=Math.floor(now/3600000);
+    await db.prepare("DELETE FROM dp_outages_212 WHERE slot<?").bind(slot-24).run();
+    const r=await db.prepare("INSERT OR IGNORE INTO dp_outages_212(user_id,platform,area,slot) VALUES(?,?,?,?)").bind(user.id,body.platform,body.area,slot).run();
+    return json({ok:true,duplicate:r.meta?.changes!==1});
+  }
+  if(path==="/community/clan-notice"){
+    if(!communityOwn212(COMMUNITY_NOTICES_212,body.notice)&&body.notice!=="")return json({error:"Aviso inválido"},400);
+    if(!(await reserveAuthAttempt(request,env,"community_clan_212",20)))return json({error:"Espera antes de publicar"},429);
+    await ensureSecuritySchema(db);
+    const member=await db.prepare("SELECT clan_id,role FROM dp_clan_members WHERE user_id=?").bind(user.id).first();
+    if(!member||member.role!=="leader")return json({error:"Solo el líder puede publicar"},403);
+    if(body.notice==="")await db.prepare("DELETE FROM dp_clan_notice_212 WHERE clan_id IN (SELECT clan_id FROM dp_clan_members WHERE user_id=? AND role='leader')").bind(user.id).run();
+    else await db.prepare("INSERT INTO dp_clan_notice_212(clan_id,notice,updated_at_ms) SELECT clan_id,?,? FROM dp_clan_members WHERE user_id=? AND role='leader' ON CONFLICT(clan_id) DO UPDATE SET notice=excluded.notice,updated_at_ms=excluded.updated_at_ms").bind(body.notice,now,user.id).run();
+    return json({ok:true});
+  }
+  if(path==="/admin/community-212"){
+    if(body.confirm!==true)return json({error:"Confirmación requerida"},400);
+    if(body.action==="roadmap"&&communityOwn212(COMMUNITY_IDEAS_212,body.idea)&&COMMUNITY_STATES_212.includes(body.state)){
+      await db.batch([
+        db.prepare("INSERT INTO dp_roadmap_status_212(idea,state,updated_at_ms) VALUES(?,?,?) ON CONFLICT(idea) DO UPDATE SET state=excluded.state,updated_at_ms=excluded.updated_at_ms").bind(body.idea,body.state,now),
+        db.prepare("INSERT INTO dp_community_audit_212(actor,action,target,state,created_at_ms) VALUES(?,?,?,?,?)").bind(actor,"roadmap",body.idea,body.state,now)
+      ]);
+      return json({ok:true});
+    }
+    if(body.action==="status"&&["DashPilotAuto",...COMMUNITY_PLATFORMS_212].includes(body.service)&&COMMUNITY_INCIDENTS_212.includes(body.state)){
+      await db.batch([
+        db.prepare("INSERT INTO dp_service_status_212(service,state,updated_at_ms) VALUES(?,?,?) ON CONFLICT(service) DO UPDATE SET state=excluded.state,updated_at_ms=excluded.updated_at_ms").bind(body.service,body.state,now),
+        db.prepare("INSERT INTO dp_community_audit_212(actor,action,target,state,created_at_ms) VALUES(?,?,?,?,?)").bind(actor,"status",body.service,body.state,now)
+      ]);
+      return json({ok:true});
+    }
+    return json({error:"Acción inválida"},400);
+  }
+  return json({error:"Ruta no encontrada"},404);
+}
+
 async function handleRequest(request, env, ctx = null) {
     const url = new URL(request.url);
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+    if (["/community/overview","/community/vote","/community/report","/community/clan-notice","/admin/community-212","/status"].includes(url.pathname)) {
+      return communityRoute212(request,env,json);
+    }
     if (request.method === "GET" && url.pathname === "/admin/staff") {
       return new Response(STAFF_HTML, {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}});
     }
@@ -5592,7 +5759,12 @@ async function handleRequest(request, env, ctx = null) {
         const { email = "", deviceId = "" } = await request.json();
         const u = email ? await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email.toLowerCase()).first() : null;
         if (!u || (deviceId && deviceId !== u.device_id)) return json({ error: "Usuario o dispositivo no coincide." },404);
-        await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id).run();
+        await communitySchema212(env.DB);
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM dp_roadmap_votes_212 WHERE user_id=?").bind(u.id),
+          env.DB.prepare("DELETE FROM dp_outages_212 WHERE user_id=?").bind(u.id),
+          env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id)
+        ]);
         if (u.device_id) await env.LICENSES_KV.delete(`dev:${u.device_id}`);
         await logAdminAction("user", u.email, "Cuenta eliminada");
         return json({ ok: true });

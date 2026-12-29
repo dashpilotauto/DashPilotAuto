@@ -969,7 +969,11 @@ fun DashPilotScreen(
                             ProPage.CLIENTS -> item { CustomersTabSection() }
                             ProPage.GATES -> item { PortonesTabSection(theme) }
                             ProPage.SUMMARY -> Unit
-                            ProPage.GAMIFICATION -> item { GamificationTabScreen(theme) }
+                            ProPage.GAMIFICATION -> {
+                                item { GamificationTabScreen(theme) }
+                                item(key = "community_212") { Community212Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "training_212") { Training212Card(theme.cardSurface, theme.textPrimary) }
+                            }
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
                             ProPage.PROTECTION -> item { DriverProtectionTabScreen(theme) }
                             ProPage.HISTORY -> {
@@ -1046,7 +1050,10 @@ fun DashPilotScreen(
                                     )
                                 }
                             }
-                            ProPage.RANKED -> item { com.dashpilotauto.app.billing.RankedScreen(scrollable = false) }
+                            ProPage.RANKED -> {
+                                item { com.dashpilotauto.app.billing.RankedScreen(scrollable = false) }
+                                item(key = "clan_notice_212") { Community212Card(theme.cardSurface, theme.textPrimary, clan = true) }
+                            }
                             ProPage.VOICE -> {
                                 item { VoiceStudioProCard() }
                                 item { VozTabSection(theme) }

@@ -132,7 +132,7 @@ PY
 import json, sys, urllib.request, urllib.error
 ver = sys.argv[1]
 base = "https://dashpilot-billing.ofrankandrade.workers.dev"
-for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 401), ("/user/account-pro", 401)]:
+for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 401), ("/user/account-pro", 401), ("/community/overview", 401), ("/admin/community-212", 401), ("/status", 200)]:
     req = urllib.request.Request(base + path, headers={"User-Agent": f"DashPilotAuto-Diagnostic/{ver}", "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as f:
