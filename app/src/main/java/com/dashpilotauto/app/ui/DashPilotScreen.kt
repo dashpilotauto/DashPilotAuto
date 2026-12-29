@@ -1170,6 +1170,7 @@ fun DashPilotScreen(
                                 } }
                             }
                             ProPage.DIAGNOSTICS -> {
+                                item { com.dashpilotauto.app.bloque1.Bloque1ProHubCard(theme) }
                                 item { DriverStreetControlsCard() }
                                 item { DiagnosticsProCard() }
                             }
