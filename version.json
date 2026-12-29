@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.10",
-  "tag": "v2.1.10",
-  "releasedAt": "2026-12-29T04:51:16Z",
+  "versionName": "2.1.11",
+  "tag": "v2.1.11",
+  "releasedAt": "2026-12-29T05:20:24Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32626,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.10/DashPilotAuto-v2.1.10.apk",
-  "changelog": "v2.1.10: Entrega 3 v2.2.2: Rediseno Visual, Temas VIP, Titulos Animados Fijos, Badges Obligatorios y Tutorial Interactivo",
-  "sha256": "9a5486122601cbd0adfc5f122b8ff6ddaeecea0214f925f0aa92d6126f9d68f9"
+  "versionCode": 32627,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.11/DashPilotAuto-v2.1.11.apk",
+  "changelog": "v2.1.11: Fix compras definitivo: Wallet/Tienda v2.2 + pago directo Stripe + catalogo D1",
+  "sha256": "fc3c636c9a1e2b2c44d0aa8b9548cd729b0b2ebbe5e903f06642706c42e6d67b"
 }

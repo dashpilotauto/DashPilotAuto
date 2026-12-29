@@ -311,6 +311,32 @@ object WalletManager220 {
         }
     }
 
+    fun startDirectStoreCheckout(context: Context, itemKey: String, onResult: (Boolean, String) -> Unit) {
+        val appCtx = context.applicationContext
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) {
+            onResult(false, "Inicia sesión para pagar con tarjeta.")
+            return
+        }
+        scope.launch {
+            runCatching {
+                val (code, body) = httpRequest("POST", "/store/direct-checkout", auth.sessionToken, JSONObject().put("itemKey", itemKey))
+                val j = JSONObject(body.ifBlank { "{}" })
+                val url = j.optString("checkoutUrl", "")
+                if (code in 200..299 && url.startsWith("http")) {
+                    mainHandler.post {
+                        appCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        onResult(true, "Abriendo Stripe para completar tu compra...")
+                    }
+                } else {
+                    mainHandler.post { onResult(false, j.optString("error", "No se pudo abrir Stripe (HTTP $code).")) }
+                }
+            }.onFailure { err ->
+                mainHandler.post { onResult(false, "Error de conexión: ${err.message}") }
+            }
+        }
+    }
+
     fun buyStoreItem(context: Context, itemKey: String, payWith: String, onResult: (Boolean, String) -> Unit) {
         postAuthed(
             path = "/wallet/buy",

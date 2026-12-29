@@ -1180,7 +1180,96 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
 .cmd-list{margin-top:10px;max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
 .cmd-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:11px;background:#1c202b!important;border:1px solid #2e3444!important;color:#f8fafc!important;font-size:13px;font-weight:600;cursor:pointer}
 .cmd-item:hover{border-color:#38bdf8!important;background:#222838!important}
+
 .cmd-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.16);color:#7dd3fc;text-transform:uppercase;flex-shrink:0}
+/* ======== ADMIN PRO v4 VISUAL REDESIGN ======== */
+:root{
+  --bg:#0b0e14;--card:#141822;--card2:#191f2d;--border:rgba(148,163,184,.18);
+  --muted:#9aa4b8;--accent:#ef4444;--cyan:#38bdf8;--emerald:#22c55e;--amber:#f59e0b;
+}
+body,.main-area{background:var(--bg)}
+.sidebar,.login-box,.modal{background:linear-gradient(180deg,#121621,#0f131c);border-color:rgba(148,163,184,.22)}
+.sb-group-lbl{
+  font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:#64748b;padding:10px 10px 4px;margin-top:4px;user-select:none;
+}
+.sb-group-lbl:first-child{margin-top:0;padding-top:2px}
+.tab{
+  position:relative;display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:11px;
+  font-size:12.5px;font-weight:600;color:#b8c2d6;transition:all .16s ease;
+}
+.tab:hover{background:rgba(56,189,248,.10);color:#fff;border-color:rgba(56,189,248,.22)}
+.tab.active{
+  background:linear-gradient(90deg,rgba(220,38,38,.28),rgba(56,189,248,.12));
+  border-color:rgba(248,113,113,.55);color:#fff;font-weight:800;
+}
+.tab.active::before{
+  content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:#ef4444;
+}
+.card{
+  background:linear-gradient(180deg,#161b26,#121620);border:1px solid rgba(148,163,184,.18);
+  border-radius:18px;box-shadow:0 10px 28px rgba(0,0,0,.28);position:relative;
+}
+.card::before{
+  content:"";position:absolute;left:18px;right:18px;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(56,189,248,.35),transparent);pointer-events:none;
+}
+.stat{
+  background:linear-gradient(160deg,#192030,#131823);border:1px solid rgba(148,163,184,.20);
+  border-radius:15px;padding:14px 16px;
+}
+.topbar{
+  background:linear-gradient(90deg,#151a26,#121722);border:1px solid rgba(148,163,184,.22);
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+button{border-radius:11px;font-weight:700;letter-spacing:.01em}
+button.emerald{background:linear-gradient(135deg,#22c55e,#15803d);color:#031c0b;border:none}
+button.purple{background:linear-gradient(135deg,#a855f7,#7e22ce);color:#fff;border:none}
+/* Expediente de Usuario (Edit Modal v4) */
+.modal.modal-pro{max-width:780px;padding:0;overflow:hidden;display:flex;flex-direction:column}
+.ep-header{
+  padding:16px 20px;background:linear-gradient(135deg,#1b2234,#141824);
+  border-bottom:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:12px;
+}
+.ep-top{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.ep-avatar{
+  width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#b91c1c,#ef4444);
+  color:#fff;font-weight:900;font-size:17px;display:grid;place-items:center;flex-shrink:0;
+  box-shadow:0 6px 18px rgba(239,68,68,.3);
+}
+.ep-meta{flex:1;min-width:160px}
+.ep-title{font-size:16px;font-weight:800;color:#fff;margin:0}
+.ep-sub{font-size:12px;color:#9aa4b8;margin-top:2px}
+.ep-quick{display:flex;gap:6px;flex-wrap:wrap}
+.ep-quick button{padding:6px 10px;font-size:11px;border-radius:9px}
+.ep-tabs{
+  display:flex;gap:6px;padding:10px 18px;background:#10141e;
+  border-bottom:1px solid rgba(148,163,184,.16);overflow-x:auto;
+}
+.ep-tab{
+  background:#181e2c!important;color:#9aa4b8!important;border:1px solid transparent!important;
+  padding:7px 12px!important;border-radius:10px!important;font-size:12px!important;font-weight:700!important;white-space:nowrap;
+}
+.ep-tab.active{
+  background:rgba(56,189,248,.18)!important;color:#fff!important;border-color:rgba(56,189,248,.55)!important;
+}
+.ep-body{padding:16px 20px;overflow-y:auto;flex:1;max-height:62vh}
+.ep-pane{display:none}
+.ep-pane.active{display:block;animation:fadeUp .18s ease}
+.ep-wallet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:12px}
+.ep-wstat{background:#0c111c;border:1px solid rgba(56,189,248,.22);border-radius:12px;padding:10px}
+.ep-wstat span{font-size:10px;color:#9aa4b8;display:block;text-transform:uppercase;font-weight:700}
+.ep-wstat b{font-size:17px;color:#fff;display:block;margin-top:3px}
+.ep-footer{
+  padding:12px 20px;background:#10141e;border-top:1px solid rgba(148,163,184,.18);
+  display:flex;justify-content:flex-end;gap:10px;
+}
+body.mobile-view .modal.modal-pro{max-height:94dvh}
+body.mobile-view .ep-body{max-height:none;padding:14px 12px}
+body.mobile-view .ep-header{padding:14px 12px}
+body.mobile-view .ep-tabs{padding:8px 10px}
+body.mobile-view .ep-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+body.mobile-view .ep-footer button{flex:1;min-height:42px}
 </style>
 </head>
 <body>
@@ -1212,22 +1301,30 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       <div class="sb-logo"><svg width="44" height="44" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg"><rect width="108" height="108" rx="18" fill="#B91C1C"/><path d="M26,34h36c13,0 21,8 21,20s-8,20 -21,20H26V34zM39,45v18h22c5.5,0 9,-3.5 9,-9s-3.5,-9 -9,-9H39z" fill="#FFFFFF"/><path d="M26,81h56v7H26z" fill="#FACC15"/></svg></div>
       <div>
         <div class="sb-title">DashPilotAuto</div>
-        <div class="sb-ver">ADMIN PRO v3</div>
+        <div class="sb-ver">ADMIN PRO v4</div>
       </div>
       <button type="button" class="sb-close" aria-label="Cerrar menú" onclick="closeMobileDrawer()">✕</button>
     </div>
     <nav class="tabs">
+      <div class="sb-group-lbl">Operación</div>
       <button type="button" class="tab active" data-tab="users" onclick="showTab('users',this)">👥 Usuarios y Control</button>
       <button type="button" class="tab" id="alertsTabBtn" data-tab="alerts" onclick="showTab('alerts',this)">🛡️ Centro de Alertas</button>
       <button type="button" class="tab" id="ticketsTabBtn" data-tab="tickets" onclick="showTab('tickets',this)">💬 Soporte / Tickets</button>
-      <button type="button" class="tab" data-tab="audit" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
-      <button type="button" class="tab" data-tab="announcements" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
-      <button type="button" class="tab" data-tab="ranked" onclick="showTab('ranked',this)">🏆 Ranked y Temporadas</button>
-      <button type="button" class="tab" data-tab="community212" onclick="showTab('community212',this)">Comunidad y estado</button>
-      <button type="button" class="tab" data-tab="commercial213" onclick="showTab('commercial213',this)">Comercial y membresías</button>
-      <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
-      <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
       <button type="button" class="tab" data-tab="ops218" onclick="showTab('ops218',this)">⚡ Centro Ops & SaaS</button>
+      <div class="sb-group-lbl">Economía y Tienda</div>
+      <button type="button" class="tab" data-tab="wallet220" onclick="showTab('wallet220',this)">👛 Wallet y Ledger</button>
+      <button type="button" class="tab" data-tab="store220" onclick="showTab('store220',this)">🛍️ Tienda y Pases</button>
+      <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
+      <button type="button" class="tab" data-tab="commercial213" onclick="showTab('commercial213',this)">💼 Comercial y Membresías</button>
+      <div class="sb-group-lbl">Comunidad</div>
+      <button type="button" class="tab" data-tab="ranked" onclick="showTab('ranked',this)">🏆 Ranked, Clanes y Blitz</button>
+      <button type="button" class="tab" data-tab="community212" onclick="showTab('community212',this)">🌐 Comunidad y Estado</button>
+      <div class="sb-group-lbl">App y Experiencia</div>
+      <button type="button" class="tab" data-tab="announcements" onclick="showTab('announcements',this)">📢 Anuncios y Banners</button>
+      <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
+      <button type="button" class="tab" data-tab="ux220" onclick="showTab('ux220',this)">🎓 Tutorial y Badges</button>
+      <div class="sb-group-lbl">Sistema</div>
+      <button type="button" class="tab" data-tab="audit" onclick="showTab('audit',this)">📊 Auditoría y Métricas</button>
       <button type="button" class="tab" data-tab="config" onclick="showTab('config',this)">🎁 Referidos y Config</button>
     </nav>
     <div class="sb-footer">
@@ -1506,6 +1603,123 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
     </div>
 
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
+    <div id="tab-wallet220" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">👛 Consola Financiera de Wallet y Tokens</h2>
+          <button type="button" class="blue" onclick="loadWalletAdmin220()">↻ Actualizar Wallet</button>
+        </div>
+        <div id="w220Status" role="status" aria-live="polite" style="font-size:12px;color:#9aa4b8;margin-bottom:10px"></div>
+        <div id="w220Summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px"></div>
+        <h3 style="font-size:13px;margin:10px 0 8px;color:#f8fafc">Política Global de Wallet, P2P y Cashback</h3>
+        <div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="wpP2pTokens"> Permitir P2P DP Tokens / Pases</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="wpP2pUsd"> Permitir P2P Saldo USD</label>
+          <label style="font-size:12px">Límite diario P2P ($) <input id="wpDailyUsd" type="number" min="1" max="500" style="width:78px"></label>
+          <label style="font-size:12px">Cashback (%) <input id="wpCashback" type="number" min="0" max="30" style="width:68px"></label>
+          <label style="font-size:12px">Bono recarga (%) <input id="wpTopupBonus" type="number" min="0" max="50" style="width:68px"></label>
+          <label style="font-size:12px">Tokens por $1 recarga <input id="wpTopupTok" type="number" min="0" max="500" style="width:74px"></label>
+          <button type="button" class="emerald" onclick="saveWalletPolicy220()">Guardar Política</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎁 Generador de Gift Drops / Gift Passes</h2>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <input id="gdCode" placeholder="Código (vacío = automático)" style="width:160px">
+          <input id="gdTitle" placeholder="Título (ej. Lluvia VIP Viernes)" style="flex:2;min-width:170px">
+          <select id="gdType" style="width:150px">
+            <option value="dp_tokens">DP Tokens</option>
+            <option value="promo_cents">Bono Wallet (centavos)</option>
+            <option value="pass_hours">Pase PRO (horas)</option>
+            <option value="diamonds">Diamantes</option>
+          </select>
+          <input id="gdVal" type="number" value="100" min="1" style="width:90px" placeholder="Cantidad">
+          <input id="gdMax" type="number" value="10" min="1" style="width:80px" placeholder="Cupos">
+          <input id="gdDays" type="number" value="7" min="1" style="width:80px" placeholder="Días">
+          <button type="button" class="purple" onclick="createGiftDrop220()">+ Crear Gift Drop</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Código</th><th>Título</th><th>Recompensa</th><th>Canjes</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody id="gdBody220"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📒 Últimos Movimientos del Ledger Inmutable (dp_wallet_tx_220)</h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Fecha</th><th>Usuario</th><th>Tipo</th><th>Activo / Monto</th><th>Detalle</th></tr></thead>
+            <tbody id="wTxBody220"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-store220" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">🛍️ Catálogo de Tienda, DashPass, Pases y Cosméticos</h2>
+          <button type="button" class="blue" onclick="loadStoreAdmin220()">↻ Recargar Catálogo</button>
+        </div>
+        <div id="st220Status" role="status" aria-live="polite" style="font-size:12px;color:#9aa4b8;margin-bottom:10px"></div>
+        <input type="hidden" id="stId">
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <input id="stKey" placeholder="Clave única (ej. pass_12h_pro)" style="width:170px">
+          <select id="stCat" style="width:145px">
+            <option value="dashpass">DashPass PRO</option>
+            <option value="pass">Pase Consumible</option>
+            <option value="bundle">Bundle / Combo</option>
+            <option value="tokens">Pack DP Tokens</option>
+            <option value="theme">Tema Exclusivo</option>
+            <option value="title_effect">Efecto Título</option>
+            <option value="cosmetic">Cosmético</option>
+          </select>
+          <input id="stIcon" value="🎟️" style="width:58px" placeholder="Icon">
+          <input id="stTitle" placeholder="Nombre visible" style="flex:2;min-width:170px">
+          <input id="stBadge" placeholder="Badge (ej. TOP)" style="width:110px">
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <input id="stDesc" placeholder="Descripción para el driver" style="flex:2;min-width:180px">
+          <label style="font-size:12px">$ USD <input id="stUsd" type="number" step="0.01" min="0" value="4.99" style="width:76px"></label>
+          <label style="font-size:12px">Tokens <input id="stTok" type="number" min="0" value="0" style="width:76px"></label>
+          <label style="font-size:12px">💎 <input id="stDia" type="number" min="0" value="0" style="width:72px"></label>
+          <input id="stPayload" placeholder='Payload JSON (ej. {"hours":24,"tier":"pro"})' value="{}" style="flex:1;min-width:180px">
+          <button type="button" class="emerald" onclick="saveStoreItem220()">Guardar Artículo</button>
+          <button type="button" class="gray" onclick="resetStoreForm220()">Limpiar</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Artículo</th><th>Categoría</th><th>Precios (USD / Tokens / 💎)</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody id="stBody220"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-ux220" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">🎓 Tutorial Interactivo para Nuevos Usuarios y Badges UX</h2>
+          <div class="row">
+            <button type="button" class="blue" onclick="loadUxAdmin220()">↻ Cargar Config UX</button>
+            <button type="button" class="emerald" onclick="saveUxAdmin220()">Guardar UX en Vivo</button>
+          </div>
+        </div>
+        <div id="ux220Status" role="status" aria-live="polite" style="font-size:12px;color:#9aa4b8;margin-bottom:10px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="uxEnabled"> Tutorial automático activo</label>
+          <label style="font-size:12px">Versión tutorial (sube para relanzar) <input id="uxVersion" type="number" min="1" max="999" value="1" style="width:72px"></label>
+          <input id="uxWelcomeEs" placeholder="Título bienvenida ES" style="flex:1;min-width:190px">
+          <input id="uxWelcomeEn" placeholder="Título bienvenida EN" style="flex:1;min-width:190px">
+        </div>
+        <label>Configuración JSON de Pasos del Tutorial y Badges de Pestañas (OBLIGATORIO / RECOMENDADO / NUEVO / PRO)</label>
+        <textarea id="uxJsonEditor" rows="11" style="width:100%;font-family:monospace;font-size:12px"></textarea>
+      </div>
+    </div>
+
     <div id="tab-ops218" class="section">
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -1914,47 +2128,121 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
 </div>
 
 <!-- MODAL EDITAR USUARIO COMPLETO -->
-<div class="modal-bg" id="editModal">
-  <div class="modal">
-    <h2>Editar Usuario Completo</h2>
+<div class="modal-bg" id="editModal" onclick="if(event.target===this)closeEdit()">
+  <div class="modal modal-pro">
+    <div class="ep-header">
+      <div class="ep-top">
+        <div class="ep-avatar" id="epAvatar">DP</div>
+        <div class="ep-meta">
+          <h2 class="ep-title" id="epHeaderTitle">Expediente de Usuario</h2>
+          <div class="ep-sub" id="epHeaderMeta">Cargando perfil...</div>
+        </div>
+        <div class="ep-quick">
+          <button type="button" class="emerald" onclick="quickModalGrant220(24)">+24h</button>
+          <button type="button" class="blue" onclick="quickModalGrant220(168)">+7d</button>
+          <button type="button" class="amber" onclick="repairModalKv220()">Reparar KV</button>
+          <button type="button" class="gray" onclick="closeEdit()">✕</button>
+        </div>
+      </div>
+    </div>
     <input type="hidden" id="eId">
-    <div class="grid2">
-      <div><label>ID de Usuario (Login)</label><input id="eUsername" style="width:100%"></div>
-      <div><label>Rol</label><select id="eRole" style="width:100%"><option value="user">Driver (Normal)</option><option value="admin">Admin Principal</option></select></div>
-      <div><label>Correo</label><input id="eEmail" style="width:100%"></div>
-      <div><label>Nombre</label><input id="eName" style="width:100%"></div>
-      <div><label>Teléfono</label><input id="ePhone" style="width:100%"></div>
-      <div><label>Nueva Contraseña (opcional)</label><input id="ePass" type="password" autocomplete="new-password" placeholder="Vacío = sin cambios" style="width:100%"></div>
-      <div><label>Device ID</label><input id="eDevice" style="width:100%"></div>
-      <div><label>Plan (Tier)</label>
-        <select id="eTier" style="width:100%"><option value="none">NONE</option><option value="basic">BASIC</option><option value="pro">PRO</option><option value="elite">ELITE</option></select>
-      </div>
-      <div><label>Sumar/Restar Horas Licencia</label><input id="eAddHours" type="number" value="0" style="width:100%"></div>
-      <div><label>Bloqueo Permanente</label>
-        <select id="eBlocked" style="width:100%"><option value="0">No</option><option value="1">Sí (Permanente)</option></select>
-      </div>
-      <div><label>Bloqueo Temporal (Horas, 0=quitar)</label><input id="eBlockHours" type="number" min="0" max="8760" placeholder="Vacío = sin cambio" style="width:100%"></div>
-      <div><label>Rango (calculado a partir de XP)</label><select disabled id="eRank" style="width:100%"></select></div>
-      <div><label>Nivel (calculado a partir de XP)</label><input readonly id="eLevel" type="number" min="1" max="100" style="width:100%"></div>
-      <div><label>Diamantes</label><input id="eDiamonds" type="number" min="0" style="width:100%"></div>
-      <div><label>Ganancias Totales ($)</label><input id="eEarnings" type="number" step="0.01" style="width:100%"></div>
-      <div><label>Órdenes Aceptadas</label><input id="eOrders" type="number" style="width:100%"></div>
-      <div><label>Puntos XP</label><input id="eXp" type="number" style="width:100%"></div>
-      <div><label>Código de Referido</label><input id="eRefCode" style="width:100%"></div>
-      <div><label>Cantidad de Referidos</label><input id="eRefCount" type="number" style="width:100%"></div>
-      <div><label>Cuenta Verificada (Insignia Azul)</label><select id="eVerified" style="width:100%"><option value="0">No</option><option value="1">Sí (Verificado ✓)</option></select></div>
+    <div class="ep-tabs" role="tablist">
+      <button type="button" class="ep-tab active" data-eptab="profile" onclick="switchEditTab220('profile',this)">👤 Perfil</button>
+      <button type="button" class="ep-tab" data-eptab="wallet" onclick="switchEditTab220('wallet',this)">👛 Wallet y Plan</button>
+      <button type="button" class="ep-tab" data-eptab="progress" onclick="switchEditTab220('progress',this)">🏆 Progreso</button>
+      <button type="button" class="ep-tab" data-eptab="security" onclick="switchEditTab220('security',this)">🛡️ Seguridad</button>
+      <button type="button" class="ep-tab" data-eptab="history" onclick="switchEditTab220('history',this)">🕒 Historial y Notas</button>
     </div>
-    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
-      <label style="font-size:12px;color:#38bdf8;margin-bottom:6px">Notas de Soporte / Historial del Conductor</label>
-      <div class="row" style="margin-bottom:8px">
-        <input id="eNewNote" placeholder="Escribe una nota interna (ej. pidió reembolso, cambio de equipo...)" style="flex:1">
-        <button class="blue" type="button" onclick="addUserNote()">+ Nota</button>
+    <div class="ep-body">
+      <div id="ep-pane-profile" class="ep-pane active">
+        <div class="grid2">
+          <div><label>ID de Usuario (Login)</label><input id="eUsername" style="width:100%"></div>
+          <div><label>Rol</label><select id="eRole" style="width:100%"><option value="user">Driver (Normal)</option><option value="admin">Admin Principal</option></select></div>
+          <div><label>Correo</label><input id="eEmail" style="width:100%"></div>
+          <div><label>Nombre</label><input id="eName" style="width:100%"></div>
+          <div><label>Teléfono</label><input id="ePhone" style="width:100%"></div>
+          <div><label>Cuenta Verificada (Insignia Azul)</label><select id="eVerified" style="width:100%"><option value="0">No</option><option value="1">Sí (Verificado ✓)</option></select></div>
+          <div><label>Device ID</label><input id="eDevice" style="width:100%"></div>
+          <div><label>Nueva Contraseña (opcional)</label><input id="ePass" type="password" autocomplete="new-password" placeholder="Vacío = sin cambios" style="width:100%"></div>
+        </div>
       </div>
-      <div id="eNotesList" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+
+      <div id="ep-pane-wallet" class="ep-pane">
+        <div class="ep-wallet-grid">
+          <div class="ep-wstat"><span>Saldo USD</span><b id="epWUsd">$0.00</b></div>
+          <div class="ep-wstat"><span>Bono Promo</span><b id="epWPromo">$0.00</b></div>
+          <div class="ep-wstat"><span>DP Tokens</span><b id="epWTokens">0</b></div>
+          <div class="ep-wstat"><span>Pases en Bóveda</span><b id="epWPasses">0</b></div>
+          <div class="ep-wstat"><span>Estado Wallet</span><b id="epWState">ACTIVA</b></div>
+        </div>
+        <div class="grid2" style="margin-bottom:14px">
+          <div><label>Plan (Tier)</label><select id="eTier" style="width:100%"><option value="none">NONE</option><option value="basic">BASIC</option><option value="pro">PRO</option><option value="elite">ELITE</option></select></div>
+          <div><label>Sumar/Restar Horas Licencia</label><input id="eAddHours" type="number" value="0" style="width:100%"></div>
+        </div>
+        <div style="background:#0c111c;border:1px solid rgba(56,189,248,.28);border-radius:12px;padding:12px">
+          <label style="color:#38bdf8;font-size:12px;margin-bottom:8px">Ajuste Directo al Ledger de Wallet / Otorgar Pase</label>
+          <div class="row" style="gap:8px;margin-bottom:8px">
+            <select id="epAdjAsset" style="flex:1;min-width:150px">
+              <option value="usd_cents">Saldo USD (centavos, ej. 500 = $5)</option>
+              <option value="promo_cents">Bono Promo (centavos)</option>
+              <option value="dp_tokens">DP Tokens</option>
+              <option value="pass_12h">Otorgar Pase 12h PRO</option>
+              <option value="pass_24h">Otorgar Pase 24h PRO</option>
+              <option value="pass_48h">Otorgar Pase 48h PRO</option>
+              <option value="pass_7d">Otorgar Pase 7d PRO</option>
+            </select>
+            <input id="epAdjAmt" type="number" value="500" style="width:110px" placeholder="Monto (+ o -)">
+          </div>
+          <div class="row" style="gap:8px">
+            <input id="epAdjNote" placeholder="Motivo obligatorio del ajuste..." style="flex:1;min-width:180px">
+            <button type="button" class="emerald" onclick="applyWalletAdjust220()">Aplicar Ajuste</button>
+            <button type="button" class="amber" id="epFreezeBtn" onclick="toggleFreezeWallet220()">Congelar Wallet</button>
+          </div>
+          <div id="epWalletMsg" style="font-size:11px;color:#9aa4b8;margin-top:6px"></div>
+        </div>
+      </div>
+
+      <div id="ep-pane-progress" class="ep-pane">
+        <div class="grid2">
+          <div><label>Rango (calculado a partir de XP)</label><select disabled id="eRank" style="width:100%"></select></div>
+          <div><label>Nivel (calculado a partir de XP)</label><input readonly id="eLevel" type="number" min="1" max="100" style="width:100%"></div>
+          <div><label>Diamantes</label><input id="eDiamonds" type="number" min="0" style="width:100%"></div>
+          <div><label>Puntos XP</label><input id="eXp" type="number" style="width:100%"></div>
+          <div><label>Ganancias Totales ($)</label><input id="eEarnings" type="number" step="0.01" style="width:100%"></div>
+          <div><label>Órdenes Aceptadas</label><input id="eOrders" type="number" style="width:100%"></div>
+          <div><label>Código de Referido</label><input id="eRefCode" style="width:100%"></div>
+          <div><label>Cantidad de Referidos</label><input id="eRefCount" type="number" style="width:100%"></div>
+        </div>
+      </div>
+
+      <div id="ep-pane-security" class="ep-pane">
+        <div class="grid2">
+          <div><label>Bloqueo Permanente</label><select id="eBlocked" style="width:100%"><option value="0">No</option><option value="1">Sí (Permanente)</option></select></div>
+          <div><label>Bloqueo Temporal (Horas, 0=quitar)</label><input id="eBlockHours" type="number" min="0" max="8760" placeholder="Vacío = sin cambio" style="width:100%"></div>
+        </div>
+        <div style="margin-top:14px;padding:12px;background:#0c111c;border:1px solid rgba(148,163,184,.2);border-radius:12px">
+          <div id="epKvSummary" style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Sincronización D1 ↔ KV: sin consultar.</div>
+          <div class="row" style="gap:8px">
+            <button type="button" class="blue" onclick="repairModalKv220()">Resincronizar KV</button>
+            <button type="button" class="red" onclick="revokeModalSession220()">Revocar Sesión Activa</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ep-pane-history" class="ep-pane">
+        <label style="font-size:12px;color:#38bdf8;margin-bottom:6px">Notas de Soporte / Historial del Conductor</label>
+        <div class="row" style="margin-bottom:8px">
+          <input id="eNewNote" placeholder="Escribe una nota interna (ej. pidió reembolso, cambio de equipo...)" style="flex:1">
+          <button class="blue" type="button" onclick="addUserNote()">+ Nota</button>
+        </div>
+        <div id="eNotesList" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:12px"></div>
+        <label style="font-size:12px;color:#4ade80;margin-bottom:6px">Últimos Movimientos de Wallet</label>
+        <div id="epUserTxList" style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#cbd5e1"></div>
+      </div>
     </div>
-    <div class="row" style="margin-top:16px;justify-content:flex-end">
-      <button class="gray" onclick="closeEdit()">Cancelar</button>
-      <button onclick="saveEditUser()">Guardar Cambios</button>
+    <div class="ep-footer">
+      <button type="button" class="gray" onclick="closeEdit()">Cancelar</button>
+      <button type="button" class="emerald" onclick="saveEditUser()">Guardar Cambios</button>
     </div>
   </div>
 </div>
@@ -2013,6 +2301,9 @@ function showTab(name, el) {
   if (name === "community212") loadCommunity212();
   if (name === "commercial213") loadCommercial213();
   if (name === "ops218") { loadOpsCenter218(); loadKvInspector218(); loadFlashAdmin218(); loadDuelsAdmin218(); }
+  if (name === "wallet220") loadWalletAdmin220();
+  if (name === "store220") loadStoreAdmin220();
+  if (name === "ux220") loadUxAdmin220();
   if (typeof closeMobileDrawer === "function") closeMobileDrawer();
   if (document.body && document.body.classList && document.body.classList.contains("mobile-view")) {
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
@@ -2644,6 +2935,7 @@ function openEdit(id) {
   $("eVerified").value = u.is_verified ? "1" : "0";
   $("editModal").style.display = "flex";
   loadUserNotes(u.id);
+  if (typeof initEditModal220 === "function") initEditModal220(u);
 }
 
 async function loadUserNotes(userId) {
@@ -3810,7 +4102,7 @@ function renderCmdPalette() {
   var tabDefs = [
     ["users", "Usuarios y Control"], ["alerts", "Centro de Alertas"], ["tickets", "Soporte / Tickets"],
     ["audit", "Auditoría y Métricas"], ["announcements", "Anuncios y Banners"], ["ranked", "Ranked, Clanes y Blitz"],
-    ["community212", "Comunidad y Estado"], ["commercial213", "Comercial y Membresías"], ["ops218", "Centro Ops, D1-KV, Flash y Duelos"],
+    ["community212", "Comunidad y Estado"], ["commercial213", "Comercial y Membresías"], ["ops218", "Centro Ops, D1-KV, Flash y Duelos"], ["wallet220", "Wallet, Ledger y Gift Drops"], ["store220", "Tienda, DashPass y Pases"], ["ux220", "Tutorial y Badges UX"],
     ["payments", "Pagos y Cupones"], ["features", "Funciones por Pestaña"], ["config", "Referidos y Config"]
   ];
   tabDefs.forEach(function(td) {
@@ -4090,6 +4382,279 @@ async function autoMatchClanDuels218() {
   } catch (err) {
     if ($("duelsStatus218")) $("duelsStatus218").textContent = "Error: " + String(err && err.message ? err.message : err);
   }
+}
+
+var EP_WALLET_FROZEN_220 = false;
+var CACHE_STORE_220 = [];
+function switchEditTab220(pane, btn) {
+  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+  document.querySelectorAll(".ep-pane").forEach(function(p) { p.classList.remove("active"); });
+  document.querySelectorAll(".ep-tab").forEach(function(t) { t.classList.remove("active"); });
+  var target = $("ep-pane-" + pane);
+  if (target) target.classList.add("active");
+  if (btn && btn.classList) btn.classList.add("active");
+}
+function initEditModal220(u) {
+  var uname = String(u.username || ("DP-" + u.id));
+  if ($("epAvatar")) $("epAvatar").textContent = uname.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "DP";
+  if ($("epHeaderTitle")) $("epHeaderTitle").textContent = uname + " · " + String(u.name || "Driver");
+  if ($("epHeaderMeta")) $("epHeaderMeta").textContent = String(u.email || "") + " · Plan " + String(u.tier || "none").toUpperCase();
+  var firstBtn = typeof document !== "undefined" && typeof document.querySelector === "function" ? document.querySelector('.ep-tab[data-eptab="profile"]') : null;
+  switchEditTab220("profile", firstBtn);
+  if ($("epWalletMsg")) $("epWalletMsg").textContent = "";
+  loadEditUserWallet220(u.id);
+}
+async function loadEditUserWallet220(userId) {
+  try {
+    var d = await api("/admin/user-wallet-220?userId=" + encodeURIComponent(userId));
+    var a = d.account || {};
+    EP_WALLET_FROZEN_220 = Boolean(a.isFrozen);
+    if ($("epWUsd")) $("epWUsd").textContent = "$" + (Number(a.usdCents || 0) / 100).toFixed(2);
+    if ($("epWPromo")) $("epWPromo").textContent = "$" + (Number(a.promoCents || 0) / 100).toFixed(2);
+    if ($("epWTokens")) $("epWTokens").textContent = String(Number(a.dpTokens || 0));
+    if ($("epWPasses")) $("epWPasses").textContent = String((d.passes || []).filter(function(p) { return p.status === "stored"; }).length);
+    if ($("epWState")) $("epWState").textContent = EP_WALLET_FROZEN_220 ? "CONGELADA" : ("VIP " + Number(a.vipLevel || 0));
+    if ($("epFreezeBtn")) $("epFreezeBtn").textContent = EP_WALLET_FROZEN_220 ? "Descongelar Wallet" : "Congelar Wallet";
+    if ($("epKvSummary")) $("epKvSummary").textContent = d.kvStatus || "KV verificado.";
+    var txBox = $("epUserTxList");
+    if (txBox) {
+      txBox.replaceChildren();
+      var txs = d.transactions || [];
+      if (!txs.length) {
+        txBox.textContent = "Sin movimientos de wallet registrados.";
+      } else {
+        txs.slice(0, 12).forEach(function(tx) {
+          var row = document.createElement("div");
+          row.style.cssText = "background:#0c111c;border:1px solid #1e293b;border-radius:8px;padding:7px 9px";
+          row.textContent = new Date(Number(tx.created_at_ms || 0)).toLocaleDateString() + " · " + String(tx.kind) + " · " + String(tx.asset) + " (" + Number(tx.amount || 0) + ") — " + String(tx.note || "");
+          txBox.appendChild(row);
+        });
+      }
+    }
+  } catch (err) {
+    if ($("epWalletMsg")) $("epWalletMsg").textContent = "Error cargando wallet: " + String(err && err.message ? err.message : err);
+  }
+}
+async function applyWalletAdjust220() {
+  var uid = Number($("eId").value || 0);
+  var asset = String($("epAdjAsset") ? $("epAdjAsset").value : "usd_cents");
+  var amount = Number($("epAdjAmt") ? $("epAdjAmt").value : 0);
+  var note = String($("epAdjNote") ? $("epAdjNote").value : "").trim();
+  if (!uid || !note) {
+    if ($("epWalletMsg")) $("epWalletMsg").textContent = "Escribe un motivo obligatorio antes de ajustar.";
+    return;
+  }
+  try {
+    await api("/admin/wallet-adjust-220", { userId: uid, asset: asset, amount: amount, note: note });
+    if ($("epAdjNote")) $("epAdjNote").value = "";
+    if ($("epWalletMsg")) $("epWalletMsg").textContent = "Ajuste registrado en ledger inmutable.";
+    loadEditUserWallet220(uid);
+  } catch (err) {
+    if ($("epWalletMsg")) $("epWalletMsg").textContent = "Error: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleFreezeWallet220() {
+  var uid = Number($("eId").value || 0);
+  var next = !EP_WALLET_FROZEN_220;
+  if (!confirm(next ? "¿Congelar la billetera de este usuario?" : "¿Descongelar la billetera de este usuario?")) return;
+  await api("/admin/wallet-adjust-220", { userId: uid, freeze: next, note: next ? "Congelación administrativa" : "Descongelación administrativa" });
+  loadEditUserWallet220(uid);
+}
+async function quickModalGrant220(hours) {
+  var uid = Number($("eId").value || 0);
+  if (!uid) return;
+  await quickGrantById(uid, hours);
+  loadEditUserWallet220(uid);
+}
+async function repairModalKv220() {
+  var uid = Number($("eId").value || 0);
+  if (!uid) return;
+  await api("/admin/ops-kv-repair-218", { userId: uid });
+  loadEditUserWallet220(uid);
+}
+async function revokeModalSession220() {
+  var uid = Number($("eId").value || 0);
+  if (!uid) return;
+  await revokeProSession(uid);
+}
+
+async function loadWalletAdmin220() {
+  var sum = $("w220Summary"), st = $("w220Status"), gdTb = $("gdBody220"), txTb = $("wTxBody220");
+  if (!sum) return;
+  try {
+    var d = await api("/admin/wallet-overview-220");
+    var t = d.totals || {}, p = d.policy || {};
+    sum.replaceChildren();
+    [
+      ["Saldo USD Total", "$" + (Number(t.usdCents || 0) / 100).toFixed(2), "#4ade80"],
+      ["Crédito Promo", "$" + (Number(t.promoCents || 0) / 100).toFixed(2), "#38bdf8"],
+      ["DP Tokens", String(Number(t.dpTokens || 0)), "#facc15"],
+      ["Pases Guardados", String(Number(t.storedPasses || 0)), "#c084fc"],
+      ["Wallets Congeladas", String(Number(t.frozenCount || 0)), "#f87171"]
+    ].forEach(function(c) { renderSaasCard(sum, c[0], c[1], c[2]); });
+    if ($("wpP2pTokens")) $("wpP2pTokens").checked = Boolean(p.p2pTokensEnabled);
+    if ($("wpP2pUsd")) $("wpP2pUsd").checked = Boolean(p.p2pUsdEnabled);
+    if ($("wpDailyUsd")) $("wpDailyUsd").value = String(Math.round(Number(p.dailyTransferLimitUsdCents || 5000) / 100));
+    if ($("wpCashback")) $("wpCashback").value = String(Number(p.cashbackPct || 5));
+    if ($("wpTopupBonus")) $("wpTopupBonus").value = String(Number(p.topupBonusPct || 10));
+    if ($("wpTopupTok")) $("wpTopupTok").value = String(Number(p.topupTokensPerUsd || 10));
+    if (gdTb) {
+      gdTb.replaceChildren();
+      (d.giftDrops || []).forEach(function(g) {
+        var tr = document.createElement("tr");
+        [g.code, g.title, g.reward_type + " (" + g.reward_value + ")", g.claimed_count + "/" + g.max_claims, Number(g.active || 0) === 1 ? "ACTIVO" : "PAUSADO"].forEach(function(v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        var tdA = document.createElement("td");
+        var b = document.createElement("button"); b.type = "button"; b.className = "gray"; b.textContent = "Borrar";
+        b.onclick = function() { deleteGiftDrop220(g.id); };
+        tdA.appendChild(b); tr.appendChild(tdA); gdTb.appendChild(tr);
+      });
+    }
+    if (txTb) {
+      txTb.replaceChildren();
+      (d.transactions || []).forEach(function(tx) {
+        var tr = document.createElement("tr");
+        [new Date(Number(tx.created_at_ms || 0)).toLocaleString(), "#" + tx.user_id, tx.kind, tx.asset + " (" + tx.amount + ")", tx.note || "-"].forEach(function(v) {
+          var td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td);
+        });
+        txTb.appendChild(tr);
+      });
+    }
+    if (st) st.textContent = "Consola Wallet actualizada " + new Date().toLocaleTimeString();
+  } catch (err) {
+    if (st) st.textContent = "Error cargando Wallet: " + String(err && err.message ? err.message : err);
+  }
+}
+async function saveWalletPolicy220() {
+  await api("/admin/wallet-policy-220", {
+    p2pTokensEnabled: Boolean($("wpP2pTokens") && $("wpP2pTokens").checked),
+    p2pUsdEnabled: Boolean($("wpP2pUsd") && $("wpP2pUsd").checked),
+    dailyTransferLimitUsdCents: Math.round(Number($("wpDailyUsd") ? $("wpDailyUsd").value : 50) * 100),
+    cashbackPct: Number($("wpCashback") ? $("wpCashback").value : 5),
+    topupBonusPct: Number($("wpTopupBonus") ? $("wpTopupBonus").value : 10),
+    topupTokensPerUsd: Number($("wpTopupTok") ? $("wpTopupTok").value : 10)
+  });
+  loadWalletAdmin220();
+}
+async function createGiftDrop220() {
+  await api("/admin/gift-drop-220", {
+    code: String($("gdCode") ? $("gdCode").value : ""),
+    title: String($("gdTitle") ? $("gdTitle").value : "Regalo DashPilot"),
+    rewardType: String($("gdType") ? $("gdType").value : "dp_tokens"),
+    rewardValue: Number($("gdVal") ? $("gdVal").value : 100),
+    maxClaims: Number($("gdMax") ? $("gdMax").value : 10),
+    days: Number($("gdDays") ? $("gdDays").value : 7)
+  });
+  if ($("gdCode")) $("gdCode").value = "";
+  if ($("gdTitle")) $("gdTitle").value = "";
+  loadWalletAdmin220();
+}
+async function deleteGiftDrop220(id) {
+  if (!confirm("¿Eliminar este Gift Drop?")) return;
+  await api("/admin/gift-drop-220", { deleteId: Number(id) });
+  loadWalletAdmin220();
+}
+
+async function loadStoreAdmin220() {
+  var tb = $("stBody220"), st = $("st220Status");
+  if (!tb) return;
+  try {
+    var d = await api("/admin/store-catalog-220");
+    CACHE_STORE_220 = d.items || [];
+    tb.replaceChildren();
+    CACHE_STORE_220.forEach(function(it) {
+      var tr = document.createElement("tr");
+      var prices = "$" + (Number(it.price_usd_cents || 0) / 100).toFixed(2) + " / " + Number(it.price_tokens || 0) + " tok / " + Number(it.price_diamonds || 0) + " 💎";
+      [String(it.icon || "🛍️") + " " + String(it.title) + " (" + String(it.item_key) + ")", String(it.category), prices, Number(it.active || 0) === 1 ? "ACTIVO" : "PAUSADO"].forEach(function(v) {
+        var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      });
+      var tdA = document.createElement("td"); tdA.className = "row";
+      var eBtn = document.createElement("button"); eBtn.type = "button"; eBtn.className = "blue"; eBtn.textContent = "Editar";
+      eBtn.onclick = function() { editStoreItem220(it.id); };
+      var dBtn = document.createElement("button"); dBtn.type = "button"; dBtn.className = "gray"; dBtn.textContent = "Borrar";
+      dBtn.onclick = function() { deleteStoreItem220(it.id); };
+      tdA.appendChild(eBtn); tdA.appendChild(dBtn); tr.appendChild(tdA); tb.appendChild(tr);
+    });
+    if (st) st.textContent = "Artículos en catálogo: " + CACHE_STORE_220.length;
+  } catch (err) {
+    if (st) st.textContent = "Error catálogo: " + String(err && err.message ? err.message : err);
+  }
+}
+function editStoreItem220(id) {
+  var it = CACHE_STORE_220.find(function(x) { return Number(x.id) === Number(id); });
+  if (!it) return;
+  if ($("stId")) $("stId").value = it.id;
+  if ($("stKey")) $("stKey").value = it.item_key || "";
+  if ($("stCat")) $("stCat").value = it.category || "pass";
+  if ($("stIcon")) $("stIcon").value = it.icon || "🛍️";
+  if ($("stTitle")) $("stTitle").value = it.title || "";
+  if ($("stBadge")) $("stBadge").value = it.badge || "";
+  if ($("stDesc")) $("stDesc").value = it.description || "";
+  if ($("stUsd")) $("stUsd").value = (Number(it.price_usd_cents || 0) / 100).toFixed(2);
+  if ($("stTok")) $("stTok").value = String(it.price_tokens || 0);
+  if ($("stDia")) $("stDia").value = String(it.price_diamonds || 0);
+  if ($("stPayload")) $("stPayload").value = it.payload_json || "{}";
+}
+function resetStoreForm220() {
+  ["stId", "stKey", "stTitle", "stBadge", "stDesc"].forEach(function(k) { if ($(k)) $(k).value = ""; });
+  if ($("stUsd")) $("stUsd").value = "4.99";
+  if ($("stTok")) $("stTok").value = "0";
+  if ($("stDia")) $("stDia").value = "0";
+  if ($("stPayload")) $("stPayload").value = "{}";
+}
+async function saveStoreItem220() {
+  await api("/admin/store-catalog-220", {
+    id: $("stId") && $("stId").value ? Number($("stId").value) : null,
+    itemKey: String($("stKey") ? $("stKey").value : ""),
+    category: String($("stCat") ? $("stCat").value : "pass"),
+    icon: String($("stIcon") ? $("stIcon").value : "🛍️"),
+    title: String($("stTitle") ? $("stTitle").value : ""),
+    badge: String($("stBadge") ? $("stBadge").value : ""),
+    description: String($("stDesc") ? $("stDesc").value : ""),
+    priceUsdCents: Math.round(Number($("stUsd") ? $("stUsd").value : 0) * 100),
+    priceTokens: Number($("stTok") ? $("stTok").value : 0),
+    priceDiamonds: Number($("stDia") ? $("stDia").value : 0),
+    payloadJson: String($("stPayload") ? $("stPayload").value : "{}")
+  });
+  resetStoreForm220();
+  loadStoreAdmin220();
+}
+async function deleteStoreItem220(id) {
+  if (!confirm("¿Eliminar artículo del catálogo?")) return;
+  await api("/admin/store-catalog-220", { deleteId: Number(id) });
+  loadStoreAdmin220();
+}
+
+async function loadUxAdmin220() {
+  var st = $("ux220Status");
+  try {
+    var d = await api("/admin/ux-config-220");
+    var c = d.config || {};
+    if ($("uxEnabled")) $("uxEnabled").checked = Boolean(c.enabled);
+    if ($("uxVersion")) $("uxVersion").value = String(c.tourVersion || 1);
+    if ($("uxWelcomeEs")) $("uxWelcomeEs").value = String(c.welcomeTitleEs || "");
+    if ($("uxWelcomeEn")) $("uxWelcomeEn").value = String(c.welcomeTitleEn || "");
+    if ($("uxJsonEditor")) $("uxJsonEditor").value = JSON.stringify({ steps: c.steps || [], tabBadges: c.tabBadges || {} }, null, 2);
+    if (st) st.textContent = "Configuración UX cargada (versión tutorial " + Number(c.tourVersion || 1) + ").";
+  } catch (err) {
+    if (st) st.textContent = "Error UX: " + String(err && err.message ? err.message : err);
+  }
+}
+async function saveUxAdmin220() {
+  var st = $("ux220Status");
+  var parsed = {};
+  try { parsed = JSON.parse($("uxJsonEditor") ? $("uxJsonEditor").value : "{}"); }
+  catch (e) { if (st) st.textContent = "JSON inválido: " + e.message; return; }
+  await api("/admin/ux-config-220", {
+    enabled: Boolean($("uxEnabled") && $("uxEnabled").checked),
+    tourVersion: Number($("uxVersion") ? $("uxVersion").value : 1),
+    welcomeTitleEs: String($("uxWelcomeEs") ? $("uxWelcomeEs").value : ""),
+    welcomeTitleEn: String($("uxWelcomeEn") ? $("uxWelcomeEn").value : ""),
+    steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+    tabBadges: parsed.tabBadges && typeof parsed.tabBadges === "object" ? parsed.tabBadges : {}
+  });
+  if (st) st.textContent = "Configuración de Tutorial y Badges publicada en /app-config.";
 }
 </script>
 </body>
@@ -4473,6 +5038,250 @@ async function computeBlitzProgress(db, ch, user, myClanId) {
   return sum;
 }
 
+const DEFAULT_WALLET_POLICY_220 = {
+  p2pTokensEnabled: true,
+  p2pUsdEnabled: false,
+  dailyTransferLimitUsdCents: 5000,
+  dailyTransferLimitTokens: 2000,
+  cashbackPct: 5,
+  topupBonusPct: 10,
+  topupTokensPerUsd: 10,
+  topupTiersCents: [500, 1000, 2500, 5000, 10000]
+};
+
+const DEFAULT_UX_CONFIG_220 = {
+  enabled: true,
+  tourVersion: 1,
+  welcomeTitleEs: "Domina tus turnos con DashPilotAuto",
+  welcomeTitleEn: "Master your shifts with DashPilotAuto",
+  steps: [
+    { id: "welcome", icon: "rocket", titleEs: "Configura tu meta diaria", titleEn: "Set your daily goal", bodyEs: "Define cuánto quieres ganar hoy y deja que la burbuja calcule tu $/hr y $/mi real.", bodyEn: "Set your daily earnings target and let the bubble compute real $/hr and $/mi." },
+    { id: "permissions", icon: "shield", titleEs: "Activa los 3 permisos obligatorios", titleEn: "Enable the 3 required permissions", bodyEs: "Accesibilidad, Burbuja flotante y Batería sin restricciones mantienen el radar activo.", bodyEn: "Accessibility, Floating Bubble, and Unrestricted Battery keep the radar alive." },
+    { id: "filters", icon: "tune", titleEs: "Ajusta tus filtros clave", titleEn: "Tune your key filters", bodyEs: "Configura mínimo $/mi, pago mínimo y distancia máxima antes de salir a calle.", bodyEn: "Configure minimum $/mi, min payout, and max distance before going online." },
+    { id: "practice", icon: "bolt", titleEs: "Prueba una oferta simulada", titleEn: "Try a simulated offer", bodyEs: "Observa el semáforo de rentabilidad y alertas de bebidas/sopas sin arriesgar tu AR.", bodyEn: "Review the profitability verdict and fragile-item alerts without risking your AR." },
+    { id: "wallet", icon: "wallet", titleEs: "Wallet, DashPass y Clanes", titleEn: "Wallet, DashPass & Clans", bodyEs: "Recarga saldo, guarda pases 12h/48h, desbloquea temas exclusivos y compite en equipo.", bodyEn: "Top up credit, store 12h/48h passes, unlock themes, and compete with your clan." }
+  ],
+  tabBadges: {
+    PERMISSIONS: "OBLIGATORIO",
+    FILTERS: "ESENCIAL",
+    BUBBLE: "ESENCIAL",
+    PROTECTION: "RECOMENDADO",
+    WALLET: "NUEVO",
+    THEMES: "PRO",
+    RANKED: "COMPITE"
+  }
+};
+
+const DEFAULT_STORE_CATALOG_220 = [
+  ["dashpass_pro", "dashpass", "DashPass PRO (Temporada)", "Desbloquea la ruta PRO de los 25 niveles de la temporada actual.", "🎟️", "POPULAR", 499, 500, 0, '{"dashpassPro":true}', 1],
+  ["pass_12h_pro", "pass", "Pase Turno 12h PRO", "Guárdalo en tu bóveda y actívalo solo cuando salgas a repartir.", "⚡", "FLEX", 199, 200, 0, '{"hours":12,"tier":"pro"}', 2],
+  ["pass_24h_pro", "pass", "Pase 24h PRO", "1 día completo PRO activable cuando tú decidas.", "🔥", "", 249, 250, 0, '{"hours":24,"tier":"pro"}', 3],
+  ["pass_48h_pro", "pass", "Pase Fin de Semana 48h", "Ideal para viernes a domingo sin pagar días libres.", "🏁", "AHORRO", 399, 400, 0, '{"hours":48,"tier":"pro"}', 4],
+  ["pack_5x12h_pro", "bundle", "Pack 5 Turnos 12h PRO", "5 pases de 12h guardados en tu bóveda (+50 DP Tokens gratis).", "📦", "-20%", 799, 800, 0, '{"passesCount":5,"hours":12,"tier":"pro","bonusTokens":50}', 5],
+  ["tokens_500", "tokens", "Pack 500 DP Tokens", "Usa DP Tokens para cosméticos, pases, envíos P2P y mejoras.", "🪙", "BONUS", 499, 0, 0, '{"tokens":500}', 6],
+  ["bundle_turbo", "bundle", "Bundle Turbo PRO", "48h PRO + 250 DP Tokens + Tema Solar Gold + Efecto Shimmer.", "🚀", "VIP", 899, 900, 0, '{"hours":48,"tier":"pro","bonusTokens":250,"unlockKeys":["theme_solar_gold","fx_shimmer_gold"]}', 7],
+  ["theme_solar_gold", "theme", "Tema Solar Gold", "Paleta oscura premium con acentos oro metálico y HUD brillante.", "🎨", "EXCLUSIVO", 199, 180, 150, '{"themeId":"solar_gold"}', 8],
+  ["theme_cyber_cobalt", "theme", "Tema Cyber Cobalt", "Azul neón de alto contraste inspirado en cabina nocturna.", "🌌", "NUEVO", 199, 180, 150, '{"themeId":"cyber_cobalt"}', 9],
+  ["fx_shimmer_gold", "title_effect", "Efecto Título Shimmer Neón", "Animación fluida de brillo metálico continuo en encabezados.", "✨", "ANIMADO", 149, 120, 100, '{"titleFx":"shimmer_gold"}', 10]
+];
+
+function getWalletPolicy220(config) {
+  try {
+    if (config && config.wallet_policy_json) {
+      const p = JSON.parse(config.wallet_policy_json);
+      return { ...DEFAULT_WALLET_POLICY_220, ...p };
+    }
+  } catch (_) {}
+  return { ...DEFAULT_WALLET_POLICY_220 };
+}
+
+function getUxConfig220(config) {
+  try {
+    if (config && config.onboarding_ux_json) {
+      const c = JSON.parse(config.onboarding_ux_json);
+      return { ...DEFAULT_UX_CONFIG_220, ...c };
+    }
+  } catch (_) {}
+  return { ...DEFAULT_UX_CONFIG_220 };
+}
+
+function computeVipLevel220(totalSpentCents) {
+  const s = Number(totalSpentCents || 0);
+  if (s >= 20000) return 5;
+  if (s >= 10000) return 4;
+  if (s >= 5000) return 3;
+  if (s >= 2000) return 2;
+  if (s >= 500) return 1;
+  return 0;
+}
+
+async function ensureWalletSchema220(db) {
+  if (!db) return;
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS dp_wallet_accounts_220 (user_id INTEGER PRIMARY KEY, usd_cents INTEGER NOT NULL DEFAULT 0, promo_cents INTEGER NOT NULL DEFAULT 0, dp_tokens INTEGER NOT NULL DEFAULT 0, total_topup_cents INTEGER NOT NULL DEFAULT 0, total_spent_cents INTEGER NOT NULL DEFAULT 0, vip_level INTEGER NOT NULL DEFAULT 0, is_frozen INTEGER NOT NULL DEFAULT 0, pin_hash TEXT NOT NULL DEFAULT '', equipped_theme TEXT NOT NULL DEFAULT '', equipped_title_fx TEXT NOT NULL DEFAULT '', updated_at_ms INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS dp_wallet_tx_220 (id INTEGER PRIMARY KEY AUTOINCREMENT, tx_ref TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL, counterparty_id INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, asset TEXT NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', created_at_ms INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS dp_user_passes_220 (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, pass_code TEXT NOT NULL, title TEXT NOT NULL, tier TEXT NOT NULL DEFAULT 'pro', duration_hours INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'stored', source TEXT NOT NULL DEFAULT 'store', created_at_ms INTEGER NOT NULL, activated_at_ms INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS dp_store_catalog_220 (id INTEGER PRIMARY KEY AUTOINCREMENT, item_key TEXT UNIQUE NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '🛍️', badge TEXT NOT NULL DEFAULT '', price_usd_cents INTEGER NOT NULL DEFAULT 0, price_tokens INTEGER NOT NULL DEFAULT 0, price_diamonds INTEGER NOT NULL DEFAULT 0, payload_json TEXT NOT NULL DEFAULT '{}', sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, updated_at_ms INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS dp_user_inventory_220 (user_id INTEGER NOT NULL, item_key TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'cosmetic', source TEXT NOT NULL DEFAULT 'store', acquired_at_ms INTEGER NOT NULL, PRIMARY KEY (user_id, item_key))`,
+    `CREATE TABLE IF NOT EXISTS dp_gift_drops_220 (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, creator_user_id INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, reward_type TEXT NOT NULL, reward_value INTEGER NOT NULL, reward_tier TEXT NOT NULL DEFAULT 'pro', max_claims INTEGER NOT NULL DEFAULT 1, claimed_count INTEGER NOT NULL DEFAULT 0, message TEXT NOT NULL DEFAULT '', expires_at_ms INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at_ms INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS dp_gift_claims_220 (drop_id INTEGER NOT NULL, user_id INTEGER NOT NULL, claimed_at_ms INTEGER NOT NULL, PRIMARY KEY (drop_id, user_id))`
+  ];
+  for (const s of stmts) { try { await db.prepare(s).run(); } catch (_) {} }
+  try {
+    const cnt = await db.prepare("SELECT COUNT(*) AS c FROM dp_store_catalog_220").first();
+    if (!cnt || Number(cnt.c || 0) === 0) {
+      const now = Date.now();
+      for (const row of DEFAULT_STORE_CATALOG_220) {
+        await db.prepare(
+          "INSERT OR IGNORE INTO dp_store_catalog_220 (item_key, category, title, description, icon, badge, price_usd_cents, price_tokens, price_diamonds, payload_json, sort_order, active, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)"
+        ).bind(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10], now).run();
+      }
+    }
+  } catch (_) {}
+}
+
+async function ensureWalletAccount220(db, userId) {
+  const now = Date.now();
+  await db.prepare("INSERT OR IGNORE INTO dp_wallet_accounts_220 (user_id, updated_at_ms) VALUES (?, ?)").bind(userId, now).run();
+  return await db.prepare("SELECT * FROM dp_wallet_accounts_220 WHERE user_id = ?").bind(userId).first();
+}
+
+async function hasDashPassPro220(db, user, seasonNumber) {
+  if (user.role === "admin" || (["pro", "elite"].includes(String(user.tier || "")) && Number(user.expires_at_ms || 0) > Date.now())) {
+    return true;
+  }
+  try {
+    await ensureWalletSchema220(db);
+    const inv = await db.prepare(
+      "SELECT item_key FROM dp_user_inventory_220 WHERE user_id = ? AND item_key IN ('dashpass_pro', ?) LIMIT 1"
+    ).bind(user.id, `dashpass_pro_s${seasonNumber}`).first();
+    return Boolean(inv);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function creditWalletTopup220(env, session) {
+  const meta = session?.metadata || {};
+  const userId = Number(meta.userId || 0);
+  const amountCents = Number(session?.amount_total || 0);
+  const expected = Number(meta.expectedAmountCents || amountCents);
+  const sessId = String(session?.id || "");
+  if (!userId || !sessId || session?.currency !== "usd" || amountCents < 500 || amountCents > 25000 || amountCents !== expected) {
+    return { status: 400, error: "Datos de recarga inválidos" };
+  }
+  await ensureWalletSchema220(env.DB);
+  const acct = await ensureWalletAccount220(env.DB, userId);
+  const txRef = `stripe_topup:${sessId}`;
+  const now = Date.now();
+  const ins = await env.DB.prepare(
+    "INSERT OR IGNORE INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'topup', 'usd_cents', ?, ?, ?)"
+  ).bind(txRef, userId, amountCents, `Recarga Stripe $${(amountCents / 100).toFixed(2)}`, now).run();
+  if (ins.meta?.changes !== 1) return { status: 200, duplicate: true };
+
+  const cfg = await getConfigMap(env);
+  const pol = getWalletPolicy220(cfg);
+  const promoBonus = Math.round(amountCents * Math.max(0, Math.min(50, Number(pol.topupBonusPct || 0))) / 100);
+  const tokBonus = Math.round((amountCents / 100) * Math.max(0, Math.min(500, Number(pol.topupTokensPerUsd || 0))));
+  const nextTopup = Number(acct.total_topup_cents || 0) + amountCents;
+  const nextVip = computeVipLevel220(Number(acct.total_spent_cents || 0) + nextTopup);
+
+  await env.DB.prepare(
+    "UPDATE dp_wallet_accounts_220 SET usd_cents = usd_cents + ?, promo_cents = promo_cents + ?, dp_tokens = dp_tokens + ?, total_topup_cents = ?, vip_level = ?, updated_at_ms = ? WHERE user_id = ?"
+  ).bind(amountCents, promoBonus, tokBonus, nextTopup, nextVip, now, userId).run();
+
+  if (promoBonus > 0) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'topup_bonus', 'promo_cents', ?, 'Bono promocional por recarga', ?)"
+    ).bind(`${txRef}:promo`, userId, promoBonus, now).run();
+  }
+  if (tokBonus > 0) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'topup_bonus', 'dp_tokens', ?, 'DP Tokens de regalo por recarga', ?)"
+    ).bind(`${txRef}:tok`, userId, tokBonus, now).run();
+  }
+  return { status: 200, duplicate: false, amountCents, promoBonus, tokBonus };
+}
+
+async function grantStoreItemPayload220(db, user, item, seasonNumber, now) {
+  let payload = {};
+  try { payload = JSON.parse(item.payload_json || "{}"); } catch (_) {}
+  const granted = [];
+  if (item.category === "dashpass" || payload.dashpassPro) {
+    await db.prepare(
+      "INSERT OR REPLACE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, 'dashpass', 'store', ?)"
+    ).bind(user.id, `dashpass_pro_s${seasonNumber}`, now).run();
+    granted.push(`DashPass PRO Temp. ${seasonNumber}`);
+  }
+  if (item.category === "pass" || Number(payload.passesCount || 0) > 0 || (item.category === "bundle" && Number(payload.hours || 0) > 0)) {
+    const cnt = Math.max(1, Math.min(10, Number(payload.passesCount || 1)));
+    const hrs = Math.max(1, Number(payload.hours || 12));
+    const tier = String(payload.tier || "pro");
+    for (let i = 0; i < cnt; i++) {
+      await db.prepare(
+        "INSERT INTO dp_user_passes_220 (user_id, pass_code, title, tier, duration_hours, status, source, created_at_ms) VALUES (?, ?, ?, ?, ?, 'stored', 'store', ?)"
+      ).bind(user.id, item.item_key, `${hrs}h ${tier.toUpperCase()}`, tier, hrs, now).run();
+    }
+    granted.push(`${cnt}x Pase ${hrs}h ${tier.toUpperCase()} en Bóveda`);
+  }
+  const addTok = Number(payload.tokens || 0) + Number(payload.bonusTokens || 0);
+  if (addTok > 0) {
+    await db.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?").bind(addTok, now, user.id).run();
+    granted.push(`+${addTok} DP Tokens`);
+  }
+  if (["theme", "title_effect", "cosmetic"].includes(item.category)) {
+    await db.prepare(
+      "INSERT OR REPLACE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, ?, 'store', ?)"
+    ).bind(user.id, item.item_key, item.category, now).run();
+    granted.push(item.title);
+  }
+  if (Array.isArray(payload.unlockKeys)) {
+    for (const uk of payload.unlockKeys) {
+      await db.prepare(
+        "INSERT OR IGNORE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, 'cosmetic', 'bundle', ?)"
+      ).bind(user.id, String(uk), now).run();
+    }
+  }
+  return granted;
+}
+
+async function creditDirectStoreBuy220(env, session) {
+  const meta = session?.metadata || {};
+  const userId = Number(meta.userId || 0);
+  const itemKey = String(meta.itemKey || "").trim();
+  const amountCents = Number(session?.amount_total || 0);
+  const expected = Number(meta.expectedAmountCents || amountCents);
+  const sessId = String(session?.id || "");
+  if (!userId || !itemKey || !sessId || session?.currency !== "usd" || amountCents < 50 || amountCents !== expected) {
+    return { status: 400, error: "Datos de compra directa inválidos" };
+  }
+  await ensureWalletSchema220(env.DB);
+  const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  if (!user) return { status: 404, error: "Usuario no encontrado" };
+  const item = await env.DB.prepare("SELECT * FROM dp_store_catalog_220 WHERE item_key = ?").bind(itemKey).first();
+  if (!item) return { status: 404, error: "Artículo no encontrado" };
+  const acct = await ensureWalletAccount220(env.DB, userId);
+  const now = Date.now();
+  const txRef = `stripe_store:${sessId}`;
+  const ins = await env.DB.prepare(
+    "INSERT OR IGNORE INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'store_stripe', 'usd_cents', ?, ?, ?)"
+  ).bind(txRef, userId, -amountCents, `Compra Stripe: ${item.title}`, now).run();
+  if (ins.meta?.changes !== 1) return { status: 200, duplicate: true };
+
+  const cfg = await getConfigMap(env);
+  const pol = getWalletPolicy220(cfg);
+  const seasonNumber = Number(cfg.season_number || 1);
+  const cashbackTokens = Math.max(0, Math.round((amountCents / 100) * Number(pol.cashbackPct || 0)));
+  const nextSpent = Number(acct.total_spent_cents || 0) + amountCents;
+  const nextVip = computeVipLevel220(nextSpent + Number(acct.total_topup_cents || 0));
+  await env.DB.prepare(
+    "UPDATE dp_wallet_accounts_220 SET total_spent_cents = ?, vip_level = ?, dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?"
+  ).bind(nextSpent, nextVip, cashbackTokens, now, userId).run();
+
+  const granted = await grantStoreItemPayload220(env.DB, user, item, seasonNumber, now);
+  return { status: 200, duplicate: false, itemTitle: item.title, amountCents, granted };
+}
+
 const DASHPASS_LEVELS_25 = Array.from({ length: 25 }, (_, i) => {
   const lv = i + 1;
   return {
@@ -4704,6 +5513,7 @@ async function ensureSecuritySchema(db) {
       recovered_at_ms INTEGER NOT NULL DEFAULT 0
     )`).run();
   } catch (_) {}
+  try { await ensureWalletSchema220(db); } catch (_) {}
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS dp_flash_events_218 (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -5432,7 +6242,9 @@ async function handleRequest(request, env, ctx = null) {
           ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, reward_type, reward_value, time_unit, coupon_code, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
           : [],
         ocrRules: getOcrRulesFromConfig(config),
-        activeFlashEvent: env.DB ? await getActiveFlashEvent218(env.DB) : null
+        activeFlashEvent: env.DB ? await getActiveFlashEvent218(env.DB) : null,
+        walletPolicy: getWalletPolicy220(config),
+        onboardingUx: getUxConfig220(config)
       });
     }
 
@@ -5868,7 +6680,7 @@ async function handleRequest(request, env, ctx = null) {
       const cfg = await getConfigMap(env);
       const seasonNumber = Number(cfg.season_number || 1);
       const points = Number(user.xp_points || 0) + Number(user.accepted_orders || 0) * 35;
-      const proUnlocked = user.role === "admin" || (["pro", "elite"].includes(String(user.tier || "")) && Number(user.expires_at_ms || 0) > Date.now());
+      const proUnlocked = await hasDashPassPro220(env.DB, user, seasonNumber);
       const claims = (await env.DB.prepare(
         "SELECT level, track FROM dp_dashpass_claims WHERE user_id = ? AND season_number = ?"
       ).bind(user.id, seasonNumber).all()).results || [];
@@ -5904,7 +6716,7 @@ async function handleRequest(request, env, ctx = null) {
       const seasonNumber = Number(cfg.season_number || 1);
       const points = Number(user.xp_points || 0) + Number(user.accepted_orders || 0) * 35;
       if (points < spec.requiredPoints) return json({ error: `Necesitas ${spec.requiredPoints} pts para el nivel ${lvNum}.` }, 400);
-      const proUnlocked = user.role === "admin" || (["pro", "elite"].includes(String(user.tier || "")) && Number(user.expires_at_ms || 0) > Date.now());
+      const proUnlocked = await hasDashPassPro220(env.DB, user, seasonNumber);
       if (track === "pro" && !proUnlocked) return json({ error: "Activa PRO o Élite para reclamar la ruta PRO." }, 403);
       const now = Date.now();
       const ins = await env.DB.prepare(
@@ -5983,6 +6795,451 @@ async function handleRequest(request, env, ctx = null) {
       const pJson = await pResp.json().catch(() => ({}));
       if (!pResp.ok || !pJson.url) return json({ error: pJson.error?.message || "No se pudo abrir el Portal de Stripe." }, 500);
       return json({ ok: true, portalUrl: pJson.url });
+    }
+
+    if (request.method === "GET" && url.pathname === "/wallet/overview") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const cfg = await getConfigMap(env);
+      const policy = getWalletPolicy220(cfg);
+      const acct = await ensureWalletAccount220(env.DB, user.id);
+      const passes = (await env.DB.prepare(
+        "SELECT id, pass_code, title, tier, duration_hours, status, source, created_at_ms, activated_at_ms FROM dp_user_passes_220 WHERE user_id = ? ORDER BY CASE status WHEN 'stored' THEN 0 ELSE 1 END, id DESC LIMIT 30"
+      ).bind(user.id).all()).results || [];
+      const txs = (await env.DB.prepare(
+        "SELECT id, tx_ref, kind, asset, amount, note, created_at_ms FROM dp_wallet_tx_220 WHERE user_id = ? ORDER BY id DESC LIMIT 40"
+      ).bind(user.id).all()).results || [];
+      const seasonNumber = Number(cfg.season_number || 1);
+      const dashPassProUnlocked = await hasDashPassPro220(env.DB, user, seasonNumber);
+      return json({
+        ok: true,
+        account: {
+          usdCents: Number(acct.usd_cents || 0),
+          promoCents: Number(acct.promo_cents || 0),
+          dpTokens: Number(acct.dp_tokens || 0),
+          diamonds: Number(user.diamonds || 0),
+          vipLevel: Number(acct.vip_level || 0),
+          totalTopupCents: Number(acct.total_topup_cents || 0),
+          totalSpentCents: Number(acct.total_spent_cents || 0),
+          isFrozen: Number(acct.is_frozen || 0) === 1,
+          hasPin: Boolean(acct.pin_hash),
+          equippedTheme: String(acct.equipped_theme || ""),
+          equippedTitleFx: String(acct.equipped_title_fx || ""),
+          dashPassProUnlocked
+        },
+        policy,
+        passes,
+        transactions: txs
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/set-pin") {
+      if (!(await reserveAuthAttempt(request, env, "wallet_pin", 15))) return json({ error: "Demasiados intentos." }, 429);
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const b = await request.json().catch(() => ({}));
+      const newPin = String(b.pin || "").trim();
+      const currentPin = String(b.currentPin || "").trim();
+      if (!/^\d{4,6}$/.test(newPin)) return json({ error: "El PIN debe tener entre 4 y 6 dígitos." }, 400);
+      const acct = await ensureWalletAccount220(env.DB, user.id);
+      if (acct.pin_hash && !(await verifyPassword(currentPin, acct.pin_hash))) {
+        return json({ error: "PIN actual incorrecto." }, 401);
+      }
+      const hashed = await hashPassword(newPin);
+      await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET pin_hash = ?, updated_at_ms = ? WHERE user_id = ?").bind(hashed, Date.now(), user.id).run();
+      return json({ ok: true, message: "PIN de Wallet configurado correctamente." });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/topup-checkout") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Inicia sesión para recargar tu Wallet." }, 401);
+      if (!String(env.STRIPE_WEBHOOK_SECRET || "").startsWith("whsec_") || !env.STRIPE_SECRET_KEY) {
+        return json({ error: "Recargas Stripe temporalmente no disponibles." }, 503);
+      }
+      const acct = await ensureWalletAccount220(env.DB, user.id);
+      if (Number(acct.is_frozen || 0) === 1) return json({ error: "Tu Wallet está congelada; contacta soporte." }, 403);
+      const b = await request.json().catch(() => ({}));
+      const amountCents = Math.round(Number(b.amountCents || 0));
+      if (!Number.isSafeInteger(amountCents) || amountCents < 500 || amountCents > 25000) {
+        return json({ error: "Monto de recarga permitido: entre $5.00 y $250.00 USD." }, 400);
+      }
+      const form = new URLSearchParams();
+      form.append("mode", "payment");
+      form.append("success_url", "https://dashpilotauto.com/wallet-recargada");
+      form.append("cancel_url", "https://dashpilotauto.com/wallet-cancelada");
+      if (user.email) form.append("customer_email", String(user.email).toLowerCase());
+      form.append("line_items[0][price_data][currency]", "usd");
+      form.append("line_items[0][price_data][unit_amount]", String(amountCents));
+      form.append("line_items[0][price_data][product_data][name]", `Recarga Wallet DashPilotAuto ($${(amountCents / 100).toFixed(2)})`);
+      form.append("line_items[0][quantity]", "1");
+      form.append("metadata[kind]", "wallet_topup");
+      form.append("metadata[userId]", String(user.id));
+      form.append("metadata[email]", String(user.email || ""));
+      form.append("metadata[deviceId]", String(user.device_id || ""));
+      form.append("metadata[expectedAmountCents]", String(amountCents));
+      const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString()
+      });
+      const session = await resp.json().catch(() => ({}));
+      if (!resp.ok || !session.url) return json({ error: session.error?.message || "Error creando recarga Stripe." }, 500);
+      return json({ ok: true, checkoutUrl: session.url, amountCents });
+    }
+
+    if (request.method === "GET" && url.pathname === "/store/catalog") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      const items = (await env.DB.prepare("SELECT * FROM dp_store_catalog_220 WHERE active = 1 ORDER BY sort_order ASC, id ASC").all()).results || [];
+      let ownedKeys = [];
+      let equippedTheme = "", equippedTitleFx = "";
+      if (user) {
+        const inv = (await env.DB.prepare("SELECT item_key FROM dp_user_inventory_220 WHERE user_id = ?").bind(user.id).all()).results || [];
+        ownedKeys = inv.map(r => String(r.item_key));
+        const acct = await ensureWalletAccount220(env.DB, user.id);
+        equippedTheme = String(acct.equipped_theme || "");
+        equippedTitleFx = String(acct.equipped_title_fx || "");
+      }
+      return json({ ok: true, items, ownedKeys, equippedTheme, equippedTitleFx });
+    }
+
+    if (request.method === "POST" && url.pathname === "/store/equip") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const b = await request.json().catch(() => ({}));
+      const kind = b.kind === "title_effect" ? "title_effect" : "theme";
+      const key = String(b.itemKey || "").trim().slice(0, 64);
+      await ensureWalletAccount220(env.DB, user.id);
+      if (key) {
+        const owned = await env.DB.prepare("SELECT item_key FROM dp_user_inventory_220 WHERE user_id = ? AND item_key = ?").bind(user.id, key).first();
+        if (!owned) return json({ error: "Debes adquirir este artículo en la Tienda primero." }, 403);
+      }
+      const col = kind === "title_effect" ? "equipped_title_fx" : "equipped_theme";
+      await env.DB.prepare(`UPDATE dp_wallet_accounts_220 SET ${col} = ?, updated_at_ms = ? WHERE user_id = ?`).bind(key, Date.now(), user.id).run();
+      return json({ ok: true, message: "Estilo equipado correctamente." });
+    }
+
+    if (request.method === "POST" && url.pathname === "/store/direct-checkout") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Inicia sesión para comprar con tarjeta." }, 401);
+      if (!String(env.STRIPE_WEBHOOK_SECRET || "").startsWith("whsec_") || !env.STRIPE_SECRET_KEY) {
+        return json({ error: "Pagos con tarjeta temporalmente no disponibles." }, 503);
+      }
+      const acct = await ensureWalletAccount220(env.DB, user.id);
+      if (Number(acct.is_frozen || 0) === 1) return json({ error: "Tu Wallet está congelada." }, 403);
+      const b = await request.json().catch(() => ({}));
+      const itemKey = String(b.itemKey || "").trim();
+      const item = await env.DB.prepare("SELECT * FROM dp_store_catalog_220 WHERE item_key = ? AND active = 1").bind(itemKey).first();
+      if (!item || Number(item.price_usd_cents || 0) <= 0) return json({ error: "Artículo no disponible para pago con tarjeta." }, 404);
+      const vipDiscPct = Math.min(15, Number(acct.vip_level || 0) * 3);
+      const finalPrice = Math.max(50, Math.round(Number(item.price_usd_cents) * (100 - vipDiscPct) / 100));
+      const form = new URLSearchParams();
+      form.append("mode", "payment");
+      form.append("success_url", "https://dashpilotauto.com/compra-exitosa");
+      form.append("cancel_url", "https://dashpilotauto.com/compra-cancelada");
+      if (user.email) form.append("customer_email", String(user.email).toLowerCase());
+      form.append("line_items[0][price_data][currency]", "usd");
+      form.append("line_items[0][price_data][unit_amount]", String(finalPrice));
+      form.append("line_items[0][price_data][product_data][name]", `DashPilotAuto: ${item.title}`);
+      form.append("line_items[0][quantity]", "1");
+      form.append("metadata[kind]", "store_direct_buy");
+      form.append("metadata[userId]", String(user.id));
+      form.append("metadata[itemKey]", item.item_key);
+      form.append("metadata[email]", String(user.email || ""));
+      form.append("metadata[deviceId]", String(user.device_id || ""));
+      form.append("metadata[expectedAmountCents]", String(finalPrice));
+      const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString()
+      });
+      const session = await resp.json().catch(() => ({}));
+      if (!resp.ok || !session.url) return json({ error: session.error?.message || "Error abriendo Stripe." }, 500);
+      return json({ ok: true, checkoutUrl: session.url, amountCents: finalPrice });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/buy") {
+      if (!(await reserveAuthAttempt(request, env, "wallet_buy", 30))) return json({ error: "Demasiados intentos." }, 429);
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const acct = await ensureWalletAccount220(env.DB, user.id);
+      if (Number(acct.is_frozen || 0) === 1) return json({ error: "Tu Wallet está congelada." }, 403);
+      const b = await request.json().catch(() => ({}));
+      const itemKey = String(b.itemKey || "").trim();
+      const payWith = ["usd", "tokens", "diamonds"].includes(b.payWith) ? b.payWith : "usd";
+      const item = await env.DB.prepare("SELECT * FROM dp_store_catalog_220 WHERE item_key = ? AND active = 1").bind(itemKey).first();
+      if (!item) return json({ error: "Artículo no disponible en el catálogo." }, 404);
+
+      const now = Date.now();
+      const cfg = await getConfigMap(env);
+      const pol = getWalletPolicy220(cfg);
+      const seasonNumber = Number(cfg.season_number || 1);
+      const vipDiscPct = Math.min(15, Number(acct.vip_level || 0) * 3);
+      const txRef = `buy:${user.id}:${itemKey}:${now}:${crypto.randomUUID().slice(0, 8)}`;
+
+      let chargedAsset = "usd_cents", chargedAmount = 0, cashbackTokens = 0;
+      if (payWith === "usd") {
+        const basePrice = Number(item.price_usd_cents || 0);
+        if (basePrice <= 0) return json({ error: "Este artículo no acepta pago con saldo USD." }, 400);
+        const finalPrice = Math.max(50, Math.round(basePrice * (100 - vipDiscPct) / 100));
+        const usePromo = Math.min(Number(acct.promo_cents || 0), finalPrice);
+        const useUsd = finalPrice - usePromo;
+        const upd = await env.DB.prepare(
+          "UPDATE dp_wallet_accounts_220 SET promo_cents = promo_cents - ?, usd_cents = usd_cents - ?, total_spent_cents = total_spent_cents + ?, vip_level = ?, updated_at_ms = ? WHERE user_id = ? AND is_frozen = 0 AND promo_cents >= ? AND usd_cents >= ?"
+        ).bind(usePromo, useUsd, finalPrice, computeVipLevel220(Number(acct.total_spent_cents || 0) + finalPrice + Number(acct.total_topup_cents || 0)), now, user.id, usePromo, useUsd).run();
+        if (upd.meta?.changes !== 1) return json({ error: `Saldo insuficiente. Necesitas $${(finalPrice / 100).toFixed(2)} en tu Wallet.` }, 400);
+        chargedAsset = "usd_cents";
+        chargedAmount = -finalPrice;
+        cashbackTokens = Math.max(0, Math.round((finalPrice / 100) * Number(pol.cashbackPct || 0)));
+      } else if (payWith === "tokens") {
+        const costTok = Number(item.price_tokens || 0);
+        if (costTok <= 0) return json({ error: "Este artículo no se puede comprar con DP Tokens." }, 400);
+        const upd = await env.DB.prepare(
+          "UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens - ?, updated_at_ms = ? WHERE user_id = ? AND is_frozen = 0 AND dp_tokens >= ?"
+        ).bind(costTok, now, user.id, costTok).run();
+        if (upd.meta?.changes !== 1) return json({ error: `Necesitas ${costTok} DP Tokens.` }, 400);
+        chargedAsset = "dp_tokens";
+        chargedAmount = -costTok;
+      } else {
+        const costDia = Number(item.price_diamonds || 0);
+        if (costDia <= 0) return json({ error: "Este artículo no acepta diamantes." }, 400);
+        const upd = await env.DB.prepare("UPDATE users SET diamonds = diamonds - ? WHERE id = ? AND diamonds >= ?").bind(costDia, user.id, costDia).run();
+        if (upd.meta?.changes !== 1) return json({ error: `Necesitas ${costDia} diamantes.` }, 400);
+        chargedAsset = "diamonds";
+        chargedAmount = -costDia;
+      }
+
+      await env.DB.prepare(
+        "INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'purchase', ?, ?, ?, ?)"
+      ).bind(txRef, user.id, chargedAsset, chargedAmount, `Compra: ${item.title}`, now).run();
+
+      if (cashbackTokens > 0) {
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?").bind(cashbackTokens, now, user.id).run();
+        await env.DB.prepare(
+          "INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'cashback', 'dp_tokens', ?, ?, ?)"
+        ).bind(`${txRef}:cb`, user.id, cashbackTokens, `Cashback compra ${item.title}`, now).run();
+      }
+
+      let payload = {};
+      try { payload = JSON.parse(item.payload_json || "{}"); } catch (_) {}
+      const granted = [];
+      if (item.category === "dashpass" || payload.dashpassPro) {
+        await env.DB.prepare(
+          "INSERT OR REPLACE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, 'dashpass', 'wallet', ?)"
+        ).bind(user.id, `dashpass_pro_s${seasonNumber}`, now).run();
+        granted.push(`DashPass PRO Temp. ${seasonNumber}`);
+      }
+      if (item.category === "pass" || Number(payload.passesCount || 0) > 0 || (item.category === "bundle" && Number(payload.hours || 0) > 0)) {
+        const cnt = Math.max(1, Math.min(10, Number(payload.passesCount || 1)));
+        const hrs = Math.max(1, Number(payload.hours || 12));
+        const tier = String(payload.tier || "pro");
+        for (let i = 0; i < cnt; i++) {
+          await env.DB.prepare(
+            "INSERT INTO dp_user_passes_220 (user_id, pass_code, title, tier, duration_hours, status, source, created_at_ms) VALUES (?, ?, ?, ?, ?, 'stored', 'store', ?)"
+          ).bind(user.id, item.item_key, `${hrs}h ${tier.toUpperCase()}`, tier, hrs, now).run();
+        }
+        granted.push(`${cnt}x Pase ${hrs}h ${tier.toUpperCase()} en Bóveda`);
+      }
+      const addTok = Number(payload.tokens || 0) + Number(payload.bonusTokens || 0);
+      if (addTok > 0) {
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?").bind(addTok, now, user.id).run();
+        granted.push(`+${addTok} DP Tokens`);
+      }
+      if (["theme", "title_effect", "cosmetic"].includes(item.category)) {
+        await env.DB.prepare(
+          "INSERT OR REPLACE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, ?, 'store', ?)"
+        ).bind(user.id, item.item_key, item.category, now).run();
+        granted.push(item.title);
+      }
+      if (Array.isArray(payload.unlockKeys)) {
+        for (const uk of payload.unlockKeys) {
+          await env.DB.prepare(
+            "INSERT OR IGNORE INTO dp_user_inventory_220 (user_id, item_key, category, source, acquired_at_ms) VALUES (?, ?, 'cosmetic', 'bundle', ?)"
+          ).bind(user.id, String(uk), now).run();
+        }
+      }
+      return json({
+        ok: true,
+        message: `¡Compra exitosa! ${granted.join(" · ") || item.title}${cashbackTokens > 0 ? ` (+${cashbackTokens} DP Tokens cashback)` : ""}`
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/activate-pass") {
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const b = await request.json().catch(() => ({}));
+      const passId = Number(b.passId || 0);
+      const now = Date.now();
+      const pass = await env.DB.prepare("SELECT * FROM dp_user_passes_220 WHERE id = ? AND user_id = ? AND status = 'stored'").bind(passId, user.id).first();
+      if (!pass) return json({ error: "Pase no disponible o ya activado." }, 404);
+      const upd = await env.DB.prepare("UPDATE dp_user_passes_220 SET status = 'activated', activated_at_ms = ? WHERE id = ? AND user_id = ? AND status = 'stored'").bind(now, passId, user.id).run();
+      if (upd.meta?.changes !== 1) return json({ error: "Este pase ya fue activado." }, 409);
+
+      const newExp = Math.max(now, Number(user.expires_at_ms || 0)) + Number(pass.duration_hours || 12) * 3600000;
+      const tier = String(pass.tier || "pro");
+      await syncKvAndDb(env, { deviceId: user.device_id || "", email: user.email, tier, expiresAtMs: newExp, trialUsed: !!user.trial_used, isTrial: false, isBlocked: !!user.is_blocked });
+      await env.DB.prepare(
+        "INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'pass_activate', 'pro_hours', ?, ?, ?)"
+      ).bind(`pass_act:${passId}:${now}`, user.id, Number(pass.duration_hours || 12), `Activado pase: ${pass.title}`, now).run();
+      return json({ ok: true, expiresAtMs: newExp, message: `¡Pase ${pass.title} activado! (+${pass.duration_hours}h ${tier.toUpperCase()})` });
+    }
+
+    if (request.method === "GET" && url.pathname === "/wallet/recipient-preview") {
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const q = String(url.searchParams.get("q") || "").trim().replace(/^@/, "");
+      if (q.length < 2) return json({ error: "Ingresa un @usuario o DP-XXXX." }, 400);
+      const target = await env.DB.prepare(
+        "SELECT id, username, name, rank_tier, user_level, is_verified FROM users WHERE is_blocked = 0 AND (UPPER(username) = ? OR LOWER(email) = ?) LIMIT 1"
+      ).bind(q.toUpperCase(), q.toLowerCase()).first();
+      if (!target) return json({ error: "Conductor no encontrado." }, 404);
+      if (Number(target.id) === Number(user.id)) return json({ error: "No puedes transferirte a ti mismo." }, 400);
+      return json({
+        ok: true,
+        recipient: {
+          id: Number(target.id),
+          username: String(target.username || ("DP-" + target.id)),
+          name: String(target.name || "Driver"),
+          rankTier: String(target.rank_tier || "Bronce"),
+          userLevel: Number(target.user_level || 1),
+          isVerified: Boolean(target.is_verified)
+        }
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/transfer") {
+      if (!(await reserveAuthAttempt(request, env, "wallet_p2p", 20))) return json({ error: "Demasiados envíos; espera unos minutos." }, 429);
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const cfg = await getConfigMap(env);
+      const pol = getWalletPolicy220(cfg);
+      const senderAcct = await ensureWalletAccount220(env.DB, user.id);
+      if (Number(senderAcct.is_frozen || 0) === 1) return json({ error: "Tu Wallet está congelada." }, 403);
+
+      const b = await request.json().catch(() => ({}));
+      const pin = String(b.pin || "").trim();
+      if (!senderAcct.pin_hash) return json({ error: "Configura tu PIN de Wallet (4–6 dígitos) antes de transferir." }, 400);
+      if (!(await verifyPassword(pin, senderAcct.pin_hash))) return json({ error: "PIN de Wallet incorrecto." }, 401);
+
+      const toRaw = String(b.toUsername || "").trim().replace(/^@/, "");
+      const target = await env.DB.prepare(
+        "SELECT id, username, email FROM users WHERE is_blocked = 0 AND (UPPER(username) = ? OR LOWER(email) = ?) LIMIT 1"
+      ).bind(toRaw.toUpperCase(), toRaw.toLowerCase()).first();
+      if (!target || Number(target.id) === Number(user.id)) return json({ error: "Destinatario inválido." }, 404);
+      const targetAcct = await ensureWalletAccount220(env.DB, target.id);
+      if (Number(targetAcct.is_frozen || 0) === 1) return json({ error: "La Wallet del destinatario no acepta transferencias." }, 403);
+
+      const asset = String(b.asset || "dp_tokens");
+      const now = Date.now();
+      const note = String(b.note || "").trim().slice(0, 100);
+      const baseRef = `p2p:${user.id}:${target.id}:${now}:${crypto.randomUUID().slice(0, 8)}`;
+
+      if (asset === "pass") {
+        if (!pol.p2pTokensEnabled) return json({ error: "Envío de pases temporalmente pausado." }, 403);
+        const passId = Number(b.passId || 0);
+        const pRow = await env.DB.prepare("SELECT * FROM dp_user_passes_220 WHERE id = ? AND user_id = ? AND status = 'stored'").bind(passId, user.id).first();
+        if (!pRow) return json({ error: "Pase no disponible para transferir." }, 404);
+        const upd = await env.DB.prepare("UPDATE dp_user_passes_220 SET user_id = ?, source = ? WHERE id = ? AND user_id = ? AND status = 'stored'")
+          .bind(target.id, `gift_from:${user.username || user.id}`, passId, user.id).run();
+        if (upd.meta?.changes !== 1) return json({ error: "No se pudo transferir el pase." }, 409);
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_out', 'pass', -1, ?, ?)")
+          .bind(`${baseRef}:out`, user.id, target.id, `Gift Pass (${pRow.title}) a ${target.username}${note ? ": " + note : ""}`, now).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_in', 'pass', 1, ?, ?)")
+          .bind(`${baseRef}:in`, target.id, user.id, `Gift Pass (${pRow.title}) de ${user.username || user.id}${note ? ": " + note : ""}`, now).run();
+        return json({ ok: true, message: `¡Gift Pass ${pRow.title} enviado a ${target.username}!` });
+      }
+
+      const amount = Math.round(Number(b.amount || 0));
+      if (asset === "dp_tokens") {
+        if (!pol.p2pTokensEnabled) return json({ error: "Transferencias de DP Tokens pausadas." }, 403);
+        if (amount < 10 || amount > Number(pol.dailyTransferLimitTokens || 2000)) return json({ error: `Monto permitido: 10 a ${pol.dailyTransferLimitTokens || 2000} DP Tokens.` }, 400);
+        const upd = await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens - ?, updated_at_ms = ? WHERE user_id = ? AND is_frozen = 0 AND dp_tokens >= ?")
+          .bind(amount, now, user.id, amount).run();
+        if (upd.meta?.changes !== 1) return json({ error: "DP Tokens insuficientes." }, 400);
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?").bind(amount, now, target.id).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_out', 'dp_tokens', ?, ?, ?)")
+          .bind(`${baseRef}:out`, user.id, target.id, -amount, `Envío a ${target.username}${note ? ": " + note : ""}`, now).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_in', 'dp_tokens', ?, ?, ?)")
+          .bind(`${baseRef}:in`, target.id, user.id, amount, `Recibido de ${user.username || user.id}${note ? ": " + note : ""}`, now).run();
+        return json({ ok: true, message: `Enviaste ${amount} DP Tokens a ${target.username}.` });
+      }
+
+      if (asset === "usd_cents") {
+        if (!pol.p2pUsdEnabled) return json({ error: "Las transferencias P2P de saldo USD están desactivadas por política actual (puedes enviar DP Tokens o Gift Passes)." }, 403);
+        if (amount < 100 || amount > Number(pol.dailyTransferLimitUsdCents || 5000)) {
+          return json({ error: `Monto permitido: $1.00 a $${(Number(pol.dailyTransferLimitUsdCents || 5000) / 100).toFixed(2)}.` }, 400);
+        }
+        const dayRow = await env.DB.prepare(
+          "SELECT COALESCE(SUM(ABS(amount)), 0) AS s FROM dp_wallet_tx_220 WHERE user_id = ? AND kind = 'transfer_out' AND asset = 'usd_cents' AND created_at_ms >= ?"
+        ).bind(user.id, now - 86400000).first();
+        if (Number(dayRow?.s || 0) + amount > Number(pol.dailyTransferLimitUsdCents || 5000)) {
+          return json({ error: "Has alcanzado tu límite diario de envíos USD." }, 429);
+        }
+        const upd = await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET usd_cents = usd_cents - ?, updated_at_ms = ? WHERE user_id = ? AND is_frozen = 0 AND usd_cents >= ?")
+          .bind(amount, now, user.id, amount).run();
+        if (upd.meta?.changes !== 1) return json({ error: "Saldo USD insuficiente." }, 400);
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET usd_cents = usd_cents + ?, updated_at_ms = ? WHERE user_id = ?").bind(amount, now, target.id).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_out', 'usd_cents', ?, ?, ?)")
+          .bind(`${baseRef}:out`, user.id, target.id, -amount, `Transferencia a ${target.username}${note ? ": " + note : ""}`, now).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, ?, 'transfer_in', 'usd_cents', ?, ?, ?)")
+          .bind(`${baseRef}:in`, target.id, user.id, amount, `Transferencia de ${user.username || user.id}${note ? ": " + note : ""}`, now).run();
+        return json({ ok: true, message: `Transferiste $${(amount / 100).toFixed(2)} a ${target.username}.` });
+      }
+      return json({ error: "Activo de transferencia inválido." }, 400);
+    }
+
+    if (request.method === "POST" && url.pathname === "/wallet/redeem-gift") {
+      if (!(await reserveAuthAttempt(request, env, "gift_redeem", 20))) return json({ error: "Demasiados intentos." }, 429);
+      await ensureWalletSchema220(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const b = await request.json().catch(() => ({}));
+      const code = String(b.code || "").trim().toUpperCase();
+      if (!code) return json({ error: "Ingresa un código de regalo." }, 400);
+      const now = Date.now();
+      const drop = await env.DB.prepare("SELECT * FROM dp_gift_drops_220 WHERE UPPER(code) = ? AND active = 1").bind(code).first();
+      if (!drop) return json({ error: "Código de regalo no encontrado o inactivo." }, 404);
+      if (Number(drop.expires_at_ms || 0) > 0 && Number(drop.expires_at_ms) < now) return json({ error: "Este código de regalo expiró." }, 400);
+      if (Number(drop.claimed_count || 0) >= Number(drop.max_claims || 1)) return json({ error: "Este código ya alcanzó todos sus cupos." }, 409);
+
+      const claimIns = await env.DB.prepare("INSERT OR IGNORE INTO dp_gift_claims_220 (drop_id, user_id, claimed_at_ms) VALUES (?, ?, ?)").bind(drop.id, user.id, now).run();
+      if (claimIns.meta?.changes !== 1) return json({ error: "Ya canjeaste este código de regalo." }, 409);
+      const slotUpd = await env.DB.prepare("UPDATE dp_gift_drops_220 SET claimed_count = claimed_count + 1 WHERE id = ? AND claimed_count < max_claims").bind(drop.id).run();
+      if (slotUpd.meta?.changes !== 1) {
+        await env.DB.prepare("DELETE FROM dp_gift_claims_220 WHERE drop_id = ? AND user_id = ?").bind(drop.id, user.id).run();
+        return json({ error: "Cupos agotados." }, 409);
+      }
+
+      await ensureWalletAccount220(env.DB, user.id);
+      const val = Number(drop.reward_value || 0);
+      let label = drop.title;
+      if (drop.reward_type === "dp_tokens") {
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET dp_tokens = dp_tokens + ?, updated_at_ms = ? WHERE user_id = ?").bind(val, now, user.id).run();
+        label = `+${val} DP Tokens`;
+      } else if (drop.reward_type === "promo_cents") {
+        await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET promo_cents = promo_cents + ?, updated_at_ms = ? WHERE user_id = ?").bind(val, now, user.id).run();
+        label = `+$${(val / 100).toFixed(2)} bono Wallet`;
+      } else if (drop.reward_type === "pass_hours") {
+        await env.DB.prepare(
+          "INSERT INTO dp_user_passes_220 (user_id, pass_code, title, tier, duration_hours, status, source, created_at_ms) VALUES (?, ?, ?, ?, ?, 'stored', 'gift_drop', ?)"
+        ).bind(user.id, `gift_${drop.code}`, `${val}h ${String(drop.reward_tier || "pro").toUpperCase()}`, String(drop.reward_tier || "pro"), val, now).run();
+        label = `Pase ${val}h ${String(drop.reward_tier || "pro").toUpperCase()} guardado en tu Bóveda`;
+      } else if (drop.reward_type === "diamonds") {
+        await env.DB.prepare("UPDATE users SET diamonds = COALESCE(diamonds,0) + ? WHERE id = ?").bind(val, user.id).run();
+        label = `+${val} 💎 Diamantes`;
+      }
+      await env.DB.prepare(
+        "INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'gift_claim', ?, ?, ?, ?)"
+      ).bind(`gift:${drop.id}:${user.id}`, user.id, drop.reward_type, val, `Canje código ${drop.code}: ${drop.title}`, now).run();
+      return json({ ok: true, message: `🎁 ¡Regalo canjeado! ${label}` });
     }
 
     if (request.method === "POST" && url.pathname === "/security-alert") {
@@ -6868,6 +8125,26 @@ async function handleRequest(request, env, ctx = null) {
       if (!["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type)) return json({received:true});
       const session=event.data?.object;
       if (session?.payment_status!=="paid") return json({received:true,pending:true});
+      if (session?.metadata?.kind === "store_direct_buy") {
+        const buyRes = await creditDirectStoreBuy220(env, session);
+        if (buyRes.status === 200 && !buyRes.duplicate) {
+          sendOpsAlert(env, ctx, `sbuy:${session.id}`, "Compra directa Tienda Stripe", [
+            `Usuario #${session.metadata?.userId || "?"} (${maskEmailForAlert(session.metadata?.email || "")})`,
+            `Artículo: ${buyRes.itemTitle} ($${(Number(buyRes.amountCents || 0) / 100).toFixed(2)})`
+          ], 0);
+        }
+        return buyRes.status === 200 ? json({ received: true, storeDirectBuy: true, duplicate: !!buyRes.duplicate }) : json({ error: buyRes.error }, buyRes.status);
+      }
+      if (session?.metadata?.kind === "wallet_topup") {
+        const topRes = await creditWalletTopup220(env, session);
+        if (topRes.status === 200 && !topRes.duplicate) {
+          sendOpsAlert(env, ctx, `wtopup:${session.id}`, "Recarga Wallet Stripe", [
+            `Usuario #${session.metadata?.userId || "?"} (${maskEmailForAlert(session.metadata?.email || "")})`,
+            `Monto: $${(Number(topRes.amountCents || 0) / 100).toFixed(2)} (+${Number(topRes.tokBonus || 0)} DP Tokens)`
+          ], 0);
+        }
+        return topRes.status === 200 ? json({ received: true, walletTopup: true, duplicate: !!topRes.duplicate }) : json({ error: topRes.error }, topRes.status);
+      }
       let result;
       try { result=await fulfillStripePayment(env,session); }
       catch(error) {
@@ -7166,6 +8443,171 @@ async function handleRequest(request, env, ctx = null) {
           await snapshotClanDuelBaselines218(env.DB, dId, bId);
         }
         return json({ ok: true, id: dId, created: 1 });
+      }
+      if (url.pathname === "/admin/wallet-overview-220" && request.method === "GET") {
+        await ensureWalletSchema220(env.DB);
+        const cfg = await getConfigMap(env);
+        const agg = (await env.DB.prepare(
+          "SELECT COALESCE(SUM(usd_cents),0) AS usd, COALESCE(SUM(promo_cents),0) AS promo, COALESCE(SUM(dp_tokens),0) AS tok, SUM(CASE WHEN is_frozen=1 THEN 1 ELSE 0 END) AS frozen FROM dp_wallet_accounts_220"
+        ).first()) || {};
+        const pCnt = (await env.DB.prepare("SELECT COUNT(*) AS c FROM dp_user_passes_220 WHERE status = 'stored'").first())?.c || 0;
+        const giftDrops = (await env.DB.prepare("SELECT * FROM dp_gift_drops_220 ORDER BY id DESC LIMIT 30").all()).results || [];
+        const transactions = (await env.DB.prepare("SELECT * FROM dp_wallet_tx_220 ORDER BY id DESC LIMIT 40").all()).results || [];
+        return json({
+          ok: true,
+          totals: { usdCents: Number(agg.usd || 0), promoCents: Number(agg.promo || 0), dpTokens: Number(agg.tok || 0), frozenCount: Number(agg.frozen || 0), storedPasses: Number(pCnt) },
+          policy: getWalletPolicy220(cfg),
+          giftDrops,
+          transactions
+        });
+      }
+      if (url.pathname === "/admin/wallet-policy-220" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const clean = {
+          ...DEFAULT_WALLET_POLICY_220,
+          p2pTokensEnabled: Boolean(b.p2pTokensEnabled),
+          p2pUsdEnabled: Boolean(b.p2pUsdEnabled),
+          dailyTransferLimitUsdCents: Math.max(100, Math.min(50000, Math.round(Number(b.dailyTransferLimitUsdCents || 5000)))),
+          cashbackPct: Math.max(0, Math.min(30, Math.round(Number(b.cashbackPct || 0)))),
+          topupBonusPct: Math.max(0, Math.min(50, Math.round(Number(b.topupBonusPct || 0)))),
+          topupTokensPerUsd: Math.max(0, Math.min(500, Math.round(Number(b.topupTokensPerUsd || 0))))
+        };
+        await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('wallet_policy_json', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+          .bind(JSON.stringify(clean)).run();
+        return json({ ok: true, policy: clean });
+      }
+      if (url.pathname === "/admin/user-wallet-220" && request.method === "GET") {
+        await ensureWalletSchema220(env.DB);
+        const uid = Number(url.searchParams.get("userId") || 0);
+        if (!uid) return json({ error: "userId requerido" }, 400);
+        const acct = await ensureWalletAccount220(env.DB, uid);
+        const passes = (await env.DB.prepare("SELECT * FROM dp_user_passes_220 WHERE user_id = ? ORDER BY id DESC LIMIT 20").bind(uid).all()).results || [];
+        const transactions = (await env.DB.prepare("SELECT * FROM dp_wallet_tx_220 WHERE user_id = ? ORDER BY id DESC LIMIT 20").bind(uid).all()).results || [];
+        let kvStatus = "Sin device_id vinculado";
+        try {
+          const u = await env.DB.prepare("SELECT device_id, tier, expires_at_ms, is_blocked, role FROM users WHERE id = ?").bind(uid).first();
+          if (u && u.device_id && env.LICENSES_KV) {
+            const kv = await env.LICENSES_KV.get(`dev:${u.device_id}`, { type: "json" });
+            kvStatus = kv ? `KV activo: ${String(kv.tier || "none").toUpperCase()} (${kv.blocked ? "BLOQ" : "OK"})` : "DESFASE: sin clave en KV";
+          }
+        } catch (_) {}
+        return json({
+          ok: true,
+          account: {
+            usdCents: Number(acct.usd_cents || 0),
+            promoCents: Number(acct.promo_cents || 0),
+            dpTokens: Number(acct.dp_tokens || 0),
+            vipLevel: Number(acct.vip_level || 0),
+            isFrozen: Number(acct.is_frozen || 0) === 1
+          },
+          passes,
+          transactions,
+          kvStatus
+        });
+      }
+      if (url.pathname === "/admin/wallet-adjust-220" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureWalletSchema220(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const uid = Number(b.userId || 0);
+        const note = String(b.note || "").trim().slice(0, 180);
+        if (!uid || note.length < 3) return json({ error: "Usuario y motivo obligatorio (mín. 3 chars)." }, 400);
+        const acct = await ensureWalletAccount220(env.DB, uid);
+        const now = Date.now();
+        if (typeof b.freeze === "boolean") {
+          await env.DB.prepare("UPDATE dp_wallet_accounts_220 SET is_frozen = ?, updated_at_ms = ? WHERE user_id = ?").bind(b.freeze ? 1 : 0, now, uid).run();
+          await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'admin_freeze', 'status', ?, ?, ?)")
+            .bind(`adm_frz:${uid}:${now}`, uid, b.freeze ? 1 : 0, note, now).run();
+          return json({ ok: true, frozen: b.freeze });
+        }
+        const asset = String(b.asset || "usd_cents");
+        const amt = Math.round(Number(b.amount || 0));
+        if (asset.startsWith("pass_")) {
+          const hrsMap = { pass_12h: 12, pass_24h: 24, pass_48h: 48, pass_7d: 168 };
+          const hrs = hrsMap[asset] || 24;
+          await env.DB.prepare("INSERT INTO dp_user_passes_220 (user_id, pass_code, title, tier, duration_hours, status, source, created_at_ms) VALUES (?, ?, ?, 'pro', ?, 'stored', 'admin', ?)")
+            .bind(uid, asset, `${hrs}h PRO (Admin)`, hrs, now).run();
+          await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'admin_grant', 'pass', ?, ?, ?)")
+            .bind(`adm_pass:${uid}:${now}:${crypto.randomUUID().slice(0, 6)}`, uid, hrs, note, now).run();
+          return json({ ok: true });
+        }
+        if (!["usd_cents", "promo_cents", "dp_tokens"].includes(asset) || amt === 0) return json({ error: "Activo o monto inválido." }, 400);
+        const curVal = Number(acct[asset] || 0);
+        if (curVal + amt < 0) return json({ error: "El ajuste dejaría el saldo negativo." }, 400);
+        await env.DB.prepare(`UPDATE dp_wallet_accounts_220 SET ${asset} = ${asset} + ?, updated_at_ms = ? WHERE user_id = ?`).bind(amt, now, uid).run();
+        await env.DB.prepare("INSERT INTO dp_wallet_tx_220 (tx_ref, user_id, counterparty_id, kind, asset, amount, note, created_at_ms) VALUES (?, ?, 0, 'admin_adjust', ?, ?, ?, ?)")
+          .bind(`adm_adj:${uid}:${now}:${crypto.randomUUID().slice(0, 6)}`, uid, asset, amt, note, now).run();
+        return json({ ok: true });
+      }
+      if (url.pathname === "/admin/store-catalog-220" && request.method === "GET") {
+        await ensureWalletSchema220(env.DB);
+        const items = (await env.DB.prepare("SELECT * FROM dp_store_catalog_220 ORDER BY sort_order ASC, id ASC").all()).results || [];
+        return json({ ok: true, items });
+      }
+      if (url.pathname === "/admin/store-catalog-220" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureWalletSchema220(env.DB);
+        const b = await request.json().catch(() => ({}));
+        if (Number(b.deleteId || 0) > 0) {
+          await env.DB.prepare("DELETE FROM dp_store_catalog_220 WHERE id = ?").bind(Number(b.deleteId)).run();
+          return json({ ok: true });
+        }
+        const key = String(b.itemKey || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+        const title = String(b.title || "").trim().slice(0, 80);
+        if (!key || !title) return json({ error: "Clave y título requeridos." }, 400);
+        const now = Date.now();
+        if (b.id) {
+          await env.DB.prepare(
+            "UPDATE dp_store_catalog_220 SET item_key=?, category=?, title=?, description=?, icon=?, badge=?, price_usd_cents=?, price_tokens=?, price_diamonds=?, payload_json=?, active=1, updated_at_ms=? WHERE id=?"
+          ).bind(key, String(b.category || "pass"), title, String(b.description || "").slice(0, 200), String(b.icon || "🛍️").slice(0, 8), String(b.badge || "").slice(0, 16), Math.max(0, Number(b.priceUsdCents || 0)), Math.max(0, Number(b.priceTokens || 0)), Math.max(0, Number(b.priceDiamonds || 0)), String(b.payloadJson || "{}"), now, Number(b.id)).run();
+        } else {
+          await env.DB.prepare(
+            "INSERT INTO dp_store_catalog_220 (item_key, category, title, description, icon, badge, price_usd_cents, price_tokens, price_diamonds, payload_json, sort_order, active, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 20, 1, ?) ON CONFLICT(item_key) DO UPDATE SET category=excluded.category, title=excluded.title, description=excluded.description, icon=excluded.icon, badge=excluded.badge, price_usd_cents=excluded.price_usd_cents, price_tokens=excluded.price_tokens, price_diamonds=excluded.price_diamonds, payload_json=excluded.payload_json, active=1, updated_at_ms=excluded.updated_at_ms"
+          ).bind(key, String(b.category || "pass"), title, String(b.description || "").slice(0, 200), String(b.icon || "🛍️").slice(0, 8), String(b.badge || "").slice(0, 16), Math.max(0, Number(b.priceUsdCents || 0)), Math.max(0, Number(b.priceTokens || 0)), Math.max(0, Number(b.priceDiamonds || 0)), String(b.payloadJson || "{}"), now).run();
+        }
+        return json({ ok: true });
+      }
+      if (url.pathname === "/admin/gift-drop-220" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureWalletSchema220(env.DB);
+        const b = await request.json().catch(() => ({}));
+        if (Number(b.deleteId || 0) > 0) {
+          await env.DB.prepare("DELETE FROM dp_gift_drops_220 WHERE id = ?").bind(Number(b.deleteId)).run();
+          return json({ ok: true });
+        }
+        const rawCode = String(b.code || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+        const code = rawCode || ("GIFT-" + generateClanInviteCode());
+        const title = String(b.title || "Regalo DashPilot").trim().slice(0, 64);
+        const rType = ["dp_tokens", "promo_cents", "pass_hours", "diamonds"].includes(b.rewardType) ? b.rewardType : "dp_tokens";
+        const rVal = Math.max(1, Math.min(50000, Math.round(Number(b.rewardValue || 100))));
+        const maxC = Math.max(1, Math.min(500, Math.round(Number(b.maxClaims || 10))));
+        const days = Math.max(1, Math.min(90, Math.round(Number(b.days || 7))));
+        const now = Date.now();
+        await env.DB.prepare(
+          "INSERT INTO dp_gift_drops_220 (code, creator_user_id, title, reward_type, reward_value, reward_tier, max_claims, claimed_count, message, expires_at_ms, active, created_at_ms) VALUES (?, 0, ?, ?, ?, 'pro', ?, 0, '', ?, 1, ?)"
+        ).bind(code, title, rType, rVal, maxC, now + days * 86400000, now).run();
+        return json({ ok: true, code });
+      }
+      if (url.pathname === "/admin/ux-config-220" && request.method === "GET") {
+        const cfg = await getConfigMap(env);
+        return json({ ok: true, config: getUxConfig220(cfg) });
+      }
+      if (url.pathname === "/admin/ux-config-220" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const clean = {
+          ...DEFAULT_UX_CONFIG_220,
+          enabled: Boolean(b.enabled),
+          tourVersion: Math.max(1, Math.min(999, Math.round(Number(b.tourVersion || 1)))),
+          welcomeTitleEs: String(b.welcomeTitleEs || DEFAULT_UX_CONFIG_220.welcomeTitleEs).slice(0, 120),
+          welcomeTitleEn: String(b.welcomeTitleEn || DEFAULT_UX_CONFIG_220.welcomeTitleEn).slice(0, 120),
+          steps: Array.isArray(b.steps) && b.steps.length ? b.steps.slice(0, 8) : DEFAULT_UX_CONFIG_220.steps,
+          tabBadges: b.tabBadges && typeof b.tabBadges === "object" ? b.tabBadges : DEFAULT_UX_CONFIG_220.tabBadges
+        };
+        await env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('onboarding_ux_json', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+          .bind(JSON.stringify(clean)).run();
+        return json({ ok: true, config: clean });
       }
       if (url.pathname === "/admin/ocr-rules" && request.method === "GET") {
         const config = await getConfigMap(env);

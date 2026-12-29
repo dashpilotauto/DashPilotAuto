@@ -89,6 +89,16 @@ fun WalletHubScreen(
     LaunchedEffect(auth.isLoggedIn) {
         WalletManager220.refreshAll(context)
     }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, auth.isLoggedIn) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                WalletManager220.refreshAll(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     val cyan = Color(0xFF38BDF8)
     val emerald = Color(0xFF22C55E)
@@ -105,6 +115,7 @@ fun WalletHubScreen(
     fun showResult(ok: Boolean, msg: String) {
         feedbackErr = !ok
         feedback = msg
+        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -542,21 +553,34 @@ fun WalletHubScreen(
                                 } else {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (effUsd > 0) {
+                                            val hasWalletFunds = (acct.usdCents + acct.promoCents) >= effUsd
                                             Button(
                                                 enabled = !busy && auth.isLoggedIn && !acct.isFrozen,
                                                 onClick = {
                                                     busy = true
-                                                    WalletManager220.buyStoreItem(context, item.itemKey, "usd") { ok, msg ->
-                                                        busy = false
-                                                        showResult(ok, msg)
+                                                    if (hasWalletFunds) {
+                                                        WalletManager220.buyStoreItem(context, item.itemKey, "usd") { ok, msg ->
+                                                            busy = false
+                                                            showResult(ok, msg)
+                                                        }
+                                                    } else {
+                                                        WalletManager220.startDirectStoreCheckout(context, item.itemKey) { ok, msg ->
+                                                            busy = false
+                                                            showResult(ok, msg)
+                                                        }
                                                     }
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = emerald),
+                                                colors = ButtonDefaults.buttonColors(containerColor = if (hasWalletFunds) emerald else cyan),
                                                 shape = RoundedCornerShape(10.dp),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                Text(WalletMath220.formatUsdCents(effUsd), color = Color(0xFF041D0B), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                                Text(
+                                                    (if (hasWalletFunds) "" else "💳 ") + WalletMath220.formatUsdCents(effUsd),
+                                                    color = Color(0xFF04111F),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 12.sp
+                                                )
                                             }
                                         }
                                         if (item.priceTokens > 0) {

@@ -596,7 +596,12 @@ object LicenseManager {
                     .toString()
                 conn.outputStream.use { it.write(body.toByteArray()) }
 
-                if (conn.responseCode !in 200..299) error("Error creando sesión Stripe (HTTP ${conn.responseCode})")
+                if (conn.responseCode !in 200..299) {
+                    val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val serverMsg = runCatching { JSONObject(errBody).optString("error", "") }.getOrDefault("")
+                    conn.disconnect()
+                    error(serverMsg.ifBlank { "Error creando sesión Stripe (HTTP ${conn.responseCode})" })
+                }
                 val raw = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
 
