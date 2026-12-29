@@ -31,5 +31,6 @@ for item in inventory:
 (base/"kv_backup.json").write_text(json.dumps(records,ensure_ascii=False,indent=2))
 (base/"deployment.json").write_text(capture(["deployments","status","--name","dashpilot-billing","--json"]))
 (base/"worker_local.js").write_bytes((root/"stripe_backend/worker.js").read_bytes())
+subprocess.run(["python3",str(root/"scripts/verify_backup_215.py"),str(base),"--create"],check=True)
 print("SQL íntegro; registros KV:",len(records))
 print("Respaldo:",base)

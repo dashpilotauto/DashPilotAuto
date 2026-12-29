@@ -91,6 +91,10 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "worker" ]; then
     echo "Aplicando migración aditiva 0214 después del respaldo."
     "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0214_safety_foundation.sql
   fi
+  if [ "$TARGET_VER" = "2.1.5" ] && [ -f stripe_backend/migrations/0215r2_driver_pulse.sql ]; then
+    echo "Aplicando únicamente migración nueva 0215r2; 0215 ya aplicada."
+    "${W[@]}" d1 execute dashpilot_db --remote --config "$CONFIG" --file stripe_backend/migrations/0215r2_driver_pulse.sql
+  fi
   "${W[@]}" versions upload --config "$CONFIG" --keep-vars --tag "v${TARGET_VER}" --message "DashPilotAuto v${TARGET_VER}: ${MSG}" | tee "$OUT/upload.log"
 
   VERSION=$(python3 - "$OUT/upload.log" <<'PY'
@@ -151,12 +155,12 @@ for path, expected in [("/plans", 200), ("/app-config", 200), ("/admin/access", 
         data = json.load(e)
     print(path, code)
     assert code == expected and isinstance(data, dict), "Comprobación de producción fallida en " + path
-if ver in ("2.1.2","2.1.3"):
+if ver in ("2.1.2","2.1.3","2.1.4"):
     req = urllib.request.Request(base + "/companion", headers={"User-Agent": "DashPilotAuto-Diagnostic/2.1.3", "Accept": "text/html"})
     with urllib.request.urlopen(req, timeout=20) as res:
         assert res.status == 200 and "DashPilot Web Companion" in res.read().decode("utf-8")
     print("/companion", 200)
-if ver == "2.1.3":
+if ver in ("2.1.3","2.1.4"):
     for path in ["/user/wallet-214","/user/privacy-214","/admin/pro-214/overview"]:
         req=urllib.request.Request(base+path,headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"application/json"})
         try:
@@ -167,8 +171,35 @@ if ver == "2.1.3":
             print(path,e.code)
     req=urllib.request.Request(base+"/admin/pro-214",headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.4","Accept":"text/html"})
     with urllib.request.urlopen(req,timeout=20) as res:
-        assert res.status==200 and "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy","") and "Seguridad e infraestructura" in res.read().decode("utf-8")
+        assert res.status==200 and "frame-ancestors 'none'" in res.headers.get("Content-Security-Policy","") and ("Centro de gobierno PRO" if ver=="2.1.4" else "Seguridad e infraestructura") in res.read().decode("utf-8")
     print("/admin/pro-214",200)
+if ver == "2.1.4":
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+    opener = urllib.request.build_opener(NoRedirect())
+    import time
+    for path in ["/admin/pro-214/governance","/community/moderation-215","/user/moderation-215","/community/pulse-215r2","/user/moderation-215/"]:
+        req=urllib.request.Request(base+path+"?dp_probe="+str(time.time_ns()),headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.5-R2","Accept":"application/json","Cache-Control":"no-cache"})
+        try:
+            response=opener.open(req,timeout=20)
+        except urllib.error.HTTPError as e:
+            response=e
+        with response as res:
+            code=res.code
+            content=res.headers.get("Content-Type","")
+            marker=res.headers.get("X-DP-Route","")
+            try:
+                data=json.loads(res.read(65536))
+            except (ValueError, UnicodeError):
+                data=None
+            print(path,"HTTP",code,"tipo",content,"marca",marker,"JSON",isinstance(data,dict),flush=True)
+            assert code==401 and "application/json" in content and isinstance(data,dict) and isinstance(data.get("error"),str), "Protección no verificada: "+path
+            if not path.startswith("/admin/"):
+                assert marker=="215r2-protected", "No se verificó el Worker R2: "+path
+    with urllib.request.urlopen(urllib.request.Request(base+"/status/incidents-215",headers={"User-Agent":"DashPilotAuto-Diagnostic/2.1.5","Accept":"application/json"}),timeout=20) as res:
+        assert res.status==200 and isinstance(json.load(res).get("incidents"),list)
+        print("/status/incidents-215",200)
 print("✅ Smoke test de producción OK.")
 PY
 fi

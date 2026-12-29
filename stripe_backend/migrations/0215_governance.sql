@@ -1,0 +1,10 @@
+-- Additive administration. No user bans, deletion, payments, or license modification.
+CREATE TABLE IF NOT EXISTS dp_admin_otp_use_215(role TEXT NOT NULL,step INTEGER NOT NULL,used_at_ms INTEGER NOT NULL,PRIMARY KEY(role,step));
+CREATE TABLE IF NOT EXISTS dp_moderation_215(id INTEGER PRIMARY KEY AUTOINCREMENT,reporter_id INTEGER NOT NULL,clan_id INTEGER NOT NULL,notice_at_ms INTEGER NOT NULL,reason TEXT NOT NULL CHECK(reason IN ('inappropriate','spam','other')),state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','reviewing','dismissed')),created_at_ms INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,UNIQUE(reporter_id,clan_id,notice_at_ms));
+CREATE INDEX IF NOT EXISTS dp_moderation_queue_215 ON dp_moderation_215(state,id);
+CREATE TABLE IF NOT EXISTS dp_incidents_215(id INTEGER PRIMARY KEY AUTOINCREMENT,creation_ref TEXT UNIQUE NOT NULL,service TEXT NOT NULL CHECK(service IN ('DashPilotAuto','DoorDash','Uber Eats','Spark','Instacart','Amazon Flex')),state TEXT NOT NULL CHECK(state IN ('investigating','degraded','monitoring','resolved')),reason TEXT NOT NULL CHECK(reason IN ('connectivity','delivery','backend','maintenance','other')),created_at_ms INTEGER NOT NULL,updated_at_ms INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS dp_incidents_open_215 ON dp_incidents_215(service) WHERE state<>'resolved';
+CREATE INDEX IF NOT EXISTS dp_incidents_recent_215 ON dp_incidents_215(updated_at_ms DESC);
+CREATE TABLE IF NOT EXISTS dp_governance_audit_215(id INTEGER PRIMARY KEY AUTOINCREMENT,operation_id TEXT UNIQUE NOT NULL,role TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,before_state TEXT NOT NULL,after_state TEXT NOT NULL,reason TEXT NOT NULL,created_at_ms INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS dp_governance_audit_no_update_215 BEFORE UPDATE ON dp_governance_audit_215 BEGIN SELECT RAISE(ABORT,'audit immutable'); END;
+CREATE TRIGGER IF NOT EXISTS dp_governance_audit_no_delete_215 BEFORE DELETE ON dp_governance_audit_215 BEGIN SELECT RAISE(ABORT,'audit immutable'); END;

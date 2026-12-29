@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.4",
-  "tag": "v2.1.4",
-  "releasedAt": "2026-12-29T00:34:02Z",
+  "versionName": "2.1.5",
+  "tag": "v2.1.5",
+  "releasedAt": "2026-12-29T01:01:15Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32620,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.4/DashPilotAuto-v2.1.4.apk",
-  "changelog": "v2.1.4: Wallet Foundation, Security PRO e Infrastructure PRO v2.1.4",
-  "sha256": "7d16005b909fd55ce3babeffd6b61b3198fc7a5171a88a9d4d7ed878050efd47"
+  "versionCode": 32621,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.5/DashPilotAuto-v2.1.5.apk",
+  "changelog": "v2.1.5: Recuperacion integral R2: seguridad, comunidad, diario del conductor, contabilidad y auditoria",
+  "sha256": "3032d610a8f5169f56415bfcb14857829bba55b923519d4996185b7cab2b79ff"
 }

@@ -972,6 +972,7 @@ fun DashPilotScreen(
                             ProPage.GAMIFICATION -> {
                                 item { GamificationTabScreen(theme) }
                                 item(key = "community_212") { Community212Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "pulse_215r2") { Pulse215R2Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "training_212") { Training212Card(theme.cardSurface, theme.textPrimary) }
                             }
                             ProPage.MOTIVATION -> item { ShiftMotivationTabScreen(theme) }
@@ -979,6 +980,7 @@ fun DashPilotScreen(
                             ProPage.HISTORY -> {
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "driver_ledger_211") { DriverLedger211Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "field_journal_215r2") { FieldJournal215R2Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "weekly_shift_report_card") {
                                     WeeklyShiftReportCard(
                                         cardSurface = theme.cardSurface,

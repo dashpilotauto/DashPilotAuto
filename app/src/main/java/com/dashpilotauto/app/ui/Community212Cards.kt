@@ -51,6 +51,8 @@ private fun CommunityContent212(auth: AuthUiState, surface: Color, textColor: Co
     var platform by remember { mutableStateOf("DoorDash") }
     var area by remember { mutableStateOf("") }
     var confirmReport by remember { mutableStateOf(false) }
+    var reportNoticeAt by remember { mutableStateOf<Long?>(null) }
+    var moderationReason by remember { mutableStateOf("inappropriate") }
     val endpoint = if (clan) "/community/clan-notice" else "/community/overview"
     fun refresh(path: String = endpoint, body: JSONObject? = null) {
         if (busy) return
@@ -61,7 +63,9 @@ private fun CommunityContent212(auth: AuthUiState, surface: Color, textColor: Co
             try {
                 if (body != null) {
                     val response = Community212Client.call(auth, path, body)
-                    notice = if (response.optBoolean("duplicate")) "Ya reportaste esta plataforma en esta hora." else "Cambio guardado."
+                    notice = if (path == "/user/moderation-215") {
+                        if (response.optBoolean("duplicate")) "Este aviso ya tiene un reporte tuyo." else "Reporte enviado para revisión, sin sanción automática."
+                    } else if (response.optBoolean("duplicate")) "Ya reportaste esta plataforma en esta hora." else "Cambio guardado."
                 }
                 data = Community212Client.call(auth, endpoint)
             } catch (e: CancellationException) { throw e }
@@ -86,6 +90,10 @@ private fun CommunityContent212(auth: AuthUiState, surface: Color, textColor: Co
                         if (!d.optBoolean("member")) Text("Debes pertenecer a un clan.")
                         else {
                             Text(d.optString("notice").ifBlank { "Sin aviso activo." })
+                            if (d.optLong("updatedAtMs") > 0L && d.optString("notice").isNotBlank()) {
+                                OutlinedButton(enabled = !busy, onClick = { reportNoticeAt = d.optLong("updatedAtMs") }) { Text("Reportar aviso") }
+                            }
+
                             if (d.optBoolean("canEdit")) {
                                 val templates = d.optJSONObject("templates") ?: JSONObject()
                                 val keys = templates.keys().asSequence().toList().sorted()
@@ -130,6 +138,26 @@ private fun CommunityContent212(auth: AuthUiState, surface: Color, textColor: Co
                 }
             }
         }
+    }
+    reportNoticeAt?.let { observed ->
+        AlertDialog(onDismissRequest = { reportNoticeAt = null },
+            title = { Text("Reportar aviso del clan") },
+            text = {
+                Column {
+                    Text("El equipo revisará el aviso. No se aplicará ninguna sanción automática.")
+                    listOf("inappropriate" to "Inapropiado", "spam" to "Spam", "other" to "Otro").forEach { (code, name) ->
+                        Row {
+                            RadioButton(selected = moderationReason == code, onClick = { moderationReason = code })
+                            Text(name, modifier = Modifier.padding(top = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                reportNoticeAt = null
+                refresh("/user/moderation-215", JSONObject().put("noticeAtMs", observed).put("reason", moderationReason).put("confirm", true))
+            }) { Text("Enviar reporte") } },
+            dismissButton = { TextButton(onClick = { reportNoticeAt = null }) { Text("Cancelar") } })
     }
     if (confirmReport) AlertDialog(onDismissRequest = { confirmReport = false },
         title = { Text("¿Reportar una incidencia?") },

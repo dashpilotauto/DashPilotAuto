@@ -9,7 +9,7 @@ import java.net.URL
 object Community212Client {
     suspend fun call(auth: AuthUiState, path: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
-            require(path in setOf("/community/overview", "/community/vote", "/community/report", "/community/clan-notice"))
+            require(path in setOf("/community/overview", "/community/vote", "/community/report", "/community/clan-notice", "/user/moderation-215", "/community/pulse-215r2"))
             val current = AuthManager.state.value
             require(current.isLoggedIn && current.email == auth.email && current.sessionToken == auth.sessionToken &&
                 auth.sessionToken.isNotBlank()) { "Inicia sesión de nuevo." }
