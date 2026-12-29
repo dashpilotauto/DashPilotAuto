@@ -427,6 +427,71 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
         }
 
 
+        val flashOffer by LicenseManager.flashEvent.collectAsState()
+        val abandonedOffer by LicenseManager.abandonedOffer.collectAsState()
+        var useSubscription by remember { mutableStateOf(false) }
+        var portalBusy by remember { mutableStateOf(false) }
+        var portalMsg by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) { LicenseManager.fetchCommercialOffers218(context) }
+
+        flashOffer?.let { fl ->
+            val remH = ((fl.endsAtMs - System.currentTimeMillis()).coerceAtLeast(3_600_000L) / 3_600_000L)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF3B0764), Color(0xFF1E1B4B))), RoundedCornerShape(16.dp))
+                    .border(1.5.dp, Color(0xFFC084FC), RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("⚡ ${fl.badge} • ${fl.title}", color = Color(0xFFE9D5FF), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                Text(
+                    "Beneficio activo: ${if (fl.discountPercent > 0) "-${fl.discountPercent}% en planes · " else ""}XP x${fl.xpMultiplier}${if (fl.diamondsBonus > 0) " · +${fl.diamondsBonus} 💎" else ""} (quedan ${remH}h)",
+                    color = Color.White,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        abandonedOffer?.let { ab ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF1F1607), RoundedCornerShape(14.dp))
+                    .border(1.dp, amber.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("${ab.title} (${ab.amountUsd})", color = amber, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(ab.message, color = Color(0xFFE2E8F0), fontSize = 11.sp)
+            }
+        }
+
+        // Selector Pago Único vs Suscripción Automática (Semanal/Mensual)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(false to "Pago único", true to "Suscripción auto (Sem/Mes)").forEach { (isSub, lbl) ->
+                val sel = useSubscription == isSub
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) cyan else Color.Transparent)
+                        .clickable { useSubscription = isSub }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(lbl, color = if (sel) Color(0xFF04111F) else Color(0xFF94A3B8), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                }
+            }
+        }
+
         // Caja de Cupón de Descuento
         Column(
             modifier = Modifier
@@ -480,7 +545,8 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
                             shape = RoundedCornerShape(16.dp)
                         )
                         .clickable(enabled = !ui.isLoading) {
-                            LicenseManager.startStripeCheckout(context, plan)
+                            val canRecur = plan.planId.endsWith("_weekly") || plan.planId.endsWith("_monthly")
+                            LicenseManager.startStripeCheckout(context, plan, if (useSubscription && canRecur) "subscription" else "payment")
                         }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -517,6 +583,30 @@ fun StripePaywallScreen(scrollable: Boolean = true) {
                     }
                 }
             }
+        }
+
+        OutlinedButton(
+            enabled = !portalBusy,
+            onClick = {
+                portalBusy = true
+                portalMsg = ""
+                LicenseManager.openStripeCustomerPortal(context) { _, msg ->
+                    portalBusy = false
+                    portalMsg = msg
+                }
+            },
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (portalBusy) "Abriendo Portal Stripe..." else "Administrar suscripción y facturas (Stripe Portal)",
+                color = cyan,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+        }
+        if (portalMsg.isNotBlank()) {
+            Text(portalMsg, color = Color(0xFFCBD5E1), fontSize = 11.sp)
         }
 
 

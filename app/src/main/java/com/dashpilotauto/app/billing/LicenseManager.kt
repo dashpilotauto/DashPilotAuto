@@ -461,7 +461,113 @@ object LicenseManager {
         }
     }
 
-    fun startStripeCheckout(context: Context, plan: BillingPlanOption) {
+    data class FlashEventOffer(
+        val id: Int = 0,
+        val title: String = "",
+        val badge: String = "FLASH",
+        val discountPercent: Int = 0,
+        val xpMultiplier: Double = 1.0,
+        val diamondsBonus: Int = 0,
+        val endsAtMs: Long = 0L
+    )
+
+    data class AbandonedCartOffer(
+        val planId: String = "",
+        val amountUsd: String = "",
+        val title: String = "",
+        val message: String = ""
+    )
+
+    private val _flashEvent = MutableStateFlow<FlashEventOffer?>(null)
+    val flashEvent: StateFlow<FlashEventOffer?> = _flashEvent.asStateFlow()
+
+    private val _abandonedOffer = MutableStateFlow<AbandonedCartOffer?>(null)
+    val abandonedOffer: StateFlow<AbandonedCartOffer?> = _abandonedOffer.asStateFlow()
+
+    fun fetchCommercialOffers218(context: Context) {
+        val auth = AuthManager.state.value
+        scope.launch {
+            runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/app-config").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 8000; readTimeout = 10000
+                }
+                if (conn.responseCode in 200..299) {
+                    val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val fl = j.optJSONObject("activeFlashEvent")
+                    _flashEvent.value = if (fl != null && fl.optLong("endsAtMs", 0L) > System.currentTimeMillis()) {
+                        FlashEventOffer(
+                            id = fl.optInt("id", 0),
+                            title = fl.optString("title", "Evento Flash"),
+                            badge = fl.optString("badge", "FLASH"),
+                            discountPercent = fl.optInt("discountPercent", 0),
+                            xpMultiplier = fl.optDouble("xpMultiplier", 1.0),
+                            diamondsBonus = fl.optInt("diamondsBonus", 0),
+                            endsAtMs = fl.optLong("endsAtMs", 0L)
+                        )
+                    } else null
+                }
+                conn.disconnect()
+            }
+            if (auth.isLoggedIn && auth.sessionToken.isNotBlank()) {
+                runCatching {
+                    val conn = (URL("$BACKEND_BASE_URL/billing/abandoned-offer").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"; connectTimeout = 8000; readTimeout = 10000
+                        setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val j = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val o = j.optJSONObject("offer")
+                        _abandonedOffer.value = if (o != null && o.optString("planId", "").isNotBlank()) {
+                            AbandonedCartOffer(
+                                planId = o.optString("planId", ""),
+                                amountUsd = o.optString("amountUsd", ""),
+                                title = o.optString("title", "¿Quedó pendiente tu pago?"),
+                                message = o.optString("message", "")
+                            )
+                        } else null
+                    }
+                    conn.disconnect()
+                }
+            }
+        }
+    }
+
+    fun openStripeCustomerPortal(context: Context, onResult: (Boolean, String) -> Unit) {
+        val appCtx = context.applicationContext
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) {
+            onResult(false, "Inicia sesión para administrar tu suscripción.")
+            return
+        }
+        scope.launch {
+            runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/billing/customer-portal").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; instanceFollowRedirects = false
+                    connectTimeout = 10000; readTimeout = 12000; doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                }
+                conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                val j = JSONObject(raw.ifBlank { "{}" })
+                val portalUrl = j.optString("portalUrl", "")
+                if (code in 200..299 && portalUrl.startsWith("http")) {
+                    mainHandler.post {
+                        appCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portalUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        onResult(true, "Abriendo Stripe Customer Portal...")
+                    }
+                } else {
+                    mainHandler.post { onResult(false, j.optString("error", "No se pudo abrir el portal.")) }
+                }
+            }.onFailure { err ->
+                mainHandler.post { onResult(false, "Error de conexión: ${err.message}") }
+            }
+        }
+    }
+
+    fun startStripeCheckout(context: Context, plan: BillingPlanOption, billingMode: String = "payment") {
         val appCtx = context.applicationContext
         val devId = getDeviceId(appCtx)
         val session = AuthManager.state.value
@@ -486,6 +592,7 @@ object LicenseManager {
                     .put("couponCode", _appliedCouponCode.value)
                     .put("tier", plan.tier.id)
                     .put("durationHours", plan.effectiveHours)
+                    .put("billingMode", billingMode)
                     .toString()
                 conn.outputStream.use { it.write(body.toByteArray()) }
 

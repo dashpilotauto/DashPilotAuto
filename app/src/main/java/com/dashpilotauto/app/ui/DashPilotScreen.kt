@@ -980,6 +980,7 @@ fun DashPilotScreen(
                             ProPage.PROTECTION -> {
                                 item { DriverProtectionTabScreen(theme) }
                                 item(key = "thermal_216") { Thermal216Card(theme.cardSurface, theme.textPrimary) }
+                                item(key = "street_protection_218") { StreetProtection218Card(theme = theme) }
                             }
                             ProPage.HISTORY -> {
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }

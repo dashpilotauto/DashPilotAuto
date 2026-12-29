@@ -1173,6 +1173,14 @@ body.desktop-view .tabs{flex-direction:column}
 body.desktop-view .tab{width:100%}
 body.desktop-view .grid2{grid-template-columns:1fr 1fr}
 body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+/* Paleta Global Cmd+K / Lupa Movil + Ops 218 */
+.cmd-bg{position:fixed;inset:0;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:none;align-items:flex-start;justify-content:center;padding:64px 14px 16px;z-index:260}
+.cmd-box{width:100%;max-width:600px;background:#151821;border:1px solid rgba(56,189,248,.45);border-radius:18px;padding:14px;box-shadow:0 24px 70px rgba(0,0,0,.72)}
+.cmd-input{width:100%!important;font-size:16px!important;padding:12px 14px!important;border-radius:12px!important;background:#0b0f19!important;border:1px solid rgba(56,189,248,.4)!important;color:#fff!important}
+.cmd-list{margin-top:10px;max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.cmd-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:11px;background:#1c202b!important;border:1px solid #2e3444!important;color:#f8fafc!important;font-size:13px;font-weight:600;cursor:pointer}
+.cmd-item:hover{border-color:#38bdf8!important;background:#222838!important}
+.cmd-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.16);color:#7dd3fc;text-transform:uppercase;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -1219,6 +1227,7 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       <button type="button" class="tab" data-tab="commercial213" onclick="showTab('commercial213',this)">Comercial y membresías</button>
       <button type="button" class="tab" data-tab="payments" onclick="showTab('payments',this)">💳 Pagos y Cupones</button>
       <button type="button" class="tab" data-tab="features" onclick="showTab('features',this)">🧩 Funciones por Pestaña</button>
+      <button type="button" class="tab" data-tab="ops218" onclick="showTab('ops218',this)">⚡ Centro Ops & SaaS</button>
       <button type="button" class="tab" data-tab="config" onclick="showTab('config',this)">🎁 Referidos y Config</button>
     </nav>
     <div class="sb-footer">
@@ -1236,6 +1245,7 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       <div id="mSectionTitle" class="m-title">Usuarios y control</div>
       <div class="m-subtitle"><span class="m-status-dot"></span><span>DP Admin PRO</span></div>
     </div>
+    <button type="button" id="mSearchTopBtn" class="m-icon-btn" aria-label="Buscar" onclick="openCmdPalette()">🔍</button>
     <button type="button" id="mInstallTopBtn" class="m-icon-btn" aria-label="Instalar panel" onclick="promptInstallAdmin()">📲</button>
     <button type="button" class="m-icon-btn" aria-label="Sincronizar" onclick="loadData()">↻</button>
   </header>
@@ -1256,6 +1266,7 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
       </div>
       <div class="row">
         <button type="button" class="gray m-desktop-btn" onclick="toggleViewMode()">🖥 Escritorio</button>
+        <button type="button" class="gray" onclick="openCmdPalette()">🔍 Buscar (⌘K)</button>
         <button class="gray" onclick="exportUsersCsv()">Exportar CSV</button>
         <button class="blue" onclick="loadData()">↻ Actualizar</button>
       </div>
@@ -1495,6 +1506,85 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
     </div>
 
     <!-- TAB RANKED / NIVELES / DIAMANTES -->
+    <div id="tab-ops218" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Inspector D1 ↔ KV (Reparación en 1 clic)</h2>
+          <div class="row">
+            <input id="kvSearchInput" placeholder="Correo o ID (vacío = últimos 25)" style="min-width:210px">
+            <button type="button" class="blue" onclick="loadKvInspector218()">Inspeccionar D1 ↔ KV</button>
+          </div>
+        </div>
+        <div id="kvInspectStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Usuario / Device</th><th>D1 (Plan / Expira)</th><th>KV (Plan / Expira)</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody id="kvInspectBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Centro Operativo Unificado (Métricas, DLQ, Incidentes, Moderación)</h2>
+          <button type="button" class="blue" onclick="loadOpsCenter218()">Actualizar Centro Ops</button>
+        </div>
+        <div id="opsCenterStatus" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:10px"></div>
+        <div id="opsCenterSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px"></div>
+        <h3 style="font-size:13px;margin:10px 0 6px;color:#f8fafc">Webhooks DLQ Pendientes (dp_webhook_dlq_214)</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Hash</th><th>Evento</th><th>HTTP</th><th>Intentos</th><th>Acción</th></tr></thead>
+            <tbody id="opsDlqBody"></tbody>
+          </table>
+        </div>
+        <h3 style="font-size:13px;margin:14px 0 6px;color:#f8fafc">Incidentes (dp_incidents_215) & Moderación (dp_moderation_215)</h3>
+        <div id="opsIncModBox" style="font-size:12px;color:#cbd5e1"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Eventos Flash / Happy Hour y Carritos Abandonados</h2>
+          <button type="button" class="blue" onclick="loadFlashAdmin218()">Actualizar Flash</button>
+        </div>
+        <div id="flashStatus218" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <input id="flTitle" placeholder="Título (ej. Happy Hour Domingo)" style="flex:2;min-width:170px">
+          <input id="flBadge" placeholder="Badge" value="FLASH" style="width:90px">
+          <label style="font-size:12px">% Desc. <input id="flDisc" type="number" min="0" max="80" value="20" style="width:65px"></label>
+          <label style="font-size:12px">XP x <input id="flXp" type="number" step="0.5" min="1" max="5" value="2" style="width:60px"></label>
+          <label style="font-size:12px">+💎 <input id="flDia" type="number" min="0" max="500" value="25" style="width:65px"></label>
+          <label style="font-size:12px">Duración (h) <input id="flDur" type="number" min="1" max="168" value="6" style="width:65px"></label>
+          <button type="button" onclick="createFlashEvent218()">Lanzar Evento Flash</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Evento</th><th>Beneficio</th><th>Vigencia</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody id="flashBody218"></tbody>
+          </table>
+        </div>
+        <h3 style="font-size:13px;margin:14px 0 6px;color:#f8fafc">Carritos Stripe Abandonados Recientes</h3>
+        <div id="abandonedBox218" style="font-size:12px;color:#cbd5e1"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Duelos Semanales 1v1 entre Clanes</h2>
+          <div class="row">
+            <button type="button" onclick="autoMatchClanDuels218()">⚔️ Emparejar Top Clanes</button>
+            <button type="button" class="blue" onclick="loadDuelsAdmin218()">Actualizar Duelos</button>
+          </div>
+        </div>
+        <div id="duelsStatus218" role="status" aria-live="polite" style="font-size:12px;color:#b3b5bf;margin-bottom:8px"></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Semana</th><th>Enfrentamiento</th><th>Marcador en Vivo</th><th>Premio</th><th>Estado</th></tr></thead>
+            <tbody id="duelsBody218"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div id="tab-commercial213" class="section">
       <h2>Centro comercial PRO</h2>
       <p>Pagos registrados en USD, cuentas y conversiones observadas. No incluye conciliación de reembolsos, comisiones o saldo Stripe.</p>
@@ -1869,6 +1959,17 @@ body.desktop-view .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr)
   </div>
 </div>
 
+<div class="cmd-bg" id="cmdPaletteBg" onclick="if(event.target===this)closeCmdPalette()">
+  <div class="cmd-box" role="dialog" aria-label="Buscador global">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <strong style="font-size:14px;color:#f8fafc">Buscador Rápido Admin (⌘K / Ctrl+K)</strong>
+      <button type="button" class="gray" style="padding:4px 10px" onclick="closeCmdPalette()">ESC</button>
+    </div>
+    <input id="cmdPaletteInput" class="cmd-input" placeholder="Busca usuario, correo, cupón, ticket, clan o pestaña..." oninput="renderCmdPalette()">
+    <div id="cmdPaletteList" class="cmd-list"></div>
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 const RANKS = ${JSON.stringify(RANKS_16)};
@@ -1911,6 +2012,7 @@ function showTab(name, el) {
   if (name === "alerts") loadAlerts();
   if (name === "community212") loadCommunity212();
   if (name === "commercial213") loadCommercial213();
+  if (name === "ops218") { loadOpsCenter218(); loadKvInspector218(); loadFlashAdmin218(); loadDuelsAdmin218(); }
   if (typeof closeMobileDrawer === "function") closeMobileDrawer();
   if (document.body && document.body.classList && document.body.classList.contains("mobile-view")) {
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) { try { window.scrollTo(0, 0); } catch (__) {} }
@@ -3682,6 +3784,313 @@ if (typeof document !== "undefined" && document.body && document.body.classList)
 if (typeof navigator !== "undefined" && navigator && "serviceWorker" in navigator && navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
   navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(function() {});
 }
+
+var CACHE_CLANS_218 = [];
+function openCmdPalette() {
+  var bg = $("cmdPaletteBg");
+  var inp = $("cmdPaletteInput");
+  if (!bg) return;
+  bg.style.display = "flex";
+  if (inp) { inp.value = ""; try { inp.focus(); } catch (_) {} }
+  if (!CACHE_CLANS_218.length && adminKey) {
+    api("/admin/clans").then(function(d) { CACHE_CLANS_218 = d.clans || []; renderCmdPalette(); }).catch(function() {});
+  }
+  renderCmdPalette();
+}
+function closeCmdPalette() {
+  var bg = $("cmdPaletteBg");
+  if (bg) bg.style.display = "none";
+}
+function renderCmdPalette() {
+  var listEl = $("cmdPaletteList");
+  if (!listEl || typeof document === "undefined" || typeof document.createElement !== "function") return;
+  var q = String($("cmdPaletteInput") ? $("cmdPaletteInput").value : "").trim().toLowerCase();
+  listEl.replaceChildren();
+  var items = [];
+  var tabDefs = [
+    ["users", "Usuarios y Control"], ["alerts", "Centro de Alertas"], ["tickets", "Soporte / Tickets"],
+    ["audit", "Auditoría y Métricas"], ["announcements", "Anuncios y Banners"], ["ranked", "Ranked, Clanes y Blitz"],
+    ["community212", "Comunidad y Estado"], ["commercial213", "Comercial y Membresías"], ["ops218", "Centro Ops, D1-KV, Flash y Duelos"],
+    ["payments", "Pagos y Cupones"], ["features", "Funciones por Pestaña"], ["config", "Referidos y Config"]
+  ];
+  tabDefs.forEach(function(td) {
+    if (!q || td[1].toLowerCase().indexOf(q) !== -1 || td[0].indexOf(q) !== -1) {
+      items.push({ tag: "Pestaña", label: td[1], run: function() { showTab(td[0], null); } });
+    }
+  });
+  (CACHE.users || []).forEach(function(u) {
+    if (items.length > 26) return;
+    var hay = (String(u.username || "") + " " + String(u.email || "") + " " + String(u.name || "") + " " + String(u.device_id || "")).toLowerCase();
+    if (q && hay.indexOf(q) !== -1) {
+      items.push({
+        tag: "Usuario",
+        label: String(u.username || ("DP-" + u.id)) + " · " + String(u.email || ""),
+        run: function() { showTab("users", null); openEdit(Number(u.id)); }
+      });
+    }
+  });
+  (CACHE.coupons || []).forEach(function(c) {
+    if (items.length > 32) return;
+    if (q && String(c.code || "").toLowerCase().indexOf(q) !== -1) {
+      items.push({
+        tag: "Cupón",
+        label: String(c.code) + " (" + Number(c.used_count || 0) + "/" + Number(c.max_uses || 0) + ")",
+        run: function() { showTab("payments", null); }
+      });
+    }
+  });
+  (CACHE_CLANS_218 || []).forEach(function(c) {
+    if (items.length > 36) return;
+    var hay = (String(c.tag || "") + " " + String(c.name || "") + " " + String(c.inviteCode || "")).toLowerCase();
+    if (q && hay.indexOf(q) !== -1) {
+      items.push({
+        tag: "Clan",
+        label: "[" + String(c.tag) + "] " + String(c.name) + " · " + String(c.inviteCode || ""),
+        run: function() { showTab("ranked", null); }
+      });
+    }
+  });
+  (CACHE_TICKETS || []).forEach(function(t) {
+    if (items.length > 40) return;
+    var hay = ("#" + t.id + " " + String(t.subject || "") + " " + String(t.email || "") + " " + String(t.username || "")).toLowerCase();
+    if (q && hay.indexOf(q) !== -1) {
+      items.push({
+        tag: "Ticket",
+        label: "#" + Number(t.id) + " " + String(t.subject || ""),
+        run: function() { showTab("tickets", null); }
+      });
+    }
+  });
+  if (!items.length) {
+    var empty = document.createElement("div");
+    empty.style.cssText = "color:#94a3b8;font-size:13px;padding:12px;text-align:center";
+    empty.textContent = "Sin coincidencias para '" + q + "'.";
+    listEl.appendChild(empty);
+    return;
+  }
+  items.slice(0, 18).forEach(function(it) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cmd-item";
+    var lbl = document.createElement("span");
+    lbl.textContent = it.label;
+    var tg = document.createElement("span");
+    tg.className = "cmd-tag";
+    tg.textContent = it.tag;
+    btn.appendChild(lbl);
+    btn.appendChild(tg);
+    btn.onclick = function() { closeCmdPalette(); it.run(); };
+    listEl.appendChild(btn);
+  });
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("keydown", function(e) {
+    if ((e.metaKey || e.ctrlKey) && String(e.key || "").toLowerCase() === "k") {
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      if ($("panel") && $("panel").classList && $("panel").classList.contains("visible")) openCmdPalette();
+    } else if (e.key === "Escape") {
+      closeCmdPalette();
+    }
+  });
+}
+
+async function loadKvInspector218() {
+  var tb = $("kvInspectBody"), st = $("kvInspectStatus");
+  if (!tb) return;
+  if (st) st.textContent = "Comparando D1 contra LICENSES_KV...";
+  try {
+    var q = encodeURIComponent(String($("kvSearchInput") ? $("kvSearchInput").value : "").trim());
+    var d = await api("/admin/ops-kv-inspect-218?q=" + q);
+    var rows = d.items || [];
+    tb.replaceChildren();
+    var mismatches = 0;
+    rows.forEach(function(it) {
+      if (it.mismatch) mismatches++;
+      var tr = document.createElement("tr");
+      var d1Txt = String(it.d1Tier || "none").toUpperCase() + (it.d1Blocked ? " (BLOQ)" : "") + " · " + (it.d1ExpiresAtMs > 0 ? new Date(it.d1ExpiresAtMs).toLocaleDateString() : "-");
+      var kvTxt = it.kvFound ? (String(it.kvTier || "none").toUpperCase() + (it.kvBlocked ? " (BLOQ)" : "") + " · " + (it.kvExpiresAtMs > 0 ? new Date(it.kvExpiresAtMs).toLocaleDateString() : "-")) : "SIN CLAVE KV";
+      [String(it.username || ("#" + it.id)) + " (" + String(it.deviceId || "-") + ")", d1Txt, kvTxt, it.mismatch ? "DESFASE" : "OK"].forEach(function(val) {
+        var td = document.createElement("td");
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      var act = document.createElement("td");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = it.mismatch ? "amber" : "blue";
+      btn.textContent = "Resincronizar KV";
+      btn.onclick = function() { repairKvUser218(it.id); };
+      act.appendChild(btn);
+      tr.appendChild(act);
+      tb.appendChild(tr);
+    });
+    if (st) st.textContent = "Inspeccionados: " + rows.length + " · Desfases detectados: " + mismatches;
+  } catch (err) {
+    if (st) st.textContent = "Error inspeccionando D1/KV: " + String(err && err.message ? err.message : err);
+  }
+}
+async function repairKvUser218(userId) {
+  try {
+    await api("/admin/ops-kv-repair-218", { userId: Number(userId) });
+    loadKvInspector218();
+  } catch (err) {
+    if ($("kvInspectStatus")) $("kvInspectStatus").textContent = "Error reparando KV: " + String(err && err.message ? err.message : err);
+  }
+}
+async function loadOpsCenter218() {
+  var sum = $("opsCenterSummary"), dlqTb = $("opsDlqBody"), box = $("opsIncModBox"), st = $("opsCenterStatus");
+  if (!sum) return;
+  try {
+    var d = await api("/admin/ops-center-218");
+    sum.replaceChildren();
+    var m = d.metrics || {};
+    [
+      ["Muestras 24h", String(Number(m.samples24h || 0)), "#38bdf8"],
+      ["Errores 5xx (24h)", String(Number(m.errors5xx24h || 0)), Number(m.errors5xx24h || 0) > 0 ? "#f87171" : "#4ade80"],
+      ["Latencia Media", Number(m.avgMs24h || 0).toFixed(0) + " ms", "#facc15"],
+      ["Webhooks DLQ", String((d.dlq || []).length), (d.dlq || []).length > 0 ? "#fbbf24" : "#4ade80"],
+      ["Incidentes Activos", String((d.incidents || []).filter(function(x) { return x.state !== "resolved"; }).length), "#f87171"],
+      ["Moderación Pend.", String((d.moderation || []).length), "#a78bfa"]
+    ].forEach(function(card) {
+      renderSaasCard(sum, card[0], card[1], card[2]);
+    });
+    if (dlqTb) {
+      dlqTb.replaceChildren();
+      (d.dlq || []).forEach(function(item) {
+        var tr = document.createElement("tr");
+        [String(item.event_hash || "").slice(0, 12), String(item.event_type || "-"), String(item.status || 0), String(item.attempts || 1)].forEach(function(v) {
+          var td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        var tdA = document.createElement("td");
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "blue";
+        b.textContent = "Marcar Resuelto";
+        b.onclick = function() { resolveDlq218(item.event_hash); };
+        tdA.appendChild(b);
+        tr.appendChild(tdA);
+        dlqTb.appendChild(tr);
+      });
+    }
+    if (box) {
+      var incTxt = (d.incidents || []).slice(0, 5).map(function(i) { return "[" + i.service + "] " + i.state + " (" + i.reason + ")"; }).join(" · ") || "Sin incidentes recientes.";
+      var modTxt = (d.moderation || []).slice(0, 5).map(function(r) { return "Clan #" + r.clan_id + " (" + r.reason + "/" + r.state + ")"; }).join(" · ") || "Sin reportes pendientes.";
+      box.textContent = "Incidentes: " + incTxt + " | Moderación: " + modTxt;
+    }
+    if (st) st.textContent = "Centro operativo actualizado " + new Date().toLocaleTimeString();
+  } catch (err) {
+    if (st) st.textContent = "Error Centro Ops: " + String(err && err.message ? err.message : err);
+  }
+}
+async function resolveDlq218(eventHash) {
+  try {
+    await api("/admin/ops-dlq-resolve-218", { eventHash: String(eventHash || "") });
+    loadOpsCenter218();
+  } catch (err) {
+    if ($("opsCenterStatus")) $("opsCenterStatus").textContent = "Error DLQ: " + String(err && err.message ? err.message : err);
+  }
+}
+async function loadFlashAdmin218() {
+  var tb = $("flashBody218"), ab = $("abandonedBox218"), st = $("flashStatus218");
+  if (!tb) return;
+  try {
+    var d = await api("/admin/flash-events-218");
+    tb.replaceChildren();
+    (d.events || []).forEach(function(ev) {
+      var tr = document.createElement("tr");
+      var active = Number(ev.active || 0) === 1 && Number(ev.ends_at_ms || 0) > Date.now();
+      var ben = (ev.discount_percent > 0 ? ("-" + ev.discount_percent + "% ") : "") + "XP x" + Number(ev.xp_multiplier || 1).toFixed(1) + (ev.diamonds_bonus > 0 ? (" +" + ev.diamonds_bonus + "💎") : "");
+      [ev.title + " [" + ev.badge + "]", ben, new Date(Number(ev.ends_at_ms || 0)).toLocaleString(), active ? "ACTIVO" : "INACTIVO"].forEach(function(v) {
+        var td = document.createElement("td");
+        td.textContent = String(v);
+        tr.appendChild(td);
+      });
+      var tdA = document.createElement("td");
+      var tBtn = document.createElement("button");
+      tBtn.type = "button"; tBtn.className = "blue"; tBtn.style.marginRight = "4px";
+      tBtn.textContent = Number(ev.active || 0) === 1 ? "Pausar" : "Activar";
+      tBtn.onclick = function() { toggleFlash218(ev.id, Number(ev.active || 0) !== 1); };
+      var dBtn = document.createElement("button");
+      dBtn.type = "button"; dBtn.className = "gray";
+      dBtn.textContent = "Borrar";
+      dBtn.onclick = function() { deleteFlash218(ev.id); };
+      tdA.appendChild(tBtn); tdA.appendChild(dBtn);
+      tr.appendChild(tdA);
+      tb.appendChild(tr);
+    });
+    if (ab) {
+      var list = d.abandoned || [];
+      ab.textContent = list.length ? list.slice(0, 8).map(function(a) {
+        return String(a.email || a.device_id || "Invitado") + " (" + a.plan_id + " $" + (Number(a.amount_cents || 0) / 100).toFixed(2) + ")";
+      }).join(" · ") : "Sin carritos abandonados registrados.";
+    }
+    if (st) st.textContent = "Eventos Flash: " + (d.events || []).length + " · Carritos abandonados: " + (d.abandoned || []).length;
+  } catch (err) {
+    if (st) st.textContent = "Error Flash: " + String(err && err.message ? err.message : err);
+  }
+}
+async function createFlashEvent218() {
+  try {
+    await api("/admin/flash-events-218", {
+      title: String($("flTitle") ? $("flTitle").value : ""),
+      badge: String($("flBadge") ? $("flBadge").value : "FLASH"),
+      discountPercent: Number($("flDisc") ? $("flDisc").value : 0),
+      xpMultiplier: Number($("flXp") ? $("flXp").value : 1),
+      diamondsBonus: Number($("flDia") ? $("flDia").value : 0),
+      durationHours: Number($("flDur") ? $("flDur").value : 6)
+    });
+    if ($("flTitle")) $("flTitle").value = "";
+    loadFlashAdmin218();
+  } catch (err) {
+    if ($("flashStatus218")) $("flashStatus218").textContent = "Error: " + String(err && err.message ? err.message : err);
+  }
+}
+async function toggleFlash218(id, active) {
+  await api("/admin/flash-events-218", { toggleId: Number(id), active: Boolean(active) });
+  loadFlashAdmin218();
+}
+async function deleteFlash218(id) {
+  if (!confirm("¿Eliminar este evento Flash?")) return;
+  await api("/admin/flash-events-218", { deleteId: Number(id) });
+  loadFlashAdmin218();
+}
+async function loadDuelsAdmin218() {
+  var tb = $("duelsBody218"), st = $("duelsStatus218");
+  if (!tb) return;
+  try {
+    var d = await api("/admin/clan-duels-218");
+    tb.replaceChildren();
+    (d.duels || []).forEach(function(du) {
+      var tr = document.createElement("tr");
+      [
+        du.weekKey,
+        "[" + du.clanA.tag + "] vs [" + du.clanB.tag + "]",
+        "$" + Number(du.clanA.score || 0).toFixed(0) + " - $" + Number(du.clanB.score || 0).toFixed(0),
+        "+" + du.rewardDiamonds + "💎 / +" + du.rewardHours + "h",
+        du.status
+      ].forEach(function(v) {
+        var td = document.createElement("td");
+        td.textContent = String(v);
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    if (st) st.textContent = "Duelos registrados: " + (d.duels || []).length;
+  } catch (err) {
+    if (st) st.textContent = "Error duelos: " + String(err && err.message ? err.message : err);
+  }
+}
+async function autoMatchClanDuels218() {
+  try {
+    var r = await api("/admin/clan-duels-218", { autoMatch: true });
+    if ($("duelsStatus218")) $("duelsStatus218").textContent = "Emparejados " + Number(r.created || 0) + " duelos 1v1.";
+    loadDuelsAdmin218();
+  } catch (err) {
+    if ($("duelsStatus218")) $("duelsStatus218").textContent = "Error: " + String(err && err.message ? err.message : err);
+  }
+}
 </script>
 </body>
 </html>`;
@@ -4064,6 +4473,89 @@ async function computeBlitzProgress(db, ch, user, myClanId) {
   return sum;
 }
 
+const DASHPASS_LEVELS_25 = Array.from({ length: 25 }, (_, i) => {
+  const lv = i + 1;
+  return {
+    level: lv,
+    requiredPoints: lv * 200,
+    freeRewardLabel: lv % 5 === 0 ? `+${lv * 10} 💎` : `+${lv * 40} XP`,
+    freeXp: lv % 5 === 0 ? 0 : lv * 40,
+    freeDiamonds: lv % 5 === 0 ? lv * 10 : 0,
+    proRewardLabel: lv % 5 === 0 ? `+${lv >= 20 ? 12 : 6}h PRO` : `+${lv * 15} 💎`,
+    proHours: lv % 5 === 0 ? (lv >= 20 ? 12 : 6) : 0,
+    proDiamonds: lv % 5 === 0 ? 0 : lv * 15
+  };
+});
+
+async function getActiveFlashEvent218(db) {
+  try {
+    const now = Date.now();
+    const row = await db.prepare(
+      "SELECT * FROM dp_flash_events_218 WHERE active = 1 AND starts_at_ms <= ? AND ends_at_ms > ? ORDER BY id DESC LIMIT 1"
+    ).bind(now, now).first();
+    if (!row) return null;
+    return {
+      id: Number(row.id),
+      title: String(row.title || "Evento Flash"),
+      badge: String(row.badge || "FLASH"),
+      discountPercent: Number(row.discount_percent || 0),
+      xpMultiplier: Number(row.xp_multiplier || 1.0),
+      diamondsBonus: Number(row.diamonds_bonus || 0),
+      startsAtMs: Number(row.starts_at_ms || 0),
+      endsAtMs: Number(row.ends_at_ms || 0)
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function computeClanDuelScore218(db, duelId, clanId) {
+  const rows = (await db.prepare(
+    `SELECT u.total_earnings, u.accepted_orders, COALESCE(b.base_earnings, u.total_earnings) AS be, COALESCE(b.base_orders, u.accepted_orders) AS bo
+     FROM dp_clan_members m
+     INNER JOIN users u ON u.id = m.user_id
+     LEFT JOIN dp_clan_duel_baselines b ON b.duel_id = ? AND b.user_id = u.id AND b.clan_id = m.clan_id
+     WHERE m.clan_id = ? AND u.is_blocked = 0`
+  ).bind(duelId, clanId).all()).results || [];
+  let earn = 0, ord = 0;
+  for (const r of rows) {
+    earn += Math.max(0, Number(r.total_earnings || 0) - Number(r.be || 0));
+    ord += Math.max(0, Number(r.accepted_orders || 0) - Number(r.bo || 0));
+  }
+  return { score: Number(earn.toFixed(2)), orders: ord };
+}
+
+async function formatDuel218(db, du) {
+  if (!du) return null;
+  const ca = await db.prepare("SELECT id, name, tag FROM dp_clans WHERE id = ?").bind(du.clan_a_id).first();
+  const cb = await db.prepare("SELECT id, name, tag FROM dp_clans WHERE id = ?").bind(du.clan_b_id).first();
+  if (!ca || !cb) return null;
+  const sa = await computeClanDuelScore218(db, du.id, ca.id);
+  const sb = await computeClanDuelScore218(db, du.id, cb.id);
+  return {
+    id: Number(du.id),
+    weekKey: String(du.week_key || ""),
+    startsAtMs: Number(du.starts_at_ms || 0),
+    endsAtMs: Number(du.ends_at_ms || 0),
+    status: String(du.status || "active"),
+    rewardDiamonds: Number(du.reward_diamonds || 75),
+    rewardHours: Number(du.reward_hours || 6),
+    clanA: { id: Number(ca.id), name: String(ca.name), tag: String(ca.tag), score: sa.score, orders: sa.orders },
+    clanB: { id: Number(cb.id), name: String(cb.name), tag: String(cb.tag), score: sb.score, orders: sb.orders }
+  };
+}
+
+async function snapshotClanDuelBaselines218(db, duelId, clanId) {
+  const members = (await db.prepare(
+    "SELECT u.id, u.total_earnings, u.accepted_orders, u.xp_points FROM dp_clan_members m INNER JOIN users u ON u.id = m.user_id WHERE m.clan_id = ? AND u.is_blocked = 0"
+  ).bind(clanId).all()).results || [];
+  for (const m of members) {
+    await db.prepare(
+      "INSERT OR IGNORE INTO dp_clan_duel_baselines (duel_id, clan_id, user_id, base_earnings, base_orders, base_xp) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(duelId, clanId, m.id, Number(m.total_earnings || 0), Number(m.accepted_orders || 0), Number(m.xp_points || 0)).run();
+  }
+}
+
 async function ensureSecuritySchema(db) {
   try {
     await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clans (
@@ -4140,6 +4632,90 @@ async function ensureSecuritySchema(db) {
       diamonds_each INTEGER NOT NULL,
       rewarded_at_ms INTEGER NOT NULL,
       PRIMARY KEY (reward_tag, clan_id)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      clan_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      username TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT 'member',
+      message TEXT NOT NULL,
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_duels (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      week_key TEXT NOT NULL,
+      clan_a_id INTEGER NOT NULL,
+      clan_b_id INTEGER NOT NULL,
+      starts_at_ms INTEGER NOT NULL,
+      ends_at_ms INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      winner_clan_id INTEGER NOT NULL DEFAULT 0,
+      reward_diamonds INTEGER NOT NULL DEFAULT 75,
+      reward_hours INTEGER NOT NULL DEFAULT 6,
+      created_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_clan_duel_baselines (
+      duel_id INTEGER NOT NULL,
+      clan_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      base_earnings REAL NOT NULL DEFAULT 0,
+      base_orders INTEGER NOT NULL DEFAULT 0,
+      base_xp INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (duel_id, user_id)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_dashpass_claims (
+      user_id INTEGER NOT NULL,
+      season_number INTEGER NOT NULL,
+      level INTEGER NOT NULL,
+      track TEXT NOT NULL,
+      claimed_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (user_id, season_number, level, track)
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_stripe_customers_218 (
+      user_id INTEGER PRIMARY KEY,
+      email TEXT NOT NULL DEFAULT '',
+      stripe_customer_id TEXT NOT NULL DEFAULT '',
+      subscription_id TEXT NOT NULL DEFAULT '',
+      plan_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active',
+      updated_at_ms INTEGER NOT NULL
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_abandoned_checkouts_218 (
+      session_id TEXT PRIMARY KEY,
+      email TEXT NOT NULL DEFAULT '',
+      device_id TEXT NOT NULL DEFAULT '',
+      plan_id TEXT NOT NULL DEFAULT '',
+      amount_cents INTEGER NOT NULL DEFAULT 0,
+      expired_at_ms INTEGER NOT NULL,
+      recovered_at_ms INTEGER NOT NULL DEFAULT 0
+    )`).run();
+  } catch (_) {}
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dp_flash_events_218 (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      badge TEXT NOT NULL DEFAULT 'FLASH',
+      discount_percent INTEGER NOT NULL DEFAULT 0,
+      xp_multiplier REAL NOT NULL DEFAULT 1.0,
+      diamonds_bonus INTEGER NOT NULL DEFAULT 0,
+      starts_at_ms INTEGER NOT NULL,
+      ends_at_ms INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at_ms INTEGER NOT NULL
     )`).run();
   } catch (_) {}
   try {
@@ -4546,7 +5122,7 @@ async function fulfillStripePayment(env, s) {
   const email = String(meta.email || "").trim().toLowerCase();
   const amount = s?.amount_total;
   if (!item || !/^cs_[A-Za-z0-9_]{3,200}$/.test(session) || !device || device.length>256 ||
-      email.length>320 || s.mode!=="payment" || s.currency!=="usd" ||
+      email.length>320 || !["payment","subscription"].includes(s.mode) || s.currency!=="usd" ||
       !Number.isSafeInteger(amount) || amount<50 || amount>item.amountCents ||
       (meta.expectedAmountCents != null && String(amount)!==String(meta.expectedAmountCents))) return {status:400,error:"Datos de pago inválidos"};
   if (!env.DB || !env.LICENSES_KV) return {status:503,error:"Almacenamiento no disponible"};
@@ -4855,7 +5431,8 @@ async function handleRequest(request, env, ctx = null) {
         roulettePrizes: env.DB
           ? ((await env.DB.prepare("SELECT id, title, emoji, bonus_xp, boost_minutes, reward_type, reward_value, time_unit, coupon_code, sort_order FROM roulette_prizes ORDER BY sort_order ASC, id ASC").all()).results || [])
           : [],
-        ocrRules: getOcrRulesFromConfig(config)
+        ocrRules: getOcrRulesFromConfig(config),
+        activeFlashEvent: env.DB ? await getActiveFlashEvent218(env.DB) : null
       });
     }
 
@@ -5008,6 +5585,13 @@ async function handleRequest(request, env, ctx = null) {
         });
       }
 
+      let activeDuel = null;
+      if (myClanId > 0) {
+        const rawDuel = await env.DB.prepare(
+          "SELECT * FROM dp_clan_duels WHERE status = 'active' AND ends_at_ms > ? AND (clan_a_id = ? OR clan_b_id = ?) ORDER BY id DESC LIMIT 1"
+        ).bind(now, myClanId, myClanId).first();
+        if (rawDuel) activeDuel = await formatDuel218(env.DB, rawDuel);
+      }
       const decoratedTop = topClans.map(c => ({ ...c, isMine: myClanId > 0 && c.id === myClanId }));
       return json({
         ok: true,
@@ -5015,6 +5599,7 @@ async function handleRequest(request, env, ctx = null) {
         cooldownHours: 24,
         cooldownUntilMs,
         myClan,
+        activeDuel,
         topClans: decoratedTop,
         challenges
       });
@@ -5206,6 +5791,198 @@ async function handleRequest(request, env, ctx = null) {
         await env.DB.prepare("DELETE FROM dp_blitz_claims WHERE challenge_id = ? AND user_id = ?").bind(chId, user.id).run();
         return json({ error: "No se pudo acreditar la recompensa; intenta de nuevo." }, 500);
       }
+    }
+
+    if (request.method === "GET" && url.pathname === "/clans/messages") {
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const mem = await env.DB.prepare("SELECT clan_id, role FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (!mem) return json({ ok: true, clanId: 0, isLeader: false, messages: [] });
+      const rows = (await env.DB.prepare(
+        "SELECT id, user_id, username, role, message, is_pinned, created_at_ms FROM dp_clan_messages WHERE clan_id = ? ORDER BY is_pinned DESC, id DESC LIMIT 50"
+      ).bind(mem.clan_id).all()).results || [];
+      return json({
+        ok: true,
+        clanId: Number(mem.clan_id),
+        isLeader: mem.role === "leader",
+        messages: rows.map(r => ({
+          id: Number(r.id),
+          userId: Number(r.user_id),
+          username: String(r.username || "Driver"),
+          role: String(r.role || "member"),
+          message: String(r.message || ""),
+          isPinned: Number(r.is_pinned || 0) === 1,
+          createdAtMs: Number(r.created_at_ms || 0),
+          canDelete: Number(r.user_id) === Number(user.id) || mem.role === "leader"
+        }))
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/clans/messages") {
+      if (!(await reserveAuthAttempt(request, env, "clan_chat", 20))) return json({ error: "Espera un momento antes de enviar más mensajes." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const mem = await env.DB.prepare("SELECT clan_id, role FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (!mem) return json({ error: "Debes pertenecer a un clan para escribir en el muro." }, 403);
+      const b = await request.json().catch(() => ({}));
+      const msg = String(b.message || "").trim().replace(/\s+/g, " ").slice(0, 260);
+      if (msg.length < 2) return json({ error: "Mensaje demasiado corto." }, 400);
+      const now = Date.now();
+      const uname = (user.username && String(user.username).trim()) ? String(user.username).trim() : ("DP-" + String(user.id).padStart(4, "0"));
+      const ins = await env.DB.prepare(
+        "INSERT INTO dp_clan_messages (clan_id, user_id, username, role, message, is_pinned, created_at_ms) VALUES (?, ?, ?, ?, ?, 0, ?)"
+      ).bind(mem.clan_id, user.id, uname, mem.role || "member", msg, now).run();
+      return json({ ok: true, id: Number(ins.meta?.last_row_id || 0), message: "Mensaje publicado en el muro." });
+    }
+
+    if (request.method === "POST" && url.pathname === "/clans/messages/moderate") {
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const mem = await env.DB.prepare("SELECT clan_id, role FROM dp_clan_members WHERE user_id = ?").bind(user.id).first();
+      if (!mem) return json({ error: "No perteneces a un clan." }, 403);
+      const b = await request.json().catch(() => ({}));
+      const msgId = Number(b.messageId || 0);
+      const action = String(b.action || "");
+      const row = await env.DB.prepare("SELECT * FROM dp_clan_messages WHERE id = ? AND clan_id = ?").bind(msgId, mem.clan_id).first();
+      if (!row) return json({ error: "Mensaje no encontrado." }, 404);
+      if (action === "pin" || action === "unpin") {
+        if (mem.role !== "leader") return json({ error: "Solo el líder puede fijar anuncios." }, 403);
+        await env.DB.prepare("UPDATE dp_clan_messages SET is_pinned = ? WHERE id = ?").bind(action === "pin" ? 1 : 0, msgId).run();
+        return json({ ok: true, message: action === "pin" ? "Anuncio fijado." : "Anuncio desfijado." });
+      }
+      if (action === "delete") {
+        if (mem.role !== "leader" && Number(row.user_id) !== Number(user.id)) return json({ error: "Sin permiso para eliminar este mensaje." }, 403);
+        await env.DB.prepare("DELETE FROM dp_clan_messages WHERE id = ?").bind(msgId).run();
+        return json({ ok: true, message: "Mensaje eliminado." });
+      }
+      return json({ error: "Acción inválida." }, 400);
+    }
+
+    if (request.method === "GET" && url.pathname === "/dashpass/overview") {
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const cfg = await getConfigMap(env);
+      const seasonNumber = Number(cfg.season_number || 1);
+      const points = Number(user.xp_points || 0) + Number(user.accepted_orders || 0) * 35;
+      const proUnlocked = user.role === "admin" || (["pro", "elite"].includes(String(user.tier || "")) && Number(user.expires_at_ms || 0) > Date.now());
+      const claims = (await env.DB.prepare(
+        "SELECT level, track FROM dp_dashpass_claims WHERE user_id = ? AND season_number = ?"
+      ).bind(user.id, seasonNumber).all()).results || [];
+      const claimedSet = new Set(claims.map(c => `${c.level}:${c.track}`));
+      let currentLevel = 0;
+      const levels = DASHPASS_LEVELS_25.map(lv => {
+        const unlocked = points >= lv.requiredPoints;
+        if (unlocked) currentLevel = lv.level;
+        return {
+          level: lv.level,
+          requiredPoints: lv.requiredPoints,
+          unlocked,
+          freeRewardLabel: lv.freeRewardLabel,
+          proRewardLabel: lv.proRewardLabel,
+          freeClaimed: claimedSet.has(`${lv.level}:free`),
+          proClaimed: claimedSet.has(`${lv.level}:pro`)
+        };
+      });
+      return json({ ok: true, seasonNumber, points, currentLevel, proUnlocked, levels });
+    }
+
+    if (request.method === "POST" && url.pathname === "/dashpass/claim") {
+      if (!(await reserveAuthAttempt(request, env, "dashpass_claim", 30))) return json({ error: "Demasiados intentos." }, 429);
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Sesión requerida." }, 401);
+      const b = await request.json().catch(() => ({}));
+      const lvNum = Number(b.level || 0);
+      const track = b.track === "pro" ? "pro" : "free";
+      const spec = DASHPASS_LEVELS_25.find(x => x.level === lvNum);
+      if (!spec) return json({ error: "Nivel de DashPass inválido." }, 400);
+      const cfg = await getConfigMap(env);
+      const seasonNumber = Number(cfg.season_number || 1);
+      const points = Number(user.xp_points || 0) + Number(user.accepted_orders || 0) * 35;
+      if (points < spec.requiredPoints) return json({ error: `Necesitas ${spec.requiredPoints} pts para el nivel ${lvNum}.` }, 400);
+      const proUnlocked = user.role === "admin" || (["pro", "elite"].includes(String(user.tier || "")) && Number(user.expires_at_ms || 0) > Date.now());
+      if (track === "pro" && !proUnlocked) return json({ error: "Activa PRO o Élite para reclamar la ruta PRO." }, 403);
+      const now = Date.now();
+      const ins = await env.DB.prepare(
+        "INSERT OR IGNORE INTO dp_dashpass_claims (user_id, season_number, level, track, claimed_at_ms) VALUES (?, ?, ?, ?, ?)"
+      ).bind(user.id, seasonNumber, lvNum, track, now).run();
+      if (ins.meta?.changes !== 1) return json({ error: "Ya reclamaste esta recompensa." }, 409);
+
+      const xpAdd = track === "free" ? spec.freeXp : 0;
+      const diaAdd = track === "free" ? spec.freeDiamonds : spec.proDiamonds;
+      const hrsAdd = track === "pro" ? spec.proHours : 0;
+      if (xpAdd > 0 || diaAdd > 0) {
+        const nextXp = Number(user.xp_points || 0) + xpAdd;
+        const nextDia = Number(user.diamonds || 0) + diaAdd;
+        const prog = computeProgressionFromXp(nextXp);
+        await env.DB.prepare("UPDATE users SET xp_points = ?, user_level = ?, diamonds = ?, rank_tier = ? WHERE id = ?")
+          .bind(nextXp, prog.level, nextDia, prog.rankTier, user.id).run();
+      }
+      if (hrsAdd > 0) {
+        const newExp = Math.max(now, Number(user.expires_at_ms || 0)) + hrsAdd * 3600000;
+        const tier = user.tier && user.tier !== "none" ? user.tier : "pro";
+        await syncKvAndDb(env, { deviceId: user.device_id || "", email: user.email, tier, expiresAtMs: newExp, trialUsed: !!user.trial_used, isTrial: false, isBlocked: !!user.is_blocked });
+      }
+      const rewardLabel = track === "free" ? spec.freeRewardLabel : spec.proRewardLabel;
+      return json({ ok: true, message: `Nivel ${lvNum} (${track.toUpperCase()}) reclamado: ${rewardLabel}` });
+    }
+
+    if (request.method === "GET" && url.pathname === "/billing/abandoned-offer") {
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ ok: true, offer: null });
+      const since = Date.now() - 48 * 3600000;
+      const row = await env.DB.prepare(
+        "SELECT session_id, plan_id, amount_cents, expired_at_ms FROM dp_abandoned_checkouts_218 WHERE LOWER(email) = ? AND recovered_at_ms = 0 AND expired_at_ms >= ? ORDER BY expired_at_ms DESC LIMIT 1"
+      ).bind(String(user.email || "").toLowerCase(), since).first();
+      if (!row) return json({ ok: true, offer: null });
+      return json({
+        ok: true,
+        offer: {
+          planId: String(row.plan_id || ""),
+          amountUsd: `$${(Number(row.amount_cents || 0) / 100).toFixed(2)}`,
+          expiredAtMs: Number(row.expired_at_ms || 0),
+          title: "¿Quedó pendiente tu pago?",
+          message: "Tu sesión anterior expiró sin cobrarse. Puedes reanudar en 1 toque o activar suscripción automática."
+        }
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/billing/customer-portal") {
+      await ensureSecuritySchema(env.DB);
+      const user = await sessionUser(request, env);
+      if (!user) return json({ error: "Inicia sesión para abrir el portal de pagos." }, 401);
+      if (!env.STRIPE_SECRET_KEY) return json({ error: "Stripe no está configurado." }, 503);
+      let custRow = await env.DB.prepare("SELECT stripe_customer_id FROM dp_stripe_customers_218 WHERE user_id = ?").bind(user.id).first();
+      let customerId = String(custRow?.stripe_customer_id || "").trim();
+      if (!customerId && user.email) {
+        const qResp = await fetch("https://api.stripe.com/v1/customers?limit=1&email=" + encodeURIComponent(String(user.email).toLowerCase()), {
+          headers: { "Authorization": `Bearer ${env.STRIPE_SECRET_KEY}` }
+        });
+        const qData = await qResp.json().catch(() => ({}));
+        if (qResp.ok && Array.isArray(qData.data) && qData.data[0]?.id) {
+          customerId = String(qData.data[0].id);
+          await env.DB.prepare(
+            "INSERT INTO dp_stripe_customers_218 (user_id, email, stripe_customer_id, status, updated_at_ms) VALUES (?, ?, ?, 'active', ?) ON CONFLICT(user_id) DO UPDATE SET stripe_customer_id=excluded.stripe_customer_id, updated_at_ms=excluded.updated_at_ms"
+          ).bind(user.id, String(user.email).toLowerCase(), customerId, Date.now()).run();
+        }
+      }
+      if (!customerId) return json({ error: "Aún no tienes una suscripción o perfil de facturación registrado en Stripe." }, 404);
+      const pForm = new URLSearchParams();
+      pForm.append("customer", customerId);
+      pForm.append("return_url", "https://dashpilotauto.com/cuenta");
+      const pResp = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: pForm.toString()
+      });
+      const pJson = await pResp.json().catch(() => ({}));
+      if (!pResp.ok || !pJson.url) return json({ error: pJson.error?.message || "No se pudo abrir el Portal de Stripe." }, 500);
+      return json({ ok: true, portalUrl: pJson.url });
     }
 
     if (request.method === "POST" && url.pathname === "/security-alert") {
@@ -5983,7 +6760,7 @@ async function handleRequest(request, env, ctx = null) {
     }
 
     if (request.method === "POST" && url.pathname === "/create-checkout") {
-      const { deviceId, planId, tier, durationHours, email = "", couponCode = "" } = await request.json();
+      const { deviceId, planId, tier, durationHours, email = "", couponCode = "", billingMode = "payment" } = await request.json();
       if (!String(env.STRIPE_WEBHOOK_SECRET||"").startsWith("whsec_")) return json({error:"Pagos temporalmente no disponibles"},503);
       const item = Object.prototype.hasOwnProperty.call(PRICE_MAP,planId) ? PRICE_MAP[planId] : null;
       if (typeof deviceId!=="string" || !deviceId || deviceId.length>256 || !item) return json({ error: "Plan o deviceId inválido" }, 400);
@@ -5997,8 +6774,10 @@ async function handleRequest(request, env, ctx = null) {
           return json({ error: "Inicia sesión en tu cuenta para pagar." }, 401);
         }
       }
+      const wantSub = billingMode === "subscription" && (item.duration === "weekly" || item.duration === "monthly");
       const form = new URLSearchParams();
-      form.append("mode", "payment");
+      form.append("mode", wantSub ? "subscription" : "payment");
+      if (cleanEmail) form.append("customer_email", cleanEmail);
       form.append("success_url", "https://dashpilotauto.com/pago-exitoso");
       form.append("cancel_url", "https://dashpilotauto.com/pago-cancelado");
       form.append("line_items[0][price_data][currency]", "usd");
@@ -6020,6 +6799,23 @@ async function handleRequest(request, env, ctx = null) {
             await env.DB.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?").bind(cp.id).run();
           }
         }
+      }
+      // Flash Event (toma el mejor descuento sin acumular doble con cupón)
+      if (env.DB) {
+        const fl = await getActiveFlashEvent218(env.DB);
+        if (fl && fl.discountPercent > 0) {
+          const flashAmount = Math.max(50, Math.round(item.amountCents * (100 - fl.discountPercent) / 100));
+          if (flashAmount < finalAmount) {
+            finalAmount = flashAmount;
+            finalName = `${item.name} (${fl.badge} -${fl.discountPercent}%)`;
+          }
+        }
+      }
+      if (wantSub) {
+        form.append("line_items[0][price_data][recurring][interval]", item.duration === "weekly" ? "week" : "month");
+        form.append("subscription_data[metadata][deviceId]", deviceId);
+        form.append("subscription_data[metadata][planId]", planId);
+        form.append("subscription_data[metadata][email]", email);
       }
       form.append("line_items[0][price_data][unit_amount]", String(finalAmount));
       form.append("line_items[0][price_data][product_data][name]", finalName);
@@ -6048,6 +6844,27 @@ async function handleRequest(request, env, ctx = null) {
       if (verified.status!==200) return json({error:"Webhook no autorizado o no configurado"},verified.status);
       const event=verified.event;
       if (!event || event.livemode!==true) return json({error:"Modo Stripe incorrecto"},400);
+      if (event.type === "checkout.session.expired") {
+        const expS = event.data?.object || {};
+        try {
+          await ensureSecuritySchema(env.DB);
+          await env.DB.prepare(
+            "INSERT OR IGNORE INTO dp_abandoned_checkouts_218 (session_id, email, device_id, plan_id, amount_cents, expired_at_ms, recovered_at_ms) VALUES (?, ?, ?, ?, ?, ?, 0)"
+          ).bind(
+            String(expS.id || ""),
+            String(expS.metadata?.email || expS.customer_details?.email || "").trim().toLowerCase(),
+            String(expS.metadata?.deviceId || ""),
+            String(expS.metadata?.planId || ""),
+            Number(expS.amount_total || expS.metadata?.expectedAmountCents || 0),
+            Date.now()
+          ).run();
+        } catch (_) {}
+        sendOpsAlert(env, ctx, `abandoned:${expS.id || ""}`, "Carrito Stripe expirado", [
+          `Plan: ${String(expS.metadata?.planId || "?")}`,
+          `Cuenta: ${maskEmailForAlert(expS.metadata?.email || expS.customer_details?.email || "") || "Invitado"}`
+        ], 60000);
+        return json({ received: true, abandoned: true });
+      }
       if (!["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type)) return json({received:true});
       const session=event.data?.object;
       if (session?.payment_status!=="paid") return json({received:true,pending:true});
@@ -6061,6 +6878,23 @@ async function handleRequest(request, env, ctx = null) {
       const observed=webhookObserve214(env.DB,event,result.status).catch(()=>{});
       if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(observed);else await observed;
       if (result.status===200 && !result.duplicate) {
+        try {
+          const custId = String(session?.customer || "").trim();
+          const subId = String(session?.subscription || "").trim();
+          const paidMail = String(session?.metadata?.email || session?.customer_details?.email || "").trim().toLowerCase();
+          if (paidMail) {
+            await ensureSecuritySchema(env.DB);
+            await env.DB.prepare("UPDATE dp_abandoned_checkouts_218 SET recovered_at_ms = ? WHERE LOWER(email) = ? AND recovered_at_ms = 0").bind(Date.now(), paidMail).run();
+            if (custId) {
+              const uRow = await env.DB.prepare("SELECT id FROM users WHERE LOWER(email) = ?").bind(paidMail).first();
+              if (uRow) {
+                await env.DB.prepare(
+                  "INSERT INTO dp_stripe_customers_218 (user_id, email, stripe_customer_id, subscription_id, plan_id, status, updated_at_ms) VALUES (?, ?, ?, ?, ?, 'active', ?) ON CONFLICT(user_id) DO UPDATE SET stripe_customer_id=excluded.stripe_customer_id, subscription_id=COALESCE(NULLIF(excluded.subscription_id,''), dp_stripe_customers_218.subscription_id), plan_id=excluded.plan_id, status='active', updated_at_ms=excluded.updated_at_ms"
+                ).bind(uRow.id, paidMail, custId, subId, String(session?.metadata?.planId || ""), Date.now()).run();
+              }
+            }
+          }
+        } catch (_) {}
         const amt=((Number(session?.amount_total||0))/100).toFixed(2);
         const pId=String(session?.metadata?.planId||"plan");
         const tier=String(session?.metadata?.tier||"");
@@ -6181,6 +7015,157 @@ async function handleRequest(request, env, ctx = null) {
         ]);
         const anyConfigured = res.telegram !== "not_configured" || res.discord !== "not_configured";
         return json({ ok: res.telegram === "ok" || res.discord === "ok", configured: anyConfigured, channels: res }, anyConfigured ? 200 : 400);
+      }
+      if (url.pathname === "/admin/ops-center-218" && request.method === "GET") {
+        await ensureSecuritySchema(env.DB);
+        const now = Date.now();
+        const sinceHr = Math.floor((now - 24 * 3600000) / 3600000);
+        let metrics = { samples24h: 0, errors5xx24h: 0, avgMs24h: 0 };
+        let dlq = [], incidents = [], moderation = [];
+        try {
+          const mRow = await env.DB.prepare(
+            "SELECT COALESCE(SUM(samples),0) AS s, COALESCE(SUM(CASE WHEN status_group=5 THEN samples ELSE 0 END),0) AS e5, COALESCE(SUM(total_ms),0) AS tm FROM dp_metrics_hour_214 WHERE hour >= ?"
+          ).bind(sinceHr).first();
+          const sCnt = Number(mRow?.s || 0);
+          metrics = { samples24h: sCnt, errors5xx24h: Number(mRow?.e5 || 0), avgMs24h: sCnt > 0 ? Number(mRow?.tm || 0) / sCnt : 0 };
+        } catch (_) {}
+        try {
+          dlq = (await env.DB.prepare("SELECT * FROM dp_webhook_dlq_214 WHERE resolved_at_ms IS NULL ORDER BY last_at_ms DESC LIMIT 20").all()).results || [];
+        } catch (_) {}
+        try {
+          incidents = (await env.DB.prepare("SELECT * FROM dp_incidents_215 ORDER BY updated_at_ms DESC LIMIT 15").all()).results || [];
+        } catch (_) {}
+        try {
+          moderation = (await env.DB.prepare("SELECT * FROM dp_moderation_215 WHERE state <> 'dismissed' ORDER BY id DESC LIMIT 15").all()).results || [];
+        } catch (_) {}
+        return json({ ok: true, metrics, dlq, incidents, moderation });
+      }
+      if (url.pathname === "/admin/ops-dlq-resolve-218" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const h = String(b.eventHash || "").trim();
+        if (!h) return json({ error: "eventHash requerido" }, 400);
+        await env.DB.prepare("UPDATE dp_webhook_dlq_214 SET resolved_at_ms = ? WHERE event_hash = ?").bind(Date.now(), h).run();
+        return json({ ok: true });
+      }
+      if (url.pathname === "/admin/ops-kv-inspect-218" && request.method === "GET") {
+        const q = String(url.searchParams.get("q") || "").trim().toLowerCase();
+        const users = q
+          ? ((await env.DB.prepare("SELECT id, username, email, device_id, tier, expires_at_ms, is_blocked, blocked_until_ms, role FROM users WHERE LOWER(email) LIKE ? OR UPPER(username) LIKE ? OR device_id LIKE ? ORDER BY id DESC LIMIT 25").bind(`%${q}%`, `%${q.toUpperCase()}%`, `%${q}%`).all()).results || [])
+          : ((await env.DB.prepare("SELECT id, username, email, device_id, tier, expires_at_ms, is_blocked, blocked_until_ms, role FROM users WHERE COALESCE(device_id,'') <> '' ORDER BY id DESC LIMIT 25").all()).results || []);
+        const items = [];
+        for (const u of users) {
+          const dev = String(u.device_id || "").trim();
+          const kv = (dev && env.LICENSES_KV) ? await env.LICENSES_KV.get(`dev:${dev}`, { type: "json" }).catch(() => null) : null;
+          const d1Blocked = Boolean(u.is_blocked) || Number(u.blocked_until_ms || 0) > Date.now();
+          const d1Tier = d1Blocked ? "none" : (u.role === "admin" ? "elite" : String(u.tier || "none"));
+          const d1Exp = d1Blocked ? 0 : Number(u.expires_at_ms || 0);
+          const kvFound = Boolean(kv);
+          const kvTier = kvFound ? String(kv.tier || "none") : "none";
+          const kvExp = kvFound ? Number(kv.expiresAtMs || 0) : 0;
+          const kvBlocked = kvFound ? Boolean(kv.blocked) : false;
+          const mismatch = !kvFound || kvBlocked !== d1Blocked || kvTier !== d1Tier || (u.role !== "admin" && Math.abs(kvExp - d1Exp) > 60000);
+          items.push({ id: Number(u.id), username: u.username || ("DP-" + u.id), email: u.email, deviceId: dev, d1Tier, d1ExpiresAtMs: d1Exp, d1Blocked, kvFound, kvTier, kvExpiresAtMs: kvExp, kvBlocked, mismatch });
+        }
+        return json({ ok: true, items });
+      }
+      if (url.pathname === "/admin/ops-kv-repair-218" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const uid = Number(b.userId || 0);
+        const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
+        if (!u || !u.device_id) return json({ error: "Usuario sin device_id registrado" }, 404);
+        const isAdm = u.role === "admin";
+        const expMs = isAdm ? (Date.now() + 3650 * 86400000) : Number(u.expires_at_ms || 0);
+        const tier = isAdm ? "elite" : String(u.tier || "none");
+        await syncKvAndDb(env, { deviceId: u.device_id, email: u.email, tier, expiresAtMs: expMs, trialUsed: !!u.trial_used, isTrial: false, isBlocked: !!u.is_blocked, blockedUntilMs: Number(u.blocked_until_ms || 0) });
+        return json({ ok: true, repairedUserId: uid });
+      }
+      if (url.pathname === "/admin/flash-events-218" && request.method === "GET") {
+        await ensureSecuritySchema(env.DB);
+        const events = (await env.DB.prepare("SELECT * FROM dp_flash_events_218 ORDER BY id DESC LIMIT 20").all()).results || [];
+        const abandoned = (await env.DB.prepare("SELECT * FROM dp_abandoned_checkouts_218 WHERE recovered_at_ms = 0 ORDER BY expired_at_ms DESC LIMIT 20").all()).results || [];
+        return json({ ok: true, events, abandoned });
+      }
+      if (url.pathname === "/admin/flash-events-218" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        if (Number(b.deleteId || 0) > 0) {
+          await env.DB.prepare("DELETE FROM dp_flash_events_218 WHERE id = ?").bind(Number(b.deleteId)).run();
+          return json({ ok: true });
+        }
+        if (Number(b.toggleId || 0) > 0) {
+          await env.DB.prepare("UPDATE dp_flash_events_218 SET active = ? WHERE id = ?").bind(b.active ? 1 : 0, Number(b.toggleId)).run();
+          return json({ ok: true });
+        }
+        const title = String(b.title || "").trim().slice(0, 64);
+        const badge = String(b.badge || "FLASH").trim().toUpperCase().slice(0, 14) || "FLASH";
+        const disc = Math.max(0, Math.min(80, Math.round(Number(b.discountPercent || 0))));
+        const xpM = Math.max(1, Math.min(5, Number(b.xpMultiplier || 1)));
+        const diaB = Math.max(0, Math.min(500, Math.round(Number(b.diamondsBonus || 0))));
+        const durH = Math.max(1, Math.min(168, Number(b.durationHours || 6)));
+        if (title.length < 3) return json({ error: "Título mínimo 3 caracteres." }, 400);
+        const now = Date.now();
+        const ins = await env.DB.prepare(
+          "INSERT INTO dp_flash_events_218 (title, badge, discount_percent, xp_multiplier, diamonds_bonus, starts_at_ms, ends_at_ms, active, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)"
+        ).bind(title, badge, disc, xpM, diaB, now, now + durH * 3600000, now).run();
+        sendOpsAlert(env, ctx, `flash:${ins.meta?.last_row_id || now}`, "Evento Flash activado", [
+          `${title} [${badge}]`,
+          `-${disc}% · XP x${xpM} · +${diaB} 💎 (${durH}h)`
+        ], 5000);
+        return json({ ok: true, id: Number(ins.meta?.last_row_id || 0) });
+      }
+      if (url.pathname === "/admin/clan-duels-218" && request.method === "GET") {
+        await ensureSecuritySchema(env.DB);
+        const raw = (await env.DB.prepare("SELECT * FROM dp_clan_duels ORDER BY id DESC LIMIT 20").all()).results || [];
+        const duels = [];
+        for (const r of raw) {
+          const f = await formatDuel218(env.DB, r);
+          if (f) duels.push(f);
+        }
+        return json({ ok: true, duels });
+      }
+      if (url.pathname === "/admin/clan-duels-218" && request.method === "POST") {
+        if (role !== "owner") return json({ error: "Solo owner" }, 403);
+        await ensureSecuritySchema(env.DB);
+        const b = await request.json().catch(() => ({}));
+        const now = Date.now();
+        const weekKey = String(b.weekKey || ("W" + Math.floor(now / (7 * 86400000))));
+        const durMs = Math.max(24, Math.min(336, Number(b.durationHours || 168))) * 3600000;
+        const rDia = Math.max(0, Math.min(500, Math.round(Number(b.rewardDiamonds || 75))));
+        const rHrs = Math.max(0, Math.min(48, Math.round(Number(b.rewardHours || 6))));
+        let created = 0;
+        if (b.autoMatch) {
+          const top = await fetchTopClans(env.DB, 20);
+          const busyRows = (await env.DB.prepare("SELECT clan_a_id, clan_b_id FROM dp_clan_duels WHERE status = 'active' AND ends_at_ms > ?").bind(now).all()).results || [];
+          const busy = new Set();
+          busyRows.forEach(x => { busy.add(Number(x.clan_a_id)); busy.add(Number(x.clan_b_id)); });
+          const free = top.filter(c => !busy.has(c.id));
+          for (let i = 0; i + 1 < free.length; i += 2) {
+            const ins = await env.DB.prepare(
+              "INSERT INTO dp_clan_duels (week_key, clan_a_id, clan_b_id, starts_at_ms, ends_at_ms, status, winner_clan_id, reward_diamonds, reward_hours, created_at_ms) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?, ?)"
+            ).bind(weekKey, free[i].id, free[i + 1].id, now, now + durMs, rDia, rHrs, now).run();
+            const dId = Number(ins.meta?.last_row_id || 0);
+            if (dId > 0) {
+              await snapshotClanDuelBaselines218(env.DB, dId, free[i].id);
+              await snapshotClanDuelBaselines218(env.DB, dId, free[i + 1].id);
+              created++;
+            }
+          }
+          return json({ ok: true, created });
+        }
+        const aId = Number(b.clanAId || 0), bId = Number(b.clanBId || 0);
+        if (!aId || !bId || aId === bId) return json({ error: "Selecciona dos clanes distintos." }, 400);
+        const ins = await env.DB.prepare(
+          "INSERT INTO dp_clan_duels (week_key, clan_a_id, clan_b_id, starts_at_ms, ends_at_ms, status, winner_clan_id, reward_diamonds, reward_hours, created_at_ms) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?, ?)"
+        ).bind(weekKey, aId, bId, now, now + durMs, rDia, rHrs, now).run();
+        const dId = Number(ins.meta?.last_row_id || 0);
+        if (dId > 0) {
+          await snapshotClanDuelBaselines218(env.DB, dId, aId);
+          await snapshotClanDuelBaselines218(env.DB, dId, bId);
+        }
+        return json({ ok: true, id: dId, created: 1 });
       }
       if (url.pathname === "/admin/ocr-rules" && request.method === "GET") {
         const config = await getConfigMap(env);

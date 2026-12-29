@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.7",
-  "tag": "v2.1.7",
-  "releasedAt": "2026-12-29T01:48:59Z",
+  "versionName": "2.1.8",
+  "tag": "v2.1.8",
+  "releasedAt": "2026-12-29T02:09:28Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32623,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.7/DashPilotAuto-v2.1.7.apk",
-  "changelog": "v2.1.7: Estabilizacion: OtaFileProvider dedicado y Cron Trigger 6h",
-  "sha256": "0e34ab813c01b48354976b77fa2b198bd7ec16abdfe39506f9cb763791b0721d"
+  "versionCode": 32624,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.8/DashPilotAuto-v2.1.8.apk",
+  "changelog": "v2.1.8: Super Suite v2.1.8: Admin Cmd+K/Ops/D1-KV, Proteccion Calle, Clanes Chat/Duelos/DashPass y Stripe Portal/Flash",
+  "sha256": "9e172583bd71bfea663bad5932146195cd2975592a461efdbe8b3dc56d15d594"
 }

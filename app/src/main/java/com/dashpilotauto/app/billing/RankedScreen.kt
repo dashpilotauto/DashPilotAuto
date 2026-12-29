@@ -167,7 +167,7 @@ fun RankedScreen(scrollable: Boolean = true) {
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("Ranked", "Misiones", "Tienda", "Clanes").forEachIndexed { idx, label ->
+            listOf("Ranked", "Misiones", "Tienda", "Clanes", "Pase").forEachIndexed { idx, label ->
                 val sel = selectedTab == idx
                 Box(
                     modifier = Modifier
@@ -460,6 +460,11 @@ fun RankedScreen(scrollable: Boolean = true) {
             }
         } else if (selectedTab == 3) {
             ClansBlitzSection(onFeedback = { ok, msg ->
+                actionErr = !ok
+                actionMsg = msg
+            })
+        } else if (selectedTab == 4) {
+            DashPass218Section(onFeedback = { ok, msg ->
                 actionErr = !ok
                 actionMsg = msg
             })

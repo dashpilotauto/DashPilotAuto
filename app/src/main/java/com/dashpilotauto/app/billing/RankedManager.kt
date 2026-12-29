@@ -119,10 +119,65 @@ data class BlitzChallengeItem(
     val endsAtMs: Long = 0L
 )
 
+data class ClanChatMessage(
+    val id: Int = 0,
+    val userId: Int = 0,
+    val username: String = "",
+    val role: String = "member",
+    val message: String = "",
+    val isPinned: Boolean = false,
+    val createdAtMs: Long = 0L,
+    val canDelete: Boolean = false
+)
+
+data class ClanChatUiState(
+    val isLoading: Boolean = false,
+    val messages: List<ClanChatMessage> = emptyList()
+)
+
+data class ClanDuelSide(
+    val id: Int = 0,
+    val name: String = "",
+    val tag: String = "",
+    val score: Double = 0.0,
+    val orders: Int = 0
+)
+
+data class ClanDuelInfo(
+    val id: Int = 0,
+    val weekKey: String = "",
+    val endsAtMs: Long = 0L,
+    val status: String = "active",
+    val rewardDiamonds: Int = 75,
+    val rewardHours: Int = 6,
+    val clanA: ClanDuelSide = ClanDuelSide(),
+    val clanB: ClanDuelSide = ClanDuelSide()
+)
+
+data class DashPassLevel(
+    val level: Int = 1,
+    val requiredPoints: Int = 200,
+    val unlocked: Boolean = false,
+    val freeRewardLabel: String = "",
+    val proRewardLabel: String = "",
+    val freeClaimed: Boolean = false,
+    val proClaimed: Boolean = false
+)
+
+data class DashPassUiState(
+    val isLoading: Boolean = false,
+    val seasonNumber: Int = 1,
+    val points: Int = 0,
+    val currentLevel: Int = 0,
+    val proUnlocked: Boolean = false,
+    val levels: List<DashPassLevel> = emptyList()
+)
+
 data class ClansBlitzUiState(
     val isLoading: Boolean = false,
     val topClans: List<ClanSummary> = emptyList(),
     val myClan: MyClanInfo? = null,
+    val activeDuel: ClanDuelInfo? = null,
     val challenges: List<BlitzChallengeItem> = emptyList(),
     val cooldownUntilMs: Long = 0L,
     val error: String? = null
@@ -140,6 +195,12 @@ object RankedManager {
 
     private val _clansBlitz = MutableStateFlow(ClansBlitzUiState())
     val clansBlitz: StateFlow<ClansBlitzUiState> = _clansBlitz.asStateFlow()
+
+    private val _clanChat = MutableStateFlow(ClanChatUiState())
+    val clanChat: StateFlow<ClanChatUiState> = _clanChat.asStateFlow()
+
+    private val _dashPass = MutableStateFlow(DashPassUiState())
+    val dashPass: StateFlow<DashPassUiState> = _dashPass.asStateFlow()
 
     private val _openClansTabSignal = MutableStateFlow(0)
     val openClansTabSignal: StateFlow<Int> = _openClansTabSignal.asStateFlow()
@@ -310,10 +371,29 @@ object RankedManager {
                     }
                 }
 
+                val duelObj = json.optJSONObject("activeDuel")
+                val activeDuel = if (duelObj != null) {
+                    val ca = duelObj.optJSONObject("clanA")
+                    val cb = duelObj.optJSONObject("clanB")
+                    if (ca != null && cb != null) {
+                        ClanDuelInfo(
+                            id = duelObj.optInt("id", 0),
+                            weekKey = duelObj.optString("weekKey", ""),
+                            endsAtMs = duelObj.optLong("endsAtMs", 0L),
+                            status = duelObj.optString("status", "active"),
+                            rewardDiamonds = duelObj.optInt("rewardDiamonds", 75),
+                            rewardHours = duelObj.optInt("rewardHours", 6),
+                            clanA = ClanDuelSide(ca.optInt("id", 0), ca.optString("name", ""), ca.optString("tag", ""), ca.optDouble("score", 0.0), ca.optInt("orders", 0)),
+                            clanB = ClanDuelSide(cb.optInt("id", 0), cb.optString("name", ""), cb.optString("tag", ""), cb.optDouble("score", 0.0), cb.optInt("orders", 0))
+                        )
+                    } else null
+                } else null
+
                 ClansBlitzUiState(
                     isLoading = false,
                     topClans = topList,
                     myClan = myClan,
+                    activeDuel = activeDuel,
                     challenges = chList,
                     cooldownUntilMs = json.optLong("cooldownUntilMs", 0L),
                     error = null
@@ -397,6 +477,127 @@ object RankedManager {
             JSONObject().put("clanId", codeOrId.toIntOrNull() ?: 0)
         }
         postAuthedClanAction("/clans/join", payload, onResult = onResult)
+    }
+
+    fun fetchClanChat() {
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) return
+        _clanChat.value = _clanChat.value.copy(isLoading = true)
+        scope.launch {
+            runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/clans/messages").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 12000
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                if (code !in 200..299) error("HTTP $code")
+                val arr = JSONObject(body).optJSONArray("messages")
+                val list = mutableListOf<ClanChatMessage>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        list.add(
+                            ClanChatMessage(
+                                id = o.optInt("id", 0),
+                                userId = o.optInt("userId", 0),
+                                username = o.optString("username", "Driver"),
+                                role = o.optString("role", "member"),
+                                message = o.optString("message", ""),
+                                isPinned = o.optBoolean("isPinned", false),
+                                createdAtMs = o.optLong("createdAtMs", 0L),
+                                canDelete = o.optBoolean("canDelete", false)
+                            )
+                        )
+                    }
+                }
+                list
+            }.onSuccess {
+                _clanChat.value = ClanChatUiState(isLoading = false, messages = it)
+            }.onFailure {
+                _clanChat.value = _clanChat.value.copy(isLoading = false)
+            }
+        }
+    }
+
+    fun sendClanChatMessage(message: String, onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction(
+            "/clans/messages",
+            JSONObject().put("message", message.trim()),
+            onSuccessExtra = { fetchClanChat() },
+            onResult = onResult
+        )
+    }
+
+    fun moderateClanMessage(messageId: Int, action: String, onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction(
+            "/clans/messages/moderate",
+            JSONObject().put("messageId", messageId).put("action", action),
+            onSuccessExtra = { fetchClanChat() },
+            onResult = onResult
+        )
+    }
+
+    fun fetchDashPass() {
+        val auth = AuthManager.state.value
+        if (!auth.isLoggedIn || auth.sessionToken.isBlank()) return
+        _dashPass.value = _dashPass.value.copy(isLoading = true)
+        scope.launch {
+            runCatching {
+                val conn = (URL("$BACKEND_BASE_URL/dashpass/overview").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 10000; readTimeout = 12000
+                    setRequestProperty("Authorization", "Bearer ${auth.sessionToken}")
+                }
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                conn.disconnect()
+                if (code !in 200..299) error("HTTP $code")
+                val j = JSONObject(body)
+                val arr = j.optJSONArray("levels")
+                val lvs = mutableListOf<DashPassLevel>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        lvs.add(
+                            DashPassLevel(
+                                level = o.optInt("level", i + 1),
+                                requiredPoints = o.optInt("requiredPoints", 200),
+                                unlocked = o.optBoolean("unlocked", false),
+                                freeRewardLabel = o.optString("freeRewardLabel", ""),
+                                proRewardLabel = o.optString("proRewardLabel", ""),
+                                freeClaimed = o.optBoolean("freeClaimed", false),
+                                proClaimed = o.optBoolean("proClaimed", false)
+                            )
+                        )
+                    }
+                }
+                DashPassUiState(
+                    isLoading = false,
+                    seasonNumber = j.optInt("seasonNumber", 1),
+                    points = j.optInt("points", 0),
+                    currentLevel = j.optInt("currentLevel", 0),
+                    proUnlocked = j.optBoolean("proUnlocked", false),
+                    levels = lvs
+                )
+            }.onSuccess {
+                _dashPass.value = it
+            }.onFailure {
+                _dashPass.value = _dashPass.value.copy(isLoading = false)
+            }
+        }
+    }
+
+    fun claimDashPassLevel(context: Context, level: Int, track: String, onResult: (Boolean, String) -> Unit) {
+        postAuthedClanAction(
+            "/dashpass/claim",
+            JSONObject().put("level", level).put("track", track),
+            onSuccessExtra = {
+                fetchDashPass()
+                AuthManager.syncProfileInBackground(context)
+            },
+            onResult = onResult
+        )
     }
 
     fun leaveClan(onResult: (Boolean, String) -> Unit) {

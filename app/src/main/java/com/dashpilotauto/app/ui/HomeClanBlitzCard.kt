@@ -254,6 +254,28 @@ fun HomeClanBlitzCard(
                 )
             }
 
+            ui.activeDuel?.let { du ->
+                val tot = (du.clanA.score + du.clanB.score).coerceAtLeast(1.0)
+                val pctA = (du.clanA.score / tot).toFloat().coerceIn(0.08f, 0.92f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF141126))
+                        .border(1.dp, amber.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("⚔️ Duelo 1v1: [${du.clanA.tag}] ${String.format(Locale.US, "$%.0f", du.clanA.score)}", color = accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${String.format(Locale.US, "$%.0f", du.clanB.score)} [${du.clanB.tag}]", color = cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(cyan)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(pctA).background(accent))
+                    }
+                }
+            }
+
             // Bloque Ranking de Mi Clan o Top 3
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

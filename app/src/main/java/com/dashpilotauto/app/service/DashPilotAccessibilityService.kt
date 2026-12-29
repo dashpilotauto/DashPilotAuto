@@ -851,6 +851,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        com.dashpilotauto.app.engine.StreetProtectionSuite218.onAccessibilityPulse(applicationContext, event)
         if (event != null && reviewOtherPlatform(event)) return
         if (event?.packageName?.toString() == "com.doordash.driverapp")
             com.dashpilotauto.app.data.DriverIntelligenceRuntime.clear()

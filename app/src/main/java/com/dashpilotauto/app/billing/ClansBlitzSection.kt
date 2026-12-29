@@ -525,6 +525,12 @@ fun ClansBlitzSection(
             }
         }
 
+        ClanChatDuel218Section(
+            myClan = myClan,
+            activeDuel = ui.activeDuel,
+            onFeedback = onFeedback
+        )
+
         // 3. Top Clanes Global
         Column(
             modifier = Modifier
