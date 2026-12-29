@@ -20,11 +20,11 @@ enum class AppThemeStyle(
     OBSIDIAN_TELEMETRY(
         title = "Obsidian Telemetry",
         subtitle = "Obsidiana profundo, azul eléctrico y tarjetas pizarra",
-        background = Color(0xFF060911),
-        cardSurface = Color(0xFF101726),
-        elevatedSurface = Color(0xFF1B263B),
-        borderColor = Color(0xFF2D3E5E),
-        primaryAccent = Color(0xFF2563EB),
+        background = Color(0xFF050810),
+        cardSurface = Color(0xFF0E1525),
+        elevatedSurface = Color(0xFF18243A),
+        borderColor = Color(0xFF334B72),
+        primaryAccent = Color(0xFF3B82F6),
         secondaryAccent = Color(0xFF22C55E),
         textPrimary = Color(0xFFFFFFFF),
         textSecondary = Color(0xFF9CA3AF)

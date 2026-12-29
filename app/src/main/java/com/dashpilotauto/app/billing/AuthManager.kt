@@ -152,6 +152,7 @@ object AuthManager {
                 RemoteFeatureManager.updateActiveSeason(json.optJSONObject("activeSeason"))
                 com.dashpilotauto.app.engine.ShiftMotivationEngine.syncRemotePrizes(context, json.optJSONArray("roulettePrizes"))
                 RemoteOcrRulesManager.updateFromJson(json.optJSONObject("ocrRules"), context)
+                com.dashpilotauto.app.ui.OnboardingUxManager222.updateFromJson(json.optJSONObject("onboardingUx"), context)
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val dismissedId = prefs.getInt("dismissed_ann_id", -1)
 

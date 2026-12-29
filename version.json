@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.9",
-  "tag": "v2.1.9",
-  "releasedAt": "2026-12-29T04:39:56Z",
+  "versionName": "2.1.10",
+  "tag": "v2.1.10",
+  "releasedAt": "2026-12-29T04:51:16Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32625,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.9/DashPilotAuto-v2.1.9.apk",
-  "changelog": "v2.1.9: Entrega 2 v2.2.1: Pestana Wallet Multi-Activo, Recargas Stripe, Tienda DashPass/Pases, Boveda y P2P con PIN",
-  "sha256": "c5892c0776ab1820c41bf2d8a124538f44b99b7794a0b2802395f916864ec9ad"
+  "versionCode": 32626,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.10/DashPilotAuto-v2.1.10.apk",
+  "changelog": "v2.1.10: Entrega 3 v2.2.2: Rediseno Visual, Temas VIP, Titulos Animados Fijos, Badges Obligatorios y Tutorial Interactivo",
+  "sha256": "9a5486122601cbd0adfc5f122b8ff6ddaeecea0214f925f0aa92d6126f9d68f9"
 }

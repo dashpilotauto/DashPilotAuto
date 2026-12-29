@@ -31,13 +31,14 @@ import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
 
 @Composable
-fun ThemesTabSection(theme: AppThemeStyle? = null) {
+fun ThemesTabSection(theme: AppThemeStyle? = null, onOpenWallet: () -> Unit = {}) {
     val context = LocalContext.current
     val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
     val selectedTheme = theme ?: flowTheme
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        DesignStudio222Panel(theme = selectedTheme, onOpenWallet = onOpenWallet)
         Card(colors = CardDefaults.cardColors(containerColor = selectedTheme.cardSurface), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.5.dp, selectedTheme.borderColor, RoundedCornerShape(18.dp))) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

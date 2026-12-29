@@ -723,6 +723,36 @@ fun DashPilotScreen(
         }
     }
     RenewalWarningDialog(onOpenPayments = { open(ProPage.PAGOS) })
+    LaunchedEffect(context) {
+        VisualDesignPrefs222.init(context)
+        OnboardingUxManager222.init(context)
+    }
+    val designPrefs222 by VisualDesignPrefs222.state.collectAsState()
+    val walletUi222 by com.dashpilotauto.app.billing.WalletManager220.state.collectAsState()
+    val uxCfg222 by OnboardingUxManager222.config.collectAsState()
+    val uxCompletedVer222 by OnboardingUxManager222.completedVersion.collectAsState()
+    val uxManualSig222 by OnboardingUxManager222.manualOpenSignal.collectAsState()
+    var showOnboarding222 by remember { mutableStateOf(false) }
+    val permSnap222 = remember(page, area, showOnboarding222) { OnboardingUxManager222.checkPermissions(context) }
+    val palette222 = VisualDesignPrefs222.resolvePalette(theme, walletUi222.account.equippedTheme, designPrefs222.localVipThemeKey)
+    val effectiveReduceMotion222 = designPrefs222.reduceMotion || VisualDesignPrefs222.isBatterySaverActive(context)
+    LaunchedEffect(authUi.isLoggedIn, uxCfg222.tourVersion, uxCfg222.enabled, uxCompletedVer222) {
+        if (authUi.isLoggedIn && OnboardingUxManager222.shouldAutoShow(uxCompletedVer222, uxCfg222)) {
+            showOnboarding222 = true
+        }
+    }
+    LaunchedEffect(uxManualSig222) {
+        if (uxManualSig222 > 0) showOnboarding222 = true
+    }
+    if (showOnboarding222) {
+        OnboardingTourDialog222(
+            palette = palette222,
+            onDismiss = { showOnboarding222 = false },
+            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+            onNavigateWallet = { open(ProPage.WALLET) },
+            onNavigateFilters = { open(ProPage.FILTERS) }
+        )
+    }
     fun back() {
         if (search.isNotEmpty()) search = ""
         else if (page != null) page = null
@@ -730,56 +760,83 @@ fun DashPilotScreen(
     }
     BackHandler(enabled = page != null || area != ProArea.HOME || search.isNotEmpty()) { back() }
 
-    val light = theme == AppThemeStyle.IOS_PLATINUM_LIGHT
+    val light = palette222.isLight
     val colors = if (light) lightColorScheme(
-        primary = theme.primaryAccent, secondary = theme.secondaryAccent,
-        background = theme.background, surface = theme.cardSurface,
-        surfaceVariant = theme.elevatedSurface, onSurface = theme.textPrimary,
-        onBackground = theme.textPrimary, onSurfaceVariant = theme.textSecondary
+        primary = palette222.primaryAccent, secondary = palette222.secondaryAccent,
+        background = palette222.background, surface = palette222.cardSurface,
+        surfaceVariant = palette222.elevatedSurface, onSurface = palette222.textPrimary,
+        onBackground = palette222.textPrimary, onSurfaceVariant = palette222.textSecondary
     ) else darkColorScheme(
-        primary = theme.secondaryAccent, secondary = theme.primaryAccent,
-        background = theme.background, surface = theme.cardSurface,
-        surfaceVariant = theme.elevatedSurface, onSurface = theme.textPrimary,
-        onBackground = theme.textPrimary, onSurfaceVariant = theme.textSecondary
+        primary = palette222.secondaryAccent, secondary = palette222.primaryAccent,
+        background = palette222.background, surface = palette222.cardSurface,
+        surfaceVariant = palette222.elevatedSurface, onSurface = palette222.textPrimary,
+        onBackground = palette222.textPrimary, onSurfaceVariant = palette222.textSecondary
     )
     MaterialTheme(colorScheme = colors) {
-        Column(Modifier.fillMaxSize().background(theme.background).statusBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().background(palette222.background).statusBarsPadding().imePadding()) {
             com.dashpilotauto.app.billing.MembershipCountdownHeader(auth = authUi, license = licenseUi)
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                color = palette222.cardSurface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, palette222.borderColor.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (page != null) IconButton(onClick = { back() }) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Volver", tint = theme.textPrimary)
-                } else Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(theme.elevatedSurface),
-                    contentAlignment = Alignment.Center
-                ) { Icon(area.icon, contentDescription = null, tint = theme.secondaryAccent) }
-                Column(Modifier.weight(1f)) {
-                    Text("DashPilot PRO", color = theme.secondaryAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    // Ranked already displays its season heading in the animated banner.
-                    if (page != ProPage.RANKED) {
-                        Text(page?.title ?: area.label, color = theme.textPrimary, fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (page != null) IconButton(onClick = { back() }) {
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Volver", tint = palette222.textPrimary)
+                    } else Box(
+                        Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(palette222.primaryAccent.copy(alpha = 0.28f), palette222.elevatedSurface)))
+                            .border(1.dp, palette222.secondaryAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(area.icon, contentDescription = null, tint = palette222.secondaryAccent) }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (palette222.vipTheme != null) "DashPilot PRO · ${palette222.vipTheme.title}" else "DashPilot PRO",
+                            color = palette222.secondaryAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (page != ProPage.RANKED) {
+                            FixedAnimatedTitle222(
+                                text = page?.title ?: area.label,
+                                palette = palette222,
+                                fx = designPrefs222.titleFx,
+                                reduceMotion = effectiveReduceMotion222,
+                                fontSize = 20.sp
+                            )
+                        }
                     }
-                }
-                val currentPage = page
-                if (currentPage != null) {
-                    val pinned = currentPage.name in favorites
-                    IconButton(onClick = {
-                        favorites = if (pinned) favorites - currentPage.name else favorites + currentPage.name
-                        menuPrefs.edit().putStringSet("favorites", favorites.toSet()).apply()
-                    }) {
-                        Icon(if (pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = if (pinned) "Quitar de favoritos" else "Añadir a favoritos",
-                            tint = if (pinned) Color(0xFFF59E0B) else theme.textSecondary)
+                    IconButton(onClick = { showOnboarding222 = true }) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = "Tutorial", tint = palette222.secondaryAccent, modifier = Modifier.size(20.dp))
                     }
-                } else Surface(shape = RoundedCornerShape(14.dp), color = theme.elevatedSurface) {
-                    Text(if (!masterActive || botPaused) "En pausa" else "Motor ON",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        color = if (!masterActive || botPaused) theme.textSecondary else theme.secondaryAccent,
-                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    val currentPage = page
+                    if (currentPage != null) {
+                        val pinned = currentPage.name in favorites
+                        IconButton(onClick = {
+                            favorites = if (pinned) favorites - currentPage.name else favorites + currentPage.name
+                            menuPrefs.edit().putStringSet("favorites", favorites.toSet()).apply()
+                        }) {
+                            Icon(if (pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = if (pinned) "Quitar de favoritos" else "Añadir a favoritos",
+                                tint = if (pinned) Color(0xFFF59E0B) else palette222.textSecondary)
+                        }
+                    } else Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (!masterActive || botPaused) palette222.elevatedSurface else palette222.secondaryAccent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, if (!masterActive || botPaused) palette222.borderColor else palette222.secondaryAccent.copy(alpha = 0.6f))
+                    ) {
+                        Text(if (!masterActive || botPaused) "En pausa" else "● Motor ON",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = if (!masterActive || botPaused) palette222.textSecondary else palette222.secondaryAccent,
+                            fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
             if (page == null && area == ProArea.HOME) {
@@ -838,6 +895,12 @@ fun DashPilotScreen(
                                 }
                             }
                         }
+                        val activeCoachKey = page?.name
+                        if (activeCoachKey != null) {
+                            item(key = "coachmark_222_$activeCoachKey") {
+                                TabCoachmarkBanner222(pageKey = activeCoachKey, palette = palette222)
+                            }
+                        }
                         when (page) {
                             null -> if (area == ProArea.HOME && search.isNotBlank()) {
                                 if (searchResults.isEmpty()) item {
@@ -847,6 +910,15 @@ fun DashPilotScreen(
                                     ProMenuRow(theme, target) { open(target) }
                                 }
                             } else if (area == ProArea.HOME) {
+                                item(key = "home_readiness_222") {
+                                    HomeOnboardingReadinessCard222(
+                                        palette = palette222,
+                                        permissions = permSnap222,
+                                        onOpenPermissions = { open(ProPage.PERMISSIONS) },
+                                        onOpenWallet = { open(ProPage.WALLET) },
+                                        onOpenTutorial = { showOnboarding222 = true }
+                                    )
+                                }
                                 item {
                                     SectionBlockCard(theme, "Control principal", theme.primaryAccent, Icons.Rounded.Tune,
                                         if (masterActive && !botPaused) "ACTIVO" else "PAUSA") {
@@ -1089,7 +1161,7 @@ fun DashPilotScreen(
                                 item { VoiceStudioProCard() }
                                 item { VozTabSection(theme) }
                             }
-                            ProPage.THEMES -> item { ThemesTabSection(theme) }
+                            ProPage.THEMES -> item { ThemesTabSection(theme = theme, onOpenWallet = { open(ProPage.WALLET) }) }
                             ProPage.PACKAGES -> item { PackagesTabSection(theme) }
                             ProPage.PERMISSIONS -> {
                                 item { RequiredPermissionsSetupCard(theme) }
@@ -1106,22 +1178,47 @@ fun DashPilotScreen(
                     }
                 }
             }
-            Surface(color = theme.cardSurface, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 5.dp)) {
+            Surface(
+                color = palette222.cardSurface,
+                border = BorderStroke(1.dp, palette222.borderColor.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ProArea.entries.forEach { target ->
                         val selected = area == target
+                        val showAlertDot = target == ProArea.SETTINGS && !permSnap222.allOk
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) theme.elevatedSurface else Color.Transparent)
-                                .clickable { search = ""; area = target; page = null }.heightIn(min = 58.dp).padding(vertical = 8.dp),
+                                .background(
+                                    if (selected) androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(palette222.primaryAccent.copy(alpha = 0.25f), palette222.elevatedSurface)
+                                    ) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                )
+                                .border(
+                                    width = if (selected) 1.dp else 0.dp,
+                                    color = if (selected) palette222.secondaryAccent.copy(alpha = 0.5f) else Color.Transparent,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable { search = ""; area = target; page = null }.heightIn(min = 58.dp).padding(vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Icon(target.icon, contentDescription = target.label,
-                                tint = if (selected) theme.secondaryAccent else theme.textSecondary, modifier = Modifier.size(23.dp))
+                            Box {
+                                Icon(target.icon, contentDescription = target.label,
+                                    tint = if (selected) palette222.secondaryAccent else palette222.textSecondary, modifier = Modifier.size(22.dp))
+                                if (showAlertDot) {
+                                    Box(
+                                        Modifier.size(8.dp).align(Alignment.TopEnd)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(Color(0xFFEF4444))
+                                    )
+                                }
+                            }
                             Text(target.label, fontSize = 10.sp, maxLines = 1,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) theme.textPrimary else theme.textSecondary)
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (selected) palette222.textPrimary else palette222.textSecondary)
                         }
                     }
                 }
@@ -1136,20 +1233,64 @@ private fun normalizeProSearch(text: String): String =
 
 @Composable
 private fun ProMenuRow(theme: AppThemeStyle, target: ProPage, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(theme.cardCornerDp.dp),
-        color = theme.cardSurface, border = BorderStroke(1.dp, theme.borderColor),
-        modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(theme.elevatedSurface),
-                contentAlignment = Alignment.Center) {
-                Icon(target.icon, contentDescription = null, tint = theme.secondaryAccent)
+    val context = LocalContext.current
+    val designPrefs by VisualDesignPrefs222.state.collectAsState()
+    val walletUi by com.dashpilotauto.app.billing.WalletManager220.state.collectAsState()
+    val palette = VisualDesignPrefs222.resolvePalette(theme, walletUi.account.equippedTheme, designPrefs.localVipThemeKey)
+    val perms = remember(target) { OnboardingUxManager222.checkPermissions(context) }
+    val rawBadge = OnboardingUxManager222.badgeForPage(target.name, perms)
+    val badgeSpec = VisualDesignPrefs222.resolveSemanticBadge(rawBadge)
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(palette.cardCornerDp.dp),
+        color = palette.cardSurface,
+        border = BorderStroke(
+            width = if (badgeSpec?.label == "OBLIGATORIO") 1.5.dp else palette.borderWidthDp.dp,
+            color = if (badgeSpec?.label == "OBLIGATORIO") Color(0xFFEF4444).copy(alpha = 0.7f) else palette.borderColor.copy(alpha = 0.75f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(palette.primaryAccent.copy(alpha = 0.24f), palette.elevatedSurface)
+                        )
+                    )
+                    .border(1.dp, (badgeSpec?.color ?: palette.secondaryAccent).copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(target.icon, contentDescription = null, tint = badgeSpec?.color ?: palette.secondaryAccent)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(target.title, color = theme.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(target.detail, color = theme.textSecondary, fontSize = 12.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        target.title,
+                        color = palette.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (badgeSpec != null) {
+                        SemanticBadgeChip222(badgeSpec)
+                    }
+                }
+                Text(target.detail, color = palette.textSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = theme.textSecondary)
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = palette.textSecondary)
         }
     }
 }
