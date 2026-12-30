@@ -10,6 +10,17 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.service.BubbleExclusionZone
 
 object AutoAcceptRejectOptimizer {
+    private fun emitTapEffect(service: android.accessibilityservice.AccessibilityService?, node: android.view.accessibility.AccessibilityNodeInfo, action: com.dashpilotauto.app.service.TapActionType, label: String) {
+        val ctx = service?.applicationContext ?: return
+        val r = android.graphics.Rect()
+        runCatching { node.getBoundsInScreen(r) }
+        if (!r.isEmpty) {
+            com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard.showTapIndicator(
+                ctx, r.exactCenterX(), r.exactCenterY(), action, label
+            )
+        }
+    }
+
     @Volatile private var lastActionTimestampMs: Long = 0L
     @Volatile private var lastHandledOfferFingerprint: String = ""
     @Volatile private var lastHandledTimestampMs: Long = 0L
@@ -104,6 +115,7 @@ object AutoAcceptRejectOptimizer {
         while (clickableNode != null && hops < 6) {
             val canClick = try { clickableNode.isClickable && clickableNode.isEnabled && clickableNode.isVisibleToUser } catch (_: Exception) { false }
             if (canClick) {
+                runCatching { emitTapEffect(service, clickableNode, com.dashpilotauto.app.service.TapActionType.GENERIC, "AUTOCLICK") }
                 val ok = try { clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
                 if (ok) {
                     markActionDispatched()
@@ -117,6 +129,7 @@ object AutoAcceptRejectOptimizer {
 
         val nodeEnabled = try { node.isEnabled && node.isVisibleToUser } catch (_: Exception) { false }
         if (nodeEnabled) {
+            runCatching { emitTapEffect(service, node, com.dashpilotauto.app.service.TapActionType.GENERIC, "AUTOCLICK") }
             val ok = try { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
             if (ok) {
                 markActionDispatched()

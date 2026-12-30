@@ -73,8 +73,10 @@ object LabDeliveryRecognition {
             arrivedCustomer && location -> DeliveryObservedStage.LOCATION_ISSUE
             (has("arrived_store") && has("continue_delivery")) || (storeRoute && deliveryRoute) ->
                 return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, false, true, emptySet())
-            (has("directions") && has("continue_delivery")) || deliveryRoute -> DeliveryObservedStage.DELIVERY_CONTEXT
-            (has("directions") && has("arrived_store")) || storeRoute -> DeliveryObservedStage.TO_STORE
+            (has("directions") && has("continue_delivery")) || deliveryRoute ||
+                (has("directions") && (prefix("entregar a") || prefix("entrega para")) && !prefix("recoger desde")) -> DeliveryObservedStage.DELIVERY_CONTEXT
+            (has("directions") && has("arrived_store")) || storeRoute ||
+                (has("directions") && prefix("recoger desde") && !prefix("entregar a") && !prefix("entrega para")) -> DeliveryObservedStage.TO_STORE
             arrivedCustomer -> DeliveryObservedStage.ARRIVED_DESTINATION
             navigation -> DeliveryObservedStage.NAVIGATION
             waitScreen || (has("chat_entry") && (has("scan_receipt") || has("confirm_pickup") || has("store_problem"))) ->

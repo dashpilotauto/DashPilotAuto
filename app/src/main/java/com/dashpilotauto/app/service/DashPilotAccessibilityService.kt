@@ -307,7 +307,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         val plan = if (!actionResult.busy && !verifiedRealAdapter.decisionInProgress(now) && report.directions == 1 && report.completeTree && !report.ambiguous &&
             report.chat.inputCount == 0 && report.chat.sendCount == 0 && !report.imeVisible
-        ) com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(report.stage, texts)?.takeIf {
+        ) run {
+            val effStage = when {
+                report.stage == "TO_STORE" || report.stage == "DELIVERY_CONTEXT" -> report.stage
+                texts.any { com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(it).let { n -> n == "recoger desde" || n.startsWith("recoger desde ") || n.startsWith("pick up from ") } } -> "TO_STORE"
+                texts.any { com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(it).let { n -> n == "entregar a" || n.startsWith("entregar a ") || n.startsWith("entrega para ") || n.startsWith("deliver to ") } } -> "DELIVERY_CONTEXT"
+                else -> report.stage
+            }
+            com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(effStage, texts)
+        }?.takeIf {
             if (it.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
             else AppPrefs.isPickupRouteAutoEnabled(applicationContext)
         } else null
@@ -369,7 +377,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 // enabled, visible semantic button and never use coordinates.
                 val freshTexts = collectVisibleRealTexts(active)
                 val freshPlan = freshTexts?.let {
-                    com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(report.stage, it)
+                    run {
+                        val effStage = when {
+                            report.stage == "TO_STORE" || report.stage == "DELIVERY_CONTEXT" -> report.stage
+                            it.any { t -> com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(t).let { n -> n == "recoger desde" || n.startsWith("recoger desde ") || n.startsWith("pick up from ") } } -> "TO_STORE"
+                            it.any { t -> com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(t).let { n -> n == "entregar a" || n.startsWith("entregar a ") || n.startsWith("entrega para ") || n.startsWith("deliver to ") } } -> "DELIVERY_CONTEXT"
+                            else -> report.stage
+                        }
+                        com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(effStage, it)
+                    }
                 }
                 val freshKey = if (freshTexts != null && freshPlan == plan) {
                     if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(freshTexts).size == 1)
@@ -1883,10 +1899,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
             }
             return false
         }
+        val normBody = com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(body)
         return nodes.count { node ->
-            !relatedToInput(node) &&
-                (node.text?.toString()?.trim() == body ||
-                    node.contentDescription?.toString()?.trim() == body)
+            if (relatedToInput(node)) false else {
+                val t = node.text?.toString()?.trim().orEmpty()
+                val d = node.contentDescription?.toString()?.trim().orEmpty()
+                val nt = com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(t)
+                val nd = com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(d)
+                t == body || d == body || nt == normBody || nd == normBody ||
+                    nt == "tu: $normBody" || nt == "you: $normBody"
+            }
         }
     }
 
@@ -2864,10 +2886,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val tapRect = android.graphics.Rect()
         node.getBoundsInScreen(tapRect)
         if (!tapRect.isEmpty) {
+            val rawLbl = (node.text ?: node.contentDescription ?: "").toString()
+            val lowLbl = rawLbl.lowercase()
+            val tapType = when {
+                lowLbl.contains("aceptar") || lowLbl.contains("accept") -> TapActionType.ACCEPT
+                lowLbl.contains("rechazar") || lowLbl.contains("decline") || lowLbl.contains("reject") -> TapActionType.REJECT
+                lowLbl.contains("indicacion") || lowLbl.contains("direction") || lowLbl.contains("navegar") -> TapActionType.ROUTE
+                lowLbl.contains("enviar") || lowLbl.contains("mensaje") || lowLbl.contains("send") || lowLbl.contains("message") -> TapActionType.MESSAGE
+                else -> TapActionType.GENERIC
+            }
             AutoclickVisualAndRouteGuard.showTapIndicator(
                 this,
                 tapRect.exactCenterX(),
-                tapRect.exactCenterY()
+                tapRect.exactCenterY(),
+                tapType,
+                rawLbl.take(16).uppercase()
             )
         }
 
@@ -2941,10 +2974,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (
             !AppPrefs.isMasterAppActive(applicationContext) ||
-            AppPrefs.isBotPaused(applicationContext) ||
-            !DashPilotAdvancedStore.isAutoDirectionsEnabled(
-                applicationContext
-            )
+            AppPrefs.isBotPaused(applicationContext)
         ) {
             return false
         }
@@ -3064,7 +3094,15 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (queue.isNotEmpty()) return null
 
-        return targets.singleOrNull()
+        val validTargets = targets.distinct().filter { it.isVisibleToUser && it.isEnabled && it.isClickable }
+        if (validTargets.isEmpty()) return null
+        // En DoorDash real y Dash Sim Pro pueden coexistir la píldora superior y el botón rojo inferior de Indicaciones:
+        // priorizar siempre el botón principal inferior (mayor bottom / mayor área).
+        return validTargets.maxByOrNull { n ->
+            val r = android.graphics.Rect()
+            runCatching { n.getBoundsInScreen(r) }
+            (r.bottom.toLong() * 1000L) + (r.width().toLong() * r.height().toLong() / 1000L)
+        }
     }
 
     private fun tryHandleInAppDoorDashIndications(

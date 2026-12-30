@@ -59,4 +59,25 @@ class AutoclickVisualAndRouteGuardTest {
             AutoclickVisualAndRouteGuard.resolveColorFor(TapActionType.REJECT)
         )
     }
+
+    @Test
+    fun realMessageVisibilityAndLabDirectionsDetection() {
+        val sent = com.dashpilotauto.app.engine.RealMessageVisibility.outgoingOrSentInChatCount(
+            listOf("Hola, ya llegue al restaurante."),
+            "Hola, ya llegue al restaurante."
+        )
+        assertEquals(1, sent)
+
+        val simStoreStage = com.dashpilotauto.app.engine.LabDeliveryRecognition.stage(
+            setOf(com.dashpilotauto.app.engine.LabDeliveryRecognition.id("directions")),
+            listOf("Recoger desde Sonic Drive-In", "Indicaciones")
+        )
+        assertEquals(com.dashpilotauto.app.engine.DeliveryObservedStage.TO_STORE, simStoreStage.stage)
+
+        val simCustStage = com.dashpilotauto.app.engine.LabDeliveryRecognition.stage(
+            setOf(com.dashpilotauto.app.engine.LabDeliveryRecognition.id("directions")),
+            listOf("Entregar a Adam B", "Indicaciones")
+        )
+        assertEquals(com.dashpilotauto.app.engine.DeliveryObservedStage.DELIVERY_CONTEXT, simCustStage.stage)
+    }
 }

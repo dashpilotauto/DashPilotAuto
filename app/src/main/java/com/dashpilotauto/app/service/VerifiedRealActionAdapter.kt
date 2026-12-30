@@ -713,10 +713,19 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         }
         if (j.returnRequested) return Result(busy = true, message = "Esperando retorno al pedido")
         if (j.sent) {
-            // Require explicit outgoing semantics, not just the text in the editor.
-            val outgoing = RealMessageVisibility.explicitOutgoingCount(chatLines(nodes), j.body) > j.outgoingBefore
-            if (outgoing && field != null && draft(field).isBlank()) {
-                val back = uniqueButton(nodes) { it in setOf("volver", "back", "cerrar chat", "close chat") }
+            if (report.imeVisible) {
+                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                return Result(busy = true, message = "Cerrando teclado antes de volver del chat")
+            }
+            val outgoing = RealMessageVisibility.outgoingOrSentInChatCount(chatLines(nodes), j.body) > j.outgoingBefore
+            val clearedAfterSend = j.sendRequested && field != null && draft(field).isBlank() && (now - j.started >= 2200L)
+            if ((outgoing || clearedAfterSend) && (field == null || draft(field).isBlank())) {
+                val back = uniqueButton(nodes) {
+                    it in setOf(
+                        "volver", "back", "atras", "regresar", "cerrar chat", "close chat",
+                        "navegar hacia arriba", "navigate up", "cerrar", "close"
+                    )
+                }
                 val returned = if (back != null) click(root, back, ::allowMessages) { fresh ->
                     continuity.conversationMatches(j.identity, chatLines(fresh))
                 } else {
@@ -730,6 +739,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 if (visibleMessages.size < 2048) visibleMessages.add(j.reservation)
                 RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
                 if (j.sendRequested) DriverGamificationEngine.recordAutoMessageSent(context)
+                AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.SENDING_STAGE_MESSAGE, "Mensaje enviado · volviendo a la orden...")
                 RealDiagnosticJournal.record(context, "REAL_MESSAGE_VISIBLE stage=${j.stage.name} returnRequested=$returned")
                 if (returned) {
                     j.returnRequested = true
@@ -784,7 +794,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 draft(fresh.filter { it.isEditable && it.isEnabled }.singleOrNull()) == j.body &&
                 chatTargets(fresh, true).filter { it.isEnabled }.singleOrNull() == send &&
                 RealOperationSettings.reserveVerifiedAction(context, "message", j.reservation, System.currentTimeMillis(), 4 * 60 * 60 * 1000L)
-                    .also { reserved = it; j.sent = it; if (it) j.outgoingBefore = RealMessageVisibility.explicitOutgoingCount(chatLines(fresh), j.body) }
+                    .also { reserved = it; j.sent = it; if (it) j.outgoingBefore = RealMessageVisibility.outgoingOrSentInChatCount(chatLines(fresh), j.body) }
         }
         if (!reserved) return Result(busy = true, message = "Envío no solicitado: control cambió o etapa reservada")
         j.sendRequested = clicked

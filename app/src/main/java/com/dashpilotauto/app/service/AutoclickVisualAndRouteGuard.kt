@@ -7,7 +7,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
@@ -263,22 +266,79 @@ object AutoclickVisualAndRouteGuard {
 
     private fun playTapSound(action: TapActionType, cfg: AutomationGuardConfig, mainHandler: Handler) {
         if (cfg.soundPreset == TapSoundPreset.NONE) return
-        runCatching {
-            val tone = when (cfg.soundPreset) {
-                TapSoundPreset.TACTICAL_CLICK -> when (action) {
-                    TapActionType.REJECT -> ToneGenerator.TONE_PROP_NACK
-                    TapActionType.ROUTE -> ToneGenerator.TONE_PROP_BEEP2
-                    else -> ToneGenerator.TONE_PROP_ACK
+        val vol = (cfg.soundVolume.coerceIn(10, 100) / 100f).coerceIn(0.1f, 1.0f)
+        val preset = cfg.soundPreset
+        Thread {
+            runCatching {
+                val sampleRate = 22050
+                val segments: List<Pair<Double, Int>> = when (preset) {
+                    TapSoundPreset.TACTICAL_CLICK -> when (action) {
+                        TapActionType.ACCEPT -> listOf(880.0 to 70, 1320.0 to 90)
+                        TapActionType.REJECT -> listOf(420.0 to 80, 280.0 to 100)
+                        TapActionType.ROUTE -> listOf(660.0 to 75, 990.0 to 95)
+                        TapActionType.MESSAGE -> listOf(784.0 to 65, 1046.0 to 85)
+                        TapActionType.GENERIC -> listOf(920.0 to 85)
+                    }
+                    TapSoundPreset.SOFT_BEEP -> listOf(
+                        when (action) {
+                            TapActionType.REJECT -> 480.0
+                            TapActionType.ROUTE -> 740.0
+                            else -> 840.0
+                        } to 130
+                    )
+                    TapSoundPreset.DOUBLE_CHIME -> listOf(784.0 to 75, 0.0 to 30, 1175.0 to 110)
+                    TapSoundPreset.ARCADE_PING -> listOf(620.0 to 50, 980.0 to 50, 1480.0 to 80)
+                    TapSoundPreset.NONE -> emptyList()
                 }
-                TapSoundPreset.SOFT_BEEP -> ToneGenerator.TONE_PROP_BEEP
-                TapSoundPreset.DOUBLE_CHIME -> ToneGenerator.TONE_PROP_BEEP2
-                TapSoundPreset.ARCADE_PING -> ToneGenerator.TONE_SUP_PIP
-                TapSoundPreset.NONE -> return
+                if (segments.isEmpty()) return@runCatching
+                val totalSamples = segments.sumOf { (sampleRate * it.second) / 1000 }
+                val pcm = ShortArray(totalSamples)
+                var offset = 0
+                for ((freq, durMs) in segments) {
+                    val count = (sampleRate * durMs) / 1000
+                    val fade = (count / 8).coerceAtLeast(1)
+                    for (i in 0 until count) {
+                        val env = when {
+                            i < fade -> i.toFloat() / fade
+                            i > count - fade -> (count - i).toFloat() / fade
+                            else -> 1f
+                        }
+                        val v = if (freq <= 0.0) 0.0
+                        else kotlin.math.sin(2.0 * kotlin.math.PI * freq * i / sampleRate)
+                        pcm[offset + i] = (v * Short.MAX_VALUE * 0.85 * vol * env).toInt().toShort()
+                    }
+                    offset += count
+                }
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val fmt = AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(attrs)
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track.write(pcm, 0, pcm.size)
+                track.play()
+                Thread.sleep((segments.sumOf { it.second } + 180).toLong())
+                runCatching { track.stop() }
+                runCatching { track.release() }
+            }.onFailure {
+                mainHandler.post {
+                    runCatching {
+                        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, cfg.soundVolume.coerceIn(10, 100))
+                        tg.startTone(ToneGenerator.TONE_PROP_ACK, 160)
+                        mainHandler.postDelayed({ runCatching { tg.release() } }, 450L)
+                    }
+                }
             }
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, cfg.soundVolume.coerceIn(10, 100))
-            tg.startTone(tone, 95)
-            mainHandler.postDelayed({ runCatching { tg.release() } }, 180L)
-        }
+        }.apply { isDaemon = true; start() }
     }
 
     fun showTapIndicator(context: Context, x: Float, y: Float, colorHex: Int) {

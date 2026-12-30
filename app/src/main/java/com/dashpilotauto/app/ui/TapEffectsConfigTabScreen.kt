@@ -92,6 +92,31 @@ fun TapEffectsConfigTabScreen(theme: AppThemeStyle) {
                     Text("Probar efecto en pantalla ahora", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Text("Estado (#$effectCount): $effectStatus", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Probar cada acción (color + sonido):", color = theme.textSecondary, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        TapActionType.ACCEPT to "Aceptar",
+                        TapActionType.REJECT to "Rechazar",
+                        TapActionType.ROUTE to "Ruta",
+                        TapActionType.MESSAGE to "Mensaje"
+                    ).forEach { (act, lbl) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(AutoclickVisualAndRouteGuard.resolveColorFor(act, cfg)).copy(alpha = 0.22f))
+                                .border(1.dp, Color(AutoclickVisualAndRouteGuard.resolveColorFor(act, cfg)), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val dm = context.resources.displayMetrics
+                                    AutoclickVisualAndRouteGuard.showTapIndicator(context, dm.widthPixels * 0.5f, dm.heightPixels * 0.42f, act, lbl.uppercase())
+                                }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(lbl, color = theme.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
 
