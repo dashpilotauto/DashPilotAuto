@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.16",
-  "tag": "v2.1.16",
-  "releasedAt": "2026-12-30T06:11:16Z",
+  "versionName": "2.1.17",
+  "tag": "v2.1.17",
+  "releasedAt": "2026-12-30T06:40:12Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32632,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.16/DashPilotAuto-v2.1.16.apk",
-  "changelog": "v2.1.16: v2.1.16: Pestana Automatizacion PRO en Actividad, pausa toque humano configurable, pulso visual y limpieza Pagos PRO",
-  "sha256": "824b79bc77df64d46429e1c2e32a269a9f55d67ae282c907fac2da6fda85f727"
+  "versionCode": 32633,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.17/DashPilotAuto-v2.1.17.apk",
+  "changelog": "v2.1.17: v2.1.17: Paridad total Dash Sim Pro <-> DoorDash Real y pestana Efectos de Pulsacion PRO",
+  "sha256": "54d12ce3ab0a3d44188bef4c29f1082d6df6ba0e003d1fb6225c6240b1c43e42"
 }
