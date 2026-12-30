@@ -145,4 +145,55 @@ class AutoclickVisualAndRouteGuardTest {
         assertFalse(AutoclickVisualAndRouteGuard.markStageMessageSent("Adam B", "COMPLETED"))
         assertTrue(AutoclickVisualAndRouteGuard.markStageMessageSent("Evelyn F", "COMPLETED"))
     }
+
+    @Test
+    fun twoLineStoreDetectionAndSameStoreMultiCustomerAndManualSession() {
+        AutoclickVisualAndRouteGuard.resetForTests()
+
+        // 1. Tienda 1 y Tienda 2 con "Recoger desde" en 2 líneas y SIN "Llegué a la tienda"
+        val store1Texts = listOf("Recoger desde", "Sonic Drive-In", "3400 N Plano Rd", "Indicaciones", "Indicaciones")
+        val store2Texts = listOf("Recoger desde", "Chick-fil-A", "2201 N Central Expy", "Indicaciones", "Indicaciones")
+        assertEquals(
+            com.dashpilotauto.app.engine.DeliveryObservedStage.TO_STORE,
+            com.dashpilotauto.app.engine.DeliveryStageDetectionEngine.detect(store1Texts, realVariants = true).stage
+        )
+        assertEquals(
+            com.dashpilotauto.app.engine.DeliveryObservedStage.TO_STORE,
+            com.dashpilotauto.app.engine.DeliveryStageDetectionEngine.detect(store2Texts, realVariants = true).stage
+        )
+        val plan1 = com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan("TO_STORE", store1Texts)
+        val plan2 = com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan("TO_STORE", store2Texts)
+        assertNotNull(plan1)
+        assertNotNull(plan2)
+        assertNotEquals(plan1?.destinationKey, plan2?.destinationKey)
+
+        // 2. En la tienda con "Comenzar retiro" -> ARRIVED_STORE
+        val atStoreTexts = listOf("Orden para", "Adam B", "Mensaje", "Comenzar retiro")
+        assertEquals(
+            com.dashpilotauto.app.engine.DeliveryObservedStage.ARRIVED_STORE,
+            com.dashpilotauto.app.engine.DeliveryStageDetectionEngine.detect(atStoreTexts, realVariants = true).stage
+        )
+
+        // 3. Camino al cliente con "Indicaciones" (antes de "Continuar") -> DELIVERY_CONTEXT
+        val custTexts = listOf("Entregar a Evelyn F", "Llamar", "Mensaje", "Indicaciones")
+        assertEquals(
+            com.dashpilotauto.app.engine.DeliveryObservedStage.DELIVERY_CONTEXT,
+            com.dashpilotauto.app.engine.DeliveryStageDetectionEngine.detect(custTexts, realVariants = true).stage
+        )
+
+        // 4. Dos clientes en la misma tienda sin aceptación automática (orden aceptada manual)
+        val continuity = com.dashpilotauto.app.engine.RealOrderContinuity()
+        val c1 = continuity.resolveMultiStop(com.dashpilotauto.app.engine.OrderIdentityEvidence(null, "adam b"), "ARRIVED_STORE", 2000L)
+        val c2 = continuity.resolveMultiStop(com.dashpilotauto.app.engine.OrderIdentityEvidence(null, "evelyn f"), "ARRIVED_STORE", 3000L)
+        assertEquals("session:adam b", c1.orderKey)
+        assertEquals("session:evelyn f", c2.orderKey)
+        assertTrue(continuity.conversationMatches(c1, listOf("Adam B", "Escribe un mensaje")))
+        assertTrue(continuity.conversationMatches(c2, listOf("Evelyn F", "Escribe un mensaje")))
+        assertFalse(continuity.conversationMatches(c1, listOf("Evelyn F", "Escribe un mensaje")))
+
+        // 5. LabOrderLedger.selectStop permite 2 tiendas / 2 clientes en el mismo stack
+        val ledger = com.dashpilotauto.app.engine.LabOrderLedger()
+        assertTrue(ledger.selectStop(com.dashpilotauto.app.engine.LabOrderIdentity("DD-48219", "Adam B", "Sonic")))
+        assertTrue(ledger.selectStop(com.dashpilotauto.app.engine.LabOrderIdentity("DD-48219", "Evelyn F", "Chick-fil-A")))
+    }
 }

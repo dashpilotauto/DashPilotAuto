@@ -151,7 +151,7 @@ class RealDeliveryPreviewEngine {
             "DELIVERY_CONTEXT" -> "TO_CUSTOMER"
             else -> ""
         }
-        val routeReady = plan != null && probe.directions == 1 &&
+        val routeReady = plan != null && probe.directions in 1..2 &&
             (if (plan.leg == RouteLegPro.TO_STORE) storeRouteEnabled else customerRouteEnabled)
 
         // In observation mode the conversation is never verified. Do not reserve

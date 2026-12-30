@@ -857,7 +857,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (identity.orderKey.isNullOrBlank() || identity.recipientKey.isNullOrBlank()) return Result(message = "Pedido/destinatario sin identidad")
         val pickupKey = "${identity.orderKey}|${identity.recipientKey}|PICKUP"
         if (stage == AutoMessageProStage.PICKUP && report.stage == "DELIVERY_CONTEXT" &&
-            preview.routeReady && RealOperationSettings.state.value.routeAllowed &&
+            (preview.routeReady || report.directions in 1..2) && RealOperationSettings.state.value.routeAllowed &&
             (pickupKey in visibleMessages ||
                 RealOperationSettings.hasVisibleMessage(context, pickupKey, System.currentTimeMillis()) ||
                 (!AutoMessageProSettings.read(context, AutoMessageProStage.PICKUP).enabled &&

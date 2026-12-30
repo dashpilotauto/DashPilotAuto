@@ -73,6 +73,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val realRouteFailures = linkedMapOf<String, Int>()
     private data class PendingRealRoute(val leg: String, val requestedAt: Long)
     private var pendingRealRoute: PendingRealRoute? = null
+    private var lastRealDeliveryRecipient: String = ""
+    private var lastRealRouteDestKey: String = "" 
     private fun realInteractionBusy(now: Long): Boolean {
         val pauseMs = AutoclickVisualAndRouteGuard.config.value.humanTouchPauseMs.coerceIn(1000L, 10000L)
         val humanPaused = AutoclickVisualAndRouteGuard.isPausedByHumanTouch(now) ||
@@ -305,7 +307,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 dispatchReason = actionResult.message.ifBlank { preview.reason }
             )
         }
-        val plan = if (!actionResult.busy && !verifiedRealAdapter.decisionInProgress(now) && report.directions == 1 && report.completeTree && !report.ambiguous &&
+        val plan = if (!actionResult.busy && !verifiedRealAdapter.decisionInProgress(now) && report.directions in 1..2 && report.completeTree && !report.ambiguous &&
             report.chat.inputCount == 0 && report.chat.sendCount == 0 && !report.imeVisible
         ) run {
             val effStage = when {
@@ -327,6 +329,22 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val routeKey = if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(texts).size == 1)
             plan?.let { com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts) }
         else plan?.destinationKey
+        if (report.stage in setOf("DELIVERY_CONTEXT", "PICKED_UP", "EN_ROUTE")) {
+            val recNow = com.dashpilotauto.app.engine.MultiOrderSessionEngine.extractEvidence(texts, "DELIVERY_CONTEXT").recipientKey
+            if (!recNow.isNullOrBlank()) lastRealDeliveryRecipient = recNow
+        } else if (report.stage == "NAVIGATION" || AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(texts)) {
+            if (lastRealDeliveryRecipient.isNotBlank()) {
+                AutoclickVisualAndRouteGuard.markCustomerNavigated(lastRealDeliveryRecipient)
+            }
+            pendingRealRoute = null
+        } else if (report.stage in setOf("OFFER", "DELIVERED")) {
+            lastRealDeliveryRecipient = ""
+            pendingRealRoute = null
+        }
+        if (plan != null && plan.destinationKey != lastRealRouteDestKey) {
+            pendingRealRoute = null
+            lastRealRouteDestKey = plan.destinationKey
+        }
         val stable = realRouteGate.observe(routeKey?.let { "${root.windowId}|$it" },
             eligible, delayMs, now)
         var routeStatus = when {
@@ -2359,11 +2377,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         if (labLedger.active != identity) {
             labResetSession()
-            if (!labLedger.select(identity)) {
+            if (!labLedger.selectStop(identity)) {
                 labLog("LAB_IDENTITY_CONFLICT: pedido y destinatario no coinciden")
                 return true
             }
-            val history = runCatching { labHistory.open(identity) }.getOrNull()
+            val stopHistoryId = com.dashpilotauto.app.engine.LabOrderIdentity(
+                orderId = "${identity.orderId}-${(identity.recipient + "|" + identity.store).hashCode().toUInt().toString(16)}",
+                recipient = identity.recipient,
+                store = identity.store
+            )
+            val history = runCatching { labHistory.open(stopHistoryId) }.getOrElse {
+                runCatching { labHistory.open(identity) }.getOrNull()
+            }
             if (history == null) {
                 labLedger.deactivate()
                 labLog("LAB_HISTORY_BLOCKED: identidad o almacenamiento no verificado")

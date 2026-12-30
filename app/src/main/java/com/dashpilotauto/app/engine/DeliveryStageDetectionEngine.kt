@@ -145,7 +145,7 @@ object DeliveryStageDetectionEngine {
 
         val receiptButton =
             exact("escanear recibo") ||
-            exact("scan receipt") || (realVariants && (exact("escanear el recibo") || exact("confirmar recogida") || exact("confirm pickup") || exact("confirmar orden") || exact("confirm order") || exact("confirmar pedido") || exact("confirmar retiro")))
+            exact("scan receipt") || (realVariants && (exact("escanear el recibo") || exact("comenzar retiro") || exact("start pickup") || exact("confirmar recogida") || exact("confirm pickup") || exact("confirmar orden") || exact("confirm order") || exact("confirmar pedido") || exact("confirmar retiro")))
 
         val deliveryHeader =
             prefix("entregar a") ||
@@ -182,7 +182,11 @@ object DeliveryStageDetectionEngine {
         val navigationScreen =
             (
                 exact("llegando pronto") ||
-                exact("arriving soon") || (realVariants && (prefix("llegando a") || prefix("arriving at")))
+                exact("arriving soon") || (realVariants && (
+                    prefix("llegando a") || prefix("arriving at") ||
+                    normalized.any { it == "mph" || it == "km/h" || it.endsWith(" mph") || it.endsWith(" km/h") } ||
+                    prefix("hacia")
+                ))
             ) &&
             (
                 exact("salir") ||
@@ -200,7 +204,7 @@ object DeliveryStageDetectionEngine {
             verifyDelivery && photoInstruction ->
                 DeliveryObservedStage.DELIVERY_CHECKLIST
 
-            pickupHeader && arrivalButton && (directions || realVariants) ->
+            pickupHeader && (arrivalButton || (realVariants && directions)) && (directions || realVariants) ->
                 DeliveryObservedStage.TO_STORE
 
             pickupOrderHeader &&
@@ -214,7 +218,7 @@ object DeliveryStageDetectionEngine {
                 normalized.any { it in labels.getValue(DeliveryObservedStage.ARRIVED_DESTINATION) } ->
                 DeliveryObservedStage.ARRIVED_DESTINATION
 
-            deliveryHeader && continueButton && (directions || (realVariants && chat)) ->
+            deliveryHeader && (continueButton || (realVariants && directions)) && (directions || (realVariants && chat)) ->
                 DeliveryObservedStage.DELIVERY_CONTEXT
 
             navigationScreen ->

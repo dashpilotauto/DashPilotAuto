@@ -14,11 +14,13 @@ class RealOrderContinuity {
     private var multiStopVisit: String? = null
     private var multiStopRecipient: String? = null
     private var multiStopSeen = -1L
+    private val activeRecipients = linkedSetOf<String>()
 
     fun clear() {
         known = null; seen = -1L; acceptance = null; acceptanceAt = -1L
         storeSeen = false; scopeRecipient = null; explicitOrder = null
         multiStopVisit = null; multiStopRecipient = null; multiStopSeen = -1L
+        activeRecipients.clear()
     }
 
     fun accepted(fingerprint: String, single: Boolean, now: Long, verifiedStoreScreen: Boolean = false) {
@@ -77,41 +79,51 @@ class RealOrderContinuity {
     }
 
     /**
-     * Resolución en vivo para órdenes multi-tienda / multi-cliente (stacks):
-     * conserva la sesión del stack cuando cambia del Cliente 1 al Cliente 2, asignando una
-     * clave de visita individual por destinatario sin mezclar chats ni duplicar mensajes.
+     * Resolución inteligente en vivo para DoorDash real:
+     * - Soporta órdenes sencillas, stacks (2+ tiendas / 2+ clientes), add-ons y órdenes aceptadas manualmente.
+     * - Asigna una clave única por destinatario individual para enviar mensajes a cada cliente sin duplicar.
      */
     fun resolveMultiStop(raw: OrderIdentityEvidence, stage: String, now: Long): OrderIdentityEvidence {
-        val batch = multiStopVisit
-        if (batch == null) return resolve(raw, stage, now)
         if (stage == "OFFER") {
-            if (storeSeen || now - acceptanceAt > 12000L) clear()
+            val active = acceptance ?: multiStopVisit
+            if (active == null || storeSeen || now - acceptanceAt > 12000L) clear()
             return raw
         }
-        if (multiStopSeen >= 0L && (now < multiStopSeen || now - multiStopSeen > 45 * 60 * 1000L)) {
+        if (multiStopSeen >= 0L && (now < multiStopSeen || now - multiStopSeen > 60 * 60 * 1000L)) {
             clear()
-            return raw
         }
         if (stage == "TO_STORE") {
-            storeSeen = true
+            if (acceptance != null || multiStopVisit != null) storeSeen = true
             multiStopSeen = now
             return raw
         }
+        val activeStages = setOf(
+            "ARRIVED_STORE", "WAITING_ORDER", "RECEIPT_SCAN", "DELIVERY_CONTEXT",
+            "PICKED_UP", "EN_ROUTE", "ARRIVED_DESTINATION", "ACCESS_NOTICE", "LOCATION_ISSUE"
+        )
         if (!raw.orderKey.isNullOrBlank() && !raw.recipientKey.isNullOrBlank()) {
+            val normRec = RouteLaunchProEngine.normalize(raw.recipientKey)
+            activeRecipients.add(normRec)
             multiStopRecipient = raw.recipientKey
             multiStopSeen = now
             return raw
         }
-        if (!raw.recipientKey.isNullOrBlank() &&
-            stage in setOf("ARRIVED_STORE", "WAITING_ORDER", "RECEIPT_SCAN", "DELIVERY_CONTEXT",
-                "PICKED_UP", "EN_ROUTE", "ARRIVED_DESTINATION", "ACCESS_NOTICE", "LOCATION_ISSUE")) {
+        if (!raw.recipientKey.isNullOrBlank() && stage in activeStages) {
+            val normRec = RouteLaunchProEngine.normalize(raw.recipientKey)
+            // Si veníamos de una orden sencilla y aparece un 2do cliente (add-on/stack), promocionar sin borrar sesión
+            if (acceptance != null && scopeRecipient != null &&
+                RouteLaunchProEngine.normalize(scopeRecipient!!) != normRec && multiStopVisit == null) {
+                multiStopVisit = acceptance
+            }
             storeSeen = true
+            activeRecipients.add(normRec)
             multiStopRecipient = raw.recipientKey
             multiStopSeen = now
-            val normRec = RouteLaunchProEngine.normalize(raw.recipientKey)
-            return OrderIdentityEvidence("visit:$batch|$normRec", raw.recipientKey)
+            val batch = multiStopVisit ?: acceptance
+            val key = if (batch != null) "visit:$batch|$normRec" else "session:$normRec"
+            return OrderIdentityEvidence(key, raw.recipientKey)
         }
-        return raw
+        return resolve(raw, stage, now)
     }
 
     fun conversationMatches(expected: OrderIdentityEvidence, lines: List<String>): Boolean {
@@ -119,15 +131,36 @@ class RealOrderContinuity {
         val actual = RealActionEvidence.chatIdentity(lines)
         if (RealActionEvidence.sameIdentity(expected, actual)) return true
         val ids = RealActionEvidence.chatOrderIds(lines)
-        val expectedId = if (expected.orderKey?.startsWith("visit:") == true) {
-            val singleOk = acceptance != null && expected.orderKey == "visit:" + acceptance && expected.recipientKey == scopeRecipient
-            val multiOk = multiStopVisit != null && expected.orderKey?.startsWith("visit:$multiStopVisit|") == true &&
-                expected.recipientKey == multiStopRecipient
-            if (!singleOk && !multiOk) return false
-            explicitOrder
-        } else expected.orderKey
         val expectedNorm = expected.recipientKey?.let { RouteLaunchProEngine.normalize(it) }.orEmpty()
-        val visibleMatch = expectedNorm.isNotBlank() && expectedNorm == actual.recipientKey
+        if (expectedNorm.isBlank()) return false
+
+        val key = expected.orderKey.orEmpty()
+        val expectedId = when {
+            key.startsWith("session:") -> {
+                if (key != "session:$expectedNorm" || expectedNorm !in activeRecipients) return false
+                explicitOrder
+            }
+            key.startsWith("visit:") -> {
+                val singleOk = acceptance != null && key == "visit:$acceptance" && expected.recipientKey == scopeRecipient
+                val batch = multiStopVisit ?: acceptance
+                val multiOk = batch != null && key == "visit:$batch|$expectedNorm" && expectedNorm in activeRecipients
+                if (!singleOk && !multiOk) return false
+                explicitOrder
+            }
+            else -> key
+        }
+        val isMultiOrSession = key.startsWith("session:") ||
+            (key.startsWith("visit:") && key.contains("|"))
+        val headerLines = lines
+            .flatMap { it.lines() }
+            .map { RouteLaunchProEngine.normalize(it) }
+            .filter { it.isNotBlank() }
+            .take(4)
+        val headerDirectMatch = isMultiOrSession &&
+            actual.recipientKey == null &&
+            expectedNorm in headerLines &&
+            activeRecipients.none { other -> other != expectedNorm && other in headerLines }
+        val visibleMatch = (actual.recipientKey != null && expectedNorm == actual.recipientKey) || headerDirectMatch
         return visibleMatch && ids.size <= 1 && (ids.isEmpty() || (expectedId != null && ids.single() == expectedId))
     }
 }
