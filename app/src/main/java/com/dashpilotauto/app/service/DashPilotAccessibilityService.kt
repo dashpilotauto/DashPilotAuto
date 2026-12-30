@@ -1056,6 +1056,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun dismissPopupsIfEnabled(root: AccessibilityNodeInfo): Boolean {
         if (!AppPrefs.isDismissPopupsEnabled(applicationContext)) return false
+        if (com.dashpilotauto.app.engine.PopupDismissEngine.isProtectedWorkflowScreen(collectTexts(root))) return false
         val labels = listOf("ahora no", "no gracias", "descartar", "not now")
         val node = AutoAcceptRejectOptimizer.findNodeByLabels(root, labels) ?: return false
         return runGestureWithoutBubbleCollision { AutoAcceptRejectOptimizer.triggerNodeOrGesture(this, node) }

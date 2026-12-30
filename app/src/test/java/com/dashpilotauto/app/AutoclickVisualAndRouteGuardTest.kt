@@ -80,4 +80,28 @@ class AutoclickVisualAndRouteGuardTest {
         )
         assertEquals(com.dashpilotauto.app.engine.DeliveryObservedStage.DELIVERY_CONTEXT, simCustStage.stage)
     }
+
+    @Test
+    fun popupDismissProtectsPickupAndDeliveryScreens() {
+        assertTrue(
+            com.dashpilotauto.app.engine.PopupDismissEngine.isProtectedWorkflowScreen(
+                listOf("Cerrar", "Pasos para el retiro", "1", "Tomar foto del recibo", "Sin recibo")
+            )
+        )
+        assertTrue(
+            com.dashpilotauto.app.engine.PopupDismissEngine.isProtectedWorkflowScreen(
+                listOf("Cerrar", "Verificar artículos para Kevin P", "Continuar")
+            )
+        )
+        assertTrue(
+            com.dashpilotauto.app.engine.PopupDismissEngine.isProtectedWorkflowScreen(
+                listOf("Cerrar", "Dejarla en la puerta", "Tomar foto")
+            )
+        )
+        assertFalse(
+            com.dashpilotauto.app.engine.PopupDismissEngine.isProtectedWorkflowScreen(
+                listOf("Activa notificaciones promocionales", "Ahora no")
+            )
+        )
+    }
 }
