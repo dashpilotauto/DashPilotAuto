@@ -1173,7 +1173,10 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             windowManager?.addView(view, params)
             if (AppPrefs.microHudEnabledFlow.value && microHudView == null) {
                 try {
-                    val pill = MicroHudPillView(this)
+                    val showMicroPill = getSharedPreferences("dashpilot_prefs", MODE_PRIVATE).getBoolean("show_micro_hud_pill", false)
+                    val pill = MicroHudPillView(this).apply {
+                        if (!showMicroPill) visibility = android.view.View.GONE
+                    }
                     val hudType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
                         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     else WindowManager.LayoutParams.TYPE_PHONE

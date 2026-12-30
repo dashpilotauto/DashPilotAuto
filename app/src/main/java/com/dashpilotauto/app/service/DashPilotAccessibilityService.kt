@@ -2786,6 +2786,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun clickNodeOrCenterBounds(node: AccessibilityNodeInfo): Boolean {
+        if (AutoclickVisualAndRouteGuard.isPausedByHumanTouch()) {
+            return false
+        }
+        val tapRect = android.graphics.Rect()
+        node.getBoundsInScreen(tapRect)
+        if (!tapRect.isEmpty) {
+            AutoclickVisualAndRouteGuard.showTapIndicator(
+                this,
+                tapRect.exactCenterX(),
+                tapRect.exactCenterY()
+            )
+        }
+
         val activePkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         if (activePkg.isNotEmpty() && activePkg != "com.doordash.driverapp" && activePkg != "com.dashersim.pro") {
             return false
