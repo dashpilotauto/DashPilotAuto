@@ -725,6 +725,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "SERVICE_CONNECTED"
         )
         AppPrefs.init(applicationContext)
+        AutoclickVisualAndRouteGuard.init(applicationContext)
         DashPilotVoiceCopilot.init(applicationContext)
         AppPrefs.setBubbleTouchPassthrough(false)
         if (isMainHost()) {

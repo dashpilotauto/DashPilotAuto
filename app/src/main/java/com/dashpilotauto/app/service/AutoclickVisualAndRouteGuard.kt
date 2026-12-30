@@ -27,8 +27,15 @@ enum class AutomationLiveStep(val label: String) {
     PAUSED_BY_HUMAN_TOUCH("Pausa breve por toque manual...")
 }
 
+data class AutomationGuardConfig(
+    val humanTouchPauseMs: Long = 3500L,
+    val showTapPulseEnabled: Boolean = true
+)
+
 object AutoclickVisualAndRouteGuard {
-    private const val HUMAN_TOUCH_COOLDOWN_MS = 3500L
+    private const val PREFS = "dp_automation_guard_v1"
+    private const val KEY_PAUSE_MS = "human_touch_pause_ms"
+    private const val KEY_TAP_PULSE = "show_tap_pulse_enabled"
 
     private val startedRouteKeys = linkedSetOf<String>()
     private val sentMessageKeys = linkedSetOf<String>()
@@ -36,40 +43,59 @@ object AutoclickVisualAndRouteGuard {
     @Volatile
     private var lastHumanTouchElapsedMs: Long = 0L
 
+    private val _config = MutableStateFlow(AutomationGuardConfig())
+    val config: StateFlow<AutomationGuardConfig> = _config.asStateFlow()
+
     private val _liveStep = MutableStateFlow(AutomationLiveStep.IDLE)
     val liveStep: StateFlow<AutomationLiveStep> = _liveStep.asStateFlow()
 
     private val _liveDetail = MutableStateFlow("")
     val liveDetail: StateFlow<String> = _liveDetail.asStateFlow()
 
+    fun init(context: Context) {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pauseMs = p.getLong(KEY_PAUSE_MS, 3500L).coerceIn(1000L, 10000L)
+        val pulse = p.getBoolean(KEY_TAP_PULSE, true)
+        _config.value = AutomationGuardConfig(pauseMs, pulse)
+    }
+
+    fun setHumanTouchPauseMs(context: Context, pauseMs: Long) {
+        val clamped = pauseMs.coerceIn(1000L, 10000L)
+        _config.value = _config.value.copy(humanTouchPauseMs = clamped)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_PAUSE_MS, clamped).apply()
+    }
+
+    fun setShowTapPulseEnabled(context: Context, enabled: Boolean) {
+        _config.value = _config.value.copy(showTapPulseEnabled = enabled)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_TAP_PULSE, enabled).apply()
+    }
+
     fun publishStep(step: AutomationLiveStep, detail: String = "") {
         _liveStep.value = step
         _liveDetail.value = detail
     }
 
-    /**
-     * Registra una pulsación manual del conductor: NO cancela el autoclick,
-     * solo lo pausa durante 3.5 s y luego permite reintentar lo pendiente.
-     */
     fun registerHumanTouch(nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
         lastHumanTouchElapsedMs = nowElapsedMs
         _liveStep.value = AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH
+        val sec = String.format(Locale.US, "%.1f", _config.value.humanTouchPauseMs / 1000.0)
+        _liveDetail.value = "Pausa por toque manual (${sec}s)..."
     }
 
     fun isPausedByHumanTouch(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Boolean {
+        val cooldown = _config.value.humanTouchPauseMs.coerceIn(1000L, 10000L)
         val elapsed = nowElapsedMs - lastHumanTouchElapsedMs
-        return lastHumanTouchElapsedMs > 0L && elapsed in 0L until HUMAN_TOUCH_COOLDOWN_MS
+        return lastHumanTouchElapsedMs > 0L && elapsed in 0L until cooldown
     }
 
     fun remainingHumanPauseMs(nowElapsedMs: Long = SystemClock.elapsedRealtime()): Long {
         if (!isPausedByHumanTouch(nowElapsedMs)) return 0L
-        return (HUMAN_TOUCH_COOLDOWN_MS - (nowElapsedMs - lastHumanTouchElapsedMs)).coerceAtLeast(0L)
+        val cooldown = _config.value.humanTouchPauseMs.coerceIn(1000L, 10000L)
+        return (cooldown - (nowElapsedMs - lastHumanTouchElapsedMs)).coerceAtLeast(0L)
     }
 
-    /**
-     * Detecta si DoorDash ya abrió la navegación activa (Salir / mph / giro)
-     * para marcar la ruta como iniciada y no volver a pulsar Indicaciones si el conductor sale.
-     */
     fun isDoorDashNavigationActive(screenLines: List<String>): Boolean {
         val joined = screenLines.joinToString(" ").lowercase(Locale.ROOT)
         val hasExit = joined.contains("salir") || joined.contains("exit")
@@ -101,19 +127,21 @@ object AutoclickVisualAndRouteGuard {
         }
     }
 
-    fun resetForTests() {
-        lastHumanTouchElapsedMs = 0L
+    fun clearSessionGuards() {
         synchronized(startedRouteKeys) { startedRouteKeys.clear() }
         synchronized(sentMessageKeys) { sentMessageKeys.clear() }
         _liveStep.value = AutomationLiveStep.IDLE
         _liveDetail.value = ""
     }
 
-    /**
-     * Dibuja un pulso visual no-táctil exactamente en (x, y) durante 550 ms
-     * para mostrar dónde ejecutó el toque el autoclick.
-     */
+    fun resetForTests() {
+        lastHumanTouchElapsedMs = 0L
+        _config.value = AutomationGuardConfig()
+        clearSessionGuards()
+    }
+
     fun showTapIndicator(context: Context, x: Float, y: Float, colorHex: Int = Color.parseColor("#22C55E")) {
+        if (!_config.value.showTapPulseEnabled) return
         val mainHandler = runCatching { Handler(Looper.getMainLooper()) }.getOrNull() ?: return
         mainHandler.post {
             runCatching {

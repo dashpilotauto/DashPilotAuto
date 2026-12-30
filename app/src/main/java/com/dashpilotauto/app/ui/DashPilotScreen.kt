@@ -598,6 +598,7 @@ private enum class ProPage(
     MOTIVATION(ProArea.ACTIVITY, "Motivación y Retos", "Ruleta, cofres, retos relámpago y planificador", Icons.Rounded.AutoAwesome),
     PROTECTION(ProArea.ACTIVITY, "Protección y Multi-App", "Evidencia GPS, mantenimiento del auto y resumen multi-app", Icons.Rounded.Shield),
     HISTORY(ProArea.ACTIVITY, "Historial", "Pedidos y gastos registrados", Icons.Rounded.History),
+    AUTOMATION_PRO(ProArea.ACTIVITY, "Automatización PRO", "Pausa toque humano, pulso visual y rutas", Icons.Rounded.Bolt),
     READINGS(ProArea.ACTIVITY, "Lecturas guardadas", "Capturas de datos de la burbuja", Icons.Rounded.Bookmarks),
     BUBBLE(ProArea.SETTINGS, "Burbuja flotante", "Tamaño, diseño y auto-ocultar", Icons.Rounded.BubbleChart),
     VOICE(ProArea.SETTINGS, "Voice Studio PRO", "Narración, comandos y audio", Icons.Rounded.Mic),
@@ -1057,6 +1058,9 @@ fun DashPilotScreen(
                                 item(key = "thermal_216") { Thermal216Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "street_protection_218") { StreetProtection218Card(theme = theme) }
                             }
+                            ProPage.AUTOMATION_PRO -> {
+                                item { AutomationControlTabScreen(theme) }
+                            }
                             ProPage.HISTORY -> {
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "driver_ledger_211") { DriverLedger211Card(theme.cardSurface, theme.textPrimary) }
@@ -1116,9 +1120,6 @@ fun DashPilotScreen(
                                     )
                                 }
 
-                                item(key = "home_pro_suite_launcher") {
-                                    HomeProSuiteLauncherCard(theme)
-                                }
                                 item(key = "redeem_gift_coupon_card") {
                                     RedeemGiftCouponCard(
                                         cardSurface = theme.cardSurface,

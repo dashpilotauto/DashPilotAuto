@@ -1485,7 +1485,11 @@ private fun CompactActionBubbleOverlay(
     }
 
     val customerDisplay = activeCustomer.ifBlank { "Sin detectar" }
-    val reasonText = if (freshness.hideMetrics) {
+    val liveAutoStep by com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard.liveStep.collectAsState()
+    val liveAutoDetail by com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard.liveDetail.collectAsState()
+    val reasonText = if (liveAutoStep != com.dashpilotauto.app.service.AutomationLiveStep.IDLE) {
+        liveAutoDetail.ifBlank { liveAutoStep.label }
+    } else if (freshness.hideMetrics) {
         "Se necesita una nueva lectura"
     } else {
         state.statusSummary.takeIf {

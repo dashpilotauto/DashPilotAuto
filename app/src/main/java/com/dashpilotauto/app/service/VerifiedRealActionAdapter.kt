@@ -327,12 +327,19 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             target.packageName?.toString() != pkg || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
         val freshNodes = tree(current) ?: return false
         if (target !in freshNodes || (verify != null && !verify(freshNodes)) || !permitted()) return false
+        if (AutoclickVisualAndRouteGuard.isPausedByHumanTouch()) return false
+        val r = android.graphics.Rect()
+        target.getBoundsInScreen(r)
+        if (!r.isEmpty) {
+            AutoclickVisualAndRouteGuard.showTapIndicator(context, r.exactCenterX(), r.exactCenterY())
+        }
         return runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
     }
     private fun offer(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
                       scoped: RealScopedOffer, now: Long): Result {
         if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
         if (rejection != null || acceptancePending(now)) return Result(busy = true, offer = "Decisión en comprobación")
+        AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.READING_ORDER, "Leyendo oferta en pantalla...")
         val metrics = scoped.probe.metrics ?: return Result(offer = "Oferta incompleta: sin acción")
         val parsed = corroborate(scoped) ?: return Result(offer = "Lectura no corroborada")
         continuity.checkOffer(parsed.fingerprint)
@@ -574,6 +581,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (r.dialogAt < 0L) {
             r.dialogAt = now
             RealDiagnosticJournal.record(context, "REAL_REJECT_DIALOG_VERIFIED")
+            AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.REJECTING_ORDER, "Confirmando rechazo (capa 2)...")
         }
         if (r.attempted) return Result(busy = true, offer = if (r.requestAccepted) "Confirmación solicitada; esperando cierre" else "Confirmación incierta; no repetir")
         if (!AppPrefs.isAutoRejectStep2Enabled(context))
