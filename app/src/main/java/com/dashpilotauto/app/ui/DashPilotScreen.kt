@@ -599,6 +599,7 @@ private enum class ProPage(
     PROTECTION(ProArea.ACTIVITY, "Protección y Multi-App", "Evidencia GPS, mantenimiento del auto y resumen multi-app", Icons.Rounded.Shield),
     HISTORY(ProArea.ACTIVITY, "Historial", "Pedidos y gastos registrados", Icons.Rounded.History),
     AUTOMATION_PRO(ProArea.ACTIVITY, "Automatización PRO", "Pausa toque humano, pulso visual y rutas", Icons.Rounded.Bolt),
+    TAP_EFFECTS(ProArea.ACTIVITY, "Efectos de Pulsación", "Estilos, colores y sonidos del autoclick", Icons.Rounded.AutoAwesome),
     READINGS(ProArea.ACTIVITY, "Lecturas guardadas", "Capturas de datos de la burbuja", Icons.Rounded.Bookmarks),
     BUBBLE(ProArea.SETTINGS, "Burbuja flotante", "Tamaño, diseño y auto-ocultar", Icons.Rounded.BubbleChart),
     VOICE(ProArea.SETTINGS, "Voice Studio PRO", "Narración, comandos y audio", Icons.Rounded.Mic),
@@ -1057,6 +1058,9 @@ fun DashPilotScreen(
                                 item { DriverProtectionTabScreen(theme) }
                                 item(key = "thermal_216") { Thermal216Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "street_protection_218") { StreetProtection218Card(theme = theme) }
+                            }
+                            ProPage.TAP_EFFECTS -> {
+                                item { TapEffectsConfigTabScreen(theme) }
                             }
                             ProPage.AUTOMATION_PRO -> {
                                 item { AutomationControlTabScreen(theme) }

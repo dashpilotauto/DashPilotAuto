@@ -133,4 +133,42 @@ object RouteLaunchProEngine {
             destinationKey = hash
         )
     }
+
+    /**
+     * Plan de ruta adaptado a pantallas reales de DoorDash (ES/EN):
+     * usa createPlan() estricto primero y, si DoorDash muestra tienda/cliente sin sufijo de calle,
+     * extrae la identidad desde "Recoger desde ..." / "Entregar a ..." bloqueando navegación activa.
+     */
+    fun createRealDoorDashPlan(
+        stage: String,
+        texts: List<String>,
+        ambiguous: Boolean = false
+    ): RouteLaunchPlan? {
+        createPlan(stage, texts, ambiguous)?.let { return it }
+        if (ambiguous) return null
+        val leg = when (stage) {
+            "TO_STORE" -> RouteLegPro.TO_STORE
+            "DELIVERY_CONTEXT" -> RouteLegPro.TO_CUSTOMER
+            else -> return null
+        }
+        val lines = texts.flatMap { it.lines() }.map { normalize(it) }.filter { it.isNotBlank() }
+        if (lines.any { it in offerLabels }) return null
+        if (lines.none { it in directionLabels }) return null
+        val joined = lines.joinToString(" ")
+        if ((joined.contains("salir") || joined.contains("exit")) &&
+            (joined.contains("mph") || joined.contains("km/h") || joined.contains("hacia ") || joined.contains("gira "))) {
+            return null
+        }
+        val headerPrefixes = if (leg == RouteLegPro.TO_STORE) {
+            listOf("recoger desde ", "recoger en ", "pick up from ", "pickup from ")
+        } else {
+            listOf("entregar a ", "entrega para ", "entrega a ", "deliver to ")
+        }
+        val anchor = lines.firstOrNull { line -> headerPrefixes.any { line.startsWith(it) && line.length > it.length + 1 } }
+            ?: return null
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest("${leg.name}|$anchor".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return RouteLaunchPlan(leg = leg, destinationKey = hash)
+    }
 }

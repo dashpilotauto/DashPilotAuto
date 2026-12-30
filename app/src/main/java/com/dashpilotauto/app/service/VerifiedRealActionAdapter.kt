@@ -331,7 +331,14 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val r = android.graphics.Rect()
         target.getBoundsInScreen(r)
         if (!r.isEmpty) {
-            AutoclickVisualAndRouteGuard.showTapIndicator(context, r.exactCenterX(), r.exactCenterY())
+            val lbl = norm(target.text ?: target.contentDescription)
+            val actType = when {
+                RealButtonSemantics.isAccept(lbl) -> TapActionType.ACCEPT
+                RealButtonSemantics.isDecline(lbl) || RealRejectConfirmation.isConfirm(lbl) -> TapActionType.REJECT
+                RealButtonSemantics.isChatEntry(lbl) || RealButtonSemantics.isChatSend(lbl) -> TapActionType.MESSAGE
+                else -> TapActionType.GENERIC
+            }
+            AutoclickVisualAndRouteGuard.showTapIndicator(context, r.exactCenterX(), r.exactCenterY(), actType)
         }
         return runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
     }

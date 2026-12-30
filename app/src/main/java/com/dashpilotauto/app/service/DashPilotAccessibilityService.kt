@@ -151,7 +151,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.isPickupRouteAutoEnabled(applicationContext),
             ProSettings.waitMinutes(applicationContext), now, realIdentity
         )
-        val config = com.dashpilotauto.app.data.RealOperationSettings.state.value
+        var config = com.dashpilotauto.app.data.RealOperationSettings.state.value
+        if (!config.simulatorEnabled && AppPrefs.isMasterAppActive(applicationContext) &&
+            !AppPrefs.isBotPaused(applicationContext) &&
+            (!config.armed || !config.offersAllowed || !config.routeAllowed || !config.messagesAllowed)) {
+            com.dashpilotauto.app.data.RealOperationSettings.enableAllReal(applicationContext)
+            config = com.dashpilotauto.app.data.RealOperationSettings.state.value
+        }
         val texts = nodes.filter { it.visible && !it.editable }
             .flatMap { listOf(it.text, it.description) }
         com.dashpilotauto.app.engine.AutoclickPowerEngines.processRealScreenAuxiliaries(
@@ -296,7 +302,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         val plan = if (!actionResult.busy && !verifiedRealAdapter.decisionInProgress(now) && report.directions == 1 && report.completeTree && !report.ambiguous &&
             report.chat.inputCount == 0 && report.chat.sendCount == 0 && !report.imeVisible
-        ) com.dashpilotauto.app.engine.RouteLaunchProEngine.createPlan(report.stage, texts)?.takeIf {
+        ) com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(report.stage, texts)?.takeIf {
             if (it.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
             else AppPrefs.isPickupRouteAutoEnabled(applicationContext)
         } else null
@@ -306,7 +312,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.getRouteDelaySeconds(applicationContext).coerceIn(0, 15) * 1000L else 0L
         val scope = verifiedRealAdapter.routeScope()
         val routeKey = if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(texts).size == 1)
-            plan?.let { com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts) } else null
+            plan?.let { com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts) }
+        else plan?.destinationKey
         val stable = realRouteGate.observe(routeKey?.let { "${root.windowId}|$it" },
             eligible, delayMs, now)
         var routeStatus = when {
@@ -370,6 +377,22 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     val leg = plan.leg.name
                     com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, leg, "RESERVED")
                     val outcome = try {
+                        val routeRect = android.graphics.Rect()
+                        target.getBoundsInScreen(routeRect)
+                        if (!routeRect.isEmpty) {
+                            AutoclickVisualAndRouteGuard.showTapIndicator(
+                                applicationContext,
+                                routeRect.exactCenterX(),
+                                routeRect.exactCenterY(),
+                                TapActionType.ROUTE,
+                                if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) "INDICACIONES TIENDA" else "INDICACIONES CLIENTE"
+                            )
+                        }
+                        AutoclickVisualAndRouteGuard.publishStep(
+                            if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE)
+                                AutomationLiveStep.STARTING_STORE_ROUTE
+                            else AutomationLiveStep.STARTING_CUSTOMER_ROUTE
+                        )
                         val clickedRoute = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         if (clickedRoute) "CLICK_REQUESTED" else "CLICK_NOT_ACCEPTED"
                     } catch (_: Exception) { "UNCERTAIN" }
@@ -1616,6 +1639,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
         repeat(3) {
             if (node.packageName?.toString() != "com.dashersim.pro" ||
                 !node.isEnabled || !node.isVisibleToUser) return false
+        val simRect = android.graphics.Rect()
+        node.getBoundsInScreen(simRect)
+        if (!simRect.isEmpty) {
+            val actType = when {
+                name.contains("accept", true) -> TapActionType.ACCEPT
+                name.contains("reject", true) || name.contains("decline", true) -> TapActionType.REJECT
+                name.contains("direction", true) || name.contains("route", true) -> TapActionType.ROUTE
+                name.contains("chat", true) || name.contains("send", true) || name.contains("msg", true) -> TapActionType.MESSAGE
+                else -> TapActionType.GENERIC
+            }
+            AutoclickVisualAndRouteGuard.showTapIndicator(applicationContext, simRect.exactCenterX(), simRect.exactCenterY(), actType, name.uppercase())
+        }
             if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             // Never climb into a different identified control.
             val parent = node.parent ?: return false

@@ -2,7 +2,7 @@ package com.dashpilotauto.app.engine
 
 /** Shared recognition and action labels; no coordinate or resource-id guesses. */
 object RealButtonSemantics {
-    private val acceptLabel = Regex("""(?:accept|aceptar)(?:\s+\d{1,2}:\d{2})?""")
+    private val acceptLabel = Regex("""(?:accept|aceptar)(?:\s+(?:\d{1,2}:\d{2}|\d{1,2}s|\(\d{1,2}\)))?""")
     private val declineLabel = setOf("decline", "rechazar")
     fun isAccept(value: String): Boolean = acceptLabel.matches(RouteLaunchProEngine.normalize(value))
     fun isDecline(value: String): Boolean = RouteLaunchProEngine.normalize(value) in declineLabel

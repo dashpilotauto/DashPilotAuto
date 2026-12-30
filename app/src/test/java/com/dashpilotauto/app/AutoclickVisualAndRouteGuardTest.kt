@@ -1,7 +1,11 @@
 package com.dashpilotauto.app
 
+import com.dashpilotauto.app.engine.RealButtonSemantics
+import com.dashpilotauto.app.engine.RouteLaunchProEngine
+import com.dashpilotauto.app.engine.RouteLegPro
 import com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard
 import com.dashpilotauto.app.service.AutomationLiveStep
+import com.dashpilotauto.app.service.TapActionType
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -17,14 +21,42 @@ class AutoclickVisualAndRouteGuardTest {
     }
 
     @Test
-    fun routeNavigationDetectionAndNoRepeatGuard() {
+    fun routeNavigationDetectionAndRealDoorDashPlanFallback() {
         AutoclickVisualAndRouteGuard.resetForTests()
         assertTrue(AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(listOf("Salir", "23 mph", "hacia N Plano Rd")))
         assertFalse(AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(listOf("Recoger desde Sonic", "Indicaciones")))
 
-        assertFalse(AutoclickVisualAndRouteGuard.hasRouteAlreadyStarted("ord-99", "store", "Sonic"))
-        AutoclickVisualAndRouteGuard.markRouteStarted("ord-99", "store", "Sonic")
-        assertTrue(AutoclickVisualAndRouteGuard.hasRouteAlreadyStarted("ord-99", "store", "Sonic"))
-        assertFalse(AutoclickVisualAndRouteGuard.hasRouteAlreadyStarted("ord-99", "customer", "Adam B"))
+        val storePlan = RouteLaunchProEngine.createRealDoorDashPlan(
+            "TO_STORE",
+            listOf("Recoger desde Sonic Drive-In", "Indicaciones", "Llegué a la tienda")
+        )
+        assertNotNull(storePlan)
+        assertEquals(RouteLegPro.TO_STORE, storePlan?.leg)
+
+        val custPlan = RouteLaunchProEngine.createRealDoorDashPlan(
+            "DELIVERY_CONTEXT",
+            listOf("Entregar a Adam B", "Indicaciones", "Mensaje")
+        )
+        assertNotNull(custPlan)
+        assertEquals(RouteLegPro.TO_CUSTOMER, custPlan?.leg)
+
+        // Navegación activa no debe volver a generar plan de ruta
+        val activeNavPlan = RouteLaunchProEngine.createRealDoorDashPlan(
+            "TO_STORE",
+            listOf("Recoger desde Sonic", "Indicaciones", "Salir", "28 mph")
+        )
+        assertNull(activeNavPlan)
+    }
+
+    @Test
+    fun realAcceptVariantsAndColorResolution() {
+        assertTrue(RealButtonSemantics.isAccept("Aceptar"))
+        assertTrue(RealButtonSemantics.isAccept("Aceptar 0:34"))
+        assertTrue(RealButtonSemantics.isAccept("Aceptar 34s"))
+        assertTrue(RealButtonSemantics.isAccept("Aceptar (34)"))
+        assertNotEquals(
+            AutoclickVisualAndRouteGuard.resolveColorFor(TapActionType.ACCEPT),
+            AutoclickVisualAndRouteGuard.resolveColorFor(TapActionType.REJECT)
+        )
     }
 }

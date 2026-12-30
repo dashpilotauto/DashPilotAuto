@@ -1,16 +1,21 @@
 package com.dashpilotauto.app.service
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,15 +32,63 @@ enum class AutomationLiveStep(val label: String) {
     PAUSED_BY_HUMAN_TOUCH("Pausa breve por toque manual...")
 }
 
+enum class TapEffectStyle(val title: String) {
+    RADAR_RING("Anillo Radar"),
+    DOUBLE_WAVE("Onda Doble"),
+    CROSSHAIR("Mira Táctica"),
+    NEON_FLASH("Destello Neón"),
+    SOLID_PULSE("Pulso Sólido")
+}
+
+enum class TapActionType(val defaultLabel: String) {
+    ACCEPT("ACEPTAR"),
+    REJECT("RECHAZAR"),
+    ROUTE("INDICACIONES"),
+    MESSAGE("MENSAJE"),
+    GENERIC("AUTOCLICK")
+}
+
+enum class TapSoundPreset(val title: String) {
+    NONE("Silencio"),
+    TACTICAL_CLICK("Clic Táctico"),
+    SOFT_BEEP("Bip Suave"),
+    DOUBLE_CHIME("Doble Tono"),
+    ARCADE_PING("Pulso Neón")
+}
+
 data class AutomationGuardConfig(
     val humanTouchPauseMs: Long = 3500L,
-    val showTapPulseEnabled: Boolean = true
+    val showTapPulseEnabled: Boolean = true,
+    val effectStyle: TapEffectStyle = TapEffectStyle.RADAR_RING,
+    val sizeDp: Int = 66,
+    val durationMs: Long = 620L,
+    val opacity: Float = 0.92f,
+    val showActionLabel: Boolean = true,
+    val showCoordinates: Boolean = false,
+    val colorAcceptHex: Int = 0xFF22C55E.toInt(),
+    val colorRejectHex: Int = 0xFFEF4444.toInt(),
+    val colorRouteHex: Int = 0xFF38BDF8.toInt(),
+    val colorMessageHex: Int = 0xFFA855F7.toInt(),
+    val soundPreset: TapSoundPreset = TapSoundPreset.TACTICAL_CLICK,
+    val soundVolume: Int = 75
 )
 
 object AutoclickVisualAndRouteGuard {
     private const val PREFS = "dp_automation_guard_v1"
     private const val KEY_PAUSE_MS = "human_touch_pause_ms"
     private const val KEY_TAP_PULSE = "show_tap_pulse_enabled"
+    private const val KEY_STYLE = "tap_effect_style"
+    private const val KEY_SIZE_DP = "tap_size_dp"
+    private const val KEY_DURATION_MS = "tap_duration_ms"
+    private const val KEY_OPACITY = "tap_opacity"
+    private const val KEY_SHOW_LABEL = "tap_show_label"
+    private const val KEY_SHOW_COORDS = "tap_show_coords"
+    private const val KEY_COLOR_ACCEPT = "tap_color_accept"
+    private const val KEY_COLOR_REJECT = "tap_color_reject"
+    private const val KEY_COLOR_ROUTE = "tap_color_route"
+    private const val KEY_COLOR_MSG = "tap_color_msg"
+    private const val KEY_SOUND_PRESET = "tap_sound_preset"
+    private const val KEY_SOUND_VOL = "tap_sound_vol"
 
     private val startedRouteKeys = linkedSetOf<String>()
     private val sentMessageKeys = linkedSetOf<String>()
@@ -54,23 +107,61 @@ object AutoclickVisualAndRouteGuard {
 
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val pauseMs = p.getLong(KEY_PAUSE_MS, 3500L).coerceIn(1000L, 10000L)
-        val pulse = p.getBoolean(KEY_TAP_PULSE, true)
-        _config.value = AutomationGuardConfig(pauseMs, pulse)
+        val style = runCatching { TapEffectStyle.valueOf(p.getString(KEY_STYLE, TapEffectStyle.RADAR_RING.name)!!) }
+            .getOrDefault(TapEffectStyle.RADAR_RING)
+        val sound = runCatching { TapSoundPreset.valueOf(p.getString(KEY_SOUND_PRESET, TapSoundPreset.TACTICAL_CLICK.name)!!) }
+            .getOrDefault(TapSoundPreset.TACTICAL_CLICK)
+        _config.value = AutomationGuardConfig(
+            humanTouchPauseMs = p.getLong(KEY_PAUSE_MS, 3500L).coerceIn(1000L, 10000L),
+            showTapPulseEnabled = p.getBoolean(KEY_TAP_PULSE, true),
+            effectStyle = style,
+            sizeDp = p.getInt(KEY_SIZE_DP, 66).coerceIn(40, 110),
+            durationMs = p.getLong(KEY_DURATION_MS, 620L).coerceIn(250L, 1400L),
+            opacity = p.getFloat(KEY_OPACITY, 0.92f).coerceIn(0.3f, 1.0f),
+            showActionLabel = p.getBoolean(KEY_SHOW_LABEL, true),
+            showCoordinates = p.getBoolean(KEY_SHOW_COORDS, false),
+            colorAcceptHex = p.getInt(KEY_COLOR_ACCEPT, 0xFF22C55E.toInt()),
+            colorRejectHex = p.getInt(KEY_COLOR_REJECT, 0xFFEF4444.toInt()),
+            colorRouteHex = p.getInt(KEY_COLOR_ROUTE, 0xFF38BDF8.toInt()),
+            colorMessageHex = p.getInt(KEY_COLOR_MSG, 0xFFA855F7.toInt()),
+            soundPreset = sound,
+            soundVolume = p.getInt(KEY_SOUND_VOL, 75).coerceIn(10, 100)
+        )
     }
 
-    fun setHumanTouchPauseMs(context: Context, pauseMs: Long) {
-        val clamped = pauseMs.coerceIn(1000L, 10000L)
-        _config.value = _config.value.copy(humanTouchPauseMs = clamped)
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putLong(KEY_PAUSE_MS, clamped).apply()
+    fun updateConfig(context: Context, transform: (AutomationGuardConfig) -> AutomationGuardConfig) {
+        val next = transform(_config.value)
+        val sanitized = next.copy(
+            humanTouchPauseMs = next.humanTouchPauseMs.coerceIn(1000L, 10000L),
+            sizeDp = next.sizeDp.coerceIn(40, 110),
+            durationMs = next.durationMs.coerceIn(250L, 1400L),
+            opacity = next.opacity.coerceIn(0.3f, 1.0f),
+            soundVolume = next.soundVolume.coerceIn(10, 100)
+        )
+        _config.value = sanitized
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_PAUSE_MS, sanitized.humanTouchPauseMs)
+            .putBoolean(KEY_TAP_PULSE, sanitized.showTapPulseEnabled)
+            .putString(KEY_STYLE, sanitized.effectStyle.name)
+            .putInt(KEY_SIZE_DP, sanitized.sizeDp)
+            .putLong(KEY_DURATION_MS, sanitized.durationMs)
+            .putFloat(KEY_OPACITY, sanitized.opacity)
+            .putBoolean(KEY_SHOW_LABEL, sanitized.showActionLabel)
+            .putBoolean(KEY_SHOW_COORDS, sanitized.showCoordinates)
+            .putInt(KEY_COLOR_ACCEPT, sanitized.colorAcceptHex)
+            .putInt(KEY_COLOR_REJECT, sanitized.colorRejectHex)
+            .putInt(KEY_COLOR_ROUTE, sanitized.colorRouteHex)
+            .putInt(KEY_COLOR_MSG, sanitized.colorMessageHex)
+            .putString(KEY_SOUND_PRESET, sanitized.soundPreset.name)
+            .putInt(KEY_SOUND_VOL, sanitized.soundVolume)
+            .apply()
     }
 
-    fun setShowTapPulseEnabled(context: Context, enabled: Boolean) {
-        _config.value = _config.value.copy(showTapPulseEnabled = enabled)
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_TAP_PULSE, enabled).apply()
-    }
+    fun setHumanTouchPauseMs(context: Context, pauseMs: Long) =
+        updateConfig(context) { it.copy(humanTouchPauseMs = pauseMs) }
+
+    fun setShowTapPulseEnabled(context: Context, enabled: Boolean) =
+        updateConfig(context) { it.copy(showTapPulseEnabled = enabled) }
 
     fun publishStep(step: AutomationLiveStep, detail: String = "") {
         _liveStep.value = step
@@ -99,7 +190,8 @@ object AutoclickVisualAndRouteGuard {
     fun isDoorDashNavigationActive(screenLines: List<String>): Boolean {
         val joined = screenLines.joinToString(" ").lowercase(Locale.ROOT)
         val hasExit = joined.contains("salir") || joined.contains("exit")
-        val hasSpeedOrNav = joined.contains("mph") || joined.contains("km/h") || joined.contains("hacia ") || joined.contains("gira ")
+        val hasSpeedOrNav = joined.contains("mph") || joined.contains("km/h") ||
+            joined.contains("hacia ") || joined.contains("gira ") || joined.contains("turn ")
         return hasExit && hasSpeedOrNav
     }
 
@@ -140,34 +232,149 @@ object AutoclickVisualAndRouteGuard {
         clearSessionGuards()
     }
 
-    fun showTapIndicator(context: Context, x: Float, y: Float, colorHex: Int = Color.parseColor("#22C55E")) {
-        if (!_config.value.showTapPulseEnabled) return
+    fun resolveColorFor(action: TapActionType, cfg: AutomationGuardConfig = _config.value): Int = when (action) {
+        TapActionType.ACCEPT -> cfg.colorAcceptHex
+        TapActionType.REJECT -> cfg.colorRejectHex
+        TapActionType.ROUTE -> cfg.colorRouteHex
+        TapActionType.MESSAGE -> cfg.colorMessageHex
+        TapActionType.GENERIC -> cfg.colorAcceptHex
+    }
+
+    private fun playTapSound(action: TapActionType, cfg: AutomationGuardConfig) {
+        if (cfg.soundPreset == TapSoundPreset.NONE) return
+        runCatching {
+            val tone = when (cfg.soundPreset) {
+                TapSoundPreset.TACTICAL_CLICK -> when (action) {
+                    TapActionType.REJECT -> ToneGenerator.TONE_PROP_NACK
+                    TapActionType.ROUTE -> ToneGenerator.TONE_PROP_BEEP2
+                    else -> ToneGenerator.TONE_PROP_ACK
+                }
+                TapSoundPreset.SOFT_BEEP -> ToneGenerator.TONE_PROP_BEEP
+                TapSoundPreset.DOUBLE_CHIME -> ToneGenerator.TONE_PROP_BEEP2
+                TapSoundPreset.ARCADE_PING -> ToneGenerator.TONE_SUP_PIP
+                TapSoundPreset.NONE -> return
+            }
+            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, cfg.soundVolume.coerceIn(10, 100))
+            tg.startTone(tone, 95)
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 180L)
+        }
+    }
+
+    fun showTapIndicator(context: Context, x: Float, y: Float, colorHex: Int) {
+        showTapIndicator(context, x, y, TapActionType.GENERIC, "", colorHex)
+    }
+
+    fun showTapIndicator(
+        context: Context,
+        x: Float,
+        y: Float,
+        action: TapActionType = TapActionType.GENERIC,
+        customLabel: String = "",
+        overrideColorHex: Int? = null
+    ) {
+        val cfg = _config.value
+        if (!cfg.showTapPulseEnabled) return
         val mainHandler = runCatching { Handler(Looper.getMainLooper()) }.getOrNull() ?: return
+        val colorHex = overrideColorHex ?: resolveColorFor(action, cfg)
+        val labelText = buildString {
+            if (cfg.showActionLabel) append(customLabel.ifBlank { action.defaultLabel })
+            if (cfg.showCoordinates) {
+                if (isNotEmpty()) append(" ")
+                append("(${x.toInt()},${y.toInt()})")
+            }
+        }
+
         mainHandler.post {
+            playTapSound(action, cfg)
             runCatching {
                 val wm = context.applicationContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@post
-                val sizePx = (56 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+                val density = context.resources.displayMetrics.density
+                val basePx = (cfg.sizeDp * density).toInt().coerceAtLeast(48)
+                val extraW = if (labelText.isNotEmpty()) (84 * density).toInt() else 0
+                val extraH = if (labelText.isNotEmpty()) (30 * density).toInt() else 0
+                val widthPx = basePx + extraW
+                val heightPx = basePx + extraH
+
                 val view = object : View(context.applicationContext) {
+                    var progress: Float = 0f
                     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = colorHex
                         style = Paint.Style.STROKE
-                        strokeWidth = 6f
+                        strokeWidth = 3.5f * density
                     }
-                    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = colorHex
-                        alpha = 170
                         style = Paint.Style.FILL
                     }
+                    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.argb(215, 15, 23, 42)
+                        style = Paint.Style.FILL
+                    }
+                    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.WHITE
+                        textSize = 11f * density
+                        isFakeBoldText = true
+                        textAlign = Paint.Align.CENTER
+                    }
+
                     override fun onDraw(canvas: Canvas) {
+                        val fade = (1f - progress * 0.85f).coerceIn(0f, 1f) * cfg.opacity
+                        val alphaInt = (fade * 255).toInt().coerceIn(0, 255)
                         val cx = width / 2f
-                        val cy = height / 2f
-                        canvas.drawCircle(cx, cy, width * 0.42f, ringPaint)
-                        canvas.drawCircle(cx, cy, width * 0.16f, dotPaint)
+                        val cy = height - basePx / 2f
+                        val maxR = basePx * 0.46f
+
+                        ringPaint.alpha = alphaInt
+                        fillPaint.alpha = (alphaInt * 0.45f).toInt()
+
+                        when (cfg.effectStyle) {
+                            TapEffectStyle.RADAR_RING -> {
+                                val r = maxR * (0.28f + 0.72f * progress)
+                                canvas.drawCircle(cx, cy, r, ringPaint)
+                                canvas.drawCircle(cx, cy, maxR * 0.18f, fillPaint)
+                            }
+                            TapEffectStyle.DOUBLE_WAVE -> {
+                                val r1 = maxR * (0.22f + 0.78f * progress)
+                                val r2 = maxR * (0.10f + 0.55f * progress)
+                                canvas.drawCircle(cx, cy, r1, ringPaint)
+                                ringPaint.alpha = (alphaInt * 0.65f).toInt()
+                                canvas.drawCircle(cx, cy, r2, ringPaint)
+                                canvas.drawCircle(cx, cy, maxR * 0.14f, fillPaint)
+                            }
+                            TapEffectStyle.CROSSHAIR -> {
+                                val r = maxR * (0.35f + 0.5f * progress)
+                                canvas.drawCircle(cx, cy, r, ringPaint)
+                                canvas.drawLine(cx - r * 1.15f, cy, cx + r * 1.15f, cy, ringPaint)
+                                canvas.drawLine(cx, cy - r * 1.15f, cx, cy + r * 1.15f, ringPaint)
+                            }
+                            TapEffectStyle.NEON_FLASH -> {
+                                fillPaint.alpha = (alphaInt * 0.65f).toInt()
+                                canvas.drawCircle(cx, cy, maxR * (0.45f + 0.45f * progress), fillPaint)
+                                canvas.drawCircle(cx, cy, maxR * (0.55f + 0.45f * progress), ringPaint)
+                            }
+                            TapEffectStyle.SOLID_PULSE -> {
+                                fillPaint.alpha = (alphaInt * 0.75f).toInt()
+                                val r = maxR * (0.55f - 0.15f * progress)
+                                canvas.drawCircle(cx, cy, r, fillPaint)
+                            }
+                        }
+
+                        if (labelText.isNotEmpty()) {
+                            val tw = textPaint.measureText(labelText) + 16f * density
+                            val th = 20f * density
+                            val top = 2f * density
+                            pillPaint.alpha = (alphaInt * 0.92f).toInt()
+                            textPaint.alpha = alphaInt
+                            val rect = RectF(cx - tw / 2f, top, cx + tw / 2f, top + th)
+                            canvas.drawRoundRect(rect, 9f * density, 9f * density, pillPaint)
+                            canvas.drawText(labelText, cx, top + th * 0.72f, textPaint)
+                        }
                     }
                 }
+
                 val params = WindowManager.LayoutParams(
-                    sizePx,
-                    sizePx,
+                    widthPx,
+                    heightPx,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -175,11 +382,24 @@ object AutoclickVisualAndRouteGuard {
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.START
-                    this.x = (x - sizePx / 2f).toInt()
-                    this.y = (y - sizePx / 2f).toInt()
+                    this.x = (x - widthPx / 2f).toInt()
+                    this.y = (y - (heightPx - basePx / 2f)).toInt()
                 }
                 wm.addView(view, params)
-                mainHandler.postDelayed({ runCatching { wm.removeView(view) } }, 550L)
+
+                val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = cfg.durationMs
+                    interpolator = DecelerateInterpolator()
+                    addUpdateListener {
+                        view.progress = it.animatedValue as Float
+                        view.invalidate()
+                    }
+                }
+                animator.start()
+                mainHandler.postDelayed({
+                    runCatching { animator.cancel() }
+                    runCatching { wm.removeView(view) }
+                }, cfg.durationMs + 40L)
             }
         }
     }
