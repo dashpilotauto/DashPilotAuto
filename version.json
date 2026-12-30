@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.15",
-  "tag": "v2.1.15",
-  "releasedAt": "2026-12-30T05:55:03Z",
+  "versionName": "2.1.16",
+  "tag": "v2.1.16",
+  "releasedAt": "2026-12-30T06:11:16Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32631,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.15/DashPilotAuto-v2.1.15.apk",
-  "changelog": "v2.1.15: v2.1.15: Quitar pildora LISTO, pulso visual autoclick, pausa por toque humano y guard de indicaciones",
-  "sha256": "686642c758e69a8fdee070b2a23846f22b1bf114c4424c1a57cc1b75213eb953"
+  "versionCode": 32632,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.16/DashPilotAuto-v2.1.16.apk",
+  "changelog": "v2.1.16: v2.1.16: Pestana Automatizacion PRO en Actividad, pausa toque humano configurable, pulso visual y limpieza Pagos PRO",
+  "sha256": "824b79bc77df64d46429e1c2e32a269a9f55d67ae282c907fac2da6fda85f727"
 }
