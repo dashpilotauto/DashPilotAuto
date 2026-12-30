@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.14",
-  "tag": "v2.1.14",
-  "releasedAt": "2026-12-29T06:42:05Z",
+  "versionName": "2.1.15",
+  "tag": "v2.1.15",
+  "releasedAt": "2026-12-30T05:55:03Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32630,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.14/DashPilotAuto-v2.1.14.apk",
-  "changelog": "v2.1.14: Rediseño HUD Inicio, Mi Cuenta, Pagos y Auth + PRO Suite en Inicio",
-  "sha256": "b2217e5af0757ad644ca7f26c1c6039e656e4bc274dab595d25a71df7bc5cb48"
+  "versionCode": 32631,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.15/DashPilotAuto-v2.1.15.apk",
+  "changelog": "v2.1.15: v2.1.15: Quitar pildora LISTO, pulso visual autoclick, pausa por toque humano y guard de indicaciones",
+  "sha256": "686642c758e69a8fdee070b2a23846f22b1bf114c4424c1a57cc1b75213eb953"
 }
