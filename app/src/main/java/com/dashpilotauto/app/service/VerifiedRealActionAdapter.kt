@@ -67,7 +67,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             continuity.clear()
             return OrderIdentityEvidence(null, null)
         }
-        return continuity.resolve(MultiOrderSessionEngine.extractEvidence(lines, sourceStage), stage, now)
+        return continuity.resolveMultiStop(MultiOrderSessionEngine.extractEvidence(lines, sourceStage), stage, now)
     }
     fun routeScope(): String? = continuity.routeScope()
     fun decisionInProgress(now: Long) = acceptancePending(now) || rejectionPending(now)

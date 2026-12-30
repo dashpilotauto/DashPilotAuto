@@ -419,6 +419,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
                                 if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) "INDICACIONES TIENDA" else "INDICACIONES CLIENTE"
                             )
                         }
+                        if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_CUSTOMER) {
+                            realIdentity.recipientKey?.takeIf { it.isNotBlank() }?.let {
+                                AutoclickVisualAndRouteGuard.markCustomerNavigated(it)
+                            }
+                        }
                         AutoclickVisualAndRouteGuard.publishStep(
                             if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE)
                                 AutomationLiveStep.STARTING_STORE_ROUTE
@@ -2253,7 +2258,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             return false
         }
         val expectedIdentity = labIdentity(root) ?: return false
-        if (labLedger.active != expectedIdentity || leg.name in labRouteAttempts) return false
+        val labStopKey = "${leg.name}|$expectedIdentity"
+        if (labLedger.active != expectedIdentity || labStopKey in labRouteAttempts) return false
         val exact = labNode(root, "directions") != null
         val fallbackPlan = if (!exact) createRoutePlanPro(collectTexts(root)) else null
         if (!exact && (fallbackPlan?.leg != leg || findExactDirectionsNodePro(root, "com.dashersim.pro") == null)) {
@@ -2275,7 +2281,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     if (createRoutePlanPro(collectTexts(fresh)) != fallbackPlan) return@postDelayed
                     findExactDirectionsNodePro(fresh, "com.dashersim.pro") ?: return@postDelayed
                 } else null
-                labRouteAttempts.add(leg.name)
+                labRouteAttempts.add(labStopKey)
                 if (!labHistoryEvent(expectedIdentity, labHistory.routeAction(leg.name), LabHistoryEvent.RESERVED)) {
                     labRouteLog("LAB_HISTORY_WRITE_BLOCKED leg=${leg.name}")
                     return@postDelayed

@@ -98,6 +98,7 @@ object AutoclickVisualAndRouteGuard {
 
     private val startedRouteKeys = linkedSetOf<String>()
     private val sentMessageKeys = linkedSetOf<String>()
+    private val customerNavigatedKeys = linkedSetOf<String>()
 
     @Volatile
     private var accessibilityServiceRef: WeakReference<AccessibilityService>? = null
@@ -240,9 +241,31 @@ object AutoclickVisualAndRouteGuard {
         }
     }
 
+
+    fun markCustomerNavigated(recipientKey: String) {
+        val k = recipientKey.trim().lowercase(Locale.ROOT)
+        if (k.isBlank()) return
+        synchronized(customerNavigatedKeys) {
+            customerNavigatedKeys.add(k)
+            if (customerNavigatedKeys.size > 80) customerNavigatedKeys.remove(customerNavigatedKeys.first())
+        }
+    }
+
+    fun hasCustomerNavigated(recipientKey: String): Boolean {
+        val k = recipientKey.trim().lowercase(Locale.ROOT)
+        if (k.isBlank()) return false
+        synchronized(customerNavigatedKeys) { return customerNavigatedKeys.contains(k) }
+    }
+
+    fun hasStageMessageBeenSent(orderKey: String, stage: String): Boolean {
+        val k = "${orderKey.trim().lowercase(Locale.ROOT)}|${stage.trim().lowercase(Locale.ROOT)}"
+        synchronized(sentMessageKeys) { return sentMessageKeys.contains(k) }
+    }
+
     fun clearSessionGuards() {
         synchronized(startedRouteKeys) { startedRouteKeys.clear() }
         synchronized(sentMessageKeys) { sentMessageKeys.clear() }
+        synchronized(customerNavigatedKeys) { customerNavigatedKeys.clear() }
         _liveStep.value = AutomationLiveStep.IDLE
         _liveDetail.value = ""
     }

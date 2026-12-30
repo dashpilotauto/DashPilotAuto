@@ -117,7 +117,13 @@ class RealDeliveryPreviewEngine {
             "ARRIVED_STORE", "WAITING_ORDER" ->
                 if (waitingReady && rules[AutoMessageProStage.WAITING]?.enabled == true)
                     AutoMessageProStage.WAITING else AutoMessageProStage.ARRIVAL
-            "PICKED_UP", "DELIVERY_CONTEXT" -> AutoMessageProStage.PICKUP
+            "PICKED_UP" -> AutoMessageProStage.PICKUP
+            "DELIVERY_CONTEXT" -> {
+                val recKey = raw.recipientKey.orEmpty()
+                val returnedFromNav = recKey.isNotBlank() &&
+                    com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard.hasCustomerNavigated(recKey)
+                if (returnedFromNav) AutoMessageProStage.COMPLETED else AutoMessageProStage.PICKUP
+            }
             "EN_ROUTE" -> AutoMessageProStage.ROUTE
             "ACCESS_NOTICE" -> AutoMessageProStage.ACCESS
             "LOCATION_ISSUE" -> AutoMessageProStage.LOCATION
@@ -139,7 +145,7 @@ class RealDeliveryPreviewEngine {
         }
         lastSeen = nowMs
 
-        val plan = if (safeScreen) RouteLaunchProEngine.createPlan(probe.stage, texts) else null
+        val plan = if (safeScreen) RouteLaunchProEngine.createRealDoorDashPlan(probe.stage, texts) else null
         val routeLeg = plan?.leg?.name ?: when (probe.stage) {
             "TO_STORE" -> "TO_STORE"
             "DELIVERY_CONTEXT" -> "TO_CUSTOMER"

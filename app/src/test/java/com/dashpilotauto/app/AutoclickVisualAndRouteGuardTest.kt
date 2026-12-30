@@ -104,4 +104,45 @@ class AutoclickVisualAndRouteGuardTest {
             )
         )
     }
+
+    @Test
+    fun multiStoreAndMultiCustomerContinuityAndFinalMessage() {
+        AutoclickVisualAndRouteGuard.resetForTests()
+        val continuity = com.dashpilotauto.app.engine.RealOrderContinuity()
+        continuity.accepted("stack-2stores-2cust", single = false, now = 1000L, verifiedStoreScreen = true)
+
+        // Tienda 1 y Tienda 2 generan planes de ruta distintos
+        val store1 = com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(
+            "TO_STORE", listOf("Recoger desde Sonic Drive-In", "Indicaciones")
+        )
+        val store2 = com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(
+            "TO_STORE", listOf("Recoger desde Chick-fil-A", "Indicaciones")
+        )
+        assertNotNull(store1)
+        assertNotNull(store2)
+        assertNotEquals(store1?.destinationKey, store2?.destinationKey)
+
+        // Cliente 1 y Cliente 2 mantienen identidades independientes dentro del mismo stack
+        val idCust1 = continuity.resolveMultiStop(
+            com.dashpilotauto.app.engine.OrderIdentityEvidence(null, "Adam B"),
+            "ARRIVED_STORE", 5000L
+        )
+        val idCust2 = continuity.resolveMultiStop(
+            com.dashpilotauto.app.engine.OrderIdentityEvidence(null, "Evelyn F"),
+            "ARRIVED_STORE", 7000L
+        )
+        assertNotNull(idCust1.orderKey)
+        assertNotNull(idCust2.orderKey)
+        assertNotEquals(idCust1.orderKey, idCust2.orderKey)
+
+        // Navegación al Cliente 1 -> al salir de indicaciones se marca listo para mensaje final COMPLETED sin repetir
+        assertFalse(AutoclickVisualAndRouteGuard.hasCustomerNavigated("Adam B"))
+        AutoclickVisualAndRouteGuard.markCustomerNavigated("Adam B")
+        assertTrue(AutoclickVisualAndRouteGuard.hasCustomerNavigated("Adam B"))
+        assertFalse(AutoclickVisualAndRouteGuard.hasCustomerNavigated("Evelyn F"))
+
+        assertTrue(AutoclickVisualAndRouteGuard.markStageMessageSent("Adam B", "COMPLETED"))
+        assertFalse(AutoclickVisualAndRouteGuard.markStageMessageSent("Adam B", "COMPLETED"))
+        assertTrue(AutoclickVisualAndRouteGuard.markStageMessageSent("Evelyn F", "COMPLETED"))
+    }
 }
