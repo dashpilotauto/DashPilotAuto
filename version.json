@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.17",
-  "tag": "v2.1.17",
-  "releasedAt": "2026-12-30T06:40:12Z",
+  "versionName": "2.1.18",
+  "tag": "v2.1.18",
+  "releasedAt": "2026-12-30T06:53:12Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32633,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.17/DashPilotAuto-v2.1.17.apk",
-  "changelog": "v2.1.17: v2.1.17: Paridad total Dash Sim Pro <-> DoorDash Real y pestana Efectos de Pulsacion PRO",
-  "sha256": "54d12ce3ab0a3d44188bef4c29f1082d6df6ba0e003d1fb6225c6240b1c43e42"
+  "versionCode": 32634,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.18/DashPilotAuto-v2.1.18.apk",
+  "changelog": "v2.1.18: v2.1.18: Efectos visibles sobre DoorDash/Sim (A11Y Overlay 60fps), fix real Indicaciones y Verificacion en Vivo",
+  "sha256": "de3027ebcfe7dfda0dcf5fc1771949b1c7919a0d7a58697821dd82ee0712816a"
 }
