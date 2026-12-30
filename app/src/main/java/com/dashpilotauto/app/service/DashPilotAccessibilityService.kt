@@ -1546,7 +1546,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         event: LabHistoryEvent
     ): Boolean {
         val saved = runCatching {
-            labHistory.record(identity, action, event, System.currentTimeMillis())
+            labHistory.recordStop(identity, action, event, System.currentTimeMillis())
         }.getOrDefault(false)
         android.util.Log.i("DashPilotChatPRO",
             "LAB_HISTORY ${identity.orderId} $action ${event.name} saved=$saved")
@@ -2277,7 +2277,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         val expectedIdentity = labIdentity(root) ?: return false
         val labStopKey = "${leg.name}|$expectedIdentity"
-        if (labLedger.active != expectedIdentity || labStopKey in labRouteAttempts) return false
+        if (labLedger.active != expectedIdentity || leg.name in labRouteAttempts || labStopKey in labRouteAttempts) return false
         val exact = labNode(root, "directions") != null
         val fallbackPlan = if (!exact) createRoutePlanPro(collectTexts(root)) else null
         if (!exact && (fallbackPlan?.leg != leg || findExactDirectionsNodePro(root, "com.dashersim.pro") == null)) {
@@ -2381,14 +2381,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 labLog("LAB_IDENTITY_CONFLICT: pedido y destinatario no coinciden")
                 return true
             }
-            val stopHistoryId = com.dashpilotauto.app.engine.LabOrderIdentity(
-                orderId = "${identity.orderId}-${(identity.recipient + "|" + identity.store).hashCode().toUInt().toString(16)}",
-                recipient = identity.recipient,
-                store = identity.store
-            )
-            val history = runCatching { labHistory.open(stopHistoryId) }.getOrElse {
-                runCatching { labHistory.open(identity) }.getOrNull()
-            }
+            val history = runCatching { labHistory.openStop(identity) }.getOrNull()
             if (history == null) {
                 labLedger.deactivate()
                 labLog("LAB_HISTORY_BLOCKED: identidad o almacenamiento no verificado")

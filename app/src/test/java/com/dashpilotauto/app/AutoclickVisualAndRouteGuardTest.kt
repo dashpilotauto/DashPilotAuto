@@ -196,4 +196,44 @@ class AutoclickVisualAndRouteGuardTest {
         assertTrue(ledger.selectStop(com.dashpilotauto.app.engine.LabOrderIdentity("DD-48219", "Adam B", "Sonic")))
         assertTrue(ledger.selectStop(com.dashpilotauto.app.engine.LabOrderIdentity("DD-48219", "Evelyn F", "Chick-fil-A")))
     }
+
+    @Test
+    fun labPersistentHistorySupportsMultiStoreStopsAndNavigationRecognition() {
+        val storeMap = mutableMapOf<String, String>()
+        val backend = object : com.dashpilotauto.app.engine.LabHistoryBackend {
+            override fun read(key: String): String? = storeMap[key]
+            override fun commit(key: String, value: String): Boolean {
+                storeMap[key] = value
+                return true
+            }
+        }
+        val history = com.dashpilotauto.app.engine.LabPersistentHistory(backend)
+        val stop1 = com.dashpilotauto.app.engine.LabOrderIdentity("DD-62568", "Adam B", "Sonic Drive-In")
+        val stop2 = com.dashpilotauto.app.engine.LabOrderIdentity("DD-62568", "Evelyn F", "Chick-fil-A")
+
+        // Parada 1: abre y reserva ruta a Tienda 1 + mensaje ARRIVAL
+        assertNotNull(history.openStop(stop1))
+        assertTrue(history.recordStop(stop1, history.routeAction("TO_STORE"), com.dashpilotauto.app.engine.LabHistoryEvent.RESERVED, 1000L))
+        assertTrue(history.recordStop(stop1, history.messageAction(com.dashpilotauto.app.engine.AutoMessageProStage.ARRIVAL), com.dashpilotauto.app.engine.LabHistoryEvent.RESERVED, 1500L))
+
+        // Parada 2 bajo el mismo DD-62568: NO se bloquea y tiene sus rutas/mensajes limpios
+        val snap2 = history.openStop(stop2)
+        assertNotNull(snap2)
+        assertTrue(snap2!!.routeAttempts.isEmpty())
+        assertTrue(snap2.messageAttempts.isEmpty())
+        assertTrue(history.recordStop(stop2, history.routeAction("TO_STORE"), com.dashpilotauto.app.engine.LabHistoryEvent.RESERVED, 2000L))
+
+        // Reabrir Parada 1 conserva sus registros y bloquea duplicados
+        val snap1Again = history.openStop(stop1)
+        assertNotNull(snap1Again)
+        assertTrue("TO_STORE" in snap1Again!!.routeAttempts)
+        assertTrue(com.dashpilotauto.app.engine.AutoMessageProStage.ARRIVAL in snap1Again.messageAttempts)
+
+        // Navegación real con exit_navigation o formato "3.4 mi • 4:25 PM" + "30 mph"
+        val navById = com.dashpilotauto.app.engine.LabDeliveryRecognition.stage(
+            setOf(com.dashpilotauto.app.engine.LabDeliveryRecognition.id("exit_navigation")),
+            listOf("hacia 3400 N Plano Rd", "30", "mph", "6 min", "3.4 mi • 4:25 PM", "Salir")
+        )
+        assertEquals(com.dashpilotauto.app.engine.DeliveryObservedStage.NAVIGATION, navById.stage)
+    }
 }

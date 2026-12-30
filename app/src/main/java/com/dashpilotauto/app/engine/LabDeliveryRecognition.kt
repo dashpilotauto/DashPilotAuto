@@ -44,9 +44,14 @@ object LabDeliveryRecognition {
         val deliveryRoute = routeButton && (prefix("entrega para") || prefix("entregar a")) &&
             exact("llegue al destinatario", "continuar")
         val waitScreen = prefix("orden para") && exact("comenzar retiro") && chatEntry
-        val navigation = exact("salir", "exit") && !routeButton &&
-            normalized.any { Regex("""^\d+\s+min(?:utos)?$""").matches(it) } &&
-            normalized.any { Regex("""^\d+(?:[.,]\d+)?\s*(?:mi|millas)$""").matches(it) }
+        val navigation = has("exit_navigation") || (
+            exact("salir", "exit") && !routeButton &&
+                normalized.any { Regex("""^\d+\s+min(?:utos)?$""").matches(it) } &&
+                normalized.any {
+                    Regex("""\b\d+(?:[.,]\d+)?\s*(?:mi|millas)\b""").containsMatchIn(it) ||
+                        it == "mph" || it == "km/h"
+                }
+        )
         val arrivedCustomer = !routeButton && prefix("entrega para") &&
             exact("confirmar") && chatEntry && exact("dejalo en la puerta")
         val access = normalized.any { it in setOf("se requiere codigo de acceso", "codigo de acceso requerido", "access code required", "gate code required") }

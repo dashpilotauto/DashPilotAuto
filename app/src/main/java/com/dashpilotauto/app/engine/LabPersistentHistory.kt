@@ -110,4 +110,56 @@ class LabPersistentHistory(private val backend: LabHistoryBackend) {
             val next = listOfNotNull(raw, "${event.name}@$nowMs").joinToString(";")
             backend.commit(key, next)
         }.getOrDefault(false)
+
+    private fun stopPrefix(identity: LabOrderIdentity) =
+        "${identity.orderId}.${digest(identity).take(12)}"
+
+    private fun stopIdentityKey(identity: LabOrderIdentity) =
+        "${stopPrefix(identity)}.identity"
+
+    private fun stopKey(identity: LabOrderIdentity, action: String) =
+        "${stopPrefix(identity)}.$action"
+
+    /**
+     * Historial persistente por parada individual (orderId + cliente + tienda).
+     * Permite stacks con 2+ tiendas y 2+ clientes bajo el mismo DD-xxxxx sin colisionar
+     * ni duplicar rutas o mensajes en la misma parada.
+     */
+    fun openStop(identity: LabOrderIdentity): LabHistorySnapshot? = runCatching {
+        require(validIdentity(identity))
+        val binding = digest(identity)
+        val idKey = stopIdentityKey(identity)
+        val saved = backend.read(idKey)
+        if (saved == null) {
+            require(stages.none { backend.read(stopKey(identity, messageAction(it))) != null })
+            require(legs.none { backend.read(stopKey(identity, routeAction(it))) != null })
+            require(backend.commit(idKey, binding))
+        } else require(saved == binding)
+        val messages = stages.filter {
+            val action = messageAction(it)
+            validatedEvents(action, backend.read(stopKey(identity, action))).isNotEmpty()
+        }.toSet()
+        val routes = legs.associateWith {
+            val action = routeAction(it)
+            validatedEvents(action, backend.read(stopKey(identity, action)))
+        }
+        LabHistorySnapshot(
+            messages,
+            routes.filterValues { it.isNotEmpty() }.keys,
+            LabHistoryEvent.NAVIGATION_VISIBLE in routes.getValue("TO_CUSTOMER")
+        )
+    }.getOrNull()
+
+    @Synchronized
+    fun recordStop(identity: LabOrderIdentity, action: String, event: LabHistoryEvent, nowMs: Long): Boolean =
+        runCatching {
+            require(validIdentity(identity) && validAction(action) && nowMs > 0L)
+            require(backend.read(stopIdentityKey(identity)) == digest(identity))
+            val k = stopKey(identity, action)
+            val raw = backend.read(k)
+            val previous = validatedEvents(action, raw).lastOrNull()
+            require(permitted(action, previous, event))
+            val next = listOfNotNull(raw, "${event.name}@$nowMs").joinToString(";")
+            backend.commit(k, next)
+        }.getOrDefault(false)
 }
