@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.19",
-  "tag": "v2.1.19",
-  "releasedAt": "2026-12-30T07:25:57Z",
+  "versionName": "2.1.20",
+  "tag": "v2.1.20",
+  "releasedAt": "2026-12-30T07:36:12Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32635,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.19/DashPilotAuto-v2.1.19.apk",
-  "changelog": "v2.1.19: v2.1.19: Fix Indicaciones (DoorDash real + Sim), efectos en Capa 1/2, retorno de chat inteligente y sonido PCM MEDIA",
-  "sha256": "16c0c3e822e0ff22b420b78a4256a8dace4893074aa4704e536df8b176bd14e8"
+  "versionCode": 32636,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.20/DashPilotAuto-v2.1.20.apk",
+  "changelog": "v2.1.20: Fix auto-cierre en Pasos para el retiro, camara y entrega (quitar 'cerrar' de PopupDismissEngine)",
+  "sha256": "3255ba09288b08e36a5c9e1bcffad7b5d47a22549cfe7b626bb9f580f57942ef"
 }
