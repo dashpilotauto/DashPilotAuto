@@ -1,6 +1,6 @@
 package com.dashpilotauto.app.service
 
-import android.animation.ValueAnimator
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,16 +9,19 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
+import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.lang.ref.WeakReference
 import java.util.Locale
 
 enum class AutomationLiveStep(val label: String) {
@@ -60,9 +63,9 @@ data class AutomationGuardConfig(
     val humanTouchPauseMs: Long = 3500L,
     val showTapPulseEnabled: Boolean = true,
     val effectStyle: TapEffectStyle = TapEffectStyle.RADAR_RING,
-    val sizeDp: Int = 66,
-    val durationMs: Long = 620L,
-    val opacity: Float = 0.92f,
+    val sizeDp: Int = 68,
+    val durationMs: Long = 650L,
+    val opacity: Float = 0.95f,
     val showActionLabel: Boolean = true,
     val showCoordinates: Boolean = false,
     val colorAcceptHex: Int = 0xFF22C55E.toInt(),
@@ -70,7 +73,7 @@ data class AutomationGuardConfig(
     val colorRouteHex: Int = 0xFF38BDF8.toInt(),
     val colorMessageHex: Int = 0xFFA855F7.toInt(),
     val soundPreset: TapSoundPreset = TapSoundPreset.TACTICAL_CLICK,
-    val soundVolume: Int = 75
+    val soundVolume: Int = 80
 )
 
 object AutoclickVisualAndRouteGuard {
@@ -94,6 +97,9 @@ object AutoclickVisualAndRouteGuard {
     private val sentMessageKeys = linkedSetOf<String>()
 
     @Volatile
+    private var accessibilityServiceRef: WeakReference<AccessibilityService>? = null
+
+    @Volatile
     private var lastHumanTouchElapsedMs: Long = 0L
 
     private val _config = MutableStateFlow(AutomationGuardConfig())
@@ -105,6 +111,18 @@ object AutoclickVisualAndRouteGuard {
     private val _liveDetail = MutableStateFlow("")
     val liveDetail: StateFlow<String> = _liveDetail.asStateFlow()
 
+    private val _lastEffectStatus = MutableStateFlow("Sin pulsaciones aún")
+    val lastEffectStatus: StateFlow<String> = _lastEffectStatus.asStateFlow()
+
+    private val _effectCount = MutableStateFlow(0)
+    val effectCount: StateFlow<Int> = _effectCount.asStateFlow()
+
+    fun attachAccessibilityService(service: AccessibilityService?) {
+        accessibilityServiceRef = service?.let { WeakReference(it) }
+    }
+
+    fun isAccessibilityAttached(): Boolean = accessibilityServiceRef?.get() != null
+
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val style = runCatching { TapEffectStyle.valueOf(p.getString(KEY_STYLE, TapEffectStyle.RADAR_RING.name)!!) }
@@ -115,9 +133,9 @@ object AutoclickVisualAndRouteGuard {
             humanTouchPauseMs = p.getLong(KEY_PAUSE_MS, 3500L).coerceIn(1000L, 10000L),
             showTapPulseEnabled = p.getBoolean(KEY_TAP_PULSE, true),
             effectStyle = style,
-            sizeDp = p.getInt(KEY_SIZE_DP, 66).coerceIn(40, 110),
-            durationMs = p.getLong(KEY_DURATION_MS, 620L).coerceIn(250L, 1400L),
-            opacity = p.getFloat(KEY_OPACITY, 0.92f).coerceIn(0.3f, 1.0f),
+            sizeDp = p.getInt(KEY_SIZE_DP, 68).coerceIn(40, 110),
+            durationMs = p.getLong(KEY_DURATION_MS, 650L).coerceIn(250L, 1400L),
+            opacity = p.getFloat(KEY_OPACITY, 0.95f).coerceIn(0.3f, 1.0f),
             showActionLabel = p.getBoolean(KEY_SHOW_LABEL, true),
             showCoordinates = p.getBoolean(KEY_SHOW_COORDS, false),
             colorAcceptHex = p.getInt(KEY_COLOR_ACCEPT, 0xFF22C55E.toInt()),
@@ -125,7 +143,7 @@ object AutoclickVisualAndRouteGuard {
             colorRouteHex = p.getInt(KEY_COLOR_ROUTE, 0xFF38BDF8.toInt()),
             colorMessageHex = p.getInt(KEY_COLOR_MSG, 0xFFA855F7.toInt()),
             soundPreset = sound,
-            soundVolume = p.getInt(KEY_SOUND_VOL, 75).coerceIn(10, 100)
+            soundVolume = p.getInt(KEY_SOUND_VOL, 80).coerceIn(10, 100)
         )
     }
 
@@ -228,7 +246,10 @@ object AutoclickVisualAndRouteGuard {
 
     fun resetForTests() {
         lastHumanTouchElapsedMs = 0L
+        accessibilityServiceRef = null
         _config.value = AutomationGuardConfig()
+        _lastEffectStatus.value = "Sin pulsaciones aún"
+        _effectCount.value = 0
         clearSessionGuards()
     }
 
@@ -240,7 +261,7 @@ object AutoclickVisualAndRouteGuard {
         TapActionType.GENERIC -> cfg.colorAcceptHex
     }
 
-    private fun playTapSound(action: TapActionType, cfg: AutomationGuardConfig) {
+    private fun playTapSound(action: TapActionType, cfg: AutomationGuardConfig, mainHandler: Handler) {
         if (cfg.soundPreset == TapSoundPreset.NONE) return
         runCatching {
             val tone = when (cfg.soundPreset) {
@@ -256,7 +277,7 @@ object AutoclickVisualAndRouteGuard {
             }
             val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, cfg.soundVolume.coerceIn(10, 100))
             tg.startTone(tone, 95)
-            Handler(Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, 180L)
+            mainHandler.postDelayed({ runCatching { tg.release() } }, 180L)
         }
     }
 
@@ -273,7 +294,10 @@ object AutoclickVisualAndRouteGuard {
         overrideColorHex: Int? = null
     ) {
         val cfg = _config.value
-        if (!cfg.showTapPulseEnabled) return
+        if (!cfg.showTapPulseEnabled) {
+            _lastEffectStatus.value = "Desactivado por usuario"
+            return
+        }
         val mainHandler = runCatching { Handler(Looper.getMainLooper()) }.getOrNull() ?: return
         val colorHex = overrideColorHex ?: resolveColorFor(action, cfg)
         val labelText = buildString {
@@ -285,53 +309,76 @@ object AutoclickVisualAndRouteGuard {
         }
 
         mainHandler.post {
-            playTapSound(action, cfg)
-            runCatching {
-                val wm = context.applicationContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@post
-                val density = context.resources.displayMetrics.density
+            playTapSound(action, cfg, mainHandler)
+
+            val a11yService = accessibilityServiceRef?.get()
+            val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+            val hostContext: Context
+            val windowType: Int
+            when {
+                a11yService != null -> {
+                    hostContext = a11yService
+                    windowType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                }
+                canOverlay -> {
+                    hostContext = context
+                    windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                }
+                else -> {
+                    _lastEffectStatus.value = "Falta permiso 'Mostrar sobre otras apps' o Accesibilidad"
+                    runCatching {
+                        Toast.makeText(context, "Activa Accesibilidad o permiso de superposición para ver los efectos", Toast.LENGTH_SHORT).show()
+                    }
+                    return@post
+                }
+            }
+
+            val attachResult = runCatching {
+                val wm = hostContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val density = hostContext.resources.displayMetrics.density
                 val basePx = (cfg.sizeDp * density).toInt().coerceAtLeast(48)
-                val extraW = if (labelText.isNotEmpty()) (84 * density).toInt() else 0
-                val extraH = if (labelText.isNotEmpty()) (30 * density).toInt() else 0
+                val extraW = if (labelText.isNotEmpty()) (110 * density).toInt() else 0
+                val extraH = if (labelText.isNotEmpty()) (34 * density).toInt() else 0
                 val widthPx = basePx + extraW
                 val heightPx = basePx + extraH
 
-                val view = object : View(context.applicationContext) {
+                val view = object : View(hostContext) {
                     var progress: Float = 0f
                     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = colorHex
                         style = Paint.Style.STROKE
-                        strokeWidth = 3.5f * density
+                        strokeWidth = 4f * density
                     }
                     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = colorHex
                         style = Paint.Style.FILL
                     }
                     private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.argb(215, 15, 23, 42)
+                        color = Color.argb(225, 15, 23, 42)
                         style = Paint.Style.FILL
                     }
                     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.WHITE
-                        textSize = 11f * density
+                        textSize = 11.5f * density
                         isFakeBoldText = true
                         textAlign = Paint.Align.CENTER
                     }
 
                     override fun onDraw(canvas: Canvas) {
-                        val fade = (1f - progress * 0.85f).coerceIn(0f, 1f) * cfg.opacity
+                        val fade = (1f - progress * 0.80f).coerceIn(0f, 1f) * cfg.opacity
                         val alphaInt = (fade * 255).toInt().coerceIn(0, 255)
                         val cx = width / 2f
                         val cy = height - basePx / 2f
                         val maxR = basePx * 0.46f
 
                         ringPaint.alpha = alphaInt
-                        fillPaint.alpha = (alphaInt * 0.45f).toInt()
+                        fillPaint.alpha = (alphaInt * 0.50f).toInt()
 
                         when (cfg.effectStyle) {
                             TapEffectStyle.RADAR_RING -> {
                                 val r = maxR * (0.28f + 0.72f * progress)
                                 canvas.drawCircle(cx, cy, r, ringPaint)
-                                canvas.drawCircle(cx, cy, maxR * 0.18f, fillPaint)
+                                canvas.drawCircle(cx, cy, maxR * 0.20f, fillPaint)
                             }
                             TapEffectStyle.DOUBLE_WAVE -> {
                                 val r1 = maxR * (0.22f + 0.78f * progress)
@@ -339,34 +386,34 @@ object AutoclickVisualAndRouteGuard {
                                 canvas.drawCircle(cx, cy, r1, ringPaint)
                                 ringPaint.alpha = (alphaInt * 0.65f).toInt()
                                 canvas.drawCircle(cx, cy, r2, ringPaint)
-                                canvas.drawCircle(cx, cy, maxR * 0.14f, fillPaint)
+                                canvas.drawCircle(cx, cy, maxR * 0.16f, fillPaint)
                             }
                             TapEffectStyle.CROSSHAIR -> {
-                                val r = maxR * (0.35f + 0.5f * progress)
+                                val r = maxR * (0.35f + 0.50f * progress)
                                 canvas.drawCircle(cx, cy, r, ringPaint)
                                 canvas.drawLine(cx - r * 1.15f, cy, cx + r * 1.15f, cy, ringPaint)
                                 canvas.drawLine(cx, cy - r * 1.15f, cx, cy + r * 1.15f, ringPaint)
                             }
                             TapEffectStyle.NEON_FLASH -> {
-                                fillPaint.alpha = (alphaInt * 0.65f).toInt()
+                                fillPaint.alpha = (alphaInt * 0.68f).toInt()
                                 canvas.drawCircle(cx, cy, maxR * (0.45f + 0.45f * progress), fillPaint)
                                 canvas.drawCircle(cx, cy, maxR * (0.55f + 0.45f * progress), ringPaint)
                             }
                             TapEffectStyle.SOLID_PULSE -> {
-                                fillPaint.alpha = (alphaInt * 0.75f).toInt()
-                                val r = maxR * (0.55f - 0.15f * progress)
+                                fillPaint.alpha = (alphaInt * 0.78f).toInt()
+                                val r = maxR * (0.58f - 0.15f * progress)
                                 canvas.drawCircle(cx, cy, r, fillPaint)
                             }
                         }
 
                         if (labelText.isNotEmpty()) {
-                            val tw = textPaint.measureText(labelText) + 16f * density
-                            val th = 20f * density
+                            val tw = textPaint.measureText(labelText) + 18f * density
+                            val th = 22f * density
                             val top = 2f * density
-                            pillPaint.alpha = (alphaInt * 0.92f).toInt()
+                            pillPaint.alpha = (alphaInt * 0.94f).toInt()
                             textPaint.alpha = alphaInt
                             val rect = RectF(cx - tw / 2f, top, cx + tw / 2f, top + th)
-                            canvas.drawRoundRect(rect, 9f * density, 9f * density, pillPaint)
+                            canvas.drawRoundRect(rect, 10f * density, 10f * density, pillPaint)
                             canvas.drawText(labelText, cx, top + th * 0.72f, textPaint)
                         }
                     }
@@ -375,10 +422,11 @@ object AutoclickVisualAndRouteGuard {
                 val params = WindowManager.LayoutParams(
                     widthPx,
                     heightPx,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    windowType,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.START
@@ -387,19 +435,30 @@ object AutoclickVisualAndRouteGuard {
                 }
                 wm.addView(view, params)
 
-                val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = cfg.durationMs
-                    interpolator = DecelerateInterpolator()
-                    addUpdateListener {
-                        view.progress = it.animatedValue as Float
+                // Bucle por uptimeMillis: funciona siempre incluso con "Reducir animaciones" en Samsung
+                val startMs = SystemClock.uptimeMillis()
+                val duration = cfg.durationMs.coerceAtLeast(250L)
+                val ticker = object : Runnable {
+                    override fun run() {
+                        val elapsed = SystemClock.uptimeMillis() - startMs
+                        val frac = (elapsed.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                        view.progress = frac
                         view.invalidate()
+                        if (frac < 1f) {
+                            mainHandler.postDelayed(this, 16L)
+                        } else {
+                            runCatching { wm.removeView(view) }
+                        }
                     }
                 }
-                animator.start()
-                mainHandler.postDelayed({
-                    runCatching { animator.cancel() }
-                    runCatching { wm.removeView(view) }
-                }, cfg.durationMs + 40L)
+                mainHandler.post(ticker)
+                _effectCount.value = _effectCount.value + 1
+                val modeTag = if (windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) "A11Y" else "OVL"
+                _lastEffectStatus.value = "OK ($modeTag) · ${labelText.ifBlank { action.defaultLabel }} (${x.toInt()},${y.toInt()})"
+            }
+
+            attachResult.onFailure { err ->
+                _lastEffectStatus.value = "Error overlay: ${err.javaClass.simpleName}"
             }
         }
     }

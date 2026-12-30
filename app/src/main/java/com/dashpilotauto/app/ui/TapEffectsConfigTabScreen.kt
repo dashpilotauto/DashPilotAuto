@@ -56,6 +56,8 @@ fun TapEffectsConfigTabScreen(theme: AppThemeStyle) {
     val context = LocalContext.current
     LaunchedEffect(context) { AutoclickVisualAndRouteGuard.init(context) }
     val cfg by AutoclickVisualAndRouteGuard.config.collectAsState()
+    val effectStatus by AutoclickVisualAndRouteGuard.lastEffectStatus.collectAsState()
+    val effectCount by AutoclickVisualAndRouteGuard.effectCount.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Cabecera + interruptor maestro
@@ -89,6 +91,7 @@ fun TapEffectsConfigTabScreen(theme: AppThemeStyle) {
                 ) {
                     Text("Probar efecto en pantalla ahora", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
+                Text("Estado (#$effectCount): $effectStatus", color = theme.secondaryAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

@@ -48,7 +48,55 @@ fun AutomationControlTabScreen(theme: AppThemeStyle) {
     val prefs = remember(context) { context.getSharedPreferences("dashpilot_prefs", Context.MODE_PRIVATE) }
     var showMicroPill by remember { mutableStateOf(prefs.getBoolean("show_micro_hud_pill", false)) }
 
+    val realCfg by com.dashpilotauto.app.data.RealOperationSettings.state.collectAsState()
+    val effectStatus by AutoclickVisualAndRouteGuard.lastEffectStatus.collectAsState()
+    val effectCount by AutoclickVisualAndRouteGuard.effectCount.collectAsState()
+    val a11yOk = AutoclickVisualAndRouteGuard.isAccessibilityAttached()
+    val overlayOk = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M ||
+        android.provider.Settings.canDrawOverlays(context)
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Panel de verificación real en vivo
+        Surface(
+            color = theme.cardSurface,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.2.dp, (if (a11yOk && realCfg.armed) Color(0xFF22C55E) else Color(0xFFF59E0B)).copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("✅ Verificación Real en Vivo", color = theme.textPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Text("• Servicio Accesibilidad: ${if (a11yOk) "CONECTADO ✓" else "INACTIVO ✗"}", color = if (a11yOk) Color(0xFF22C55E) else Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("• Permiso Overlay pantalla: ${if (overlayOk) "ACTIVO ✓" else "FALTA PERMISO ✗"}", color = if (overlayOk) Color(0xFF22C55E) else Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("• Motor Real DoorDash: ${if (realCfg.armed && realCfg.offersAllowed && realCfg.routeAllowed) "ARMADO 100% ✓" else "PENDIENTE DE ARMAR"}", color = if (realCfg.armed) Color(0xFF22C55E) else Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("• Último efecto visual (#$effectCount): $effectStatus", color = theme.textSecondary, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            com.dashpilotauto.app.data.RealOperationSettings.enableAllReal(context)
+                            Toast.makeText(context, "Modo Real DoorDash armado al 100% ✓", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Armar Modo Real", color = theme.textPrimary, fontSize = 11.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val dm = context.resources.displayMetrics
+                            AutoclickVisualAndRouteGuard.showTapIndicator(
+                                context,
+                                dm.widthPixels * 0.5f,
+                                dm.heightPixels * 0.45f,
+                                com.dashpilotauto.app.service.TapActionType.ACCEPT,
+                                "PRUEBA OK"
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Probar Efecto", color = theme.textPrimary, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
         // Estado en vivo del motor
         Surface(
             color = theme.cardSurface,

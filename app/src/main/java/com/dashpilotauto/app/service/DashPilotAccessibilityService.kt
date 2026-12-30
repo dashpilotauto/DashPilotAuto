@@ -73,10 +73,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private val realRouteFailures = linkedMapOf<String, Int>()
     private data class PendingRealRoute(val leg: String, val requestedAt: Long)
     private var pendingRealRoute: PendingRealRoute? = null
-    private fun realInteractionBusy(now: Long): Boolean =
-        (realManualTouchActive && now - realManualTouchStartedAt in 0L..15000L) ||
-            (now - lastManualTouchSeenMs in 0L..1800L) ||
+    private fun realInteractionBusy(now: Long): Boolean {
+        val pauseMs = AutoclickVisualAndRouteGuard.config.value.humanTouchPauseMs.coerceIn(1000L, 10000L)
+        val humanPaused = AutoclickVisualAndRouteGuard.isPausedByHumanTouch(now) ||
+            (lastManualTouchSeenMs > 0L && now - lastManualTouchSeenMs in 0L until pauseMs)
+        return (realManualTouchActive && now - realManualTouchStartedAt in 0L..15000L) ||
+            humanPaused ||
             isActionLocked || runCatching { VoiceCommandEngine.isListening.value }.getOrDefault(false)
+    }
 
     private var realOfferLastCompleteAt = -1L
     private var realOfferWindowId = -1
@@ -172,7 +176,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
             com.dashpilotauto.app.engine.RealOfferReadOnlyEngine.inspect(texts) else null
         if (rejectWasPending) reviewStatus = "Rechazo pendiente de confirmación"
         val actionResult = if (realInteractionBusy(now)) {
-            VerifiedRealActionAdapter.Result(busy = true, offer = "Interacción reciente: esperando")
+            scheduleRealOfferRescan()
+            VerifiedRealActionAdapter.Result(busy = true, offer = "Pausa breve por toque manual: reintentando...")
         } else if (config.offersAllowed || config.messagesAllowed || config.routeAllowed) {
             runCatching { verifiedRealAdapter.tick(root, preview, report.imeVisible) }
                 .getOrElse {
@@ -347,7 +352,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        if (stable && pendingRealRoute == null && plan != null && routeKey != null && (realRouteFailures[routeKey] ?: 0) < 2) {
+        if (AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(texts)) {
+            routeKey?.let { AutoclickVisualAndRouteGuard.markRouteStarted(it, plan?.leg?.name.orEmpty(), "nav") }
+        }
+        if (stable && pendingRealRoute == null && plan != null && routeKey != null &&
+            !AutoclickVisualAndRouteGuard.hasRouteAlreadyStarted(routeKey, plan.leg.name, "nav") &&
+            (realRouteFailures[routeKey] ?: 0) < 2) {
             val active = rootInActiveWindow
             if (active != null && active.packageName?.toString() == "com.doordash.driverapp" &&
                 active.windowId == root.windowId && !labImeVisible() &&
@@ -358,9 +368,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 // The active root was freshly read by this scan. Require one real,
                 // enabled, visible semantic button and never use coordinates.
                 val freshTexts = collectVisibleRealTexts(active)
-                val freshPlan = freshTexts?.let { createRoutePlanPro(it, realVariants = true) }
-                val freshKey = if (freshTexts != null && freshPlan == plan)
-                    com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(plan.destinationKey, scope, freshTexts) else null
+                val freshPlan = freshTexts?.let {
+                    com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(report.stage, it)
+                }
+                val freshKey = if (freshTexts != null && freshPlan == plan) {
+                    if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(freshTexts).size == 1)
+                        com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(plan.destinationKey, scope, freshTexts)
+                    else plan.destinationKey
+                } else null
                 val target = if (freshPlan == plan && freshKey == routeKey)
                     findExactDirectionsNodePro(active, "com.doordash.driverapp") else null
                 if (target != null && target.refresh() && target.isVisibleToUser &&
@@ -749,6 +764,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         )
         AppPrefs.init(applicationContext)
         AutoclickVisualAndRouteGuard.init(applicationContext)
+        AutoclickVisualAndRouteGuard.attachAccessibilityService(this)
         DashPilotVoiceCopilot.init(applicationContext)
         AppPrefs.setBubbleTouchPassthrough(false)
         if (isMainHost()) {
@@ -1830,6 +1846,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
             node.windowId != windowId || !node.isVisibleToUser || !node.isEnabled || !node.isClickable) return false
         val fresh = rootInActiveWindow ?: return false
         if (fresh.packageName?.toString() != "com.dashersim.pro" || fresh.windowId != windowId) return false
+        val lRect = android.graphics.Rect()
+        node.getBoundsInScreen(lRect)
+        if (!lRect.isEmpty) {
+            val txt = (node.text ?: node.contentDescription ?: "").toString()
+            val act = when {
+                txt.contains("aceptar", true) || txt.contains("accept", true) -> TapActionType.ACCEPT
+                txt.contains("rechazar", true) || txt.contains("decline", true) -> TapActionType.REJECT
+                txt.contains("indicacion", true) || txt.contains("direction", true) -> TapActionType.ROUTE
+                txt.contains("enviar", true) || txt.contains("mensaje", true) || txt.contains("send", true) -> TapActionType.MESSAGE
+                else -> TapActionType.GENERIC
+            }
+            AutoclickVisualAndRouteGuard.showTapIndicator(applicationContext, lRect.exactCenterX(), lRect.exactCenterY(), act, txt.take(14).uppercase())
+        }
         return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
@@ -2229,7 +2258,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     return@postDelayed
                 }
                 val requested = if (exact) labClick(fresh, "directions")
-                    else target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                    else {
+                        target?.let { t ->
+                            val r = android.graphics.Rect()
+                            t.getBoundsInScreen(r)
+                            if (!r.isEmpty) AutoclickVisualAndRouteGuard.showTapIndicator(applicationContext, r.exactCenterX(), r.exactCenterY(), TapActionType.ROUTE, "INDICACIONES SIM")
+                        }
+                        target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                    }
                 if (requested) labRoutePendingLeg = leg.name
                 else labHistoryEvent(expectedIdentity, labHistory.routeAction(leg.name), LabHistoryEvent.UNCERTAIN)
                 com.dashpilotauto.app.data.RouteTelemetryProRuntime.recordRequest(leg.name, requested)
