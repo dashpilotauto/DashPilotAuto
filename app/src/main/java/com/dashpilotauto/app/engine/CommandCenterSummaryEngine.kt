@@ -3,6 +3,8 @@ package com.dashpilotauto.app.engine
 import com.dashpilotauto.app.data.OrderHistoryRecord
 import java.time.Instant
 import java.time.ZoneId
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 
 data class CommandCenterSummary(
     val acceptedCount: Int,
@@ -39,45 +41,47 @@ data class CommandCenterSummary(
     }
 }
 
+enum class HistoryPeriod { DAY, WEEK }
+
 object CommandCenterSummaryEngine {
+
+    fun startOfPeriod(nowMs: Long, zoneId: ZoneId = ZoneId.systemDefault(),
+                      period: HistoryPeriod = HistoryPeriod.DAY): Long {
+        val date = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate()
+        val start = if (period == HistoryPeriod.WEEK)
+            date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) else date
+        return start.atStartOfDay(zoneId).toInstant().toEpochMilli()
+    }
+
+    fun inPeriod(timestampMs: Long, nowMs: Long, startMs: Long): Boolean =
+        timestampMs >= startMs && timestampMs <= nowMs
+
+    fun validPayout(value: Double): Boolean = value.isFinite() && value >= 0.0
+
+    fun sumPayout(records: List<OrderHistoryRecord>): Double =
+        records.filter { validPayout(it.payout) }.sumOf { it.payout }.takeIf { it.isFinite() } ?: 0.0
+
 
     fun calculate(
         records: List<OrderHistoryRecord>,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
+    ): CommandCenterSummary = calculate(records, nowMs, zoneId, HistoryPeriod.DAY)
+
+    fun calculate(
+        records: List<OrderHistoryRecord>,
+        nowMs: Long,
+        zoneId: ZoneId,
+        period: HistoryPeriod
     ): CommandCenterSummary {
-
-        val localDate = Instant.ofEpochMilli(nowMs)
-            .atZone(zoneId)
-            .toLocalDate()
-
-        val startOfDay = localDate
-            .atStartOfDay(zoneId)
-            .toInstant()
-            .toEpochMilli()
-
-        val nextDay = localDate
-            .plusDays(1)
-            .atStartOfDay(zoneId)
-            .toInstant()
-            .toEpochMilli()
-
-        val todayRecords = records.filter {
-
-            it.timestampMs >= startOfDay &&
-                it.timestampMs < nextDay &&
-                it.timestampMs <= nowMs
-        }
+        val start = startOfPeriod(nowMs, zoneId, period)
+        val todayRecords = records.filter { inPeriod(it.timestampMs, nowMs, start) }
 
         val accepted =
             todayRecords.filter { it.accepted }
 
         val rejected =
             todayRecords.filter { !it.accepted }
-
-        fun validPayout(value: Double): Boolean {
-            return value.isFinite() && value >= 0.0
-        }
 
         val acceptedKnownPay = accepted.filter {
             validPayout(it.payout)

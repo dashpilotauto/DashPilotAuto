@@ -200,6 +200,7 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
 
     val silentAll by AppPrefs.bubbleSilentAllFlow.collectAsState()
     val compactIdleMode by AppPrefs.bubbleCompactIdleModeFlow.collectAsState()
+    val microHudEnabled by AppPrefs.microHudEnabledFlow.collectAsState()
     val collapseOfferSec by AppPrefs.bubbleCollapseOfferSecFlow.collectAsState()
     val collapseIdleSec by AppPrefs.bubbleCollapseIdleSecFlow.collectAsState()
 
@@ -466,6 +467,10 @@ fun BubbleTabSection(theme: AppThemeStyle? = null) {
         TenMinRingColorSelectorCard()
 
         BubbleSectionCard(uiTheme, "Datos Visibles en la Burbuja", uiTheme.primaryAccent, Icons.Rounded.BubbleChart) {
+            BubbleIndividualSwitch("HUD adicional de tarifa por hora", microHudEnabled, uiTheme) {
+                AppPrefs.setMicroHudEnabled(context, it)
+            }
+            Text("Solo aparece con una oferta pendiente y la burbuja minimizada.", color = uiTheme.textSecondary, fontSize = 11.sp)
             BubbleIndividualSwitch("Mostrar tiempo (min)", showTime, uiTheme) { showTime = it; AppPrefs.setBubbleShowTimeEnabled(context, it); AppPrefs.notifyBubbleConfigChanged() }
             BubbleIndividualSwitch("Mostrar precio por milla ($/mi)", showDpm, uiTheme) { showDpm = it; AppPrefs.setBubbleShowDpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged() }
             BubbleIndividualSwitch("Mostrar minutos por milla (min/mi)", showMpm, uiTheme) { showMpm = it; AppPrefs.setBubbleShowMpmEnabled(context, it); AppPrefs.notifyBubbleConfigChanged() }

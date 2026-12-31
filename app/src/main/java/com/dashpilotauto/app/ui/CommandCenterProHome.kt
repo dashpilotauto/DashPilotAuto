@@ -60,11 +60,7 @@ fun CommandCenterProHome(
 
     val context = LocalContext.current
 
-    var nowMs by remember {
-        mutableStateOf(
-            System.currentTimeMillis()
-        )
-    }
+    val nowMs = rememberHistorySummaryNow(history)
 
     var goal by remember {
         mutableStateOf(
@@ -84,16 +80,6 @@ fun CommandCenterProHome(
 
     var goalError by remember {
         mutableStateOf(false)
-    }
-
-    LaunchedEffect(Unit) {
-
-        while (true) {
-
-            nowMs = System.currentTimeMillis()
-
-            delay(60_000L)
-        }
     }
 
     val zone = ZoneId.systemDefault()

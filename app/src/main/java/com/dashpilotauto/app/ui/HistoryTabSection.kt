@@ -3,6 +3,9 @@ package com.dashpilotauto.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import com.dashpilotauto.app.engine.CommandCenterSummaryEngine
+import com.dashpilotauto.app.engine.HistoryPeriod
+import java.time.ZoneId
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -201,30 +204,27 @@ fun HistoryTabSection(theme: AppThemeStyle) {
     var showSaveModal by remember { mutableStateOf(false) }
     var initialSaveTab by remember { mutableStateOf(SaveModalTab.ORDEN) }
 
-    val dayStart = remember { startOfTodayMs() }
-    val weekStart = remember { mondayOfWeekMillis(System.currentTimeMillis()) }
-
+    val nowMs = rememberHistorySummaryNow(historyList)
+    val zone = ZoneId.systemDefault()
+    val todaySummary = remember(historyList, nowMs, zone) {
+        CommandCenterSummaryEngine.calculate(historyList, nowMs, zone)
+    }
+    val weekSummary = remember(historyList, nowMs, zone) {
+        CommandCenterSummaryEngine.calculate(historyList, nowMs, zone, HistoryPeriod.WEEK)
+    }
     val acceptedOrders = remember(historyList) { historyList.filter { it.accepted } }
-    val dayAcceptedSum = remember(acceptedOrders, dayStart) {
-        round2(acceptedOrders.filter { it.timestampMs >= dayStart }.sumOf { it.payout })
-    }
-    val dayAcceptedCount = remember(acceptedOrders, dayStart) {
-        acceptedOrders.count { it.timestampMs >= dayStart }
-    }
-    val weekAcceptedSum = remember(acceptedOrders, weekStart) {
-        round2(acceptedOrders.filter { it.timestampMs >= weekStart }.sumOf { it.payout })
-    }
-    val weekAcceptedCount = remember(acceptedOrders, weekStart) {
-        acceptedOrders.count { it.timestampMs >= weekStart }
-    }
+    val dayAcceptedSum = todaySummary.acceptedPayout
+    val dayAcceptedCount = todaySummary.acceptedCount
+    val weekAcceptedSum = weekSummary.acceptedPayout
+    val weekAcceptedCount = weekSummary.acceptedCount
     val totalAcceptedEarnings = remember(acceptedOrders) {
-        round2(acceptedOrders.sumOf { it.payout })
+        CommandCenterSummaryEngine.sumPayout(acceptedOrders)
     }
     val totalAcceptedMiles = remember(acceptedOrders) {
-        acceptedOrders.sumOf { it.miles }
+        acceptedOrders.filter { it.miles.isFinite() && it.miles > 0.0 }.sumOf { it.miles }
     }
     val totalAcceptedMinutes = remember(acceptedOrders) {
-        acceptedOrders.sumOf { it.minutes }
+        acceptedOrders.sumOf { it.minutes.coerceAtLeast(0) }
     }
     val avgDollarsPerMile = remember(totalAcceptedEarnings, totalAcceptedMiles) {
         if (totalAcceptedMiles > 0.05) totalAcceptedEarnings / totalAcceptedMiles else 0.0
@@ -256,7 +256,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                 Text("Ofertas registradas", color = theme.textPrimary, fontWeight = FontWeight.Bold)
                 Text("Aceptadas: ${acceptedOrders.size} · ${String.format(Locale.US, "$%.2f", totalAcceptedEarnings)}",
                     color = Color(0xFF22C55E), fontWeight = FontWeight.Bold)
-                Text("Rechazadas: ${rejectedOrders.size} · ${String.format(Locale.US, "$%.2f", rejectedOrders.sumOf { it.payout })}",
+                Text("Rechazadas: ${rejectedOrders.size} · ${String.format(Locale.US, "$%.2f", CommandCenterSummaryEngine.sumPayout(rejectedOrders))}",
                     color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
                 Text("Importes de ofertas, no pagos liquidados.", color = theme.textSecondary, fontSize = 11.sp)
             }
@@ -275,7 +275,7 @@ fun HistoryTabSection(theme: AppThemeStyle) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Control de Ganancias (Aceptadas)",
+                        text = "Control de ofertas aceptadas",
                         color = Color(0xFF4ADE80),
                         fontWeight = FontWeight.Black,
                         fontSize = 15.sp
@@ -1237,7 +1237,7 @@ private fun SaveThreeTabsDialog(
         acceptedOrders.filter { it.timestampMs in dayRangeStart..dayRangeEnd }
     }
     val autoDaySum = remember(acceptedOrdersForDay) {
-        round2(acceptedOrdersForDay.sumOf { it.payout })
+        CommandCenterSummaryEngine.sumPayout(acceptedOrdersForDay)
     }
     var dailyAmountText by remember(dayRangeStart, autoDaySum) {
         mutableStateOf("%.2f".format(Locale.US, autoDaySum))
@@ -1356,7 +1356,7 @@ private fun SaveThreeTabsDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(onClick = {
-                                    weekStartMillis -= 7L * 86_400_000L
+                                    weekStartMillis = Calendar.getInstance().apply { timeInMillis = weekStartMillis; add(Calendar.WEEK_OF_YEAR, -1) }.timeInMillis
                                     weekEndMillis = sundayOfWeekMillis(weekStartMillis)
                                 }) {
                                     Icon(Icons.Rounded.ChevronLeft, contentDescription = "Semana anterior", tint = theme.textPrimary)
@@ -1369,7 +1369,7 @@ private fun SaveThreeTabsDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(onClick = {
-                                    weekStartMillis += 7L * 86_400_000L
+                                    weekStartMillis = Calendar.getInstance().apply { timeInMillis = weekStartMillis; add(Calendar.WEEK_OF_YEAR, 1) }.timeInMillis
                                     weekEndMillis = sundayOfWeekMillis(weekStartMillis)
                                 }) {
                                     Icon(Icons.Rounded.ChevronRight, contentDescription = "Semana siguiente", tint = theme.textPrimary)
@@ -1604,12 +1604,16 @@ internal fun formatMinutesPerMile(minutes: Double, miles: Double): String {
 @Composable
 private fun SimulatorHistorySummary(records: List<OrderHistoryRecord>, theme: AppThemeStyle) {
     var expanded by remember { mutableStateOf(false) }
+    val nowMs = rememberHistorySummaryNow(records)
+    val zone = ZoneId.systemDefault()
+    val today = remember(records, nowMs, zone) { CommandCenterSummaryEngine.calculate(records, nowMs, zone) }
     val accepted = remember(records) { records.filter { it.accepted } }
     val rejected = remember(records) { records.filterNot { it.accepted } }
     Card(colors = CardDefaults.cardColors(containerColor = theme.cardSurface),
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Historial del simulador · No son ganancias reales", color = theme.textPrimary, fontWeight = FontWeight.Bold)
+            Text("Hoy: ${today.acceptedCount} aceptadas · ${String.format(Locale.US, "$%.2f", today.acceptedPayout)} | ${today.rejectedCount} rechazadas", color = theme.textSecondary, fontSize = 12.sp)
             Text("Aceptadas: ${accepted.size} · ${String.format(Locale.US, "$%.2f", accepted.sumOf { it.payout })}", color = theme.textPrimary)
             Text("Rechazadas: ${rejected.size} · ${String.format(Locale.US, "$%.2f", rejected.sumOf { it.payout })}", color = theme.textPrimary)
             TextButton(onClick = { expanded = !expanded }) {

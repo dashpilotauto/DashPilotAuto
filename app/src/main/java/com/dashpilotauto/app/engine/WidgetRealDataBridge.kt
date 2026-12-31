@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.dashpilotauto.app.data.AppPrefs
-import java.util.Calendar
 import java.util.Locale
 
 data class WidgetRealSnapshot(
@@ -30,27 +29,15 @@ object WidgetRealDataBridge {
         DriverGamificationEngine.init(ctx)
         MasterConfigAndBackupEngine.init(ctx)
 
-        val todayStart = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-
-        val todayAccepted = AppPrefs.historyRecords.value.filter {
-            it.accepted && it.timestampMs >= todayStart
-        }
-        val earnings = todayAccepted.sumOf { it.payout }
-        val miles = todayAccepted.sumOf { it.miles }
-        val avgDpm = if (miles > 0.05) earnings / miles else 0.0
+        val summary = CommandCenterSummaryEngine.calculate(AppPrefs.historyRecords.value)
 
         val gamif = DriverGamificationEngine.state.value
         val preset = MasterConfigAndBackupEngine.state.value.activePreset
 
         return WidgetRealSnapshot(
-            todayEarnings = earnings,
-            todayAcceptedCount = todayAccepted.size,
-            todayAvgDpm = avgDpm,
+            todayEarnings = summary.acceptedPayout,
+            todayAcceptedCount = summary.acceptedCount,
+            todayAvgDpm = summary.dollarsPerMile ?: 0.0,
             level = gamif.level,
             tierSymbol = gamif.tier.symbol,
             tierTitle = gamif.tier.title,

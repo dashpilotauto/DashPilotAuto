@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.24",
-  "tag": "v2.1.24",
-  "releasedAt": "2026-12-31T06:03:09Z",
+  "versionName": "2.1.25",
+  "tag": "v2.1.25",
+  "releasedAt": "2026-12-31T06:24:53Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32640,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.24/DashPilotAuto-v2.1.24.apk",
-  "changelog": "v2.1.24: Recuperacion operativa PRO: lectura, voz, autoclick, rutas, mensajes, historial y burbuja",
-  "sha256": "f3509ee61d0e217d7917229bc450d02377fe318890605bd4648e048715a702fc"
+  "versionCode": 32641,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.25/DashPilotAuto-v2.1.25.apk",
+  "changelog": "v2.1.25: Reparacion Integral PRO: contadores, sumadores, historial, burbuja secundaria y rendimiento visual",
+  "sha256": "7fb0f045e4962b02596cd7445a670a6c33c59affd0ccac72a83dd9c391ca9d10"
 }

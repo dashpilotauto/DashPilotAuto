@@ -1,6 +1,9 @@
 package com.dashpilotauto.app.service
 
 import com.dashpilotauto.app.ui.MicroHudPillView
+import com.dashpilotauto.app.ui.rememberHistorySummaryNow
+import com.dashpilotauto.app.engine.CommandCenterSummaryEngine
+import java.time.ZoneId
 
 
 import android.animation.ValueAnimator
@@ -586,7 +589,8 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         microHudJob = microHudScope.launch {
             combine(AppPrefs.microHudEnabledFlow, AppPrefs.bubbleState) { enabled, state -> enabled to state }
                 .collect { (enabled, state) ->
-                    if (!enabled) {
+                    val live = state.hasOffer && BubbleDisplayFreshness.isPendingPhase(state.phase) && state.payout.isFinite() && state.payout > 0.0 && state.minutes > 0
+                    if (!enabled || !live || state.expanded) {
                         runCatching { microHudView?.let { windowManager?.removeView(it) } }
                         microHudView = null
                     } else {
@@ -605,7 +609,6 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                             wm.addView(pill, params)
                             microHudView = pill
                         }
-                        val live = state.hasOffer && state.payout > 0.0 && state.minutes > 0
                         val rate = if (live) String.format(java.util.Locale.US, "$%.2f/h", state.payout * 60.0 / state.minutes) else "—"
                         microHudView?.updateHud(rate, if (live) "OFERTA" else "LISTO", live)
                     }
@@ -985,19 +988,29 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     }
                 }
 
-                val acceptedFromApp = remember(appHistory) { appHistory.filter { it.accepted } }
-                val rejectedFromApp = remember(appHistory) { appHistory.filter { !it.accepted } }
-                val acceptedFromHolder = remember(holderUi.decisionHistory) { holderUi.decisionHistory.filter { it.actionLabel == "ACEPTADA" } }
-                val rejectedFromHolder = remember(holderUi.decisionHistory) { holderUi.decisionHistory.filter { it.actionLabel == "RECHAZADA" } }
-
-                val acceptedTodayCount = if (mainHost) acceptedFromApp.size else maxOf(acceptedFromApp.size, acceptedFromHolder.size, holderUi.dailyAutoAcceptedCount, holderUi.acceptedCount)
-                val acceptedTodaySumLedger = remember(acceptedFromApp) { acceptedFromApp.sumOf { it.payout } }
-                val acceptedHolderSum = remember(acceptedFromHolder) { acceptedFromHolder.sumOf { it.payout ?: 0.0 } }
-                val acceptedTodaySum = if (mainHost) acceptedTodaySumLedger else maxOf(acceptedTodaySumLedger, acceptedHolderSum, holderUi.dailyAutoAcceptedEarnings)
-                val rejectedTodayCount = if (mainHost) rejectedFromApp.size else maxOf(rejectedFromApp.size, rejectedFromHolder.size, holderUi.dailyDeclinedCount, holderUi.declinedCount)
-                val rejectedTodaySumLedger = remember(rejectedFromApp) { rejectedFromApp.sumOf { it.payout } }
-                val rejectedHolderSum = remember(rejectedFromHolder) { rejectedFromHolder.sumOf { it.payout ?: 0.0 } }
-                val rejectedTodaySum = if (mainHost) rejectedTodaySumLedger else maxOf(rejectedTodaySumLedger, rejectedHolderSum, holderUi.dailyDeclinedMissedPayout)
+                val nowMs = rememberHistorySummaryNow(appHistory)
+                val zone = ZoneId.systemDefault()
+                val summary = remember(appHistory, nowMs, zone) {
+                    CommandCenterSummaryEngine.calculate(appHistory, nowMs, zone)
+                }
+                // LAB's legacy history is a fallback only; never mix days or sum two ledgers.
+                val legacyToday = remember(holderUi.decisionHistory, nowMs, zone) {
+                    val start = CommandCenterSummaryEngine.startOfPeriod(nowMs, zone)
+                    holderUi.decisionHistory.filter {
+                        CommandCenterSummaryEngine.inPeriod(it.timestampMillis, nowMs, start)
+                    }
+                }
+                val labAccepted = legacyToday.filter { it.actionLabel == "ACEPTADA" }
+                val labRejected = legacyToday.filter { it.actionLabel == "RECHAZADA" }
+                val useLabFallback = !mainHost && summary.acceptedCount + summary.rejectedCount == 0
+                val acceptedTodayCount = if (useLabFallback) labAccepted.size else summary.acceptedCount
+                val rejectedTodayCount = if (useLabFallback) labRejected.size else summary.rejectedCount
+                val acceptedTodaySum = if (useLabFallback) labAccepted.sumOf {
+                    it.payout?.takeIf(CommandCenterSummaryEngine::validPayout) ?: 0.0
+                } else summary.acceptedPayout
+                val rejectedTodaySum = if (useLabFallback) labRejected.sumOf {
+                    it.payout?.takeIf(CommandCenterSummaryEngine::validPayout) ?: 0.0
+                } else summary.rejectedPayout
                 val topGateCode = holderUi.gateRecords.firstOrNull()?.gateCode?.takeIf { it.isNotBlank() && it != "N/A" }
 
                 val motionAllowed = rememberCoreMotionAllowed()
@@ -2241,16 +2254,16 @@ private fun CompactActionBubbleOverlay(
                     ) {
                         val rollUpAccepted by animateFloatAsState(
                             targetValue = acceptedSum.toFloat(),
-                            animationSpec = tween(durationMillis = 650),
+                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 650 else 0),
                             label = "rollUpAcceptedSum"
                         )
                         val rollUpRejected by animateFloatAsState(
                             targetValue = rejectedSum.toFloat(),
-                            animationSpec = tween(durationMillis = 550),
+                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 550 else 0),
                             label = "rollUpRejectedSum"
                         )
                         DynamicSumStatBox(
-                            label = if (simulatorHistory) "ACEPT. SIM" else "ACEPTADAS",
+                            label = if (simulatorHistory) "ACEPT. SIM" else "ACEPT. HOY",
                             amountText = "$" + String.format(Locale.US, "%.2f", rollUpAccepted.toDouble()),
                             countText = "$acceptedCount órd.",
                             baseColor = neonGreen,
@@ -2262,7 +2275,7 @@ private fun CompactActionBubbleOverlay(
                             modifier = Modifier.weight(1f)
                         )
                         DynamicSumStatBox(
-                            label = if (simulatorHistory) "RECH. SIM" else "RECHAZADAS",
+                            label = if (simulatorHistory) "RECH. SIM" else "RECH. HOY",
                             amountText = "$" + String.format(Locale.US, "%.2f", rollUpRejected.toDouble()),
                             countText = "$rejectedCount órd.",
                             baseColor = neonRed,
