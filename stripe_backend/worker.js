@@ -1279,6 +1279,44 @@ body.mobile-view .ep-footer button{flex:1;min-height:42px}
 .icon-picker{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 10px}
 .icon-chip{background:#0c111c!important;border:1px solid rgba(148,163,184,.25)!important;border-radius:9px!important;padding:5px 8px!important;font-size:16px!important;line-height:1!important;cursor:pointer}
 .icon-chip:hover{border-color:#38bdf8!important;transform:scale(1.08)}
+/* DP_UI_2128 */
+#dpAppearance2128{display:grid;gap:6px;margin-bottom:10px;min-width:0}
+#dpAppearance2128 :is(input,select){width:100%;min-width:0;background:var(--dp-box);color:var(--dp-ink);border:1px solid var(--dp-accent);border-radius:10px;padding:9px;font-size:13px}
+#panel .tabs .dp-filtered{display:none!important}
+html[data-dpstyle] #panel,html[data-dpstyle] #panel .main-area{background:var(--dp-bg);color:var(--dp-ink)}
+#panel :is(.sidebar,.topbar,.m-topbar,.m-bottomnav,.card,.stat){background:var(--dp-box);color:var(--dp-ink);border-color:color-mix(in srgb,var(--dp-accent) 26%,transparent)}
+#panel :is(.card,.stat,.topbar,.tab){border-radius:var(--dp-radius)}
+#panel .sb-group-lbl,#panel .sb-ver{color:var(--dp-accent)}
+#panel .tab,#panel .m-bnav-btn{color:var(--dp-muted);white-space:normal;overflow-wrap:anywhere}
+#panel .tab:is(:hover,.active),#panel .m-bnav-btn.active{background:color-mix(in srgb,var(--dp-accent) 15%,var(--dp-box));color:var(--dp-ink);border-color:var(--dp-accent)}
+#panel .tab.active:before{background:var(--dp-accent)}
+#panel .section.active{animation:dpShow var(--dp-duration) ease-out}
+@keyframes dpShow{from{opacity:.64;transform:translate(var(--dp-x,0),var(--dp-y,8px))}to{opacity:1;transform:none}}
+html[data-dpmenu=right]{--dp-x:12px;--dp-y:0px}
+html[data-dpmenu=grid]{--dp-x:-8px;--dp-y:4px}
+html[data-dpmenu=top]{--dp-y:-9px}
+html[data-dpmenu=dense]{--dp-y:0px}
+html[data-dpmenu=dense] #panel .tab{padding:7px 9px;font-size:12px}
+html[data-dpstyle="1"] #panel .card,html[data-dpstyle="6"] #panel .card{background:linear-gradient(125deg,var(--dp-box),var(--dp-bg));box-shadow:inset 0 1px #ffffff36}
+html[data-dpstyle="3"] #panel .tab.active,html[data-dpstyle="9"] #panel .tab.active{box-shadow:inset 0 -2px var(--dp-accent);letter-spacing:.04em}
+html[data-dpstyle="4"] #panel{--text:#152439;--muted:#475569;--blue:#075cad;--card:#fff;--card2:#edf3fb;--bg:#e8eef7}
+html[data-dpstyle="4"] #panel :is(.sb-title,.m-title,.card h2,.card h3,.stat,.stat .num,.stat .label,.topbar h2,.muted){color:#152439}
+html[data-dpstyle="4"] #panel :is(table,textarea,input,select,.modal,.badge,.pill,.table-wrap){background:#15243b;color:#f1f6ff;--text:white;--muted:#cbd5e1}
+html[data-dpstyle="5"] #panel .card{box-shadow:none}
+html[data-dpstyle="7"] #panel .stat{border-left:4px solid var(--dp-accent)}
+html[data-dpstyle="8"] #panel .sb-group-lbl{letter-spacing:.16em}
+@media(min-width:1000px){
+html[data-dpmenu=right] body:not(.mobile-view) #panel.visible{flex-direction:row-reverse}
+html[data-dpmenu=grid] body:not(.mobile-view) #panel .sidebar{width:306px}
+html[data-dpmenu=grid] body:not(.mobile-view) #panel .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+html[data-dpmenu=grid] #panel .sb-group-lbl{grid-column:1/-1}
+html[data-dpmenu=top] body:not(.mobile-view) #panel.visible{flex-direction:column}
+html[data-dpmenu=top] body:not(.mobile-view) #panel .sidebar{position:static;width:100%;height:auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:8px}
+html[data-dpmenu=top] body:not(.mobile-view) #panel .tabs{grid-column:1/-1;display:flex;flex-direction:row;overflow:auto;flex-wrap:nowrap}
+html[data-dpmenu=top] body:not(.mobile-view) #panel .tabs>*{width:auto;flex:none;white-space:nowrap}
+html[data-dpmenu=top] body:not(.mobile-view) #panel .sb-footer{grid-column:1/-1;display:flex;flex-flow:row wrap}
+}
+@media(prefers-reduced-motion:reduce){#panel .section.active,#panel .tab{animation:none;transition:none}}
 </style>
 </head>
 <body>
@@ -2382,6 +2420,61 @@ body.mobile-view .ep-footer button{flex:1;min-height:42px}
 </div>
 
 <script>
+/* DP_NAV_2128 */
+;(() => {
+ if(typeof document==="undefined" || typeof document.querySelector!=="function")return;
+ const nav=document.querySelector("#panel .sidebar nav.tabs");
+ if(!nav || !nav.parentNode || !nav.children || !document.createElement || document.getElementById("dpAppearance2128"))return;
+ const styles=[
+  ["Obsidian Telemetry","#080e19","#111d30","#6ab9ff","12px","01234","left"],
+  ["Cobalt Glass HUD","#040e25","#10285a","#67e8f9","20px 5px","03124","grid"],
+  ["Carbon Amber Pro","#100e0b","#241d15","#fbbf24","4px 14px 14px 4px","10423","right"],
+  ["Neon Cyber Tactical","#0d071b","#211435","#e879f9","2px","40231","top"],
+  ["iOS Platinum Light","#e8eef7","#ffffff","#075cad","18px","03412","left"],
+  ["Stealth OLED Pure","#000000","#0b0b0b","#c7f9e7","3px","04123","dense"],
+  ["Liquid Glass Pro","#061b22","#10333f","#5eead4","26px","30214","right"],
+  ["Hyper Racing HUD","#150a0f","#2b151b","#ff818e","3px 17px","02143","grid"],
+  ["Solar Gold","#151108","#2a2113","#ffda75","20px 20px 6px 6px","12034","top"],
+  ["Cyber Cobalt","#050d22","#102047","#91acff","8px","40312","dense"]
+ ];
+ const group=[];
+ for(const child of Array.from(nav.children)){
+   if(child.classList.contains("sb-group-lbl")) group.push([]);
+   if(group.length) group[group.length-1].push(child);
+ }
+ const tools=document.createElement("div");
+ tools.id="dpAppearance2128";
+ const select=document.createElement("select");
+ select.setAttribute("aria-label","Apariencia del panel");
+ styles.forEach((row,i)=>select.add(new Option(row[0],String(i))));
+ const search=document.createElement("input");
+ search.type="search";search.placeholder="Filtrar pestañas";search.setAttribute("aria-label","Filtrar pestañas");
+ tools.append(select,search);
+ nav.before(tools);
+ const root=document.documentElement;
+ function apply(i){
+   if(!Number.isInteger(i)||!styles[i])i=0;
+   select.value=String(i);
+   const [name,bg,box,accent,radius,order,layout]=styles[i];
+   root.dataset.dpstyle=String(i);root.dataset.dpmenu=layout;
+   const values={bg,box,accent,radius,ink:i===4?"#152439":"#f1f6ff",muted:i===4?"#475569":"#bbc9dc",duration:(160+i*19)+"ms"};
+   Object.entries(values).forEach(([k,v])=>root.style.setProperty("--dp-"+k,v));
+   if(group.length===5) for(const index of order) nav.append(...group[Number(index)]);
+   try{localStorage.setItem("dp.appearance.v1",String(i))}catch{}
+ }
+ let initial=0;
+ try{initial=Number(localStorage.getItem("dp.appearance.v1"))}catch{}
+ apply(initial);
+ select.onchange=()=>apply(Number(select.value));
+ const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+ search.oninput=()=>{
+   const q=clean(search.value.trim());
+   for(const [head,...buttons] of group){
+     buttons.forEach(btn=>btn.classList.toggle("dp-filtered",!!q&&!clean(btn.textContent).includes(q)));
+     head.classList.toggle("dp-filtered",!!q&&buttons.every(b=>b.classList.contains("dp-filtered")));
+   }
+ };
+})();
 const $ = id => document.getElementById(id);
 const RANKS = ${JSON.stringify(RANKS_16)};
 $("eRank").innerHTML = RANKS.map(r => \`<option value="\${r}">\${r}</option>\`).join("");

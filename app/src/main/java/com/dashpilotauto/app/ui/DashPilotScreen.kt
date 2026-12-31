@@ -1,5 +1,9 @@
 package com.dashpilotauto.app.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
@@ -775,13 +779,22 @@ fun DashPilotScreen(
         surfaceVariant = palette222.elevatedSurface, onSurface = palette222.textPrimary,
         onBackground = palette222.textPrimary, onSurfaceVariant = palette222.textSecondary
     )
+    val shell = shellId(theme,palette222)
+    val navAtTop = shell in listOf(1,3,5,9)
+    val nav: @Composable () -> Unit = {
+        ShellNav(shell,palette222,area,!permSnap222.allOk,effectiveReduceMotion222) { target ->
+            search = ""
+            area = target
+            page = null
+        }
+    }
     MaterialTheme(colorScheme = colors) {
-        Column(Modifier.fillMaxSize().background(palette222.background).statusBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().background(palette222.background).statusBarsPadding().imePadding().then(if(navAtTop) Modifier.navigationBarsPadding() else Modifier)) {
             com.dashpilotauto.app.billing.MembershipCountdownHeader(auth = authUi, license = licenseUi)
             Surface(
                 color = palette222.cardSurface.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, palette222.borderColor.copy(alpha = 0.45f)),
-                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                shape = shellShape(shell),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -842,6 +855,7 @@ fun DashPilotScreen(
                     }
                 }
             }
+            if(navAtTop) nav()
             if (page == null && area == ProArea.HOME) {
                 OutlinedTextField(
                     value = search,
@@ -990,8 +1004,25 @@ fun DashPilotScreen(
                                         accepted.size, history.count { !it.accepted })
                                 }
                             } else {
-                                items(ProPage.entries.filter { it.area == area }) { target ->
-                                    ProMenuRow(theme, target) { open(target) }
+                                val groups = ProPage.entries.filter { it.area == area }.groupBy { shellGroup(it) }
+                                val priority = when(area) {
+                                    ProArea.ACTIVITY -> "Registros y ganancias"
+                                    ProArea.SETTINGS -> if(shell in listOf(1,3,4,6,9)) "Personalización" else "Cuenta y planes"
+                                    ProArea.DELIVERY -> if(shell==2 || shell==8) "Cliente y acceso" else "En ruta"
+                                    else -> "Decisiones"
+                                }
+                                groups.keys.sortedBy { if(it==priority) 0 else 1 }.forEach { section ->
+                                    item(key="section_"+section) {
+                                        Text(if(shell==3 || shell==7) section.uppercase(Locale.ROOT) else section,
+                                            color=palette222.textPrimary,fontWeight=FontWeight.ExtraBold,
+                                            fontSize=if(shell==5) 13.sp else 16.sp,modifier=Modifier.padding(top=6.dp))
+                                    }
+                                    items(groups.getValue(section).sortedBy { when(it) {
+                                        ProPage.HISTORY,ProPage.THEMES,ProPage.CUENTA -> 0
+                                        else -> 1
+                                    } },key={it.name}) { target ->
+                                        ProMenuRow(theme,target) { open(target) }
+                                    }
                                 }
                             }
                             ProPage.FILTERS -> {
@@ -1067,6 +1098,7 @@ fun DashPilotScreen(
                                 item(key = "operational_center_2124") { HomeProSuiteLauncherCard(theme) }
                             }
                             ProPage.HISTORY -> {
+                                item(key="panel_shift_2128") { PanelResetCard(theme) }
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "driver_ledger_211") { DriverLedger211Card(theme.cardSurface, theme.textPrimary) }
                                 item(key = "field_journal_215r2") { FieldJournal215R2Card(theme.cardSurface, theme.textPrimary) }
@@ -1191,51 +1223,7 @@ fun DashPilotScreen(
                     }
                 }
             }
-            Surface(
-                color = palette222.cardSurface,
-                border = BorderStroke(1.dp, palette222.borderColor.copy(alpha = 0.45f)),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ProArea.entries.forEach { target ->
-                        val selected = area == target
-                        val showAlertDot = target == ProArea.SETTINGS && !permSnap222.allOk
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (selected) androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(palette222.primaryAccent.copy(alpha = 0.25f), palette222.elevatedSurface)
-                                    ) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                                )
-                                .border(
-                                    width = if (selected) 1.dp else 0.dp,
-                                    color = if (selected) palette222.secondaryAccent.copy(alpha = 0.5f) else Color.Transparent,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .clickable { search = ""; area = target; page = null }.heightIn(min = 58.dp).padding(vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Box {
-                                Icon(target.icon, contentDescription = target.label,
-                                    tint = if (selected) palette222.secondaryAccent else palette222.textSecondary, modifier = Modifier.size(22.dp))
-                                if (showAlertDot) {
-                                    Box(
-                                        Modifier.size(8.dp).align(Alignment.TopEnd)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(Color(0xFFEF4444))
-                                    )
-                                }
-                            }
-                            Text(target.label, fontSize = 10.sp, maxLines = 1,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (selected) palette222.textPrimary else palette222.textSecondary)
-                        }
-                    }
-                }
-            }
+            if(!navAtTop) nav()
         }
     }
 }
@@ -1254,9 +1242,11 @@ private fun ProMenuRow(theme: AppThemeStyle, target: ProPage, onClick: () -> Uni
     val rawBadge = OnboardingUxManager222.badgeForPage(target.name, perms)
     val badgeSpec = VisualDesignPrefs222.resolveSemanticBadge(rawBadge)
 
+    val mode = shellId(theme,palette)
+    val tight = mode==5 || mode==3
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(palette.cardCornerDp.dp),
+        shape = shellShape(mode),
         color = palette.cardSurface,
         border = BorderStroke(
             width = if (badgeSpec?.label == "OBLIGATORIO") 1.5.dp else palette.borderWidthDp.dp,
@@ -1265,24 +1255,28 @@ private fun ProMenuRow(theme: AppThemeStyle, target: ProPage, onClick: () -> Uni
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.padding(14.dp),
+            Modifier.padding(if(tight) 9.dp else 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val mark: @Composable ()->Unit = {
             Box(
                 Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(if(tight) 36.dp else 46.dp)
+                    .clip(shellShape(mode))
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
                             listOf(palette.primaryAccent.copy(alpha = 0.24f), palette.elevatedSurface)
                         )
                     )
-                    .border(1.dp, (badgeSpec?.color ?: palette.secondaryAccent).copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+                    .border(1.dp, (badgeSpec?.color ?: palette.secondaryAccent).copy(alpha = 0.4f), shellShape(mode)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(target.icon, contentDescription = null, tint = badgeSpec?.color ?: palette.secondaryAccent)
             }
+            }
+            val trailing = mode==2 || mode==6 || mode==8
+            if(!trailing) mark()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1303,7 +1297,7 @@ private fun ProMenuRow(theme: AppThemeStyle, target: ProPage, onClick: () -> Uni
                 }
                 Text(target.detail, color = palette.textSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = palette.textSecondary)
+            if(trailing) mark() else Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = palette.textSecondary)
         }
     }
 }
@@ -2859,5 +2853,105 @@ private fun ScrollableOrganizedMenu(
             onCenter = onToggleLayoutMode,
             onRight = { onSelectTab(focusedTab) }
         )
+    }
+}
+
+private fun shellId(theme:AppThemeStyle,p:ResolvedVisualPalette222):Int = when(p.vipTheme?.storeItemKey) {
+    "theme_solar_gold" -> 8
+    "theme_cyber_cobalt" -> 9
+    else -> when(theme) {
+        AppThemeStyle.OBSIDIAN_TELEMETRY -> 0
+        AppThemeStyle.COBALT_GLASS_HUD -> 1
+        AppThemeStyle.CARBON_AMBER_PRO -> 2
+        AppThemeStyle.NEON_CYBER_TACTICAL -> 3
+        AppThemeStyle.IOS_PLATINUM_LIGHT -> 4
+        AppThemeStyle.STEALTH_OLED_PURE -> 5
+        AppThemeStyle.LIQUID_GLASS_PRO -> 6
+        AppThemeStyle.HYPER_RACING_HUD -> 7
+    }
+}
+private fun shellShape(id:Int):androidx.compose.ui.graphics.Shape = when(id) {
+    0 -> RoundedCornerShape(12.dp)
+    1 -> RoundedCornerShape(20.dp,6.dp,20.dp,6.dp)
+    2 -> RoundedCornerShape(4.dp,14.dp,14.dp,4.dp)
+    3 -> androidx.compose.foundation.shape.CutCornerShape(10.dp,2.dp,10.dp,2.dp)
+    4 -> RoundedCornerShape(17.dp)
+    5 -> RoundedCornerShape(3.dp)
+    6 -> RoundedCornerShape(26.dp)
+    7 -> androidx.compose.foundation.shape.CutCornerShape(0.dp,13.dp,0.dp,13.dp)
+    8 -> RoundedCornerShape(22.dp,22.dp,7.dp,7.dp)
+    else -> androidx.compose.foundation.shape.CutCornerShape(8.dp)
+}
+private fun shellGroup(p:ProPage):String = when(p) {
+    ProPage.FILTERS,ProPage.STORES,ProPage.ORDER_ASSIST -> "Decisiones"
+    ProPage.OFFER_LAB,ProPage.PROMOS -> "Explorar"
+    ProPage.ROUTES,ProPage.STAGES -> "En ruta"
+    ProPage.MESSAGES,ProPage.CLIENTS,ProPage.GATES -> "Cliente y acceso"
+    ProPage.HISTORY,ProPage.SUMMARY,ProPage.READINGS -> "Registros y ganancias"
+    ProPage.GAMIFICATION,ProPage.MOTIVATION,ProPage.RANKED -> "Progreso"
+    ProPage.PROTECTION,ProPage.AUTOMATION_PRO,ProPage.TAP_EFFECTS -> "Asistencia"
+    ProPage.CUENTA,ProPage.PAGOS,ProPage.WALLET -> "Cuenta y planes"
+    ProPage.BUBBLE,ProPage.THEMES,ProPage.VOICE -> "Personalización"
+    else -> "Sistema"
+}
+
+@Composable
+private fun ShellNav(id:Int, p:ResolvedVisualPalette222, area:ProArea, warn:Boolean, calm:Boolean, go:(ProArea)->Unit) {
+    val top=id in listOf(1,3,5,9)
+    val floating=id in listOf(4,6,8)
+    val shape=shellShape(id)
+    val order=listOf("01234","02134","03124","01324","01234","03214","02134","01234","03124","01324")[id]
+    val items=order.map { ProArea.entries[it-'0'] }
+    val base=if(top) Modifier else Modifier.navigationBarsPadding()
+    Surface(modifier=base.fillMaxWidth().padding(horizontal=if(floating) 12.dp else 0.dp,vertical=if(floating) 6.dp else 0.dp),
+        color=if(id==5) p.background else p.cardSurface,
+        shape=if(floating) shape else RoundedCornerShape(0.dp),
+        border=BorderStroke(1.dp,p.borderColor.copy(alpha=.55f)),shadowElevation=if(floating) 6.dp else 0.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scrolling=maxWidth<310.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.17f
+            val scroll=androidx.compose.foundation.rememberScrollState()
+            val density=androidx.compose.ui.platform.LocalDensity.current
+            val selected=items.indexOf(area)
+            LaunchedEffect(id,selected,scrolling,scroll.maxValue) {
+                if(scrolling) scroll.scrollTo(with(density){(selected*86).dp.roundToPx()}.coerceAtMost(scroll.maxValue))
+            }
+            Row((if(scrolling) Modifier.horizontalScroll(scroll) else Modifier.fillMaxWidth()).padding(4.dp),
+                horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically) {
+                items.forEachIndexed { i,t ->
+                    val on=area==t
+                    val progress by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue=if(on) 1f else 0f,
+                        animationSpec=androidx.compose.animation.core.tween(if(calm) 0 else 180+id*14),label="nav2128")
+                    val accent=if(p.isLight) p.primaryAccent else p.secondaryAccent
+                    val tint=if(on) p.textPrimary else p.textSecondary
+                    val width=if(scrolling) Modifier.width(86.dp) else Modifier.weight(if(on && id in listOf(1,6,7)) 1.36f else 1f)
+                    val stripe=if(id==7 || id==3 || id==9) 3.dp else 2.dp
+                    Column(width.heightIn(min=48.dp).clip(shape)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                            accent.copy(alpha=progress*if(id==5) .06f else .22f),p.elevatedSurface.copy(alpha=progress*.45f))))
+                        .selectable(selected=on,role=androidx.compose.ui.semantics.Role.Tab,onClick={go(t)})
+                        .padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                        verticalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterVertically)) {
+                        if(top) Spacer(Modifier.fillMaxWidth(.57f).height(stripe).background(accent.copy(alpha=progress)))
+                        if(id==3 || id==7) Text("0${i+1}",fontSize=9.sp,color=tint,fontWeight=FontWeight.Bold)
+                        if(id==2 || id==9) Text(t.label,color=tint,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Box {
+                            if(id!=5 || (warn && t==ProArea.SETTINGS)) Icon(t.icon,null,tint=if(on) accent else tint,
+                                modifier=Modifier.size(20.dp).graphicsLayer {
+                                    val wave=progress*(1f-progress)*4f
+                                    rotationZ=when(id){ 2,7 -> -9f*wave; 6,8 -> 10f*wave; else -> 0f }
+                                    translationY=if(id==0 || id==4) -4.dp.toPx()*wave else 0f
+                                    scaleX=1f+.12f*progress
+                                    scaleY=scaleX
+                                })
+                            if(warn && t==ProArea.SETTINGS) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(Color(0xFFEF4444),CircleShape))
+                        }
+                        if(id!=2 && id!=9) Text(t.label,fontSize=if(id==5) 11.sp else 10.sp,
+                            maxLines=1,overflow=TextOverflow.Ellipsis,color=tint,fontWeight=if(on) FontWeight.Black else FontWeight.Medium)
+                        if(!top) Spacer(Modifier.fillMaxWidth(if(id==4) .21f else .62f).height(stripe).background(accent.copy(alpha=progress),CircleShape))
+                    }
+                }
+            }
+        }
     }
 }

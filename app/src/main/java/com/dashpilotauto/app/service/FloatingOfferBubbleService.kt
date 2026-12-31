@@ -468,7 +468,7 @@ fun BubbleThemeWrapper(
     Surface(
         color = Color.Transparent,
         contentColor = style.contentColor,
-        shape = RoundedCornerShape(style.panelCornerDp),
+        shape = theme.facetShape(true),
         border = BorderStroke(style.borderWidthDp, style.borderColor),
         shadowElevation = style.shadowElevation,
         modifier = Modifier
@@ -487,7 +487,21 @@ fun BubbleThemeWrapper(
             Box(
                 modifier = Modifier
                     .background(style.bgBrush)
-                    .padding(12.dp)
+                    .drawBehind {
+                        val c = style.borderColor.copy(alpha=if(nightDim) .32f else .72f)
+                        val w=size.width
+                        val h=size.height
+                        val d=3.dp.toPx()
+                        when(theme) {
+                            BubbleDesign.GLASSMORPHISM -> drawCircle(Color.White.copy(alpha=.055f),w*.68f,Offset(.24f*w,-.35f*w))
+                            BubbleDesign.NEUMORPHISM -> drawLine(Color.White.copy(alpha=.38f),Offset(w*.11f,d),Offset(w*.89f,d),d)
+                            BubbleDesign.NEON_CYBERPUNK -> for(i in 0..8) drawLine(c,Offset(d,d*(9+i*2)),Offset(d,d*(10+i*2)),d)
+                            BubbleDesign.MATERIAL_YOU -> drawCircle(c.copy(alpha=.13f),w*.46f,Offset(w,h))
+                            BubbleDesign.STEALTH_OLED -> drawLine(c,Offset(w*.39f,d),Offset(w*.61f,d),d,StrokeCap.Round)
+                            BubbleDesign.HYPER_RACING -> for(i in 0..6) drawLine(c,Offset(w*.22f+i*d*2,0f),Offset(w*.22f+(i*2-1)*d,d*2),d)
+                        }
+                    }
+                    .padding(horizontal=if(theme==BubbleDesign.STEALTH_OLED) 8.dp else 12.dp,vertical=12.dp)
             ) { content() }
         }
     }
@@ -1009,8 +1023,10 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
 
                 val nowMs = rememberHistorySummaryNow(appHistory)
                 val zone = ZoneId.systemDefault()
-                val summary = remember(appHistory, nowMs, zone) {
-                    CommandCenterSummaryEngine.calculate(appHistory, nowMs, zone)
+                val cut = if (mainHost) com.dashpilotauto.app.ui.panelCutoff(showingSimHistory) else 0L
+                val panelSession = cut >= CommandCenterSummaryEngine.startOfPeriod(nowMs, zone)
+                val summary = remember(appHistory, nowMs, zone, cut) {
+                    com.dashpilotauto.app.engine.PanelPeriod.summary(appHistory, nowMs, zone, cut)
                 }
                 // LAB fallback stays separate; real and simulated ledgers are never mixed.
                 val useLabFallback = !mainHost && summary.acceptedCount + summary.rejectedCount == 0
@@ -1060,6 +1076,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                     tenMinLoopForever = tenMinLoopForever,
                     tenMinRepeatSec = tenMinRepeatSec,
                     simulatorHistory = showingSimHistory,
+                    panelSession = panelSession,
                     acceptedCount = acceptedTodayCount,
                     acceptedSum = acceptedTodaySum,
                     rejectedCount = rejectedTodayCount,
@@ -1317,6 +1334,7 @@ private fun CompactActionBubbleOverlay(
     tenMinLoopForever: Boolean = true,
     tenMinRepeatSec: Int = 4,
     simulatorHistory: Boolean = false,
+    panelSession: Boolean = false,
     acceptedCount: Int,
     acceptedSum: Double,
     rejectedCount: Int,
@@ -1378,8 +1396,9 @@ private fun CompactActionBubbleOverlay(
     val gamifState by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
     val authSync by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
     val syncedBubbleLevel = if (authSync.isLoggedIn) authSync.userLevel.coerceAtLeast(1) else gamifState.level
-    val syncedBubbleRank = gamifState.tier.title.replace("Diamante ", "")
-    val diamondColor = Color(gamifState.tier.primaryHex)
+    val prismTier = com.dashpilotauto.app.engine.DriverDiamondTier.forLevel(syncedBubbleLevel)
+    val syncedBubbleRank = prismTier.title.replace("Diamante ", "")
+    val diamondColor = Color(prismTier.primaryHex)
     val pendingCountdown by AppPrefs.pendingActionCountdownFlow.collectAsState()
     // R3: la vista representa la fase del motor, no el ajuste global de voz.
     fun remainingCountdownMs(): Long = pendingCountdown.remainingMs(
@@ -1896,48 +1915,36 @@ private fun CompactActionBubbleOverlay(
                     verticalArrangement = Arrangement.spacedBy(scaledDp(8f, cardScale))
                 ) {
                     val panelMotionAllowed = LocalCoreMotionAllowed.current
-                    var panelMotionWindow by remember(state.expanded, hasActiveOffer, gamifState.level, gamifState.tier, panelMotionAllowed) { mutableStateOf(true) }
-                    LaunchedEffect(state.expanded, hasActiveOffer, gamifState.level, gamifState.tier, panelMotionAllowed) {
+                    var panelMotionWindow by remember(state.expanded, hasActiveOffer, syncedBubbleLevel, prismTier, panelMotionAllowed) { mutableStateOf(true) }
+                    LaunchedEffect(state.expanded, hasActiveOffer, syncedBubbleLevel, prismTier, panelMotionAllowed) {
                         if (state.expanded && !hasActiveOffer && panelMotionAllowed) {
                             delay(8_000L)
                             panelMotionWindow = false
                         }
                     }
-                    val panelSpinState = if (panelMotionAllowed && state.expanded && (hasActiveOffer || panelMotionWindow)) {
-                        val panelSpinInf = rememberInfiniteTransition(label = "panelDiamondSpin")
-                        panelSpinInf.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-                        label = "panelSpin"
-                        )
-                    } else null
+                    val panelGemMoving = panelMotionAllowed && state.expanded && (hasActiveOffer || panelMotionWindow)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = diamondColor.copy(alpha = 0.20f),
-                            border = BorderStroke(1.4.dp, diamondColor),
-                            shape = RoundedCornerShape(999.dp)
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = Color(0xFF091326),
+                            border = BorderStroke(1.dp, diamondColor),
+                            shape = activeDesign.facetShape(true)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(
-                                    text = gamifState.tier.symbol,
-                                    color = diamondColor,
-                                    fontSize = scaledSp(14f, fontScale),
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.graphicsLayer { rotationZ = panelSpinState?.value ?: 0f }
-                                )
+                                RotatingFacetedDiamond(diamondColor, Color(prismTier.secondaryHex), 26.dp, panelGemMoving)
                                 Text(
                                     text = "Nv.$syncedBubbleLevel · $syncedBubbleRank",
                                     color = diamondColor,
                                     fontSize = scaledSp(10.5f, fontScale),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     fontWeight = FontWeight.Black
                                 )
                             }
@@ -2261,6 +2268,17 @@ private fun CompactActionBubbleOverlay(
                         )
                     }
 
+                        val rollUpAccepted by animateFloatAsState(
+                            targetValue = acceptedSum.toFloat(),
+                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 650 else 0),
+                            label = "rollUpAcceptedSum"
+                        )
+                        val rollUpRejected by animateFloatAsState(
+                            targetValue = rejectedSum.toFloat(),
+                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 550 else 0),
+                            label = "rollUpRejectedSum"
+                        )
+                    PrismDashboard(activeDesign, offer = {
                     BubbleProOfferCard(
                         state = state,
                         design = activeDesign,
@@ -2278,24 +2296,9 @@ private fun CompactActionBubbleOverlay(
                         fontScale = fontScale,
                         metricMotionEnabled = !isDragging && !nearDiscard && state.expanded && LocalCoreMotionAllowed.current
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(scaledDp(6f, cardScale)),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val rollUpAccepted by animateFloatAsState(
-                            targetValue = acceptedSum.toFloat(),
-                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 650 else 0),
-                            label = "rollUpAcceptedSum"
-                        )
-                        val rollUpRejected by animateFloatAsState(
-                            targetValue = rejectedSum.toFloat(),
-                            animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 550 else 0),
-                            label = "rollUpRejectedSum"
-                        )
+                    }, accepted = {
                         DynamicSumStatBox(
-                            label = if (simulatorHistory) "ACEPT. SIM" else "ACEPT. HOY",
+                            label = if (simulatorHistory) "ACEPT. SIM" else if (panelSession) "ACEPT. TURNO" else "ACEPT. HOY",
                             amountText = "$" + String.format(Locale.US, "%.2f", rollUpAccepted.toDouble()),
                             countText = "$acceptedCount órd.",
                             baseColor = neonGreen,
@@ -2304,10 +2307,11 @@ private fun CompactActionBubbleOverlay(
                             cornerDp = structStyle.cardCornerDp,
                             cardScale = cardScale,
                             fontScale = fontScale,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
+                    }, rejected = {
                         DynamicSumStatBox(
-                            label = if (simulatorHistory) "RECH. SIM" else "RECH. HOY",
+                            label = if (simulatorHistory) "RECH. SIM" else if (panelSession) "RECH. TURNO" else "RECH. HOY",
                             amountText = "$" + String.format(Locale.US, "%.2f", rollUpRejected.toDouble()),
                             countText = "$rejectedCount órd.",
                             baseColor = neonRed,
@@ -2316,8 +2320,9 @@ private fun CompactActionBubbleOverlay(
                             cornerDp = structStyle.cardCornerDp,
                             cardScale = cardScale,
                             fontScale = fontScale,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
+                    }, rate = {
                         DynamicSumStatBox(
                             label = "AR100",
                             amountText = "$ar100Percent%",
@@ -2328,9 +2333,9 @@ private fun CompactActionBubbleOverlay(
                             cornerDp = structStyle.cardCornerDp,
                             cardScale = cardScale,
                             fontScale = fontScale,
-                            modifier = Modifier.weight(0.95f)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
+                    })
 
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(structStyle.pillCornerDp)).background(structStyle.boxBg).padding(3.dp),
@@ -3254,10 +3259,10 @@ fun BubbleProOfferCard(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().prismEntrance(design,metricPulse,metricMotionEnabled && !nightDim && LocalCoreMotionAllowed.current),
         color = surfaceColor,
         contentColor = textPrimary,
-        shape = RoundedCornerShape(style.cardCornerDp),
+        shape = design.facetShape(true),
         border = eliteBorderStroke
     ) {
 
@@ -3345,6 +3350,7 @@ fun BubbleProOfferCard(
                 val isUnicornOffer = (telemetry.payout ?: 0.0) >= 20.0 || (telemetry.dollarsPerMile ?: 0.0) >= 3.0
                 val isStrongOffer = (telemetry.dollarsPerMile ?: 0.0) >= 2.0
                 val pricePalette = when {
+                    isLightCard -> resolveMetricPalette("PRECIO", true, false)
                     isUnicornOffer -> DynamicMetricPalette(Color(0xFFFACC15), Color(0xFFFEF08A))
                     isStrongOffer -> DynamicMetricPalette(Color(0xFF4ADE80), Color(0xFF00E5FF))
                     else -> resolveMetricPalette("PRECIO", isLightCard, nightDim)
@@ -3381,6 +3387,22 @@ fun BubbleProOfferCard(
                 val heroPriceMod = if (telemetry.payout != null) Modifier.bubbleMetricMotion(
                     metricPulse, pricePalette.primary, pricePalette.secondary, hero = true, nightDim = nightDim, animStyle = animStyle
                 ) else Modifier
+                val shop: @Composable () -> Unit = {
+                Text(
+                    text = if (privacyMode) {
+                        "Comercio oculto"
+                    } else {
+                        merchant
+                    },
+                    color = textPrimary,
+                    fontSize = scaledSp(14f, fontScale),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                }
+                val merchantFirst = design == BubbleDesign.NEUMORPHISM || design == BubbleDesign.STEALTH_OLED || design == BubbleDesign.NEON_CYBERPUNK
+                if (merchantFirst) shop()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -3430,18 +3452,7 @@ fun BubbleProOfferCard(
                     }
                 }
 
-                Text(
-                    text = if (privacyMode) {
-                        "Comercio oculto"
-                    } else {
-                        merchant
-                    },
-                    color = textPrimary,
-                    fontSize = scaledSp(14f, fontScale),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!merchantFirst) shop()
 
                 if (showDetails) {
 
@@ -3451,7 +3462,8 @@ fun BubbleProOfferCard(
                         )
                     )
 
-                    metrics.chunked(2).forEachIndexed { rowIdx, cells ->
+                    val lanes = if (design == BubbleDesign.STEALTH_OLED || design == BubbleDesign.NEON_CYBERPUNK) 1 else 2
+                    metrics.chunked(lanes).forEachIndexed { rowIdx, cells ->
 
                         Row(
                             modifier =
@@ -3461,7 +3473,7 @@ fun BubbleProOfferCard(
                         ) {
 
                             cells.forEachIndexed { colIdx, metric ->
-                                val slotIdx = rowIdx * 2 + colIdx + 1
+                                val slotIdx = rowIdx * lanes + colIdx + 1
                                 val mPalette = resolveMetricPalette(metric.first, isLightCard, nightDim)
                                 val mDynamicColor = if (metric.second != "Sin dato") {
                                     animatedMetricColor(metricPulse, mPalette, slotIndex = slotIdx)
@@ -3473,17 +3485,16 @@ fun BubbleProOfferCard(
                                     color = cellColor,
                                     border = BorderStroke(1.dp, mDynamicColor.copy(alpha = 0.45f)),
                                     shape =
-                                        RoundedCornerShape(10.dp)
+                                        when(design) {
+                                            BubbleDesign.NEON_CYBERPUNK -> androidx.compose.foundation.shape.CutCornerShape(6.dp)
+                                            BubbleDesign.MATERIAL_YOU -> RoundedCornerShape(15.dp,5.dp,15.dp,5.dp)
+                                            BubbleDesign.HYPER_RACING -> androidx.compose.foundation.shape.CutCornerShape(0.dp,9.dp,0.dp,9.dp)
+                                            BubbleDesign.STEALTH_OLED -> RoundedCornerShape(2.dp)
+                                            else -> RoundedCornerShape(12.dp)
+                                        }
                                 ) {
 
-                                    Column(
-                                        modifier =
-                                            Modifier.padding(8.dp),
-                                        verticalArrangement =
-                                            Arrangement.spacedBy(
-                                                3.dp
-                                            )
-                                    ) {
+                                    PrismMetricLayout(design) {
 
                                         Text(
                                             text = metric.first,
@@ -3525,12 +3536,7 @@ fun BubbleProOfferCard(
                                 }
                             }
 
-                            if (cells.size == 1) {
-                                Spacer(
-                                    modifier =
-                                        Modifier.weight(1f)
-                                )
-                            }
+
                         }
                     }
 
@@ -3575,94 +3581,164 @@ private fun RotatingFacetedDiamond(
     sizeDp: Dp,
     animateDecorations: Boolean = true
 ) {
-    val (angleRad, tiltWave) = if (animateDecorations && LocalCoreMotionAllowed.current) {
-        val inf = rememberInfiniteTransition(label = "realDiamond3D")
-        val angleRad = inf.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2.0).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "diamondAngle3D"
-        ).value
-        val tiltWave = inf.animateFloat(
-        initialValue = -0.22f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "diamondTilt3D"
-        ).value
-        angleRad to tiltWave
-    } else 0f to 0f
-
-    Canvas(modifier = Modifier.size(sizeDp)) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-        val cy = h * 0.48f
-        val scale = minOf(w, h) * 0.44f
-        val sides = 8
-
-        data class Vec3(val x: Float, val y: Float, val z: Float)
-        fun project(v: Vec3): Pair<Offset, Float> {
-            val cosY = kotlin.math.cos(angleRad.toDouble()).toFloat()
-            val sinY = kotlin.math.sin(angleRad.toDouble()).toFloat()
-            val x1 = v.x * cosY - v.z * sinY
-            val z1 = v.x * sinY + v.z * cosY
-            val cosX = kotlin.math.cos((0.36f + tiltWave).toDouble()).toFloat()
-            val sinX = kotlin.math.sin((0.36f + tiltWave).toDouble()).toFloat()
-            val y2 = v.y * cosX - z1 * sinX
-            val z2 = v.y * sinX + z1 * cosX
-            val persp = 3.2f / (3.2f - z2)
-            return Offset(cx + x1 * scale * persp, cy + y2 * scale * persp) to z2
+    // Rotate a convex brilliant mesh around its vertical axis. Read phase in draw only.
+    val phase = if (animateDecorations && LocalCoreMotionAllowed.current)
+        rememberInfiniteTransition(label = "brilliant").animateFloat(
+            0f, 6.2831855f, infiniteRepeatable(tween(5400, easing = LinearEasing)),
+            label = "azimuth"
+        ) else null
+    val facet = remember { Path() }
+    val p = remember { FloatArray(52) }
+    Canvas(Modifier.size(sizeDp)) {
+        val a = phase?.value ?: 0.24f
+        val r = size.minDimension * .47f
+        val tilt = .24f + .08f * kotlin.math.sin(a)
+        val ct = kotlin.math.cos(tilt)
+        val st = kotlin.math.sin(tilt)
+        val y0 = center.y - .025f*r*kotlin.math.sin(2f*a)
+        fun vertex(i:Int, x:Float, y:Float, z:Float) {
+            p[i*2] = center.x + r*x
+            p[i*2+1] = y0 + r*(y*ct + z*st)
         }
-
-        val crown = (0 until sides).map { i ->
-            val a = (i * 2.0 * Math.PI / sides).toFloat()
-            Vec3(kotlin.math.cos(a.toDouble()).toFloat() * 0.54f, -0.72f, kotlin.math.sin(a.toDouble()).toFloat() * 0.54f)
+        for(i in 0..7) {
+            val t = a + i*.7853982f
+            val x = kotlin.math.cos(t)
+            val z = kotlin.math.sin(t)
+            vertex(i, .58f*x, -.68f, .58f*z)
+            vertex(8+i, x, -.23f, z)
+            vertex(16+i, .98f*x, -.15f, .98f*z)
         }
-        val girdle = (0 until sides).map { i ->
-            val a = ((i + 0.5f) * 2.0 * Math.PI / sides).toFloat()
-            Vec3(kotlin.math.cos(a.toDouble()).toFloat() * 0.98f, -0.22f, kotlin.math.sin(a.toDouble()).toFloat() * 0.98f)
-        }
-        val apex = Vec3(0f, 1.05f, 0f)
-
-        data class Face(val pts: List<Offset>, val depth: Float, val light: Float)
-        val faces = mutableListOf<Face>()
-
-        fun addFace(verts: List<Vec3>, lightBias: Float) {
-            val projected = verts.map(::project)
-            val avgZ = projected.map { it.second }.average().toFloat()
-            val light = ((avgZ + 1.1f) / 2.2f + lightBias).coerceIn(0.15f, 1f)
-            faces.add(Face(projected.map { it.first }, avgZ, light))
-        }
-
-        // Tabla superior
-        addFace(crown, 0.25f)
-        // Facetas de corona y pabellón inferior
-        for (i in 0 until sides) {
-            val next = (i + 1) % sides
-            addFace(listOf(crown[i], crown[next], girdle[i]), 0.12f)
-            addFace(listOf(crown[next], girdle[next], girdle[i]), 0.05f)
-            addFace(listOf(girdle[i], girdle[next], apex), -0.08f)
-        }
-
-        // Ordenar de atrás hacia adelante (Painter's algorithm)
-        faces.sortedBy { it.depth }.forEach { face ->
-            val path = Path().apply {
-                moveTo(face.pts.first().x, face.pts.first().y)
-                for (k in 1 until face.pts.size) lineTo(face.pts[k].x, face.pts[k].y)
-                close()
+        vertex(24,0f,.97f,0f)
+        vertex(25,0f,-.68f,0f)
+        val shadow = lerp(Color(0xFF040717),primaryColor,.39f)
+        val rim = Stroke(width = (r*.018f).coerceAtLeast(.55f))
+        fun face(i:Int,j:Int,k:Int,light:Float) {
+            val x=p[2*i]; val y=p[2*i+1]
+            val u=p[2*j]; val v=p[2*j+1]
+            val m=p[2*k]; val n=p[2*k+1]
+            if ((u-x)*(n-y)-(v-y)*(m-x) <= 0f) return
+            facet.reset()
+            facet.moveTo(x,y); facet.lineTo(u,v); facet.lineTo(m,n); facet.close()
+            val l=light.coerceIn(0f,1f)
+            val tint=when {
+                l<.42f -> lerp(shadow,primaryColor,l/.42f)
+                l<.78f -> lerp(primaryColor,secondaryColor,(l-.42f)/.36f)
+                else -> lerp(secondaryColor,Color.White,(l-.78f)/.22f)
             }
-            val faceColor = lerp(primaryColor.copy(alpha = 0.85f), secondaryColor, face.light)
-            drawPath(path, color = faceColor)
-            drawPath(path, color = Color.White.copy(alpha = 0.25f + face.light * 0.45f), style = Stroke(width = 1.dp.toPx()))
+            drawPath(facet,tint)
+            drawPath(facet,Color.White.copy(alpha=.18f+.34f*l),style=rim)
+        }
+        for(i in 0..7) {
+            val j=(i+1)%8
+            val t=a+(i+.5f)*.7853982f
+            val shine=.5f+.5f*kotlin.math.cos(t*2f+1.4f)
+            val flash=shine*shine*shine*shine
+            face(25,i,j,.68f+.31f*shine)
+            face(i,8+i,8+j,.24f+.75f*shine)
+            face(i,8+j,j,.88f-.54f*shine)
+            face(8+i,16+i,16+j,.74f+.26f*flash)
+            face(8+i,16+j,8+j,.48f+.50f*shine)
+            face(16+i,24,16+j,.09f+.38f*shine+.52f*flash)
+        }
+        if (phase!=null && sizeDp.value>=20f) {
+            val f=(kotlin.math.cos(3f*a)*6f-5f).coerceAtLeast(0f)
+            val o=Offset(center.x-.46f*r,y0-.55f*r)
+            val d=r*.24f*f
+            drawLine(Color.White.copy(alpha=f),o-Offset(d,0f),o+Offset(d,0f),r*.036f)
+            drawLine(Color.White.copy(alpha=f),o-Offset(0f,d),o+Offset(0f,d),r*.036f)
         }
     }
 }
+
+private fun BubbleDesign.facetShape(panel:Boolean=false): androidx.compose.ui.graphics.Shape = when(this) {
+    BubbleDesign.GLASSMORPHISM -> if(panel) RoundedCornerShape(26.dp) else CircleShape
+    BubbleDesign.NEUMORPHISM -> RoundedCornerShape(if(panel) 18.dp else 15.dp)
+    BubbleDesign.NEON_CYBERPUNK -> androidx.compose.foundation.shape.CutCornerShape(13.dp,3.dp,13.dp,3.dp)
+    BubbleDesign.MATERIAL_YOU -> RoundedCornerShape(24.dp,8.dp,24.dp,8.dp)
+    BubbleDesign.STEALTH_OLED -> RoundedCornerShape(7.dp)
+    BubbleDesign.HYPER_RACING -> androidx.compose.foundation.shape.CutCornerShape(2.dp,14.dp,2.dp,14.dp)
+}
+
+@Composable
+private fun PrismTrim(design:BubbleDesign, accent:Color, moving:Boolean, modifier:Modifier) {
+    val phase=if(moving && LocalCoreMotionAllowed.current)
+        rememberInfiniteTransition(label="trim").animateFloat(0f,1f,
+            infiniteRepeatable(tween(3200,easing=LinearEasing)),label="glint") else null
+    Canvas(modifier) {
+        val w=size.width
+        val h=size.height
+        val t=phase?.value ?: .4f
+        val c=accent.copy(alpha=.72f)
+        val thin=1.dp.toPx()
+        when(design) {
+            BubbleDesign.GLASSMORPHISM -> {
+                drawArc(Color.White.copy(alpha=.48f),360f*t,62f,false,style=Stroke(thin*2))
+                drawArc(c,360f*t+180f,32f,false,style=Stroke(thin*2))
+            }
+            BubbleDesign.NEUMORPHISM -> {
+                drawRoundRect(Color.White.copy(alpha=.56f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),style=Stroke(thin*2))
+                drawLine(c,Offset(.29f*w,.1f*h),Offset(.71f*w,.1f*h),thin*2,StrokeCap.Round)
+                drawCircle(c,thin*1.8f,Offset(w*(.5f+.18f*kotlin.math.sin(t*6.283f)),.1f*h))
+            }
+            BubbleDesign.NEON_CYBERPUNK -> {
+                for(i in 0..5) {
+                    val x=w*(.28f+i*.078f)
+                    drawLine(if(i==(6*t).toInt()) Color.White else c,Offset(x,.1f*h),Offset(x+.04f*w,.1f*h),thin*2)
+                }
+                drawLine(c,Offset(.04f*w,h*.30f),Offset(.04f*w,h*.69f),thin*2)
+            }
+            BubbleDesign.MATERIAL_YOU -> for(i in 0..2)
+                drawCircle(c,thin*(1.8f+.6f*kotlin.math.sin(t*6.283f+i*2)),Offset(w*(.4f+i*.10f),h*.12f))
+            BubbleDesign.STEALTH_OLED -> {
+                drawCircle(c,thin*(1.5f+.45f*kotlin.math.sin(t*6.283f)),Offset(.12f*w,.12f*h))
+                drawLine(c,Offset(w*.23f,h*.12f),Offset(w*.48f,h*.12f),thin)
+            }
+            BubbleDesign.HYPER_RACING -> for(i in 0..7) {
+                val x=w*(.09f+i*.078f)
+                drawLine(if(i==(8*t).toInt()) Color.White else c,Offset(x,.16f*h),Offset(x+.05f*w,.06f*h),thin*2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrismDashboard(design:BubbleDesign, offer:@Composable ()->Unit,
+    accepted:@Composable ()->Unit, rejected:@Composable ()->Unit, rate:@Composable ()->Unit) {
+    val gap=Arrangement.spacedBy(6.dp)
+    val pair: @Composable ()->Unit = {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=gap) {
+            Box(Modifier.weight(1f)) { accepted() }
+            Box(Modifier.weight(1f)) { rejected() }
+        }
+    }
+    val trio: @Composable ()->Unit = {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if(maxWidth<250.dp) Column(verticalArrangement=gap) { pair(); rate() }
+            else Row(Modifier.fillMaxWidth(),horizontalArrangement=gap) {
+                Box(Modifier.weight(1f)) { accepted() }
+                Box(Modifier.weight(1f)) { rejected() }
+                Box(Modifier.weight(.88f)) { rate() }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=gap) {
+        when(design) {
+            BubbleDesign.GLASSMORPHISM -> { offer(); trio() }
+            BubbleDesign.NEUMORPHISM -> { pair(); offer(); rate() }
+            BubbleDesign.NEON_CYBERPUNK -> { rate(); offer(); pair() }
+            BubbleDesign.MATERIAL_YOU -> { offer(); pair(); rate() }
+            BubbleDesign.STEALTH_OLED -> { trio(); offer() }
+            BubbleDesign.HYPER_RACING -> {
+                offer()
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=gap,verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1.35f),verticalArrangement=gap) { accepted(); rejected() }
+                    Box(Modifier.weight(1f)) { rate() }
+                }
+            }
+        }
+    }
+}
+
 
 // DASHPILOT_BUBBLE_VISUAL_PRO
 @OptIn(ExperimentalFoundationApi::class)
@@ -3697,11 +3773,14 @@ fun UnTimeCircleTenMinBubble(
     // R2: only decorative motion is bounded in the real compact overlay.
     // Preview callers retain their existing continuous animation behavior.
     val rankState by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
+    val prismAccount by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
+    val prismLevel = if (prismAccount.isLoggedIn) prismAccount.userLevel.coerceAtLeast(1) else rankState.level
+    val prismTier = com.dashpilotauto.app.engine.DriverDiamondTier.forLevel(prismLevel)
     val motionAllowed = LocalCoreMotionAllowed.current
-    var idleMotionWindow by remember(hasActiveOffer, verdictSymbol, rankState.level, rankState.tier, motionAllowed, limitIdleDecorations) {
+    var idleMotionWindow by remember(hasActiveOffer, verdictSymbol, prismLevel, prismTier, motionAllowed, limitIdleDecorations) {
         mutableStateOf(true)
     }
-    LaunchedEffect(hasActiveOffer, verdictSymbol, rankState.level, rankState.tier, motionAllowed, limitIdleDecorations) {
+    LaunchedEffect(hasActiveOffer, verdictSymbol, prismLevel, prismTier, motionAllowed, limitIdleDecorations) {
         if (limitIdleDecorations && !hasActiveOffer && motionAllowed) {
             delay(8_000L)
             idleMotionWindow = false
@@ -3846,6 +3925,161 @@ fun UnTimeCircleTenMinBubble(
                 .clickable { onToggleExpand() }
         ) {
 
+
+
+            Surface(
+                shape = design.facetShape(),
+                color = Color.Transparent,
+                border = BorderStroke(
+                    1.5.dp,
+                    activeBorder.copy(
+                        alpha = if (nightDim) 0.55f else 1f
+                    )
+                ),
+                modifier = Modifier.size(safeSize.dp)
+            ) {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(backgroundBrush)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PrismTrim(design, activeBorder, animateDecorations && !nightDim, Modifier.matchParentSize())
+                    if (verdictSymbol != null) {
+                        val shockProgress = remember { Animatable(0f) }
+                        LaunchedEffect(verdictSymbol, verdictIsAccept) {
+                            shockProgress.snapTo(0f)
+                            shockProgress.animateTo(1f, animationSpec = tween(750, easing = LinearEasing))
+                        }
+                        val shockColor = if (verdictIsAccept) Color(0xFF22C55E) else Color(0xFFEF4444)
+                        val shakeX = if (!verdictIsAccept) {
+                            kotlin.math.sin((shockProgress.value * 24f).toDouble()).toFloat() * (1f - shockProgress.value) * 6f
+                        } else 0f
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val r = (size.minDimension * 0.48f) * (0.35f + shockProgress.value * 0.65f)
+                                drawCircle(
+                                    color = shockColor.copy(alpha = (1f - shockProgress.value) * 0.85f),
+                                    radius = r,
+                                    style = Stroke(width = (3.5f * (1f - shockProgress.value * 0.6f)).dp.toPx())
+                                )
+                            }
+                            Text(
+                                text = verdictSymbol,
+                                modifier = Modifier.graphicsLayer { translationX = shakeX },
+                                color = if (verdictIsAccept) {
+                                    if (isLight) Color(0xFF166534) else Color(0xFF4ADE80)
+                                } else {
+                                    if (isLight) Color(0xFFB91C1C) else Color(0xFFF87171)
+                                },
+                                fontSize = (safeSize * 0.48f).coerceIn(20f, 38f).sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+
+                    } else if (!hasActiveOffer && payoutText == "DP") {
+                        val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
+                        val dPrimary = Color(prismTier.primaryHex)
+                        val dSecondary = Color(prismTier.secondaryHex)
+                        Box(modifier = Modifier.graphicsLayer { alpha = idleOpacity }) {
+                            RotatingFacetedDiamond(
+                                primaryColor = dPrimary,
+                                secondaryColor = dSecondary,
+                                sizeDp = (safeSize * 0.71f).dp,
+                                animateDecorations = animateDecorations
+                            )
+                        }
+                    } else {
+
+                        Box(Modifier.fillMaxWidth().prismEntrance(design,metricPulse,metricMotionEnabled && !nightDim && motionAllowed), contentAlignment=Alignment.Center) {
+
+                            val compactPricePalette = resolveMetricPalette("PRECIO", isLight, nightDim)
+                            val compactMilesPalette = resolveMetricPalette("DISTANCIA", isLight, nightDim)
+                            val compactTimePalette = resolveMetricPalette("TIEMPO", isLight, nightDim)
+                            val compactPriceColor = if (hasActiveOffer) {
+                                animatedMetricColor(metricPulse, compactPricePalette, slotIndex = 0)
+                            } else priceColor
+                            val compactMilesColor = animatedMetricColor(metricPulse, compactMilesPalette, slotIndex = 1)
+                            val compactTimeColor = animatedMetricColor(metricPulse, compactTimePalette, slotIndex = 2)
+
+                            val compactFontIdx by AppPrefs.bubbleFontStyleFlow.collectAsState()
+                            val compactAnimIdx by AppPrefs.bubbleAnimStyleFlow.collectAsState()
+                            val amountSlot: @Composable () -> Unit = {
+                            Text(
+                                text = payoutText,
+                                modifier = Modifier.bubbleMetricMotion(
+                                    metricPulse, compactPricePalette.primary, compactPricePalette.secondary,
+                                    compact = true, hero = true, nightDim = nightDim, animStyle = compactAnimIdx
+                                ),
+                                color = compactPriceColor,
+                                style = TextStyle(
+                                    fontSize = priceSize.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = resolveHudFontFamily(compactFontIdx),
+                                    letterSpacing = resolveHudLetterSpacing(compactFontIdx),
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            }
+                            val styledCompactMetrics = buildAnnotatedString {
+                                val sep = if (displayMetrics.contains("·")) "·" else if (displayMetrics.contains("\n")) "\n" else null
+                                if (hasActiveOffer && sep != null) {
+                                    val parts = displayMetrics.split(sep, limit = 2)
+                                    withStyle(SpanStyle(color = compactMilesColor, fontWeight = FontWeight.ExtraBold)) {
+                                        append(parts[0])
+                                    }
+                                    withStyle(SpanStyle(color = metricColor)) {
+                                        append(sep)
+                                    }
+                                    if (parts.size > 1) {
+                                        withStyle(SpanStyle(color = compactTimeColor, fontWeight = FontWeight.ExtraBold)) {
+                                            append(parts[1])
+                                        }
+                                    }
+                                } else {
+                                    val singleColor = when {
+                                        !hasActiveOffer -> metricColor
+                                        displayMetrics.contains("mi", true) -> compactMilesColor
+                                        displayMetrics.contains("m", true) -> compactTimeColor
+                                        else -> animatedMetricColor(metricPulse, resolveMetricPalette("$/HORA", isLight, nightDim), slotIndex = 1)
+                                    }
+                                    withStyle(SpanStyle(color = singleColor, fontWeight = FontWeight.Bold)) {
+                                        append(displayMetrics)
+                                    }
+                                }
+                            }
+
+                            val detailsSlot: @Composable () -> Unit = {
+                            Text(
+                                text = styledCompactMetrics,
+                                modifier = if (displayMetrics.isNotBlank() && displayMetrics != "Sin datos")
+                                    Modifier.bubbleMetricMotion(
+                                        metricPulse, compactMilesPalette.primary, compactTimePalette.primary,
+                                        compact = true, nightDim = nightDim, slotIndex = 1
+                                    ) else Modifier,
+                                style = TextStyle(
+                                    fontSize = metricSize.sp,
+                                    lineHeight = (metricSize + 1f).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                    textAlign =
+                                        androidx.compose.ui.text.style.TextAlign.Center
+                                ),
+                                maxLines = if (safeSize <= 60) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            }
+                            PrismReadout(design,activeBorder,amountSlot,detailsSlot)
+                        }
+                    }
+                }
+            }
+
             if (miniBarEnabled) {
                 Canvas(
                     modifier = Modifier
@@ -3881,177 +4115,9 @@ fun UnTimeCircleTenMinBubble(
                     }
                 }
             }
-
+            val compactDiamondColor = Color(prismTier.primaryHex)
             Surface(
-                shape = CircleShape,
-                color = Color.Transparent,
-                border = BorderStroke(
-                    1.5.dp,
-                    activeBorder.copy(
-                        alpha = if (nightDim) 0.55f else 1f
-                    )
-                ),
-                modifier = Modifier.size(safeSize.dp)
-            ) {
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(backgroundBrush)
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-
-                    if (verdictSymbol != null) {
-                        val shockProgress = remember { Animatable(0f) }
-                        LaunchedEffect(verdictSymbol, verdictIsAccept) {
-                            shockProgress.snapTo(0f)
-                            shockProgress.animateTo(1f, animationSpec = tween(750, easing = LinearEasing))
-                        }
-                        val shockColor = if (verdictIsAccept) Color(0xFF22C55E) else Color(0xFFEF4444)
-                        val shakeX = if (!verdictIsAccept) {
-                            kotlin.math.sin((shockProgress.value * 24f).toDouble()).toFloat() * (1f - shockProgress.value) * 6f
-                        } else 0f
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val r = (size.minDimension * 0.48f) * (0.35f + shockProgress.value * 0.65f)
-                                drawCircle(
-                                    color = shockColor.copy(alpha = (1f - shockProgress.value) * 0.85f),
-                                    radius = r,
-                                    style = Stroke(width = (3.5f * (1f - shockProgress.value * 0.6f)).dp.toPx())
-                                )
-                            }
-                            Text(
-                                text = verdictSymbol,
-                                modifier = Modifier.graphicsLayer { translationX = shakeX },
-                                color = if (verdictIsAccept) {
-                                    if (isLight) Color(0xFF166534) else Color(0xFF4ADE80)
-                                } else {
-                                    if (isLight) Color(0xFFB91C1C) else Color(0xFFF87171)
-                                },
-                                fontSize = (safeSize * 0.48f).coerceIn(20f, 38f).sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-
-                    } else if (!hasActiveOffer && payoutText == "DP") {
-                        val idleGamif by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
-                        val idleAuth by com.dashpilotauto.app.billing.AuthManager.state.collectAsState()
-                        val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
-                        val dPrimary = Color(idleGamif.tier.primaryHex)
-                        val dSecondary = Color(idleGamif.tier.secondaryHex)
-                        Box(modifier = Modifier.graphicsLayer { alpha = idleOpacity }) {
-                            RotatingFacetedDiamond(
-                                primaryColor = dPrimary,
-                                secondaryColor = dSecondary,
-                                sizeDp = (safeSize * 0.64f).dp,
-                                animateDecorations = animateDecorations
-                            )
-                        }
-                    } else {
-
-                        Column(
-                            horizontalAlignment =
-                                Alignment.CenterHorizontally,
-                            verticalArrangement =
-                                Arrangement.Center
-                        ) {
-
-                            val compactPricePalette = resolveMetricPalette("PRECIO", isLight, nightDim)
-                            val compactMilesPalette = resolveMetricPalette("DISTANCIA", isLight, nightDim)
-                            val compactTimePalette = resolveMetricPalette("TIEMPO", isLight, nightDim)
-                            val compactPriceColor = if (hasActiveOffer) {
-                                animatedMetricColor(metricPulse, compactPricePalette, slotIndex = 0)
-                            } else priceColor
-                            val compactMilesColor = animatedMetricColor(metricPulse, compactMilesPalette, slotIndex = 1)
-                            val compactTimeColor = animatedMetricColor(metricPulse, compactTimePalette, slotIndex = 2)
-
-                            val compactFontIdx by AppPrefs.bubbleFontStyleFlow.collectAsState()
-                            val compactAnimIdx by AppPrefs.bubbleAnimStyleFlow.collectAsState()
-                            Text(
-                                text = payoutText,
-                                modifier = Modifier.bubbleMetricMotion(
-                                    metricPulse, compactPricePalette.primary, compactPricePalette.secondary,
-                                    compact = true, hero = true, nightDim = nightDim, animStyle = compactAnimIdx
-                                ),
-                                color = compactPriceColor,
-                                style = TextStyle(
-                                    fontSize = priceSize.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = resolveHudFontFamily(compactFontIdx),
-                                    letterSpacing = resolveHudLetterSpacing(compactFontIdx),
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            val styledCompactMetrics = buildAnnotatedString {
-                                val sep = if (displayMetrics.contains("·")) "·" else if (displayMetrics.contains("\n")) "\n" else null
-                                if (hasActiveOffer && sep != null) {
-                                    val parts = displayMetrics.split(sep, limit = 2)
-                                    withStyle(SpanStyle(color = compactMilesColor, fontWeight = FontWeight.ExtraBold)) {
-                                        append(parts[0])
-                                    }
-                                    withStyle(SpanStyle(color = metricColor)) {
-                                        append(sep)
-                                    }
-                                    if (parts.size > 1) {
-                                        withStyle(SpanStyle(color = compactTimeColor, fontWeight = FontWeight.ExtraBold)) {
-                                            append(parts[1])
-                                        }
-                                    }
-                                } else {
-                                    val singleColor = when {
-                                        !hasActiveOffer -> metricColor
-                                        displayMetrics.contains("mi", true) -> compactMilesColor
-                                        displayMetrics.contains("m", true) -> compactTimeColor
-                                        else -> animatedMetricColor(metricPulse, resolveMetricPalette("$/HORA", isLight, nightDim), slotIndex = 1)
-                                    }
-                                    withStyle(SpanStyle(color = singleColor, fontWeight = FontWeight.Bold)) {
-                                        append(displayMetrics)
-                                    }
-                                }
-                            }
-
-                            Text(
-                                text = styledCompactMetrics,
-                                modifier = if (displayMetrics.isNotBlank() && displayMetrics != "Sin datos")
-                                    Modifier.bubbleMetricMotion(
-                                        metricPulse, compactMilesPalette.primary, compactTimePalette.primary,
-                                        compact = true, nightDim = nightDim, slotIndex = 1
-                                    ) else Modifier,
-                                style = TextStyle(
-                                    fontSize = metricSize.sp,
-                                    lineHeight = (metricSize + 1f).sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                    textAlign =
-                                        androidx.compose.ui.text.style.TextAlign.Center
-                                ),
-                                maxLines = if (safeSize <= 60) 2 else 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
-            val compactGamif by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
-            val compactDiamondColor = Color(compactGamif.tier.primaryHex)
-            val compactSpinState = if (animateDecorations) {
-                val compactSpinInf = rememberInfiniteTransition(label = "compactDiamondSpin")
-                compactSpinInf.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-                label = "compactSpin"
-                )
-            } else null
-            Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = if (design == BubbleDesign.GLASSMORPHISM) RoundedCornerShape(99.dp) else design.facetShape(true),
                 color = Color(0xF00B172A),
                 border = BorderStroke(1.5.dp, compactDiamondColor),
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -4061,15 +4127,9 @@ fun UnTimeCircleTenMinBubble(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    RotatingFacetedDiamond(compactDiamondColor,Color(prismTier.secondaryHex),14.dp,animateDecorations && hasActiveOffer)
                     Text(
-                        text = compactGamif.tier.symbol,
-                        color = compactDiamondColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.graphicsLayer { rotationZ = compactSpinState?.value ?: 0f }
-                    )
-                    Text(
-                        text = "${compactGamif.level}",
+                        text = prismLevel.toString(),
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black
@@ -4260,3 +4320,60 @@ private fun rememberCoreMotionAllowed(): Boolean {
     }
     return allowed && policy && interactive
 }
+
+@Composable
+private fun PrismMetricLayout(design:BubbleDesign, content:@Composable ()->Unit) {
+    when(design) {
+        BubbleDesign.STEALTH_OLED, BubbleDesign.NEON_CYBERPUNK ->
+            Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.SpaceBetween,
+                verticalAlignment=Alignment.CenterVertically) { content() }
+        else -> Column(Modifier.fillMaxWidth().padding(8.dp),
+            horizontalAlignment=when(design) {
+                BubbleDesign.HYPER_RACING -> Alignment.End
+                BubbleDesign.NEUMORPHISM -> Alignment.CenterHorizontally
+                else -> Alignment.Start
+            }, verticalArrangement=Arrangement.spacedBy(3.dp)) { content() }
+    }
+}
+
+@Composable
+private fun PrismReadout(design:BubbleDesign, accent:Color, price:@Composable ()->Unit, details:@Composable ()->Unit) {
+    val align=when(design) {
+        BubbleDesign.STEALTH_OLED -> Alignment.Start
+        BubbleDesign.HYPER_RACING -> Alignment.End
+        else -> Alignment.CenterHorizontally
+    }
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=align) {
+        when(design) {
+            BubbleDesign.GLASSMORPHISM -> { price(); details() }
+            BubbleDesign.NEUMORPHISM -> {
+                details()
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha=.12f))) { price() }
+            }
+            BubbleDesign.NEON_CYBERPUNK -> {
+                price()
+                Spacer(Modifier.fillMaxWidth(.7f).height(1.dp).background(accent))
+                details()
+            }
+            BubbleDesign.MATERIAL_YOU -> {
+                price()
+                Box(Modifier.clip(CircleShape).background(accent.copy(alpha=.18f))) { details() }
+            }
+            BubbleDesign.STEALTH_OLED -> { details(); price() }
+            BubbleDesign.HYPER_RACING -> { Box(Modifier.rotate(-5f)) { price() }; details() }
+        }
+    }
+}
+
+private fun Modifier.prismEntrance(design: BubbleDesign, pulse: State<Float>, enabled:Boolean): Modifier =
+    if (!enabled) this else graphicsLayer {
+        val f = kotlin.math.sin(pulse.value.coerceIn(0f,1f)*3.1415927f)
+        when (design) {
+            BubbleDesign.GLASSMORPHISM -> translationY = -3.dp.toPx()*f
+            BubbleDesign.NEUMORPHISM -> { scaleX=1f-.028f*f; scaleY=1f-.028f*f }
+            BubbleDesign.NEON_CYBERPUNK -> translationX = 2.dp.toPx()*f*kotlin.math.sin(18f*pulse.value)
+            BubbleDesign.MATERIAL_YOU -> { rotationZ = 1.1f*f; translationY = -2.dp.toPx()*f }
+            BubbleDesign.STEALTH_OLED -> alpha = 1f-.12f*f
+            BubbleDesign.HYPER_RACING -> translationX = 4.dp.toPx()*f
+        }
+    }
