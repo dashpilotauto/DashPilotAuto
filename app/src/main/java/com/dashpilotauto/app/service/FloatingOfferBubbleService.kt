@@ -125,6 +125,13 @@ import com.dashpilotauto.app.overlay.BubbleEnhancements
 import com.dashpilotauto.app.util.DashPilotAdvancedStore
 import com.dashpilotauto.app.voice.VoiceCommandEngine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import java.util.Locale
 import kotlin.math.abs
 
@@ -571,6 +578,40 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
     private var windowManager: WindowManager? = null
     private var bubbleView: ComposeView? = null
     private var microHudView: MicroHudPillView? = null
+    private val microHudScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var microHudJob: kotlinx.coroutines.Job? = null
+
+    private fun observeMicroHud() {
+        microHudJob?.cancel()
+        microHudJob = microHudScope.launch {
+            combine(AppPrefs.microHudEnabledFlow, AppPrefs.bubbleState) { enabled, state -> enabled to state }
+                .collect { (enabled, state) ->
+                    if (!enabled) {
+                        runCatching { microHudView?.let { windowManager?.removeView(it) } }
+                        microHudView = null
+                    } else {
+                        if (microHudView == null) runCatching {
+                            val wm = windowManager ?: return@runCatching
+                            val pill = MicroHudPillView(this@FloatingOfferBubbleService)
+                            val params = WindowManager.LayoutParams(
+                                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                                android.graphics.PixelFormat.TRANSLUCENT
+                            ).apply {
+                                gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                                y = 72
+                            }
+                            wm.addView(pill, params)
+                            microHudView = pill
+                        }
+                        val live = state.hasOffer && state.payout > 0.0 && state.minutes > 0
+                        val rate = if (live) String.format(java.util.Locale.US, "$%.2f/h", state.payout * 60.0 / state.minutes) else "—"
+                        microHudView?.updateHud(rate, if (live) "OFERTA" else "LISTO", live)
+                    }
+                }
+        }
+    }
     private var bubbleLayoutParams: WindowManager.LayoutParams? = null
     private var lastPassthroughApplied: Boolean? = null
     private var exactX: Float = 0f
@@ -1171,29 +1212,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             )
 
             windowManager?.addView(view, params)
-            if (AppPrefs.microHudEnabledFlow.value && microHudView == null) {
-                try {
-                    val showMicroPill = getSharedPreferences("dashpilot_prefs", MODE_PRIVATE).getBoolean("show_micro_hud_pill", false)
-                    val pill = MicroHudPillView(this).apply {
-                        if (!showMicroPill) visibility = android.view.View.GONE
-                    }
-                    val hudType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    else WindowManager.LayoutParams.TYPE_PHONE
-                    val hudParams = WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.WRAP_CONTENT,
-                        WindowManager.LayoutParams.WRAP_CONTENT,
-                        hudType,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                        android.graphics.PixelFormat.TRANSLUCENT
-                    ).apply {
-                        gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
-                        y = 72
-                    }
-                    windowManager?.addView(pill, hudParams)
-                    microHudView = pill
-                } catch (_: Exception) {}
-            }
+            observeMicroHud()
 
             if (view.isAttachedToWindow) {
 
@@ -1228,6 +1247,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         try { bubbleView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
+        microHudScope.cancel()
         try { microHudView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
         microHudView = null
         runCatching { bubbleView?.disposeComposition() }
@@ -1732,6 +1752,7 @@ private fun CompactActionBubbleOverlay(
             else -> "10m"
         }
 
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         UnTimeCircleTenMinBubble(
             payoutText = payoutStr,
             metricsText = metricsStr,
@@ -1778,6 +1799,23 @@ private fun CompactActionBubbleOverlay(
             modifier = dragModifier,
             metricMotionEnabled = !isDragging && !nearDiscard && LocalCoreMotionAllowed.current
         )
+            if (liveAutoStep != com.dashpilotauto.app.service.AutomationLiveStep.IDLE) {
+                val shortStatus = when (liveAutoStep) {
+                    com.dashpilotauto.app.service.AutomationLiveStep.READING_ORDER -> "Leyendo"
+                    com.dashpilotauto.app.service.AutomationLiveStep.ACCEPTING_ORDER -> "Aceptando"
+                    com.dashpilotauto.app.service.AutomationLiveStep.REJECTING_ORDER -> "Rechazando"
+                    com.dashpilotauto.app.service.AutomationLiveStep.STARTING_STORE_ROUTE -> "Ruta tienda"
+                    com.dashpilotauto.app.service.AutomationLiveStep.STARTING_CUSTOMER_ROUTE -> "Ruta cliente"
+                    com.dashpilotauto.app.service.AutomationLiveStep.SENDING_STAGE_MESSAGE -> "Mensaje"
+                    com.dashpilotauto.app.service.AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH -> "Pausa"
+                    else -> ""
+                }
+                Surface(color = Color(0xE6121822), shape = RoundedCornerShape(8.dp)) {
+                    Text(shortStatus, color = Color(0xFFDBF4FF), fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                }
+            }
+        }
     }
 
     val expandedPanel: @Composable () -> Unit = {

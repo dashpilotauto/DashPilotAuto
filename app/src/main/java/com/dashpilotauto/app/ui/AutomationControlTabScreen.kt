@@ -45,8 +45,7 @@ fun AutomationControlTabScreen(theme: AppThemeStyle) {
     val cfg by AutoclickVisualAndRouteGuard.config.collectAsState()
     val liveStep by AutoclickVisualAndRouteGuard.liveStep.collectAsState()
     val liveDetail by AutoclickVisualAndRouteGuard.liveDetail.collectAsState()
-    val prefs = remember(context) { context.getSharedPreferences("dashpilot_prefs", Context.MODE_PRIVATE) }
-    var showMicroPill by remember { mutableStateOf(prefs.getBoolean("show_micro_hud_pill", false)) }
+    val showMicroPill by com.dashpilotauto.app.data.AppPrefs.microHudEnabledFlow.collectAsState()
 
     val realCfg by com.dashpilotauto.app.data.RealOperationSettings.state.collectAsState()
     val effectStatus by AutoclickVisualAndRouteGuard.lastEffectStatus.collectAsState()
@@ -186,15 +185,13 @@ fun AutomationControlTabScreen(theme: AppThemeStyle) {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Píldora superior \$0.00/h LISTO", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Desactivada por defecto para no tapar la navegación de DoorDash.", color = theme.textSecondary, fontSize = 11.sp)
+                        Text("HUD superior de tarifa por hora", color = theme.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Puedes ocultarlo al instante; nunca intercepta pulsaciones.", color = theme.textSecondary, fontSize = 11.sp)
                     }
                     Switch(
                         checked = showMicroPill,
                         onCheckedChange = { enabled ->
-                            showMicroPill = enabled
-                            prefs.edit().putBoolean("show_micro_hud_pill", enabled).apply()
-                            Toast.makeText(context, "Reinicia la burbuja para aplicar", Toast.LENGTH_SHORT).show()
+                            com.dashpilotauto.app.data.AppPrefs.setMicroHudEnabled(context, enabled)
                         }
                     )
                 }

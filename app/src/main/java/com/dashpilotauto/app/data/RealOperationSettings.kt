@@ -209,7 +209,7 @@ object RealOperationSettings {
     @Synchronized fun record(context: Context, leg: String, outcome: String) {
         init(context)
         if (leg !in setOf("TO_STORE", "TO_CUSTOMER") ||
-            outcome !in setOf("RESERVED", "CLICK_REQUESTED", "CLICK_NOT_ACCEPTED", "UNCERTAIN")) return
+            outcome !in setOf("RESERVED", "CLICK_REQUESTED", "CLICK_NOT_ACCEPTED", "UNCERTAIN", "NAVIGATION_VISIBLE", "NOT_VERIFIED")) return
         val row = "${System.currentTimeMillis()} $leg $outcome"
         val next = (_history.value + row).takeLast(40)
         _history.value = next

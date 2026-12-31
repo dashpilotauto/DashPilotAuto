@@ -21,7 +21,12 @@ object RealOfferReadOnlyEngine {
                 val n = RouteLaunchProEngine.normalize(it)
                 n.contains("este dash") || n.contains("this dash") ||
                     n.contains("ganancias de hoy") || n.contains("today's earnings") ||
-                    n.contains("por milla") || n.contains("/mi") || n.contains("per mile")
+                    n.contains("por milla") || n.contains("/mi") || n.contains("per mile") ||
+                    // Explicit promotion lines, not total payout with trailing "+".
+                    ((n.startsWith("con mucha demanda") || n.startsWith("high demand") ||
+                        n.startsWith("peak pay") || n.startsWith("pago extra")) &&
+                        Regex("""\+\s*\$""").containsMatchIn(n)) ||
+                    Regex("""^\+\s*\$\s*\d+(?:[.,]\d{1,2})?$""").matches(n)
             }
 
     fun inspect(texts: List<String>): RealOfferMetricProbe {

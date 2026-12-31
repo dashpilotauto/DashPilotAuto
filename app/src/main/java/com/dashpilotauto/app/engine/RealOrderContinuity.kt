@@ -15,12 +15,14 @@ class RealOrderContinuity {
     private var multiStopRecipient: String? = null
     private var multiStopSeen = -1L
     private val activeRecipients = linkedSetOf<String>()
+    private val recipientOrderIds = linkedMapOf<String, MutableSet<String>>()
 
     fun clear() {
         known = null; seen = -1L; acceptance = null; acceptanceAt = -1L
         storeSeen = false; scopeRecipient = null; explicitOrder = null
         multiStopVisit = null; multiStopRecipient = null; multiStopSeen = -1L
         activeRecipients.clear()
+        recipientOrderIds.clear()
     }
 
     fun accepted(fingerprint: String, single: Boolean, now: Long, verifiedStoreScreen: Boolean = false) {
@@ -104,6 +106,8 @@ class RealOrderContinuity {
         if (!raw.orderKey.isNullOrBlank() && !raw.recipientKey.isNullOrBlank()) {
             val normRec = RouteLaunchProEngine.normalize(raw.recipientKey)
             activeRecipients.add(normRec)
+            recipientOrderIds.getOrPut(normRec) { linkedSetOf() }.add(raw.orderKey)
+            explicitOrder = raw.orderKey
             multiStopRecipient = raw.recipientKey
             multiStopSeen = now
             return raw
@@ -119,8 +123,10 @@ class RealOrderContinuity {
             activeRecipients.add(normRec)
             multiStopRecipient = raw.recipientKey
             multiStopSeen = now
+            val knownIds = recipientOrderIds[normRec]
+            if (knownIds != null && knownIds.size != 1) return OrderIdentityEvidence(null, raw.recipientKey)
             val batch = multiStopVisit ?: acceptance
-            val key = if (batch != null) "visit:$batch|$normRec" else "session:$normRec"
+            val key = knownIds?.singleOrNull() ?: if (batch != null) "visit:$batch|$normRec" else "session:$normRec"
             return OrderIdentityEvidence(key, raw.recipientKey)
         }
         return resolve(raw, stage, now)

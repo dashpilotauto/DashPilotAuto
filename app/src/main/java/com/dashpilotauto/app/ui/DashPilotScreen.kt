@@ -1064,6 +1064,7 @@ fun DashPilotScreen(
                             }
                             ProPage.AUTOMATION_PRO -> {
                                 item { AutomationControlTabScreen(theme) }
+                                item(key = "operational_center_2124") { HomeProSuiteLauncherCard(theme) }
                             }
                             ProPage.HISTORY -> {
                                 item(key = "driver_review_211") { DriverReview211Card(theme.cardSurface, theme.textPrimary) }

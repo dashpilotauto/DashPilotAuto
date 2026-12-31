@@ -14,7 +14,13 @@ object RealActionEvidence {
     fun chatIdentity(texts: List<String>): OrderIdentityEvidence {
         val lines = texts.flatMap { it.lines() }.map { RouteLaunchProEngine.normalize(it) }
         val orders = chatOrderIds(texts)
-        val recipients = lines.mapNotNull { chat.matchEntire(it)?.groupValues?.get(1)?.trim() }
+        val nonblank = lines.filter { it.isNotBlank() }
+        val headers = nonblank.take(12)
+        val adjacent = headers.mapIndexedNotNull { index, line ->
+            if (line in setOf("tu cliente", "your customer")) headers.getOrNull(index + 1) else null
+        }
+        val recipients = (lines.mapNotNull { chat.matchEntire(it)?.groupValues?.get(1)?.trim() } + adjacent)
+            .filter { it !in setOf("dasher", "tu cliente", "your customer", "llamar", "call", "mensaje", "message", "cerrar", "close", "escribir mensaje", "write message") }
             .filter { it.matches(Regex("""[\p{L}][\p{L}\p{M} .'-]{1,59}""")) }.distinct()
         return OrderIdentityEvidence(orders.singleOrNull(), recipients.singleOrNull())
     }

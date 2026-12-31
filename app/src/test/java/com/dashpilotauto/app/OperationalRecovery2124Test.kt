@@ -1,0 +1,56 @@
+package com.dashpilotauto.app
+
+import com.dashpilotauto.app.engine.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class OperationalRecovery2124Test {
+    @Test fun bonusIsNotSecondOffer() {
+        assertEquals(RealOfferReadOnly(29.15, 7.0, 38),
+            RealOfferReadOnlyEngine.read(listOf("$29.15+", "Con mucha demanda +$1", "+$1", "7 mi · 38 min")))
+        assertNull(RealOfferReadOnlyEngine.read(listOf("$29.15", "$23.00", "7 mi · 38 min")))
+    }
+    @Test fun timerAloneNeverAccepts() {
+        assertTrue(RealButtonSemantics.isAccept("Aceptar, 0:34"))
+        assertFalse(RealButtonSemantics.isAccept("0:34"))
+    }
+    @Test fun secondDirectionsRequiresDifferentFreshControl() {
+        assertFalse(OperationalRecovery2124.mayRepeatDirections("a", "a", 1, 2000))
+        assertFalse(OperationalRecovery2124.mayRepeatDirections("a", "b", 1, 100))
+        assertTrue(OperationalRecovery2124.mayRepeatDirections("a", "b", 1, 2000))
+        assertFalse(OperationalRecovery2124.mayRepeatDirections("a", "c", 2, 2000))
+        assertFalse(OperationalRecovery2124.mayRepeatDirections("a", "b", 1, 13000))
+    }
+    @Test fun exitNavigationDoesNotMeanArrival() {
+        val before = listOf("Entregar a Cliente A", "Mensaje", "Indicaciones")
+        assertFalse(OperationalRecovery2124.customerArrival("DELIVERY_CONTEXT", before, true))
+        assertFalse(OperationalRecovery2124.customerArrival("DELIVERY_CONTEXT", before + "Continuar", false))
+        assertTrue(OperationalRecovery2124.customerArrival("DELIVERY_CONTEXT", before + "Continuar", true))
+        assertTrue(OperationalRecovery2124.blocksDirections("DELIVERY_CONTEXT", before + "Continuar"))
+        assertFalse(OperationalRecovery2124.blocksDirections("DELIVERY_CONTEXT", before))
+    }
+    @Test fun customerTitleAndVerifiedSentStatus() {
+        assertEquals("cliente a", RealActionEvidence.chatIdentity(listOf("Tu cliente", "Cliente A", "Dasher", "Escribir mensaje")).recipientKey)
+        assertNull(RealActionEvidence.chatIdentity(listOf("Dasher", "Escribir mensaje")).recipientKey)
+        assertEquals(0, RealMessageVisibility.confirmedOutgoingCount(listOf("Ya estoy en camino"), "Ya estoy en camino"))
+        assertEquals(1, RealMessageVisibility.confirmedOutgoingCount(listOf("Ya estoy en camino", "Enviado el justo ahora"), "Ya estoy en camino"))
+        assertEquals(1, RealMessageVisibility.confirmedOutgoingCount(listOf("Sent: Ya estoy en camino"), "Ya estoy en camino"))
+    }
+    @Test fun explicitOrderSurvivesNextScreenWithoutId() {
+        val continuity = RealOrderContinuity()
+        val first = OrderIdentityEvidence("dd-12345", "Cliente A")
+        assertEquals(first, continuity.resolveMultiStop(first, "ARRIVED_STORE", 1000))
+        assertEquals(first, continuity.resolveMultiStop(OrderIdentityEvidence(null,"Cliente A"), "DELIVERY_CONTEXT", 2000))
+        assertNotEquals(OperationalRecovery2124.identityKey(first), OperationalRecovery2124.identityKey(first.copy(orderKey="dd-54321")))
+    }
+    @Test fun configuredDelayStartsAfterSpeech() {
+        val sequence = RealDecisionSequence()
+        assertEquals(RealDecisionSequence.State.START_VOICE, sequence.observe("offer", true, 3000, 1000))
+        assertEquals(RealDecisionSequence.State.WAIT_VOICE, sequence.observe("offer", true, 3000, 7000))
+        sequence.voiceResult(sequence.token(), true, 8000)
+        assertEquals(RealDecisionSequence.State.WAIT_DELAY, sequence.observe("offer", true, 3000, 10000))
+        assertEquals(RealDecisionSequence.State.READY, sequence.observe("offer", true, 3000, 11000))
+        assertEquals(RealDecisionSequence.State.WAIT_DELAY, sequence.observe("next", false, 3000, 12000))
+        assertEquals(RealDecisionSequence.State.READY, sequence.observe("next", false, 3000, 15000))
+    }
+}

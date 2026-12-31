@@ -145,14 +145,7 @@ fun HomeProSuiteLauncherCard(theme: AppThemeStyle) {
                 ) {
                     SecurityAndMultiAppProEngine.openEmergencyDialer(context)
                 }
-                QuickActionChip(
-                    label = "🏁 Compartir Turno",
-                    active = false,
-                    theme = theme
-                ) {
-                    val txt = CommunitySocialProEngine.buildShareableShiftSummaryText(142.50, 24.00, 11, "Oro")
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Compartir turno"))
-                }
+
             }
 
             // Selector rápido de estructura de burbuja + paneles completos Bloque 1 y Bloque 2

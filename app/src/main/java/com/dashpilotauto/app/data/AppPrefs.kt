@@ -433,6 +433,12 @@ object AppPrefs {
 
         _themeStyleFlow.value = loadThemeFromPrefs()
         _proThemePresetFlow.value = ThemePresetsPro.fromId(prefs.getString("pro_theme_preset", "amoled"))
+        if (!prefs.getBoolean("micro_hud_unified_2124", false)) {
+            val legacy = context.applicationContext.getSharedPreferences("dashpilot_prefs", Context.MODE_PRIVATE)
+            prefs.edit().putBoolean("micro_hud_enabled", prefs.getBoolean("micro_hud_enabled", false) &&
+                legacy.getBoolean("show_micro_hud_pill", false))
+                .putBoolean("micro_hud_unified_2124", true).apply()
+        }
         _microHudEnabledFlow.value = prefs.getBoolean("micro_hud_enabled", false)
         bubbleThemeIndex =
             prefs.getInt("bubble_theme_index", 0).coerceIn(0, 5)

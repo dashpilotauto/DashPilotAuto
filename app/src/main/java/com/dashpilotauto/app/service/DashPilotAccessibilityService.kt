@@ -1,6 +1,7 @@
 package com.dashpilotauto.app.service
 
 import com.dashpilotauto.app.engine.PhasesIntegrationBridge
+import com.dashpilotauto.app.engine.OperationalRecovery2124
 
 import com.dashpilotauto.app.engine.AutoMessageProStage as ProStage
 import com.dashpilotauto.app.engine.MessageDispatchEvidence as ProEvidence
@@ -71,10 +72,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var realManualTouchActive = false
     private var realManualTouchStartedAt = -1L
     private val realRouteFailures = linkedMapOf<String, Int>()
-    private data class PendingRealRoute(val leg: String, val requestedAt: Long)
+    private data class PendingRealRoute(val key: String, val leg: String, val requestedAt: Long,
+        val signature: String, val attempts: Int, val identity: String?)
     private var pendingRealRoute: PendingRealRoute? = null
-    private var lastRealDeliveryRecipient: String = ""
-    private var lastRealRouteDestKey: String = "" 
+    private var lastCandidateRoute: PendingRealRoute? = null
+    private val confirmedCustomerRoutes = linkedSetOf<String>()
+    private fun routeSignature(node: AccessibilityNodeInfo, directions: Int): String {
+        val rect = android.graphics.Rect()
+        node.getBoundsInScreen(rect)
+        return "${node.windowId}|${rect.flattenToString()}|$directions"
+    }
     private fun realInteractionBusy(now: Long): Boolean {
         val pauseMs = AutoclickVisualAndRouteGuard.config.value.humanTouchPauseMs.coerceIn(1000L, 10000L)
         val humanPaused = AutoclickVisualAndRouteGuard.isPausedByHumanTouch(now) ||
@@ -155,15 +162,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
             AppPrefs.isMsgAutoPressSendEnabled(applicationContext),
             AppPrefs.isStoreDirectionsAutoEnabled(applicationContext),
             AppPrefs.isPickupRouteAutoEnabled(applicationContext),
-            ProSettings.waitMinutes(applicationContext), now, realIdentity
+            ProSettings.waitMinutes(applicationContext), now, realIdentity,
+            OperationalRecovery2124.identityKey(realIdentity)?.let { it in confirmedCustomerRoutes } == true
         )
-        var config = com.dashpilotauto.app.data.RealOperationSettings.state.value
-        if (!config.simulatorEnabled && AppPrefs.isMasterAppActive(applicationContext) &&
-            !AppPrefs.isBotPaused(applicationContext) &&
-            (!config.armed || !config.offersAllowed || !config.routeAllowed || !config.messagesAllowed)) {
-            com.dashpilotauto.app.data.RealOperationSettings.enableAllReal(applicationContext)
-            config = com.dashpilotauto.app.data.RealOperationSettings.state.value
-        }
+        val config = com.dashpilotauto.app.data.RealOperationSettings.state.value
         val texts = nodes.filter { it.visible && !it.editable }
             .flatMap { listOf(it.text, it.description) }
         com.dashpilotauto.app.engine.AutoclickPowerEngines.processRealScreenAuxiliaries(
@@ -179,6 +181,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (rejectWasPending) reviewStatus = "Rechazo pendiente de confirmación"
         val actionResult = if (realInteractionBusy(now)) {
             scheduleRealOfferRescan()
+            AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH, "Pausa temporal; se revalidará la pantalla")
             VerifiedRealActionAdapter.Result(busy = true, offer = "Pausa breve por toque manual: reintentando...")
         } else if (config.offersAllowed || config.messagesAllowed || config.routeAllowed) {
             runCatching { verifiedRealAdapter.tick(root, preview, report.imeVisible) }
@@ -209,7 +212,10 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 val currentBubble = AppPrefs.bubbleState.value
                 val expand = realOfferSignature.isBlank() &&
                     AppPrefs.isBubbleAutoExpandOnOfferEnabled(applicationContext)
-                val parsedDisplay = com.dashpilotauto.app.engine.DoorDashParser.parseOffer(texts)
+                val parsedDisplay = com.dashpilotauto.app.engine.DoorDashParser.parseOffer(
+                    com.dashpilotauto.app.engine.RealOfferReadOnlyEngine.offerLines(actionResult.metricProbe?.let {
+                        fallbackScope?.lines ?: texts
+                    } ?: fallbackScope?.lines ?: texts))
                 val realMerchant = parsedDisplay?.merchantName?.takeIf { it.isNotBlank() } ?: "Oferta DoorDash"
                 val realAddress = parsedDisplay?.addressLine.orEmpty()
                 if (realOfferSignature != fingerprint || !currentBubble.hasOffer ||
@@ -258,7 +264,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     if (previous.hasOffer && previous.phase == "ANTES") AppPrefs.clearBubbleOffer()
                 }
             }
-        } else if (!rejectWasPending && realOfferSignature.isNotBlank() && !offerScreen) {
+        } else if (!rejectWasPending && !verifiedRealAdapter.acceptancePending(now) && realOfferSignature.isNotBlank() && !offerScreen) {
             realOfferSignature = ""
             realOfferLastCompleteAt = -1L
             val existing = AppPrefs.bubbleState.value
@@ -307,169 +313,146 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 dispatchReason = actionResult.message.ifBlank { preview.reason }
             )
         }
-        val plan = if (!actionResult.busy && !verifiedRealAdapter.decisionInProgress(now) && report.directions in 1..2 && report.completeTree && !report.ambiguous &&
-            report.chat.inputCount == 0 && report.chat.sendCount == 0 && !report.imeVisible
-        ) run {
-            val effStage = when {
-                report.stage == "TO_STORE" || report.stage == "DELIVERY_CONTEXT" -> report.stage
-                texts.any { com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(it).let { n -> n == "recoger desde" || n.startsWith("recoger desde ") || n.startsWith("pick up from ") } } -> "TO_STORE"
-                texts.any { com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(it).let { n -> n == "entregar a" || n.startsWith("entregar a ") || n.startsWith("entrega para ") || n.startsWith("deliver to ") } } -> "DELIVERY_CONTEXT"
-                else -> report.stage
-            }
-            com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(effStage, texts)
-        }?.takeIf {
-            if (it.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
-            else AppPrefs.isPickupRouteAutoEnabled(applicationContext)
-        } else null
+        val plan = if (report.directions in 1..2 && report.completeTree && !report.ambiguous &&
+            report.chat.inputCount == 0 && report.chat.sendCount == 0 && !report.imeVisible &&
+            !OperationalRecovery2124.blocksDirections(report.stage, texts))
+            com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(report.stage, texts)
+                ?.takeIf { if (it.leg.name == "TO_STORE") AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
+                    else AppPrefs.isPickupRouteAutoEnabled(applicationContext) }
+            else null
         val eligible = config.routeAllowed && AppPrefs.isMasterAppActive(applicationContext) &&
-            !AppPrefs.isBotPaused(applicationContext) && !realInteractionBusy(now) && !DashPilotVoiceCopilot.isSpeaking && plan != null
+            !AppPrefs.isBotPaused(applicationContext) && !realInteractionBusy(now) &&
+            !DashPilotVoiceCopilot.isSpeaking && !actionResult.busy &&
+            !verifiedRealAdapter.decisionInProgress(now) && plan != null
         val delayMs = if (AppPrefs.isRouteDelayEnabled(applicationContext))
             AppPrefs.getRouteDelaySeconds(applicationContext).coerceIn(0, 15) * 1000L else 0L
         val scope = verifiedRealAdapter.routeScope()
-        val routeKey = if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(texts).size == 1)
-            plan?.let { com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts) }
-        else plan?.destinationKey
-        if (report.stage in setOf("DELIVERY_CONTEXT", "PICKED_UP", "EN_ROUTE")) {
-            val recNow = com.dashpilotauto.app.engine.MultiOrderSessionEngine.extractEvidence(texts, "DELIVERY_CONTEXT").recipientKey
-            if (!recNow.isNullOrBlank()) lastRealDeliveryRecipient = recNow
-        } else if (report.stage == "NAVIGATION" || AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(texts)) {
-            if (lastRealDeliveryRecipient.isNotBlank()) {
-                AutoclickVisualAndRouteGuard.markCustomerNavigated(lastRealDeliveryRecipient)
-            }
-            pendingRealRoute = null
-        } else if (report.stage in setOf("OFFER", "DELIVERED")) {
-            lastRealDeliveryRecipient = ""
-            pendingRealRoute = null
+        val identityKey = OperationalRecovery2124.identityKey(realIdentity)
+        val routeKey = plan?.let {
+            if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(texts).size == 1)
+                com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts)
+            else it.destinationKey
         }
-        if (plan != null && plan.destinationKey != lastRealRouteDestKey) {
-            pendingRealRoute = null
-            lastRealRouteDestKey = plan.destinationKey
-        }
-        val stable = realRouteGate.observe(routeKey?.let { "${root.windowId}|$it" },
-            eligible, delayMs, now)
+        val sig = routeTarget?.let { routeSignature(it, rawReport.directions) }.orEmpty()
+        val prior = pendingRealRoute
+        val navigation = report.stage == "NAVIGATION" && report.completeTree && !report.ambiguous
         var routeStatus = when {
             !config.routeAllowed -> "Indicaciones no armadas"
+            navigation -> "Navegación observada"
             plan == null -> "Pantalla o configuración no válida para ruta"
             !eligible -> "Ruta pausada por estado operativo"
-            routeKey == null -> "Ruta sin identidad de pedido/visita"
-            (realRouteFailures[routeKey] ?: 0) >= 2 -> "Indicaciones no iniciadas: pulse manualmente"
-            !stable -> "Ruta verificada; esperando retraso"
-            else -> "Revalidando ruta"
+            routeKey == null -> "Ruta sin destino verificado"
+            else -> "Ruta verificada; esperando retraso"
         }
-        if (eligible && routeKey != null && !stable) scheduleRealOfferRescan()
-        pendingRealRoute?.let { requested ->
-            when {
-                !config.routeAllowed || !AppPrefs.isMasterAppActive(applicationContext) ||
-                    AppPrefs.isBotPaused(applicationContext) -> pendingRealRoute = null
-                report.stage == "NAVIGATION" && report.completeTree && !report.ambiguous &&
-                    now - requested.requestedAt in 0L..12000L -> {
-                    com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, requested.leg, "NAVIGATION_VISIBLE")
+        if (!config.routeAllowed || !AppPrefs.isMasterAppActive(applicationContext) ||
+            AppPrefs.isBotPaused(applicationContext)) {
+            pendingRealRoute = null
+            lastCandidateRoute = null
+        } else if (navigation) {
+            val confirmed = (prior ?: lastCandidateRoute)?.takeIf { now - it.requestedAt in 0L..12000L }
+            if (confirmed != null) {
+                if (confirmed.leg == "TO_CUSTOMER") confirmed.identity?.let { confirmedCustomerRoutes.add(it) }
+                if (confirmedCustomerRoutes.size > 128) confirmedCustomerRoutes.remove(confirmedCustomerRoutes.first())
+                AutoclickVisualAndRouteGuard.markRouteStarted(confirmed.key, confirmed.leg, "nav")
+                if (prior != null) {
+                    com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, confirmed.leg, "NAVIGATION_VISIBLE")
                     com.dashpilotauto.app.engine.DriverGamificationEngine.recordAutoRouteClicked(applicationContext)
-                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
-                        "ROUTE leg=${requested.leg} result=NAVIGATION_VISIBLE")
-                    routeStatus = "Navegación observada"
-                    pendingRealRoute = null
+                } else {
+                    // A manually launched route also suppresses automatic reopening.
+                    com.dashpilotauto.app.data.RealOperationSettings.reserveRoute(applicationContext, confirmed.key, System.currentTimeMillis())
                 }
-                report.stage == "OFFER" || now - requested.requestedAt !in 0L..12000L -> {
-                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
-                        "ROUTE leg=${requested.leg} result=NOT_VERIFIED")
-                    routeStatus = "Navegación no verificada; no repetir a ciegas"
-                    pendingRealRoute = null
-                }
+                com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext, "ROUTE leg=${confirmed.leg} result=NAVIGATION_VISIBLE")
+                pendingRealRoute = null
+                lastCandidateRoute = null
             }
+        } else if (prior != null && (report.stage == "OFFER" || report.stage == "DELIVERED" ||
+                now - prior.requestedAt !in 0L..12000L)) {
+            com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, prior.leg, "NOT_VERIFIED")
+            com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                "ROUTE leg=${prior.leg} result=NOT_VERIFIED")
+            pendingRealRoute = null
+            lastCandidateRoute = null
+            routeStatus = "Ruta no confirmada; sin repetir a ciegas"
         }
-        if (AutoclickVisualAndRouteGuard.isDoorDashNavigationActive(texts)) {
-            routeKey?.let { AutoclickVisualAndRouteGuard.markRouteStarted(it, plan?.leg?.name.orEmpty(), "nav") }
+        if (plan != null && routeKey != null && sig.isNotBlank() && config.routeAllowed) {
+            lastCandidateRoute = PendingRealRoute(routeKey, plan.leg.name, now, sig, 0, identityKey)
         }
-        if (stable && pendingRealRoute == null && plan != null && routeKey != null &&
+        val pending = pendingRealRoute
+        val followup = pending != null && pending.key == routeKey &&
+            OperationalRecovery2124.mayRepeatDirections(pending.signature, sig, pending.attempts, now - pending.requestedAt)
+        val stable = realRouteGate.observe(routeKey?.let { "${root.windowId}|$it|$sig" },
+            eligible && (pending == null || followup), delayMs, now)
+        if ((eligible && !stable && (pending == null || followup)) || pending != null ||
+            actionResult.message.startsWith("Retraso")) scheduleRealOfferRescan()
+        if (pending != null) routeStatus = "Indicaciones solicitadas; verificando navegación"
+        if (stable && plan != null && routeKey != null && (pending == null || followup) &&
             !AutoclickVisualAndRouteGuard.hasRouteAlreadyStarted(routeKey, plan.leg.name, "nav") &&
             (realRouteFailures[routeKey] ?: 0) < 2) {
             val active = rootInActiveWindow
-            if (active != null && active.packageName?.toString() == "com.doordash.driverapp" &&
-                active.windowId == root.windowId && !labImeVisible() &&
+            val freshTexts = active?.takeIf { it.packageName?.toString() == "com.doordash.driverapp" &&
+                it.windowId == root.windowId }?.let { collectVisibleRealTexts(it) }
+            val freshStage = freshTexts?.let {
+                com.dashpilotauto.app.engine.DeliveryStageDetectionEngine.detect(it, true)
+            }
+            val freshPlan = if (freshTexts != null && freshStage != null && !freshStage.ambiguous &&
+                    !OperationalRecovery2124.blocksDirections(freshStage.stage.name, freshTexts))
+                com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(freshStage.stage.name, freshTexts)
+                else null
+            val freshKey = if (freshTexts != null && freshPlan == plan) {
+                if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(freshTexts).size == 1)
+                    com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(plan.destinationKey, scope, freshTexts)
+                else plan.destinationKey
+            } else null
+            val target = if (freshKey == routeKey && active != null)
+                findExactDirectionsNodePro(active, "com.doordash.driverapp") else null
+            if (target != null && target.refresh() && target.isVisibleToUser && target.isEnabled && target.isClickable &&
+                routeSignature(target, rawReport.directions) == sig &&
+                !labImeVisible() && !realInteractionBusy(SystemClock.elapsedRealtime()) && !DashPilotVoiceCopilot.isSpeaking &&
                 com.dashpilotauto.app.data.RealOperationSettings.state.value.routeAllowed &&
                 AppPrefs.isMasterAppActive(applicationContext) && !AppPrefs.isBotPaused(applicationContext) &&
-                !realInteractionBusy(SystemClock.elapsedRealtime()) && !DashPilotVoiceCopilot.isSpeaking
-            ) {
-                // The active root was freshly read by this scan. Require one real,
-                // enabled, visible semantic button and never use coordinates.
-                val freshTexts = collectVisibleRealTexts(active)
-                val freshPlan = freshTexts?.let {
-                    run {
-                        val effStage = when {
-                            report.stage == "TO_STORE" || report.stage == "DELIVERY_CONTEXT" -> report.stage
-                            it.any { t -> com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(t).let { n -> n == "recoger desde" || n.startsWith("recoger desde ") || n.startsWith("pick up from ") } } -> "TO_STORE"
-                            it.any { t -> com.dashpilotauto.app.engine.RouteLaunchProEngine.normalize(t).let { n -> n == "entregar a" || n.startsWith("entregar a ") || n.startsWith("entrega para ") || n.startsWith("deliver to ") } } -> "DELIVERY_CONTEXT"
-                            else -> report.stage
-                        }
-                        com.dashpilotauto.app.engine.RouteLaunchProEngine.createRealDoorDashPlan(effStage, it)
-                    }
-                }
-                val freshKey = if (freshTexts != null && freshPlan == plan) {
-                    if (scope != null || com.dashpilotauto.app.engine.RealActionEvidence.chatOrderIds(freshTexts).size == 1)
-                        com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(plan.destinationKey, scope, freshTexts)
-                    else plan.destinationKey
-                } else null
-                val target = if (freshPlan == plan && freshKey == routeKey)
-                    findExactDirectionsNodePro(active, "com.doordash.driverapp") else null
-                if (target != null && target.refresh() && target.isVisibleToUser &&
-                    target.isEnabled && target.isClickable &&
-                    (if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE)
-                        AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
-                    else AppPrefs.isPickupRouteAutoEnabled(applicationContext)) && routeKey != null
-                ) {
-                    val routeReservedAt = System.currentTimeMillis()
-                    if (!com.dashpilotauto.app.data.RealOperationSettings.reserveRoute(
-                            applicationContext, routeKey, routeReservedAt)) {
-                        routeStatus = "Ruta ya reservada o no autorizada; no repetir"
-                    } else {
+                (if (plan.leg.name == "TO_STORE") AppPrefs.isStoreDirectionsAutoEnabled(applicationContext)
+                 else AppPrefs.isPickupRouteAutoEnabled(applicationContext))) {
+                val reservedAt = System.currentTimeMillis()
+                if (followup || com.dashpilotauto.app.data.RealOperationSettings.reserveRoute(applicationContext, routeKey, reservedAt)) {
                     val leg = plan.leg.name
-                    com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, leg, "RESERVED")
+                    if (!followup) com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, leg, "RESERVED")
+                    val rect = android.graphics.Rect()
+                    target.getBoundsInScreen(rect)
+                    AutoclickVisualAndRouteGuard.markAutomaticClick()
                     val outcome = try {
-                        val routeRect = android.graphics.Rect()
-                        target.getBoundsInScreen(routeRect)
-                        if (!routeRect.isEmpty) {
-                            AutoclickVisualAndRouteGuard.showTapIndicator(
-                                applicationContext,
-                                routeRect.exactCenterX(),
-                                routeRect.exactCenterY(),
-                                TapActionType.ROUTE,
-                                if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE) "INDICACIONES TIENDA" else "INDICACIONES CLIENTE"
-                            )
-                        }
-                        if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_CUSTOMER) {
-                            realIdentity.recipientKey?.takeIf { it.isNotBlank() }?.let {
-                                AutoclickVisualAndRouteGuard.markCustomerNavigated(it)
-                            }
-                        }
-                        AutoclickVisualAndRouteGuard.publishStep(
-                            if (plan.leg == com.dashpilotauto.app.engine.RouteLegPro.TO_STORE)
-                                AutomationLiveStep.STARTING_STORE_ROUTE
-                            else AutomationLiveStep.STARTING_CUSTOMER_ROUTE
-                        )
-                        val clickedRoute = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        if (clickedRoute) "CLICK_REQUESTED" else "CLICK_NOT_ACCEPTED"
+                        if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "CLICK_REQUESTED" else "CLICK_NOT_ACCEPTED"
                     } catch (_: Exception) { "UNCERTAIN" }
                     com.dashpilotauto.app.data.RealOperationSettings.record(applicationContext, leg, outcome)
+                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext, "ROUTE leg=$leg result=$outcome layer=${if (followup) 2 else 1}")
                     if (outcome == "CLICK_REQUESTED") {
-                        pendingRealRoute = PendingRealRoute(leg, now)
+                        pendingRealRoute = PendingRealRoute(routeKey, leg,
+                            if (followup) pending!!.requestedAt else now, sig, if (followup) 2 else 1, identityKey)
+                        if (!rect.isEmpty) AutoclickVisualAndRouteGuard.showTapIndicator(applicationContext,
+                            rect.exactCenterX(), rect.exactCenterY(), TapActionType.ROUTE,
+                            if (leg == "TO_STORE") "INDICACIONES TIENDA" else "INDICACIONES CLIENTE")
+                        AutoclickVisualAndRouteGuard.publishStep(
+                            if (leg == "TO_STORE") AutomationLiveStep.STARTING_STORE_ROUTE else AutomationLiveStep.STARTING_CUSTOMER_ROUTE,
+                            "Indicaciones solicitadas · verificando inicio")
                         scheduleRealOfferRescan()
-                    } else if (outcome == "CLICK_NOT_ACCEPTED") {
-                        // Only a definite false response permits one more freshly validated attempt.
+                    } else if (outcome == "CLICK_NOT_ACCEPTED" && !followup) {
                         realRouteFailures[routeKey] = (realRouteFailures[routeKey] ?: 0) + 1
                         if (realRouteFailures.size > 128) realRouteFailures.remove(realRouteFailures.keys.first())
                         if ((realRouteFailures[routeKey] ?: 0) < 2) {
-                            com.dashpilotauto.app.data.RealOperationSettings.releaseRejectedRoute(applicationContext, routeKey, routeReservedAt)
+                            com.dashpilotauto.app.data.RealOperationSettings.releaseRejectedRoute(applicationContext, routeKey, reservedAt)
                             scheduleRealOfferRescan()
                         }
+                    } else if (followup && pending != null) {
+                        pendingRealRoute = pending.copy(attempts = 2)
                     }
-                    com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
-                        "ROUTE leg=$leg result=$outcome")
                     routeStatus = "Ruta $leg: $outcome"
                     realRouteGate.interrupt()
-                    }
-                } else routeStatus = "Destino o botón de Indicaciones cambió"
-            } else routeStatus = "Ventana o modo operativo cambió"
+                } else routeStatus = "Ruta ya reservada; no repetir"
+            } else routeStatus = "Destino o botón de Indicaciones cambió"
+        }
+        if (!realInteractionBusy(now) && !offerScreen && pendingRealRoute == null &&
+            !verifiedRealAdapter.decisionInProgress(now) && !verifiedRealAdapter.chatPending(now) &&
+            !actionResult.busy) {
+            AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.IDLE)
         }
         com.dashpilotauto.app.data.RealWorkRuntime.publish(
             com.dashpilotauto.app.data.RealWorkSnapshot(
@@ -811,7 +794,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             val restored = com.dashpilotauto.app.data.RealOperationSettings.restoreAuthorizedSession(applicationContext)
             realRouteGate.interrupt()
             com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
-                "REAL_18_0 RECOVERY_READY restored=$restored")
+                "REAL_21_24 OPERATIONAL_RECOVERY_READY restored=$restored")
             android.util.Log.i("DashPilotChatPRO", "MAIN_SIM_12_0_1 READY")
         } else {
             bindVoiceControllerCallbacks()
@@ -940,11 +923,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     realManualTouchActive = true
                     realManualTouchStartedAt = SystemClock.elapsedRealtime()
                     lastManualTouchSeenMs = realManualTouchStartedAt
+                    AutoclickVisualAndRouteGuard.registerHumanTouch(realManualTouchStartedAt)
                     realRouteGate.interrupt()
                 }
                 AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> {
                     realManualTouchActive = false
                     lastManualTouchSeenMs = SystemClock.elapsedRealtime()
+                    AutoclickVisualAndRouteGuard.registerHumanTouch(lastManualTouchSeenMs)
+                    scheduleRealOfferRescan()
                 }
             }
         }
@@ -975,7 +961,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (isMainHost() &&
             event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
-            event.packageName?.toString() == "com.doordash.driverapp"
+            event.packageName?.toString() == "com.doordash.driverapp" &&
+            (realManualTouchActive || !AutoclickVisualAndRouteGuard.recentAutomaticClick())
         ) {
             val clickedLabels = listOf(
                 event.source?.text?.toString().orEmpty(),
@@ -991,20 +978,24 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 clickedLabels.any { it in setOf("completar entrega", "complete delivery") } -> "COMPLETE_BUTTON"
                 else -> null
             }
+            if (clickedLabels.any(com.dashpilotauto.app.engine.RealButtonSemantics::isAccept))
+                verifiedRealAdapter.noteManualAcceptance(SystemClock.elapsedRealtime())
             realRouteGate.interrupt()
             if (role != null) android.util.Log.i("DashPilotRealPRO", "USER_CLICK role=" + role)
         }
 
         if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ||
-            event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+            (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED && (!isMainHost() || realManualTouchActive))
         ) {
             lastManualTouchSeenMs = SystemClock.elapsedRealtime()
             if (isMainHost()) realRouteGate.interrupt()
             return
         }
 
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
+            (!isMainHost() || realManualTouchActive || !AutoclickVisualAndRouteGuard.recentAutomaticClick())) {
             lastManualTouchSeenMs = SystemClock.elapsedRealtime()
+            if (isMainHost()) AutoclickVisualAndRouteGuard.registerHumanTouch(lastManualTouchSeenMs)
             val txt = event.source?.text?.toString()?.lowercase().orEmpty()
             val desc = event.source?.contentDescription?.toString()?.lowercase().orEmpty()
             val raw = event.text?.joinToString(" ")?.lowercase().orEmpty()
@@ -3121,6 +3112,18 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         val validTargets = targets.distinct().filter { it.isVisibleToUser && it.isEnabled && it.isClickable }
         if (validTargets.isEmpty()) return null
+        if (expectedPackage == "com.doordash.driverapp") {
+            val bounded = validTargets.filter { it.parent != null && it.windowId == root.windowId }
+                .map { n -> n to android.graphics.Rect().also { n.getBoundsInScreen(it) } }
+                .filter { !it.second.isEmpty }
+                .sortedBy { it.second.centerY() }
+            if (bounded.size == 1) return bounded.single().first
+            if (bounded.size != 2) return null
+            val upper = bounded[0].second
+            val lower = bounded[1].second
+            return bounded[1].first.takeIf { lower.top >= upper.bottom &&
+                lower.width() > upper.width() && lower.height() >= upper.height() }
+        }
         // En DoorDash real y Dash Sim Pro pueden coexistir la píldora superior y el botón rojo inferior de Indicaciones:
         // priorizar siempre el botón principal inferior (mayor bottom / mayor área).
         return validTargets.maxByOrNull { n ->
@@ -3482,6 +3485,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 }
                 realDeliveryPreview.interrupt()
                 realRouteGate.interrupt()
+                pendingRealRoute = null
+                lastCandidateRoute = null
+                AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.IDLE)
                 verifiedRealAdapter.interrupt()
                 com.dashpilotauto.app.data.SmartChatProRuntime.clear()
             }

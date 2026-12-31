@@ -2,6 +2,18 @@ package com.dashpilotauto.app.engine
 
 /** Only explicit outgoing semantics, never arbitrary chat history or composer text. */
 object RealMessageVisibility {
+    fun confirmedOutgoingCount(lines: List<String>, body: String): Int {
+        val explicit = explicitOutgoingCount(lines, body)
+        if (explicit > 0) return explicit
+        val expected = RouteLaunchProEngine.normalize(body)
+        if (expected.isBlank()) return 0
+        val normalized = lines.map(RouteLaunchProEngine::normalize).filter { it.isNotBlank() }
+        val sent = Regex("""^(?:enviado (?:el )?(?:justo ahora|ahora mismo|hace .+)|sent (?:just now|now|.+ ago))$""")
+        return normalized.indices.count { i ->
+            normalized[i] == expected && normalized.getOrNull(i + 1)?.let(sent::matches) == true
+        }
+    }
+
     fun explicitOutgoingCount(lines: List<String>, body: String): Int {
         val expected = RouteLaunchProEngine.normalize(body)
         if (expected.isBlank()) return 0

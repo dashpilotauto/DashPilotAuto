@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.23",
-  "tag": "v2.1.23",
-  "releasedAt": "2026-12-30T20:28:47Z",
+  "versionName": "2.1.24",
+  "tag": "v2.1.24",
+  "releasedAt": "2026-12-31T06:03:09Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32639,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.23/DashPilotAuto-v2.1.23.apk",
-  "changelog": "v2.1.23: v2.1.22: Fix 2da tienda y 2do cliente en stacks (historial por parada) + deteccion de navegacion y mensaje final COMPLETED",
-  "sha256": "36b7e1f38ab8c67c753f34ba4eed758a3ff148001a075b3f6b2b282e1b5ef7fc"
+  "versionCode": 32640,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.24/DashPilotAuto-v2.1.24.apk",
+  "changelog": "v2.1.24: Recuperacion operativa PRO: lectura, voz, autoclick, rutas, mensajes, historial y burbuja",
+  "sha256": "f3509ee61d0e217d7917229bc450d02377fe318890605bd4648e048715a702fc"
 }

@@ -2,7 +2,7 @@ package com.dashpilotauto.app.engine
 
 /** Shared recognition and action labels; no coordinate or resource-id guesses. */
 object RealButtonSemantics {
-    private val acceptLabel = Regex("""(?:accept|aceptar)(?:\s+(?:\d{1,2}:\d{2}|\d{1,2}s|\(\d{1,2}\)))?""")
+    private val acceptLabel = Regex("""(?:accept|aceptar)(?:[ ,·:]+(?:\d{1,2}:\d{2}|\d{1,2}s|\(\d{1,2}\)))?""")
     private val declineLabel = setOf("decline", "rechazar")
     fun isAccept(value: String): Boolean = acceptLabel.matches(RouteLaunchProEngine.normalize(value))
     fun isDecline(value: String): Boolean = RouteLaunchProEngine.normalize(value) in declineLabel
@@ -10,7 +10,7 @@ object RealButtonSemantics {
     private val entryLabels = setOf("mensaje", "mensajes", "message", "messages", "chat",
         "mensaje al cliente", "message customer", "chat with customer", "contactar cliente",
         "chat con el cliente", "chat con cliente", "customer chat", "contact customer",
-        "enviar mensaje al cliente", "send message to customer")
+        "enviar mensaje al cliente", "send message to customer", "enviar un mensaje al cliente", "message the customer", "text customer")
     private val sendLabels = setOf("enviar", "send", "enviar mensaje", "send message", "enviar chat", "send chat")
     private val entryIds = setOf("chat_button", "message_button", "customer_chat_button", "customer_message_button",
         "button_chat", "button_message", "chat_customer", "message_customer", "contact_customer_chat",

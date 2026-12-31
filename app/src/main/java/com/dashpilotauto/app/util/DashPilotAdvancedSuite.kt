@@ -217,16 +217,21 @@ object DashPilotVoiceCopilot {
             if (engine != null && ready) {
                 dispatchNow(engine)
             } else {
-                mainHandler.postDelayed({
+                val waitStarted = android.os.SystemClock.elapsedRealtime()
+                fun awaitEngine() {
+                    if (verifiedResult != null && !verifiedCallbacks.containsKey(utteranceId)) return
                     runCatching {
                         val delayedEngine = tts
-                        if (delayedEngine != null && (ready || verifiedResult == null)) {
+                        if (delayedEngine != null && ready) {
                             dispatchNow(delayedEngine)
+                        } else if (android.os.SystemClock.elapsedRealtime() - waitStarted < 3000L) {
+                            mainHandler.postDelayed({ awaitEngine() }, 200L)
                         } else {
                             finishUtterance(utteranceId)
                         }
                     }.onFailure { finishUtterance(utteranceId) }
-                }, 300L)
+                }
+                mainHandler.postDelayed({ awaitEngine() }, 200L)
             }
         } catch (_: Exception) {
             finishUtterance(utteranceId)

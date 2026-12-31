@@ -31,6 +31,8 @@ class RealDeliveryPreviewEngine {
     private var waitOrder: String? = null
     private var waitRecipient: String? = null
     private var lastStoreSeen = -1L
+    private data class StoreVisit(val first: Long, val last: Long)
+    private val storeVisits = linkedMapOf<String, StoreVisit>()
 
     private fun opaque(value: String?): String? {
         if (value.isNullOrBlank()) return null
@@ -49,6 +51,7 @@ class RealDeliveryPreviewEngine {
         waitOrder = null
         waitRecipient = null
         lastStoreSeen = -1L
+        storeVisits.clear()
     }
 
     fun observe(
@@ -62,7 +65,8 @@ class RealDeliveryPreviewEngine {
         customerRouteEnabled: Boolean,
         waitMinutes: Int,
         nowMs: Long,
-        verifiedEvidence: OrderIdentityEvidence? = null
+        verifiedEvidence: OrderIdentityEvidence? = null,
+        customerRouteConfirmed: Boolean = false
     ): RealDeliveryPreview {
         val protected = probe.stage in setOf(
             "OFFER", "RECEIPT_SCAN", "DELIVERY_CHECKLIST", "PHOTO_PENDING",
@@ -95,20 +99,16 @@ class RealDeliveryPreviewEngine {
         }
         val atStore = safeScreen && identified &&
             probe.stage in setOf("ARRIVED_STORE", "WAITING_ORDER")
-        if (atStore) {
-            val sameVisit = waitOrder == order && waitRecipient == recipient &&
-                lastStoreSeen >= 0L && nowMs - lastStoreSeen in 0L..30000L
-            if (!sameVisit || waitSince < 0L) waitSince = nowMs
-            waitOrder = order
-            waitRecipient = recipient
-            lastStoreSeen = nowMs
-        } else if (!chatOpen && (probe.stage !in setOf("UNKNOWN", "ARRIVED_STORE", "WAITING_ORDER") ||
-                (identified && (order != waitOrder || recipient != waitRecipient)) ||
-                lastStoreSeen < 0L || nowMs - lastStoreSeen !in 0L..30000L)) {
+        val visit = if (identified) "$order|$recipient" else null
+        storeVisits.entries.removeAll { nowMs - it.value.last !in 0L..30000L }
+        if (atStore && visit != null) {
+            waitSince = storeVisits[visit]?.first ?: nowMs
+            storeVisits[visit] = StoreVisit(waitSince, nowMs)
+            if (storeVisits.size > 128) storeVisits.remove(storeVisits.keys.first())
+        } else {
+            if (visit != null && probe.stage in setOf("DELIVERY_CONTEXT", "PICKED_UP", "EN_ROUTE",
+                    "ARRIVED_DESTINATION", "DELIVERED")) storeVisits.remove(visit)
             waitSince = -1L
-            waitOrder = null
-            waitRecipient = null
-            lastStoreSeen = -1L
         }
         val waitingReady = atStore && waitSince >= 0L &&
             nowMs - waitSince >= waitMinutes.coerceIn(5, 30) * 60000L
@@ -119,10 +119,8 @@ class RealDeliveryPreviewEngine {
                     AutoMessageProStage.WAITING else AutoMessageProStage.ARRIVAL
             "PICKED_UP" -> AutoMessageProStage.PICKUP
             "DELIVERY_CONTEXT" -> {
-                val recKey = raw.recipientKey.orEmpty()
-                val returnedFromNav = recKey.isNotBlank() &&
-                    com.dashpilotauto.app.service.AutoclickVisualAndRouteGuard.hasCustomerNavigated(recKey)
-                if (returnedFromNav) AutoMessageProStage.COMPLETED else AutoMessageProStage.PICKUP
+                if (OperationalRecovery2124.customerArrival(probe.stage, texts, customerRouteConfirmed))
+                    AutoMessageProStage.COMPLETED else AutoMessageProStage.PICKUP
             }
             "EN_ROUTE" -> AutoMessageProStage.ROUTE
             "ACCESS_NOTICE" -> AutoMessageProStage.ACCESS
@@ -145,7 +143,7 @@ class RealDeliveryPreviewEngine {
         }
         lastSeen = nowMs
 
-        val plan = if (safeScreen) RouteLaunchProEngine.createRealDoorDashPlan(probe.stage, texts) else null
+        val plan = if (safeScreen && !OperationalRecovery2124.blocksDirections(probe.stage, texts)) RouteLaunchProEngine.createRealDoorDashPlan(probe.stage, texts) else null
         val routeLeg = plan?.leg?.name ?: when (probe.stage) {
             "TO_STORE" -> "TO_STORE"
             "DELIVERY_CONTEXT" -> "TO_CUSTOMER"

@@ -190,6 +190,11 @@ object AutoclickVisualAndRouteGuard {
         _liveDetail.value = detail
     }
 
+    @Volatile private var lastAutomaticClickMs = -1L
+    fun markAutomaticClick(now: Long = SystemClock.elapsedRealtime()) { lastAutomaticClickMs = now }
+    fun recentAutomaticClick(now: Long = SystemClock.elapsedRealtime()): Boolean =
+        lastAutomaticClickMs >= 0L && now - lastAutomaticClickMs in 0L..650L
+
     fun registerHumanTouch(nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
         lastHumanTouchElapsedMs = nowElapsedMs
         _liveStep.value = AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH

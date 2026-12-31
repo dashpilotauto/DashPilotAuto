@@ -117,7 +117,7 @@ class FloatingBubbleService : Service() {
                 NotificationManager.IMPORTANCE_LOW
             )
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
+            manager?.createNotificationChannel(channel)
         }
 
         val st = DashPilotStateHolder.state.value

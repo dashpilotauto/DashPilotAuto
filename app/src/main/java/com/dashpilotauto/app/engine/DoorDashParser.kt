@@ -197,6 +197,11 @@ object DoorDashParser {
                     !low.contains("incl. tip") &&
                     !low.contains("pago elevado") &&
                     !low.contains("high paying") &&
+                    !low.contains("mucha demanda") &&
+                    !low.contains("high demand") &&
+                    !low.contains("varias entregas") &&
+                    !low.contains("multiple deliveries") &&
+                    !Regex("""^(?:retirar|recoger|pick up)\s+\d+\s+(?:ordenes|órdenes|pedidos|orders)""", RegexOption.IGNORE_CASE).containsMatchIn(clean) &&
                     !low.contains("platinum") &&
                     !low.contains("paradas") &&
                     !low.contains("stops") &&
