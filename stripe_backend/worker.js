@@ -8005,46 +8005,45 @@ async function handleRequest(request, env, ctx = null) {
     // Solicitar código OTP de recuperación de contraseña (válido 15 min)
     if (request.method === "POST" && url.pathname === "/request-reset") {
       if(!(await reserveAuthAttempt(request,env,"request-reset",8)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
-      const { identifier = "" } = await request.json();
+      const { identifier = "" } = (await request.json().catch(() => null)) ?? {};
+      if (typeof identifier !== "string" || identifier.length > 320) return json({error:"Identificador inválido"},400);
       const key = identifier.trim();
       if (!key) return json({ error: "Ingresa tu ID de usuario o correo." }, 400);
       const user = await env.DB.prepare(
-        "SELECT id, username, email FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
+        "SELECT id FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
       ).bind(key.toLowerCase(), key.toUpperCase()).first();
-      if (!user) return json({ error: "No encontramos una cuenta con ese ID o correo." }, 404);
-
-      const code = generateOtpCode();
-      const exp = Date.now() + 15 * 60 * 1000;
-      await env.DB.prepare("UPDATE users SET reset_code = ?, reset_expires_ms = ? WHERE id = ?").bind(code, exp, user.id).run();
-      return json({
-        ok: true,
-        username: user.username || `DP-${String(user.id).padStart(4, "0")}`,
-        message: "Código generado. Solicítalo por WhatsApp al soporte para verificar tu identidad."
-      });
+      if (user) {
+        const now = Date.now();
+        await env.DB.prepare(
+          "UPDATE users SET reset_code = ?, reset_expires_ms = ? WHERE id = ? AND (COALESCE(reset_expires_ms,0)<=? OR COALESCE(reset_code,'')='')"
+        ).bind(generateOtpCode(),now+900000,user.id,now).run();
+      }
+      return json({ok:true,message:"Si la cuenta existe, solicita el código vigente por WhatsApp a soporte tras verificar tu identidad. Repetir la solicitud no extiende su vigencia."});
     }
 
     // Confirmar código OTP y cambiar contraseña
     if (request.method === "POST" && url.pathname === "/confirm-reset") {
       if(!(await reserveAuthAttempt(request,env,"confirm-reset",12)))return json({error:"Demasiados intentos; inténtalo más tarde."},429);
-      const { identifier = "", code = "", newPassword = "" } = await request.json();
+      const { identifier = "", code = "", newPassword = "" } = (await request.json().catch(() => null)) ?? {};
+      if (![identifier,code,newPassword].every(v=>typeof v==="string") || identifier.length>320)
+        return json({error:"Datos inválidos"},400);
       const key = identifier.trim();
       const cleanCode = code.trim();
       const passOk = newPassword && newPassword.length >= 8 && /[A-Z]/.test(newPassword) && /[0-9]/.test(newPassword);
-      if (!key || cleanCode.length !== 6) return json({ error: "Ingresa tu ID/correo y el código de 6 dígitos." }, 400);
+      if (!key || !/^[0-9]{6}$/.test(cleanCode)) return json({ error: "Ingresa tu ID/correo y el código de 6 dígitos." }, 400);
       if (!passOk) return json({ error: "Nueva contraseña: mínimo 8 caracteres, 1 mayúscula y 1 número." }, 400);
 
       const user = await env.DB.prepare(
         "SELECT * FROM users WHERE LOWER(email) = ? OR UPPER(username) = ?"
       ).bind(key.toLowerCase(), key.toUpperCase()).first();
-      if (!user) return json({ error: "Cuenta no encontrada." }, 404);
-      if (!user.reset_code || user.reset_code !== cleanCode || Number(user.reset_expires_ms || 0) < Date.now()) {
+      if (!user || !user.reset_code || user.reset_code !== cleanCode || Number(user.reset_expires_ms || 0) <= Date.now()) {
         return json({ error: "Código inválido o expirado. Solicita uno nuevo." }, 400);
       }
 
       const newHash = await hashPassword(newPassword);
       const newToken = generateSessionToken();
       const reset=await env.DB.prepare(
-        "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ? AND reset_code=? AND reset_expires_ms>=?"
+        "UPDATE users SET password_hash = ?, reset_code = '', reset_expires_ms = 0, session_token = ? WHERE id = ? AND reset_code=? AND reset_expires_ms>?"
       ).bind(newHash, newToken, user.id,cleanCode,Date.now()).run();
       if(reset.meta?.changes!==1)return json({error:"Código vencido o ya utilizado."},409);
       await accountEvent(env,user.id,"Contraseña recuperada");

@@ -135,6 +135,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
 import kotlin.math.abs
 
@@ -663,7 +664,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             Notification.Builder(this)
         }
         val notification = builder
-            .setContentTitle("DashPilotAuto Burbuja Activa • v3.24.7")
+            .setContentTitle("DashPilotAuto Burbuja Activa")
             .setContentText("Acceso rápido • Reglas, lista negra y mensajes")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
@@ -810,7 +811,21 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
             setViewTreeSavedStateRegistryOwner(this@FloatingOfferBubbleService)
             setContent {
                 val bubbleState by AppPrefs.bubbleState.collectAsState()
-                val holderUi by DashPilotStateHolder.state.collectAsState()
+                // Performance R3: observe only fields consumed by this overlay.
+                val holderVisualFlow = remember {
+                    DashPilotStateHolder.state.distinctUntilChanged { a, b ->
+                        a.lastDecisionReason == b.lastDecisionReason &&
+                            a.acceptedCount == b.acceptedCount && a.declinedCount == b.declinedCount &&
+                            a.decisionHistory == b.decisionHistory &&
+                            a.lastArCurrentPercent == b.lastArCurrentPercent &&
+                            a.gateRecords.firstOrNull()?.gateCode == b.gateRecords.firstOrNull()?.gateCode &&
+                            a.bubbleSizeDp == b.bubbleSizeDp &&
+                            a.activeProfile.arFloorPercent == b.activeProfile.arFloorPercent &&
+                            a.activeProfile.minDollarsPerMile == b.activeProfile.minDollarsPerMile &&
+                            a.activeProfile.name == b.activeProfile.name
+                    }
+                }
+                val holderUi by holderVisualFlow.collectAsState(initial = DashPilotStateHolder.state.value)
                 val realHistory by AppPrefs.historyRecords.collectAsState()
                 val simHistory by AppPrefs.simHistoryRecords.collectAsState()
                 val operation by com.dashpilotauto.app.data.RealOperationSettings.state.collectAsState()
@@ -997,24 +1012,28 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val summary = remember(appHistory, nowMs, zone) {
                     CommandCenterSummaryEngine.calculate(appHistory, nowMs, zone)
                 }
-                // LAB's legacy history is a fallback only; never mix days or sum two ledgers.
-                val legacyToday = remember(holderUi.decisionHistory, nowMs, zone) {
-                    val start = CommandCenterSummaryEngine.startOfPeriod(nowMs, zone)
-                    holderUi.decisionHistory.filter {
-                        CommandCenterSummaryEngine.inPeriod(it.timestampMillis, nowMs, start)
+                // LAB fallback stays separate; real and simulated ledgers are never mixed.
+                val useLabFallback = !mainHost && summary.acceptedCount + summary.rejectedCount == 0
+                val legacyToday = remember(useLabFallback, holderUi.decisionHistory, nowMs, zone) {
+                    if (!useLabFallback) emptyList() else {
+                        val start = CommandCenterSummaryEngine.startOfPeriod(nowMs, zone)
+                        holderUi.decisionHistory.filter {
+                            CommandCenterSummaryEngine.inPeriod(it.timestampMillis, nowMs, start)
+                        }
                     }
                 }
-                val labAccepted = legacyToday.filter { it.actionLabel == "ACEPTADA" }
-                val labRejected = legacyToday.filter { it.actionLabel == "RECHAZADA" }
-                val useLabFallback = !mainHost && summary.acceptedCount + summary.rejectedCount == 0
+                val labAccepted = remember(legacyToday) { legacyToday.filter { it.actionLabel == "ACEPTADA" } }
+                val labRejected = remember(legacyToday) { legacyToday.filter { it.actionLabel == "RECHAZADA" } }
                 val acceptedTodayCount = if (useLabFallback) labAccepted.size else summary.acceptedCount
                 val rejectedTodayCount = if (useLabFallback) labRejected.size else summary.rejectedCount
-                val acceptedTodaySum = if (useLabFallback) labAccepted.sumOf {
+                val labAcceptedSum = remember(labAccepted) { labAccepted.sumOf {
                     it.payout?.takeIf(CommandCenterSummaryEngine::validPayout) ?: 0.0
-                } else summary.acceptedPayout
-                val rejectedTodaySum = if (useLabFallback) labRejected.sumOf {
+                } }
+                val labRejectedSum = remember(labRejected) { labRejected.sumOf {
                     it.payout?.takeIf(CommandCenterSummaryEngine::validPayout) ?: 0.0
-                } else summary.rejectedPayout
+                } }
+                val acceptedTodaySum = if (useLabFallback) labAcceptedSum else summary.acceptedPayout
+                val rejectedTodaySum = if (useLabFallback) labRejectedSum else summary.rejectedPayout
                 val topGateCode = holderUi.gateRecords.firstOrNull()?.gateCode?.takeIf { it.isNotBlank() && it != "N/A" }
 
                 val motionAllowed = rememberCoreMotionAllowed()
@@ -1814,7 +1833,8 @@ private fun CompactActionBubbleOverlay(
                 onDisableBubble()
             },
             modifier = dragModifier,
-            metricMotionEnabled = !isDragging && !nearDiscard && LocalCoreMotionAllowed.current
+            metricMotionEnabled = !isDragging && !nearDiscard && LocalCoreMotionAllowed.current,
+            limitIdleDecorations = true
         )
             if (liveAutoStep != com.dashpilotauto.app.service.AutomationLiveStep.IDLE) {
                 val shortStatus = when (liveAutoStep) {
@@ -1875,15 +1895,23 @@ private fun CompactActionBubbleOverlay(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(scaledDp(8f, cardScale))
                 ) {
-                    val panelSpin = if (LocalCoreMotionAllowed.current) {
+                    val panelMotionAllowed = LocalCoreMotionAllowed.current
+                    var panelMotionWindow by remember(state.expanded, hasActiveOffer, gamifState.level, gamifState.tier, panelMotionAllowed) { mutableStateOf(true) }
+                    LaunchedEffect(state.expanded, hasActiveOffer, gamifState.level, gamifState.tier, panelMotionAllowed) {
+                        if (state.expanded && !hasActiveOffer && panelMotionAllowed) {
+                            delay(8_000L)
+                            panelMotionWindow = false
+                        }
+                    }
+                    val panelSpinState = if (panelMotionAllowed && state.expanded && (hasActiveOffer || panelMotionWindow)) {
                         val panelSpinInf = rememberInfiniteTransition(label = "panelDiamondSpin")
                         panelSpinInf.animateFloat(
                         initialValue = 0f,
                         targetValue = 360f,
                         animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
                         label = "panelSpin"
-                        ).value
-                    } else 0f
+                        )
+                    } else null
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1904,7 +1932,7 @@ private fun CompactActionBubbleOverlay(
                                     color = diamondColor,
                                     fontSize = scaledSp(14f, fontScale),
                                     fontWeight = FontWeight.Black,
-                                    modifier = Modifier.rotate(panelSpin)
+                                    modifier = Modifier.graphicsLayer { rotationZ = panelSpinState?.value ?: 0f }
                                 )
                                 Text(
                                     text = "Nv.$syncedBubbleLevel · $syncedBubbleRank",
@@ -3544,9 +3572,10 @@ fun BubbleProOfferCard(
 private fun RotatingFacetedDiamond(
     primaryColor: Color,
     secondaryColor: Color,
-    sizeDp: Dp
+    sizeDp: Dp,
+    animateDecorations: Boolean = true
 ) {
-    val (angleRad, tiltWave) = if (LocalCoreMotionAllowed.current) {
+    val (angleRad, tiltWave) = if (animateDecorations && LocalCoreMotionAllowed.current) {
         val inf = rememberInfiniteTransition(label = "realDiamond3D")
         val angleRad = inf.animateFloat(
         initialValue = 0f,
@@ -3660,10 +3689,25 @@ fun UnTimeCircleTenMinBubble(
     tenMinPaused: Boolean = false,
     onResetTenMin: (() -> Unit)? = null,
     metricMotionEnabled: Boolean = true,
-    metricReplayToken: Int = 0
+    metricReplayToken: Int = 0,
+    limitIdleDecorations: Boolean = false
 ) {
 
     val safeSize = bubbleSizeDp.coerceIn(48, 92)
+    // R2: only decorative motion is bounded in the real compact overlay.
+    // Preview callers retain their existing continuous animation behavior.
+    val rankState by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
+    val motionAllowed = LocalCoreMotionAllowed.current
+    var idleMotionWindow by remember(hasActiveOffer, verdictSymbol, rankState.level, rankState.tier, motionAllowed, limitIdleDecorations) {
+        mutableStateOf(true)
+    }
+    LaunchedEffect(hasActiveOffer, verdictSymbol, rankState.level, rankState.tier, motionAllowed, limitIdleDecorations) {
+        if (limitIdleDecorations && !hasActiveOffer && motionAllowed) {
+            delay(8_000L)
+            idleMotionWindow = false
+        }
+    }
+    val animateDecorations = motionAllowed && (!limitIdleDecorations || hasActiveOffer || idleMotionWindow)
     val metricReading: List<String>? = if (hasActiveOffer && payoutText.startsWith("$"))
         listOf<String>(payoutText, metricsText, metricReplayToken.toString()) else null
     val metricPulse = rememberBubbleMetricMotion(metricReading, metricMotionEnabled, replayToken = metricReplayToken)
@@ -3900,7 +3944,8 @@ fun UnTimeCircleTenMinBubble(
                             RotatingFacetedDiamond(
                                 primaryColor = dPrimary,
                                 secondaryColor = dSecondary,
-                                sizeDp = (safeSize * 0.64f).dp
+                                sizeDp = (safeSize * 0.64f).dp,
+                                animateDecorations = animateDecorations
                             )
                         }
                     } else {
@@ -3996,15 +4041,15 @@ fun UnTimeCircleTenMinBubble(
             val idleOpacity by AppPrefs.bubbleIdleOpacityFlow.collectAsState()
             val compactGamif by com.dashpilotauto.app.engine.DriverGamificationEngine.state.collectAsState()
             val compactDiamondColor = Color(compactGamif.tier.primaryHex)
-            val compactSpin = if (LocalCoreMotionAllowed.current) {
+            val compactSpinState = if (animateDecorations) {
                 val compactSpinInf = rememberInfiniteTransition(label = "compactDiamondSpin")
                 compactSpinInf.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
                 animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
                 label = "compactSpin"
-                ).value
-            } else 0f
+                )
+            } else null
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = Color(0xF00B172A),
@@ -4021,7 +4066,7 @@ fun UnTimeCircleTenMinBubble(
                         color = compactDiamondColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
-                        modifier = Modifier.rotate(compactSpin)
+                        modifier = Modifier.graphicsLayer { rotationZ = compactSpinState?.value ?: 0f }
                     )
                     Text(
                         text = "${compactGamif.level}",
@@ -4184,16 +4229,34 @@ private fun rememberCoreMotionAllowed(): Boolean {
     val policy = remember(remoteFeatures) {
         com.dashpilotauto.app.billing.RemoteFeatureManager.isFeatureEnabled("core_adaptive_motion")
     }
+    val power = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager }
+    var interactive by remember(power) { mutableStateOf(power?.isInteractive != false) }
+    DisposableEffect(context, power) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                interactive = power?.isInteractive != false
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        val registered = runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.isSuccess
+        onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
+    }
     var allowed by remember { mutableStateOf(true) }
-    LaunchedEffect(context, policy) {
+    LaunchedEffect(context, policy, interactive) {
         if (!policy) { allowed = false; return@LaunchedEffect }
         val power = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
         while (true) {
             val severe = if (android.os.Build.VERSION.SDK_INT >= 29)
                 (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE else false
-            allowed = power?.isPowerSaveMode != true && power?.isInteractive != false && !severe
+            interactive = power?.isInteractive != false
+            allowed = power?.isPowerSaveMode != true && interactive && !severe
             delay(15_000L)
         }
     }
-    return allowed && policy
+    return allowed && policy && interactive
 }

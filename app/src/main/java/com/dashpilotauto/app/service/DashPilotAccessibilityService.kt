@@ -660,20 +660,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun collectVisibleRealTexts(root: AccessibilityNodeInfo): List<String>? {
         if (root.packageName?.toString() != "com.doordash.driverapp") return null
-        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
         val texts = mutableListOf<String>()
-        var scanned = 0
-        while (queue.isNotEmpty() && scanned++ < 1000) {
-            val node = queue.removeFirst()
-            if (node.packageName?.toString() != "com.doordash.driverapp" || node.windowId != root.windowId) continue
-            if (node.isVisibleToUser && !node.isEditable) {
-                texts.add(node.text?.toString().orEmpty())
-                texts.add(node.contentDescription?.toString().orEmpty())
+        val windowId = root.windowId
+        val complete = com.dashpilotauto.app.engine.ScopedNodeTraversal.walk(
+            root, limit = 1000,
+            release = { node -> runCatching { node.recycle() }; Unit }
+        ) { node, enqueue ->
+            if (node.packageName?.toString() == "com.doordash.driverapp" && node.windowId == windowId) {
+                if (node.isVisibleToUser && !node.isEditable) {
+                    texts.add(node.text?.toString().orEmpty())
+                    texts.add(node.contentDescription?.toString().orEmpty())
+                }
+                for (i in 0 until node.childCount) node.getChild(i)?.let(enqueue)
             }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
         }
-        return if (queue.isEmpty()) texts else null
+        return if (complete) texts else null
     }
 
     private val scanRunnable = object : Runnable {
@@ -1090,13 +1091,13 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun collectTexts(root: AccessibilityNodeInfo?): List<String> {
         if (root == null) return emptyList()
         val list = ArrayList<String>(96)
-        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
+        com.dashpilotauto.app.engine.ScopedNodeTraversal.walk(
+            root, release = { node -> runCatching { node.recycle() }; Unit }
+        ) { node, enqueue ->
             try {
                 node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list.add(it) }
                 node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list.add(it) }
-                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+                for (i in 0 until node.childCount) node.getChild(i)?.let(enqueue)
             } catch (_: Exception) {}
         }
         return list

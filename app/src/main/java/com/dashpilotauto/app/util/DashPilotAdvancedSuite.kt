@@ -406,7 +406,13 @@ object DashPilotAdvancedStore {
     fun isDynamicArFloorEnabled(c: Context) = p(c).getBoolean("dynamic_ar_floor", false)
     fun setDynamicArFloorEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("dynamic_ar_floor", v).apply()
     fun getCurrentArPercent(c: Context) = p(c).getInt("current_ar_pct", 74)
-    fun setCurrentArPercent(c: Context, v: Int) = p(c).edit().putInt("current_ar_pct", v.coerceIn(0, 100)).apply()
+    fun setCurrentArPercent(c: Context, v: Int) {
+        val prefs = p(c)
+        val value = v.coerceIn(0, 100)
+        if (prefs.getInt("current_ar_pct", -1) != value) {
+            prefs.edit().putInt("current_ar_pct", value).apply()
+        }
+    }
     fun getCriticalArThreshold(c: Context) = p(c).getInt("critical_ar_pct", 70)
     fun setCriticalArThreshold(c: Context, v: Int) = p(c).edit().putInt("critical_ar_pct", v.coerceIn(1, 99)).apply()
 

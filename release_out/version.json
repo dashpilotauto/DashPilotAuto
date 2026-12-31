@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.26",
-  "tag": "v2.1.26",
-  "releasedAt": "2026-12-31T12:03:23Z",
+  "versionName": "2.1.27",
+  "tag": "v2.1.27",
+  "releasedAt": "2026-12-31T13:31:13Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32642,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.26/DashPilotAuto-v2.1.26.apk",
-  "changelog": "v2.1.26: Reparacion integral PRO: motor operativo, interfaz, seguridad y optimizacion",
-  "sha256": "2ca55d4e305943f9c5813ee17a4eb7c47987ffa358b1d7a4b0bcd6e937abbe63"
+  "versionCode": 32643,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.27/DashPilotAuto-v2.1.27.apk",
+  "changelog": "v2.1.27: Performance PRO R1-R3 y Seguridad PRO 2127",
+  "sha256": "933c5a0b932062e03028bf69fd39d53c8234ab6c42b07c3c7dee18725c4cb1d3"
 }
