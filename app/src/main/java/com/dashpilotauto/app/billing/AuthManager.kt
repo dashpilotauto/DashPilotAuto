@@ -528,11 +528,6 @@ object AuthManager {
         com.dashpilotauto.app.data.DriverIntelligenceRuntime.reset()
         val previous = _state.value
         val prevEmail = previous.email
-        if (previous.isLoggedIn && previous.sessionToken.isNotBlank()) {
-            scope.launch {
-                runCatching { AccountProClient.revoke(previous) }
-            }
-        }
         runCatching {
             context.stopService(android.content.Intent(context, com.dashpilotauto.app.service.FloatingOfferBubbleService::class.java))
         }
@@ -540,7 +535,15 @@ object AuthManager {
         com.dashpilotauto.app.data.RealOperationSettings.stop(context)
         com.dashpilotauto.app.data.AppPrefs.clearPendingActionCountdown()
         com.dashpilotauto.app.data.AppPrefs.clearBubbleOffer()
-        UserProfileIsolation.saveAndClearLocalProfile(context, prevEmail)
+        if (!UserProfileIsolation.saveAndClearLocalProfile(context, prevEmail)) {
+            _state.value = previous.copy(error = "No se pudo guardar la configuración local. Sesión conservada; inténtalo de nuevo.")
+            return
+        }
+        if (previous.isLoggedIn && previous.sessionToken.isNotBlank()) {
+            scope.launch {
+                runCatching { AccountProClient.revoke(previous) }
+            }
+        }
         com.dashpilotauto.app.data.AppPrefs.init(context)
         LicenseManager.clearLocalLicense(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
@@ -580,7 +583,7 @@ object AuthManager {
     ) {
         // PROFILE_HEARTBEAT_FIX: actualizar datos no significa cambiar de cuenta.
         if (restoreProfile) {
-            UserProfileIsolation.restoreOrResetLocalProfile(context, email)
+            check(UserProfileIsolation.restoreOrResetLocalProfile(context, email)) { "No se pudo restaurar el perfil local" }
             if (role != "admin") {
                 LicenseManager.clearLocalLicense(context)
             }

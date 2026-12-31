@@ -1,5 +1,5 @@
 // BEGIN SAFETY214 EMBEDDED (source: stripe_backend/src/safety214.mjs)
-const { safetyRoute214, observe214, webhookObserve214 } = (() => {
+const { safetyRoute214, observe214, webhookObserve214, consumeOtp215 } = (() => {
 // Schema 0214 must be applied before activating these routes. No new monetary operation is enabled.
 const RATE_214=16;
 const ROLES_214={owner:['security','privacy','metrics','wallet'],support:['privacy'],finance:['wallet'],operations:['metrics']};
@@ -406,7 +406,7 @@ async function adminWorkspace216(req,env,session,action){
  }
  return json214({error:'Ruta no encontrada'},404);
 }
-return { safetyRoute214, observe214, webhookObserve214 };
+return { safetyRoute214, observe214, webhookObserve214, consumeOtp215 };
 })();
 // END SAFETY214 EMBEDDED
 // BEGIN COMMERCIAL213 EMBEDDED (source: stripe_backend/src/commercial213.mjs)
@@ -2434,7 +2434,7 @@ function showTab(name, el) {
   }
 }
 
-async function api(path, body) {
+async function api(path, body, otp) {
   const key = adminKey || String($("key").value || "").trim();
   if (!key) throw new Error("Ingresa tu clave administrativa.");
   const mutation = body !== undefined;
@@ -2444,7 +2444,7 @@ async function api(path, body) {
   try {
     const res = await fetch(path, {
       method: mutation ? "POST" : "GET", cache: "no-store",
-      headers: { "Content-Type": "application/json", "x-admin-key": key },
+      headers: { "Content-Type": "application/json", "x-admin-key": key, ...(otp ? {"x-dp-otp":otp} : {}) },
       body: mutation ? JSON.stringify(body) : undefined
     });
     const data = await res.json().catch(() => null);
@@ -3169,7 +3169,8 @@ async function createUser() {
 async function revealResetCode(id) {
   if (!confirm("¿Verificaste la identidad del usuario por el canal de soporte?")) return;
   try {
-    const result = await api("/admin/reveal-reset-code", {userId:id, identityVerified:true});
+    const otp = prompt("Código TOTP administrativo (6 dígitos, si está configurado):") || "";
+    const result = await api("/admin/reveal-reset-code", {userId:id, identityVerified:true}, otp.trim());
     alert("Código temporal: " + result.code + " — Entrégalo únicamente al titular verificado.");
   } catch (_) { alert("No se pudo consultar el código o ya venció."); }
 }
@@ -9359,9 +9360,14 @@ async function handleRequest(request, env, ctx = null) {
         const id = Number(b.userId);
         if (!Number.isSafeInteger(id) || id <= 0 || b.identityVerified !== true)
           return json({error:"Verificación de identidad requerida"},400);
+        if (role !== "owner") return json({error:"Solo owner"},403);
+        if (!await reserveAuthAttempt(request,env,"admin2126-recovery",5)) return json({error:"Demasiados intentos"},429);
+        const stepUp = await consumeOtp215(request,env,role);
+        if (!stepUp.ok) return json({error:"TOTP inválido o utilizado"},403);
         const u = await env.DB.prepare("SELECT reset_code, reset_expires_ms FROM users WHERE id = ?").bind(id).first();
         if (!u || !u.reset_code || Number(u.reset_expires_ms || 0) <= Date.now())
           return json({error:"No hay código vigente"},404);
+        await logAdminAction("recovery", String(id), "Consulta individual de código temporal");
         return json({code:String(u.reset_code)});
       }
 

@@ -7,7 +7,7 @@ command -v gh >/dev/null || { echo "Falta GitHub CLI (gh)"; exit 1; }
 gh auth status
 BRANCH=$(git symbolic-ref --short HEAD)
 read -r CUR_NAME CUR_CODE NEW_NAME NEW_CODE < <(python3 - "$GRADLE_FILE" <<'PY'
-import re,sys
+import os,re,sys
 from pathlib import Path
 s=Path(sys.argv[1]).read_text()
 n=re.search(r'versionName\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"',s)
@@ -15,7 +15,12 @@ c=re.search(r'versionCode\s*=\s*(\d+)',s)
 assert n and c, "Versiones Gradle incompatibles"
 v=n.group(1); parts=v.split(".");parts[-1]=str(int(parts[-1])+1)
 if v == "2.0.99": parts = ["2","1","0"]
-print(v,c.group(1),".".join(parts),int(c.group(1))+1)
+target=os.environ.get("DP_RELEASE_TARGET","")
+if target:
+    assert target=="2.1.26" and (v,int(c.group(1))) in [("2.1.24",32640),("2.1.25",32641)], "Base incompatible con edición integral"
+    print(v,c.group(1),target,32642)
+else:
+    print(v,c.group(1),".".join(parts),int(c.group(1))+1)
 PY
 )
 TAG="v$NEW_NAME"
@@ -134,6 +139,8 @@ assert digest(local)==digest(remote/local.name)==m["sha256"],"APK remoto no coin
 print("APK remoto y metadatos verificados.")
 PYVERIFY
 # Never force push an existing tag or backup branch.
+git push origin "HEAD:refs/heads/backup/$TAG"
+git branch "backup/$TAG" HEAD
 git push origin HEAD:refs/heads/backup/ultimo-estable
 git branch -f backup/ultimo-estable HEAD
 echo "OTA publicado: $TAG ($NEW_CODE)"

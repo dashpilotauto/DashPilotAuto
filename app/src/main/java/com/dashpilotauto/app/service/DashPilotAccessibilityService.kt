@@ -102,7 +102,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun observeRealScreen(root: AccessibilityNodeInfo) {
         val now = SystemClock.elapsedRealtime()
         val minProbeGap = if (now < offerBurstUntilMs) 220L else 650L
-        if (realProbeAt > 0L && now - realProbeAt < minProbeGap) return
+        if (realProbeAt > 0L && now - realProbeAt < minProbeGap) {
+            if (now < offerBurstUntilMs || pendingRealRoute != null ||
+                verifiedRealAdapter.decisionInProgress(now) || verifiedRealAdapter.chatPending(now))
+                scheduleRealOfferRescan()
+            return
+        }
         realProbeAt = now
         val nodes = mutableListOf<com.dashpilotauto.app.engine.SmartChatControl>()
         val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
@@ -494,16 +499,21 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var scanServiceConnected = false
+    private var realRescanQueued = false
     private val realOfferRescan = Runnable {
+        realRescanQueued = false
         if (scanServiceConnected) runCatching {
             val active = rootInActiveWindow
             if (active?.packageName?.toString() == "com.doordash.driverapp")
                 evaluateScreen(active)
+        }.onFailure {
+            android.util.Log.w("DashPilotRealPRO", "REAL_2126 RESCAN_ERROR " + it.javaClass.simpleName)
         }
     }
     private fun scheduleRealOfferRescan() {
-        handler.removeCallbacks(realOfferRescan)
-        handler.postDelayed(realOfferRescan, 700L)
+        if (!scanServiceConnected || realRescanQueued) return
+        realRescanQueued = true
+        if (!handler.postDelayed(realOfferRescan, 700L)) realRescanQueued = false
     }
 
     private var lastRealSkipAt = -1L
@@ -811,6 +821,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         scanServiceConnected = false
         handler.removeCallbacks(realOfferRescan)
+        realRescanQueued = false
         handler.removeCallbacks(scanRunnable)
         if (isMainHost()) {
             com.dashpilotauto.app.data.RealOperationSettings.disarm(applicationContext)

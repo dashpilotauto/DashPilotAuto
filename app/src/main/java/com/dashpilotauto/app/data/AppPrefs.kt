@@ -1090,7 +1090,7 @@ object AppPrefs {
         _autoReadVoiceFlow.value = enabled
     }
 
-    fun getAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): Double = records.filter { it.accepted }.sumOf { it.payout }
+    fun getAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): Double = records.asSequence().filter { it.accepted && it.payout.isFinite() && it.payout > 0.0 }.sumOf { it.payout }
     fun formatAcceptedTotalPayout(records: List<OrderHistoryRecord> = _historyRecords.value): String = String.format(Locale("es", "US"), "%.2f", getAcceptedTotalPayout(records))
     fun saveTenMinuteTimer(
         context: Context,

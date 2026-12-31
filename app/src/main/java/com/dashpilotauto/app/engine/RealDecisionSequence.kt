@@ -8,13 +8,18 @@ class RealDecisionSequence {
     private var startedAt = -1L
     private var readyAt = -1L
     private var generation = 0L
+    companion object { const val VOICE_TIMEOUT_MS = 16_000L }
     fun token(): Long = generation
-    fun remaining(delayMs: Long, now: Long): Long = (delayMs - (now - readyAt)).coerceIn(0L, delayMs.coerceAtLeast(0L))
+    fun remaining(delayMs: Long, now: Long): Long {
+        val delay = delayMs.coerceAtLeast(0L)
+        if (readyAt < 0L || now < readyAt) return delay
+        return (delay - (now - readyAt)).coerceIn(0L, delay)
+    }
     fun reset() { key = null; speech = null; readyAt = -1L; startedAt = -1L; generation++ }
     fun voiceResult(token: Long, ok: Boolean, now: Long) {
         if (token != generation || key == null || speech != null) return
-        speech = ok
-        if (ok) readyAt = now
+        speech = ok && now >= startedAt && now - startedAt < VOICE_TIMEOUT_MS
+        if (speech == true) readyAt = now
     }
     fun observe(decision: String, voice: Boolean, delayMs: Long, now: Long): State {
         val identity = "$decision|$voice|$delayMs"
@@ -23,6 +28,7 @@ class RealDecisionSequence {
             if (voice) return State.START_VOICE
             speech = true; readyAt = now
         }
+        if (speech == null && now - startedAt >= VOICE_TIMEOUT_MS) speech = false
         if (speech == null) return State.WAIT_VOICE
         if (speech == false) return State.VOICE_FAILED
         return if (now - readyAt >= delayMs.coerceAtLeast(0L)) State.READY else State.WAIT_DELAY

@@ -46,7 +46,7 @@ const authDB={prepare(sql){let args=[]; return {bind(...a){args=a;return this},a
  if(sql.includes('SELECT reset_code')) return args[0]===authUser.id?authUser:null;
  if(sql.includes('SELECT payload')) return {payload:'{"test":1}',updated_at_ms:1};
  return null;
-},async all(){return {results:sql.includes('FROM users')?[authUser]:[]}},async run(){if(sql.includes('INSERT INTO user_settings_backups')) writes++;return {success:true}}}}};
+},async all(){return {results:sql.includes('FROM users')?[authUser]:[]}},async run(){if(sql.includes('INSERT INTO user_settings_backups')) writes++;return {success:true,meta:{changes:1}}}}}};
 const account=(path,{token='',body}={})=>worker.fetch(new Request('https://fake.invalid'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}),{ADMIN_KEY:secret,DB:authDB});
 const email=encodeURIComponent(authUser.email);
 for (const path of ['/user/backup-settings?email='+email,'/my-payments?email='+email]) {
@@ -69,4 +69,8 @@ const reveal=(key,verified)=>worker.fetch(new Request('https://fake.invalid/admi
 assert.equal((await reveal('wrong',true)).status,401);
 assert.equal((await reveal(secret,false)).status,400);
 r=await reveal(secret,true);assert.equal(r.status,200);assert.equal((await r.json()).code,authUser.reset_code);
-console.log('OK: recuperación individual requiere autorización administrativa y confirmación.');
+const protectedReveal = await worker.fetch(new Request('https://fake.invalid/admin/reveal-reset-code',{
+ method:'POST',headers:{'x-admin-key':secret,'Content-Type':'application/json'},
+ body:JSON.stringify({userId:2,identityVerified:true})}),{ADMIN_KEY:secret,DB:authDB,ADMIN_TOTP_OWNER_215:'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'});
+assert.equal(protectedReveal.status,403);
+console.log('OK: recuperación individual requiere autorización, confirmación y TOTP cuando está configurado.');

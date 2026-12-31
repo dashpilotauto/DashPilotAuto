@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 const source=fs.readFileSync(new URL('../worker.js',import.meta.url),'utf8');
 const inner=fs.readFileSync(new URL('../src/safety214.mjs',import.meta.url),'utf8').replace(/^export (?=(?:async )?function )/gm,'').trimEnd();
-assert.ok(source.includes('\n'+inner+'\nreturn { safetyRoute214, observe214, webhookObserve214 };'));
+assert.ok(source.includes('\n'+inner+'\nreturn { safetyRoute214, observe214, webhookObserve214, consumeOtp215 };'));
 const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 import {webhookObserve214} from '../src/safety214.mjs';
 const sql=new DatabaseSync(':memory:');

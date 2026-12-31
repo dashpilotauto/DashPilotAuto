@@ -11,7 +11,8 @@ object UserProfileIsolation {
         return "dp_user_cfg_${safe}_${clean.hashCode().toUInt().toString(16)}"
     }
 
-    fun saveAndClearLocalProfile(context: Context, email: String) {
+    @Synchronized
+    fun saveAndClearLocalProfile(context: Context, email: String): Boolean {
         val appCtx = context.applicationContext
         val active = appCtx.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
         val cleanEmail = email.trim().lowercase()
@@ -19,31 +20,33 @@ object UserProfileIsolation {
         if (cleanEmail.isNotBlank()) {
             // 1. Guardar copia local individual para este usuario
             val userBox = appCtx.getSharedPreferences(profilePrefsName(cleanEmail), Context.MODE_PRIVATE)
-            copyAllPrefs(active.all, userBox.edit().clear())
+            if (!copyAllPrefs(active.all, userBox.edit().clear())) return false
 
             // Cloud backups are explicit, authenticated operations in the account UI.
 
         }
 
         // 3. Limpiar configuración activa a 0
-        active.edit().clear().commit()
+        val before = active.all
+        if (active.edit().clear().commit()) return true
+        copyAllPrefs(before, active.edit().clear())
+        return false
     }
 
-    fun restoreOrResetLocalProfile(context: Context, email: String) {
+    @Synchronized
+    fun restoreOrResetLocalProfile(context: Context, email: String): Boolean {
         val appCtx = context.applicationContext
         val active = appCtx.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
-        active.edit().clear().commit()
-
         val cleanEmail = email.trim().lowercase()
-        if (cleanEmail.isBlank()) return
-
+        if (cleanEmail.isBlank()) return false
+        val before = active.all
         val userBox = appCtx.getSharedPreferences(profilePrefsName(cleanEmail), Context.MODE_PRIVATE)
-        if (userBox.all.isNotEmpty()) {
-            copyAllPrefs(userBox.all, active.edit())
-        }
+        if (copyAllPrefs(userBox.all, active.edit().clear())) return true
+        copyAllPrefs(before, active.edit().clear())
+        return false
     }
 
-    private fun copyAllPrefs(source: Map<String, *>, editor: android.content.SharedPreferences.Editor) {
+    private fun copyAllPrefs(source: Map<String, *>, editor: android.content.SharedPreferences.Editor): Boolean {
         source.forEach { (k, v) ->
             when (v) {
                 is Boolean -> editor.putBoolean(k, v)
@@ -57,7 +60,7 @@ object UserProfileIsolation {
                 }
             }
         }
-        editor.commit()
+        return editor.commit()
     }
 
 }

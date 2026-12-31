@@ -85,6 +85,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     private data class ChatJob(val identity: OrderIdentityEvidence, val stage: AutoMessageProStage,
         val body: String, val started: Long, val reservation: String, var wrote: Boolean = false,
         var sent: Boolean = false, var imeRequested: Long = -1L,
+        var postSendImeRequested: Boolean = false,
         var returnRequested: Boolean = false, var writeFailures: Int = 0,
         var sendRequested: Boolean = false, var outgoingBefore: Int = 0, var seenChat: Boolean = false)
     private data class RejectJob(val at: Long, val fingerprint: String, val metrics: RealOfferReadOnly, val record: OrderHistoryRecord,
@@ -462,7 +463,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                     "%s Oferta de %.2f dólares, %.1f millas, %d minutos, %.2f por milla.",
                     label, metrics.payout, metrics.miles, metrics.minutes, dpm)
                 val token = decisionSequence.token()
-                AppPrefs.startPendingActionCountdown("Leyendo decisión", 16000L, action == "ACCEPT", true)
+                AppPrefs.startPendingActionCountdown("Leyendo decisión", RealDecisionSequence.VOICE_TIMEOUT_MS, action == "ACCEPT", true)
                 com.dashpilotauto.app.util.DashPilotVoiceCopilot.speak(context, spoken, force = true,
                     verifiedResult = { ok ->
                         if (decisionSequence.token() == token) {
@@ -474,7 +475,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 return Result(offer = "Oferta verificada: esperando voz")
             }
             RealDecisionSequence.State.WAIT_VOICE -> return Result(offer = "Oferta verificada: esperando voz")
-            RealDecisionSequence.State.VOICE_FAILED -> return Result(offer = "Voz interrumpida: decisión manual")
+            RealDecisionSequence.State.VOICE_FAILED -> {
+                AppPrefs.clearPendingActionCountdown()
+                return Result(offer = "Voz no confirmada: decisión manual")
+            }
             RealDecisionSequence.State.WAIT_DELAY -> {
                 if (AppPrefs.pendingActionCountdownFlow.value.let {
                     !it.active || it.isVoiceReading ||
@@ -755,8 +759,17 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (j.returnRequested) return Result(busy = true, message = "Esperando retorno al pedido")
         if (j.sent) {
             if (report.imeVisible) {
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-                return Result(busy = true, message = "Cerrando teclado antes de volver del chat")
+                if (!j.postSendImeRequested) {
+                    val freshRoot = service.rootInActiveWindow
+                    val fresh = freshRoot?.let { tree(it) }
+                    if (freshRoot != null && freshRoot.windowId == root.windowId && fresh != null &&
+                        allowMessages() && imeVisible() &&
+                        continuity.conversationMatches(j.identity, chatLines(fresh))) {
+                        j.postSendImeRequested = true
+                        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                    }
+                }
+                return Result(busy = true, message = "Esperando cierre del teclado tras envío")
             }
             val outgoing = RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > j.outgoingBefore
             if (outgoing && (field == null || draft(field).isBlank())) {
@@ -794,6 +807,8 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (!j.wrote) {
             if (RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > 0) {
                 j.sent = true
+                if (visibleMessages.size < 2048) visibleMessages.add(j.reservation)
+                RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
                 opening.terminal(j.reservation, now)
                 return Result(busy = true, message = "Mensaje ya visible; verificando cierre sin reenviar")
             }

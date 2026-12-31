@@ -591,8 +591,12 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 .collect { (enabled, state) ->
                     val live = state.hasOffer && BubbleDisplayFreshness.isPendingPhase(state.phase) && state.payout.isFinite() && state.payout > 0.0 && state.minutes > 0
                     if (!enabled || !live || state.expanded) {
-                        runCatching { microHudView?.let { windowManager?.removeView(it) } }
-                        microHudView = null
+                        val existing = microHudView
+                        if (existing != null) {
+                            runCatching { windowManager?.removeView(existing) }
+                                .onSuccess { microHudView = null }
+                                .onFailure { android.util.Log.w("DashPilotBubblePRO", "HUD_REMOVE " + it.javaClass.simpleName) }
+                        }
                     } else {
                         if (microHudView == null) runCatching {
                             val wm = windowManager ?: return@runCatching
@@ -4187,7 +4191,7 @@ private fun rememberCoreMotionAllowed(): Boolean {
         while (true) {
             val severe = if (android.os.Build.VERSION.SDK_INT >= 29)
                 (power?.currentThermalStatus ?: 0) >= android.os.PowerManager.THERMAL_STATUS_MODERATE else false
-            allowed = power?.isPowerSaveMode != true && !severe
+            allowed = power?.isPowerSaveMode != true && power?.isInteractive != false && !severe
             delay(15_000L)
         }
     }

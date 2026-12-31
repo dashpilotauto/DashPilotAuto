@@ -55,11 +55,10 @@ class MicroHudPillView @JvmOverloads constructor(
     }
 
     fun updateHud(netPerHourText: String, statusText: String, isActive: Boolean = true) {
-        primaryMetric.text = netPerHourText
-        secondaryMetric.text = statusText
-        statusDot.setTextColor(
-            if (isActive) Color.parseColor("#00E5A3") else Color.parseColor("#F59E0B")
-        )
+        if (primaryMetric.text.toString() != netPerHourText) primaryMetric.text = netPerHourText
+        if (secondaryMetric.text.toString() != statusText) secondaryMetric.text = statusText
+        val color = if (isActive) Color.parseColor("#00E5A3") else Color.parseColor("#F59E0B")
+        if (statusDot.currentTextColor != color) statusDot.setTextColor(color)
     }
 
     fun applyStyle(bgColor: Int, borderColor: Int, textColor: Int = Color.WHITE) {
