@@ -96,6 +96,9 @@ for target in [p,Path("release_out/version.json"),Path(f"release_builds/{tag}/ve
 PY
 # Only known source paths and release metadata, not arbitrary files or local secrets.
 git add -- app/src app/build.gradle.kts scripts stripe_backend version.json
+if git ls-files --error-unmatch release_out/version.json >/dev/null 2>&1; then
+    git add -u -- release_out/version.json
+fi
 # SQL backups remain forbidden. Only the exact reviewed schema migration may be committed.
 python3 - <<'PYCHECK'
 import hashlib, re, subprocess, sys
