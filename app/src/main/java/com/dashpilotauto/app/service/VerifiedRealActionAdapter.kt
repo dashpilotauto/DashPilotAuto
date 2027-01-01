@@ -429,7 +429,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         }
         if (reserve != null && !reserve()) return false
         AutoclickVisualAndRouteGuard.markAutomaticClick()
+        val clickStarted = SystemClock.elapsedRealtime()
         val clicked = runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+        com.dashpilotauto.app.engine.RealActionDiagnostics.sample("click", SystemClock.elapsedRealtime() - clickStarted, clicked)
         if (clicked && !r.isEmpty) {
             val lbl = norm(target.text ?: target.contentDescription)
             val actType = when {
@@ -541,13 +543,16 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                     label, metrics.payout, metrics.miles, metrics.minutes, dpm)
                 val token = decisionSequence.token()
                 AppPrefs.startPendingActionCountdown("Leyendo decisión", RealDecisionSequence.VOICE_TIMEOUT_MS, action == "ACCEPT", true)
+                val voiceRequestedAt = SystemClock.elapsedRealtime()
                 com.dashpilotauto.app.util.DashPilotVoiceCopilot.speak(context, spoken, force = true,
                     verifiedResult = { ok ->
                         if (decisionSequence.token() == token) {
                             decisionSequence.voiceResult(token, ok, SystemClock.elapsedRealtime())
                             AppPrefs.clearPendingActionCountdown()
                         }
-                        RealDiagnosticJournal.record(context, "REAL_VOICE completed=$ok current=${decisionSequence.token() == token}")
+                        com.dashpilotauto.app.engine.RealActionDiagnostics.sample(
+                            if (decisionSequence.token() == token) "voiceCurrent" else "voiceStale",
+                            SystemClock.elapsedRealtime() - voiceRequestedAt, ok)
                     })
                 return Result(offer = "Oferta verificada: esperando voz")
             }

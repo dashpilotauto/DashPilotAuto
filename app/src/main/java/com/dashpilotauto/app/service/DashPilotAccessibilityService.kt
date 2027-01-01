@@ -105,6 +105,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var reread2129 = false
     private var epoch2129 = 0L
     private var slowLog2129 = -10000L
+    private var timingLog2129 = -10000L
+    private val scanDiagnostics2129 = com.dashpilotauto.app.engine.RealScanDiagnostics()
     private data class Observation2129(
         val root: AccessibilityNodeInfo,
         val controls: List<com.dashpilotauto.app.engine.SmartChatControl>,
@@ -157,11 +159,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
     private fun observeRealScreen(root: AccessibilityNodeInfo) {
         if (!scanServiceConnected || readPool2129.isShutdown) return
-        if (reading2129) { reread2129 = true; return }
+        if (reading2129) { scanDiagnostics2129.count("coalesced"); reread2129 = true; return }
         val started = SystemClock.elapsedRealtime()
         val gap = if (started < offerBurstUntilMs || pendingRealRoute != null ||
             verifiedRealAdapter.chatPending(started)) 190L else 350L
         if (realProbeAt > 0L && started - realProbeAt < gap) {
+            scanDiagnostics2129.count("throttled")
             scheduleRealOfferRescan()
             return
         }
@@ -180,23 +183,37 @@ class DashPilotAccessibilityService : AccessibilityService() {
                         val active = rootInActiveWindow
                         val elapsed = SystemClock.elapsedRealtime() - started
                         if (frame == null || elapsed !in 0L..1500L) {
+                            if (frame == null) scanDiagnostics2129.count("nullTree")
+                            if (elapsed !in 0L..1500L) scanDiagnostics2129.count("slow")
                             if (started - slowLog2129 >= 5000L) {
                                 slowLog2129 = started
                                 com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
                                     "REAL_SCAN_SKIPPED ms=$elapsed missing=${frame == null}")
                             }
-                        } else if (active?.packageName?.toString() == "com.doordash.driverapp" &&
-                            active != null && active.windowId == root.windowId && !mainSimulatorActive &&
-                            frame.verified.imeVisible == labImeVisible() &&
-                            com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
+                        } else if (!(active?.packageName?.toString() == "com.doordash.driverapp" &&
+                            active != null && active.windowId == root.windowId && !mainSimulatorActive)) {
+                            scanDiagnostics2129.count("window")
+                        } else if (frame.verified.imeVisible != labImeVisible()) {
+                            scanDiagnostics2129.count("ime")
+                        } else if (!com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
+                            scanDiagnostics2129.count("license")
+                        } else {
                             apply2129(frame, elapsed)
                         }
                     }.onFailure {
+                        scanDiagnostics2129.count("error")
                         verifiedRealAdapter.interrupt()
                         android.util.Log.w("DashPilotRealPRO", "READ_ERROR " + it.javaClass.simpleName)
                     }
                 }
+                else scanDiagnostics2129.count(if (!scanServiceConnected) "disconnected" else "epoch")
                 if (again && scanServiceConnected) scheduleRealOfferRescan()
+                runCatching {
+                    scanDiagnostics2129.report(SystemClock.elapsedRealtime())?.let {
+                        com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext, it + " " +
+                            com.dashpilotauto.app.engine.RealActionDiagnostics.drain())
+                    }
+                }
             }
         }
     }
@@ -263,6 +280,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             VerifiedRealActionAdapter.Result(busy = true, offer = "Ventana no activa o pantalla bloqueada",
                 message = "Esperando ventana activa de DoorDash")
         } else if (realInteractionBusy(now)) {
+            scanDiagnostics2129.count("userPause")
             scheduleRealOfferRescan()
             AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH, "Pausa temporal; se revalidará la pantalla")
             VerifiedRealActionAdapter.Result(busy = true, offer = "Pausa breve por toque manual: reintentando...")
@@ -550,9 +568,11 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 observedAtMs = now
             )
         )
+        if (verifiedRealAdapter.chatPending(now) && actionResult.busy) scanDiagnostics2129.count("busyWithPendingChat")
         val workMs = SystemClock.elapsedRealtime() - now
-        if ((readMs > 450L || workMs > 150L) && now - slowLog2129 >= 5000L) {
-            slowLog2129 = now
+        scanDiagnostics2129.timing(readMs, workMs)
+        if ((readMs > 450L || workMs > 150L) && now - timingLog2129 >= 5000L) {
+            timingLog2129 = now
             com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
                 "REAL_TIMING stage=${report.stage} readMs=$readMs mainMs=$workMs nodes=${nodes.size}")
         }

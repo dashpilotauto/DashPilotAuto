@@ -1264,7 +1264,10 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 }
             )
 
+            val attachStarted = android.os.SystemClock.elapsedRealtime()
             windowManager?.addView(view, params)
+            com.dashpilotauto.app.engine.RealActionDiagnostics.sample("bubbleAttach",
+                android.os.SystemClock.elapsedRealtime() - attachStarted, view.isAttachedToWindow)
             observeMicroHud()
 
             if (view.isAttachedToWindow) {
