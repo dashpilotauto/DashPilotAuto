@@ -10,6 +10,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.dashpilotauto.app.data.*
 import com.dashpilotauto.app.engine.*
 
+internal fun realClickable(n: AccessibilityNodeInfo): Boolean = n.isClickable ||
+    n.actionList?.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } == true
+
 // For observation only: a semantic offer label may be nested inside its button.
 internal fun hasRealOfferActionAncestor(node: AccessibilityNodeInfo): Boolean {
     if (node.packageName?.toString() != "com.doordash.driverapp" ||
@@ -22,7 +25,7 @@ internal fun hasRealOfferActionAncestor(node: AccessibilityNodeInfo): Boolean {
         if (current.packageName?.toString() != "com.doordash.driverapp" ||
             current.windowId != node.windowId || !current.isVisibleToUser || !current.isEnabled ||
             current.parent == null) return false
-        if (current.isClickable && !current.isEditable) return true
+        if (realClickable(current) && !current.isEditable) return true
         candidate = current.parent
     }
     return false
@@ -87,7 +90,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         var sent: Boolean = false, var imeRequested: Long = -1L,
         var postSendImeRequested: Boolean = false,
         var returnRequested: Boolean = false, var writeFailures: Int = 0,
-        var sendRequested: Boolean = false, var outgoingBefore: Int = 0, var seenChat: Boolean = false)
+        var wroteAt: Long = -1L, var sendRequested: Boolean = false, var outgoingBefore: Int = 0, var seenChat: Boolean = false)
     private data class RejectJob(val at: Long, val fingerprint: String, val metrics: RealOfferReadOnly, val record: OrderHistoryRecord,
         var closedAt: Long = -1L,
         var dialogAt: Long = -1L, var attempted: Boolean = false, var requestAccepted: Boolean = false)
@@ -118,22 +121,33 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     private fun allowMessages() = active() && RealOperationSettings.state.value.messagesAllowed &&
         AppPrefs.isAutoMessagesMasterEnabled(context) && AppPrefs.isMsgAutoPressSendEnabled(context)
     private fun norm(s: CharSequence?) = RouteLaunchProEngine.normalize(s?.toString().orEmpty())
+    private class FreshTree2129(
+        nodes: List<AccessibilityNodeInfo>,
+        val parents: Map<AccessibilityNodeInfo, AccessibilityNodeInfo?>
+    ) : List<AccessibilityNodeInfo> by nodes
+
     private fun tree(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo>? {
         if (root.packageName?.toString() != pkg) return null
         val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
+        val parents = HashMap<AccessibilityNodeInfo, AccessibilityNodeInfo?>()
+        parents[root] = null
         val nodes = mutableListOf<AccessibilityNodeInfo>()
         var count = 0
         while (queue.isNotEmpty() && count++ < 1000) {
             val n = queue.removeFirst()
             if (n.packageName?.toString() != pkg || n.windowId != root.windowId) continue
             if (n.isVisibleToUser) nodes.add(n)
-            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            for (i in 0 until n.childCount) n.getChild(i)?.let {
+                if (parents.containsKey(it) || parents.size >= 1000) return null
+                parents[it] = n
+                queue.add(it)
+            }
         }
-        return if (queue.isEmpty()) nodes else null
+        return if (queue.isEmpty()) FreshTree2129(nodes, parents) else null
     }
     private fun texts(nodes: List<AccessibilityNodeInfo>) = nodes.filterNot { it.isEditable }
-        .flatMap { listOf(it.text?.toString().orEmpty(), it.contentDescription?.toString().orEmpty()) }
+        .flatMap { listOf(it.text?.toString().orEmpty(), observedDescription(it)) }
         .filter { it.isNotBlank() }
     // Only a named toolbar/conversation header in a screen with a unique
     // editor may supply an otherwise unlabeled recipient title.
@@ -152,37 +166,94 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return raw + titles.singleOrNull()?.let { listOf("Chat con $it") }.orEmpty() + outgoing
     }
     private fun controls(nodes: List<AccessibilityNodeInfo>) = nodes.map {
-        SmartChatControl(it.text?.toString().orEmpty(), it.contentDescription?.toString().orEmpty(),
-            it.viewIdResourceName.orEmpty(), it.isClickable || it.parent?.isClickable == true || hasRealOfferActionAncestor(it),
+        SmartChatControl(it.text?.toString().orEmpty(), observedDescription(it),
+            it.viewIdResourceName.orEmpty(), realClickable(it) || (if (nodes is FreshTree2129) nodes.parents[it] else it.parent)?.isClickable == true || hasRealOfferActionAncestor(it),
             it.isEditable, it.isEnabled, it.isVisibleToUser)
     }
     private fun matchingLabel(node: AccessibilityNodeInfo, match: (String) -> Boolean): Boolean =
         !node.isEditable && node.isEnabled && node.isVisibleToUser &&
-            (match(norm(node.text)) || match(norm(node.contentDescription)))
+            semanticLabels(node).any { match(norm(it)) }
 
     private fun buttonTargets(nodes: List<AccessibilityNodeInfo>, match: (String) -> Boolean) =
         RealButtonSemantics.targets(nodes, { matchingLabel(it, match) }, { it.parent },
-            { it.isClickable && it.isVisibleToUser && it.isEnabled && !it.isEditable &&
+            { realClickable(it) && it.isVisibleToUser && it.isEnabled && !it.isEditable &&
                 it.packageName?.toString() == pkg })
 
     private fun uniqueButton(nodes: List<AccessibilityNodeInfo>, match: (String) -> Boolean): AccessibilityNodeInfo? =
         buttonTargets(nodes, match).singleOrNull()
 
-    private fun chatTargets(nodes: List<AccessibilityNodeInfo>, send: Boolean) =
-        RealButtonSemantics.targets(nodes, { n ->
+    fun allowedWindow(root: AccessibilityNodeInfo): Boolean = runCatching {
+        val current = service.rootInActiveWindow ?: return false
+        val keyguard = service.getSystemService(android.app.KeyguardManager::class.java) ?: return false
+        val screen = service.getSystemService(android.os.PowerManager::class.java) ?: return false
+        val appWindow = service.windows.any {
+            it.id == current.windowId && it.isActive &&
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }
+        DoorDashLabels.windowAllowed(root.windowId, current.windowId,
+            current.packageName?.toString() == pkg && root.packageName?.toString() == pkg,
+            appWindow, keyguard.isKeyguardLocked || !screen.isInteractive)
+    }.getOrDefault(false)
+
+    private fun semanticLabels(n: AccessibilityNodeInfo): List<String> = buildList {
+        n.text?.let { add(it.toString()) }
+        n.contentDescription?.let { add(it.toString()) }
+        if (android.os.Build.VERSION.SDK_INT >= 28) n.tooltipText?.let { add(it.toString()) }
+        n.actionList?.forEach { action ->
+            if (action.id == AccessibilityNodeInfo.ACTION_CLICK) action.label?.let { add(it.toString()) }
+        }
+    }
+
+    fun consistentTarget(n: AccessibilityNodeInfo): Boolean {
+        val words = semanticLabels(n)
+        val id = n.viewIdResourceName.orEmpty()
+        if (RealButtonSemantics.forbiddenChatTarget(words + id.substringAfterLast('/'))) return false
+        return DoorDashLabels.compatible(words.any(RealButtonSemantics::isAccept),
+            words.any(RealRejectConfirmation::isConfirm), words.any(RouteLaunchProEngine::isDirectionsLabel),
+            RealButtonSemantics.isEntryId(id) || words.any(RealButtonSemantics::isChatEntry),
+            RealButtonSemantics.isSendId(id) || words.any(RealButtonSemantics::isChatSend))
+    }
+
+    fun hasDirections(n: AccessibilityNodeInfo): Boolean = !n.isEditable &&
+        semanticLabels(n).any(RouteLaunchProEngine::isDirectionsLabel)
+
+    fun observedDescription(n: AccessibilityNodeInfo): String {
+        val description = n.contentDescription?.toString().orEmpty()
+        if (n.isEditable || !realClickable(n)) return description
+        val labels = semanticLabels(n)
+        if (RealButtonSemantics.forbiddenChatTarget(labels)) return description
+        val extra = labels.firstOrNull { it != n.text?.toString() && it != description &&
+            (RealButtonSemantics.isChatEntry(it) || RealButtonSemantics.isChatSend(it) ||
+            RealButtonSemantics.isAccept(it) || RealRejectConfirmation.isConfirm(it) ||
+            RealRejectConfirmation.isCancel(it) || RouteLaunchProEngine.isDirectionsLabel(it)) } ?: return description
+        return if (description.isBlank()) extra else description
+    }
+
+    private fun chatTargets(nodes: List<AccessibilityNodeInfo>, send: Boolean): List<AccessibilityNodeInfo> {
+        val orderScreen = nodes.none { it.isEditable } && nodes.any {
+            val header = norm(it.text).ifBlank { norm(it.contentDescription) }
+            header == "orden para" || header.startsWith("orden para ") ||
+                header == "order for" || header.startsWith("order for ") ||
+                header.startsWith("entregar a ") || header.startsWith("deliver to ")
+        }
+        val entryAliases = setOf("enviar mensaje", "send message", "enviar un mensaje", "send a message")
+        return RealButtonSemantics.targets(nodes, { n ->
             val match: (String) -> Boolean = if (send) RealButtonSemantics::isChatSend else RealButtonSemantics::isChatEntry
             val id = n.viewIdResourceName.orEmpty()
             val role = if (send) RealButtonSemantics.isSendId(id) else RealButtonSemantics.isEntryId(id)
-            !n.isEditable && (matchingLabel(n, match) || role) &&
-                !listOf(norm(n.text), norm(n.contentDescription)).any { it in setOf("llamar", "call", "phone", "llamar al cliente", "call customer") }
-        }, { it.parent }, { it.isClickable && it.isVisibleToUser && !it.isEditable &&
-            it.packageName?.toString() == pkg })
+            val labels = semanticLabels(n)
+            val shared = orderScreen && labels.any { norm(it) in entryAliases }
+            !n.isEditable && n.isEnabled && !RealButtonSemantics.forbiddenChatTarget(labels + id.substringAfterLast('/')) &&
+                (role || (labels.any(match) && !(send && shared)) || (!send && shared && !RealButtonSemantics.isSendId(id)))
+        }, { it.parent }, { realClickable(it) && it.isVisibleToUser && !it.isEditable &&
+            it.packageName?.toString() == pkg && !RealButtonSemantics.forbiddenChatTarget(semanticLabels(it)) })
+    }
 
     fun verifiedProbe(root: AccessibilityNodeInfo, raw: RealScreenProbe): RealScreenProbe {
         val nodes = tree(root) ?: return raw.copy(completeTree = false, ambiguous = true)
         return dedupProbe(nodes, raw)
     }
-    private fun dedupProbe(nodes: List<AccessibilityNodeInfo>, raw: RealScreenProbe): RealScreenProbe {
+    fun dedupProbe(nodes: List<AccessibilityNodeInfo>, raw: RealScreenProbe): RealScreenProbe {
         val input = nodes.count { it.isEditable && it.isEnabled }
         val send = chatTargets(nodes, true)
         val entry = chatTargets(nodes, false).filter { it.isEnabled }
@@ -251,13 +322,13 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return a to d
     }
 
-    private fun scopedOffer(nodes: List<AccessibilityNodeInfo>): RealScopedOffer {
+    fun scopedOffer(nodes: List<AccessibilityNodeInfo>, links: Map<AccessibilityNodeInfo, AccessibilityNodeInfo?>? = null): RealScopedOffer {
         val full = texts(nodes)
         val pair = offerPair(nodes) ?: return RealOfferScopeEngine.select(full, emptyList())
         val available = nodes.toHashSet()
         // Cache parent links once: avoid repeatedly querying the accessibility
         // service while scanning multiple ancestor branches.
-        val parentByNode = nodes.associateWith { it.parent }
+        val parentByNode = links ?: (nodes as? FreshTree2129)?.parents ?: nodes.associateWith { it.parent }
         val childrenByParent = nodes.groupBy { parentByNode[it] }
         fun branchNodes(branch: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
             val found = linkedSetOf<AccessibilityNodeInfo>()
@@ -341,15 +412,19 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     private fun click(root: AccessibilityNodeInfo, target: AccessibilityNodeInfo?, permitted: () -> Boolean,
                       verify: ((List<AccessibilityNodeInfo>) -> Boolean)? = null): Boolean {
         val current = service.rootInActiveWindow ?: return false
-        if (!permitted() || current.packageName?.toString() != pkg || current.windowId != root.windowId ||
+        if (!permitted() || !allowedWindow(root) || current.packageName?.toString() != pkg || current.windowId != root.windowId ||
             target == null || !target.refresh() || target.windowId != current.windowId ||
-            target.packageName?.toString() != pkg || !target.isVisibleToUser || !target.isEnabled || !target.isClickable) return false
+            target.packageName?.toString() != pkg || !target.isVisibleToUser || !target.isEnabled || !realClickable(target)) return false
         val freshNodes = tree(current) ?: return false
-        if (target !in freshNodes || AutoclickVisualAndRouteGuard.isPausedByHumanTouch() || !permitted()) return false
+        if (!consistentTarget(target) || target !in freshNodes || AutoclickVisualAndRouteGuard.isPausedByHumanTouch() || !permitted()) return false
         // Reserve only after all interaction gates pass. No intervening main-thread callbacks.
         if (verify != null && !verify(freshNodes)) return false
         val r = android.graphics.Rect()
         target.getBoundsInScreen(r)
+        if (r.isEmpty || !permitted() || !allowedWindow(root) || AutoclickVisualAndRouteGuard.isPausedByHumanTouch()) {
+            RealDiagnosticJournal.record(context, "REAL_CANCEL_BEFORE_CLICK invalidWindowOrTouch=true")
+            return false
+        }
         AutoclickVisualAndRouteGuard.markAutomaticClick()
         val clicked = runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
         if (clicked && !r.isEmpty) {
@@ -458,9 +533,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val decisionState = decisionSequence.observe(sequenceKey, voiceOn, delay, now)
         when (decisionState) {
             RealDecisionSequence.State.START_VOICE -> {
-                val label = if (action == "ACCEPT") "Se aceptará la oferta." else "Se rechazará la oferta."
+                val label = if (action == "ACCEPT") "Aceptar." else "Rechazar."
                 val spoken = String.format(java.util.Locale("es","US"),
-                    "%s Oferta de %.2f dólares, %.1f millas, %d minutos, %.2f por milla.",
+                    "%s %.2f dólares, %.1f millas, %d minutos, %.2f por milla.",
                     label, metrics.payout, metrics.miles, metrics.minutes, dpm)
                 val token = decisionSequence.token()
                 AppPrefs.startPendingActionCountdown("Leyendo decisión", RealDecisionSequence.VOICE_TIMEOUT_MS, action == "ACCEPT", true)
@@ -470,7 +545,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                             decisionSequence.voiceResult(token, ok, SystemClock.elapsedRealtime())
                             AppPrefs.clearPendingActionCountdown()
                         }
-                        RealDiagnosticJournal.record(context, "REAL_VOICE completed=$ok")
+                        RealDiagnosticJournal.record(context, "REAL_VOICE completed=$ok current=${decisionSequence.token() == token}")
                     })
                 return Result(offer = "Oferta verificada: esperando voz")
             }
@@ -571,9 +646,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             }
             return false
         }
-        val safe = candidates.filter { valid(it) && (accept.isEmpty() || scoped(it)) }
-        return safe.singleOrNull()
-            ?: candidates.filter { valid(it) && matchingLabel(it, RealRejectConfirmation::isExplicitConfirm) }.singleOrNull()
+        return candidates.filter { valid(it) && (accept.isEmpty() || scoped(it)) }.singleOrNull()
     }
 
     private fun handleReject(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
@@ -720,6 +793,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             RealDiagnosticJournal.record(context, "REAL_CHAT_END stage=${j.stage.name} reason=$reason")
             return Result(busy = true, message = reason)
         }
+        if (!allowedWindow(root)) return Result(busy = true, message = "Chat en pausa: ventana no activa")
         if (j.returnRequested && report.chat.inputCount == 0 &&
             report.chat.state == SmartChatState.ENTRY_CANDIDATE &&
             RealActionEvidence.sameIdentity(j.identity, identityFor(lines, report.stage, now))) {
@@ -728,6 +802,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         }
         if (!allowMessages() || body(j.stage, j.identity) != j.body || now - j.started > 30000L)
             return end(if (j.sent) "Envío sin confirmación; no se repite" else "Transacción pausada o vencida")
+        if (j.seenChat && report.chat.inputCount == 0 && !j.returnRequested && !report.imeVisible &&
+            report.stage == "UNKNOWN" && report.chat.entryCount == 0 && now - j.started < 3000L)
+            return Result(busy = true, message = "Verificando transición de chat")
         if (j.seenChat && report.chat.inputCount == 0 && !j.returnRequested && !report.imeVisible) {
             opening.terminal(j.reservation, now)
             return end("Chat cerrado manualmente; no reabrir")
@@ -736,7 +813,8 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             if (report.chat.inputCount > 0) return end("Chat no verificado: identidad insuficiente")
             return Result(busy = true, message = "Esperando chat identificado")
         }
-        if (!report.completeTree || report.ambiguous || report.stage in setOf("OFFER", "RECEIPT_SCAN", "PHOTO_PENDING", "DELIVERY_CHECKLIST", "FINALIZATION_PENDING"))
+        if (report.chat.state == SmartChatState.AMBIGUOUS || report.chat.state == SmartChatState.PROTECTED_SCREEN ||
+            !report.completeTree || report.ambiguous || report.stage in setOf("OFFER", "RECEIPT_SCAN", "PHOTO_PENDING", "DELIVERY_CHECKLIST", "FINALIZATION_PENDING"))
             return end("Pantalla protegida")
         if (report.chat.inputCount == 1) j.seenChat = true
         val editors = nodes.filter { it.isEditable && it.isEnabled }
@@ -757,6 +835,11 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return Result(busy = true, message = "Esperando cierre del teclado")
         }
         if (j.returnRequested) return Result(busy = true, message = "Esperando retorno al pedido")
+        if (!j.sent && j.wrote && field != null && draft(field).isBlank() &&
+            RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > 0) {
+            j.sent = true
+            RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
+        }
         if (j.sent) {
             if (report.imeVisible) {
                 if (!j.postSendImeRequested) {
@@ -779,14 +862,19 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                         "navegar hacia arriba", "navigate up", "cerrar", "close"
                     )
                 }
+                fun safeReturn(fresh: List<AccessibilityNodeInfo>): Boolean {
+                    val editor = fresh.filter { it.isEditable && it.isEnabled }.singleOrNull() ?: return false
+                    return !imeVisible() && draft(editor).isBlank() &&
+                        continuity.conversationMatches(j.identity, chatLines(fresh)) &&
+                        RealMessageVisibility.confirmedOutgoingCount(chatLines(fresh), j.body) > j.outgoingBefore
+                }
                 val returned = if (back != null) click(root, back, ::allowMessages) { fresh ->
-                    continuity.conversationMatches(j.identity, chatLines(fresh))
+                    safeReturn(fresh)
                 } else {
                     val active = service.rootInActiveWindow
                     val fresh = active?.let { tree(it) }
                     if (active != null && active.windowId == root.windowId && fresh != null &&
-                        allowMessages() && !imeVisible() &&
-                        continuity.conversationMatches(j.identity, chatLines(fresh)))
+                        allowMessages() && !AutoclickVisualAndRouteGuard.isPausedByHumanTouch() && safeReturn(fresh))
                         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) else false
                 }
                 if (visibleMessages.size < 2048) visibleMessages.add(j.reservation)
@@ -823,7 +911,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, j.body) }
             val current = service.rootInActiveWindow ?: return end("Ventana cambió")
             val fresh = tree(current) ?: return end("Ventana cambió")
-            if (!allowMessages() || imeVisible() || current.windowId != root.windowId ||
+            if (!allowedWindow(root) || !allowMessages() || imeVisible() || current.windowId != root.windowId ||
                 !continuity.conversationMatches(j.identity, chatLines(fresh)) ||
                 fresh.filter { it.isEditable && it.isEnabled }.singleOrNull() != field ||
                 !field.refresh() || !field.isVisibleToUser || draft(field).isNotBlank()) return end("Editor no disponible")
@@ -833,9 +921,15 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 opening.terminal(j.reservation, now)
                 return end("Editor no aceptó escritura")
             }
+            j.wroteAt = now
             j.wrote = true
             opening.terminal(j.reservation, now)
             return Result(busy = true, message = "Borrador solicitado")
+        }
+        if (j.wroteAt >= 0L && now - j.wroteAt >= 6500L &&
+            (actual.isBlank() || send == null || report.chat.enabledSendCount != 1)) {
+            RealDiagnosticJournal.record(context, "REAL_CHAT_MANUAL stage=${j.stage.name} send=${report.chat.sendCount} enabled=${report.chat.enabledSendCount} unlabeled=${report.unlabeledButtons}")
+            return end("Verifica el borrador y envía manualmente")
         }
         if (actual.isBlank()) return Result(busy = true, message = "Esperando borrador escrito")
         if (actual != j.body) return end("Borrador cambió o no coincide")
@@ -847,6 +941,8 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val clicked = click(root, send, ::allowMessages) { fresh ->
             !imeVisible() && continuity.conversationMatches(j.identity, chatLines(fresh)) &&
                 draft(fresh.filter { it.isEditable && it.isEnabled }.singleOrNull()) == j.body &&
+                RealMessageVisibility.confirmedOutgoingCount(chatLines(fresh), j.body) == 0 &&
+                chatTargets(fresh, true).size == 1 &&
                 chatTargets(fresh, true).filter { it.isEnabled }.singleOrNull() == send &&
                 RealOperationSettings.reserveVerifiedAction(context, "message", j.reservation, System.currentTimeMillis(), 4 * 60 * 60 * 1000L)
                     .also { reserved = it; j.sent = it; if (it) j.outgoingBefore = RealMessageVisibility.confirmedOutgoingCount(chatLines(fresh), j.body) }
@@ -857,10 +953,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return Result(busy = true, message = if (clicked) "Envío solicitado, verificando" else "Envío incierto, no repetir")
     }
 
-    fun tick(root: AccessibilityNodeInfo, preview: RealDeliveryPreview, ime: Boolean): Result {
-        val nodes = tree(root) ?: return Result(offer = "Árbol incompleto", message = "Árbol incompleto")
+    fun tick(root: AccessibilityNodeInfo, preview: RealDeliveryPreview, ime: Boolean,
+             nodes: List<AccessibilityNodeInfo>, report: RealScreenProbe, observedOffer: RealScopedOffer?): Result {
+        if (!report.completeTree || nodes.isEmpty()) return Result(busy = true, offer = "Árbol incompleto", message = "Árbol incompleto")
         val lines = texts(nodes)
-        val report = probe(nodes, ime)
         val now = SystemClock.elapsedRealtime()
         if (!active()) { interrupt(); return Result() }
         acceptance?.let { a ->
@@ -889,7 +985,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return Result(busy = true, offer = "Confirmación manual: sin rechazo activo")
         }
         if (report.stage == "OFFER" && report.completeTree && !report.ambiguous && !ime && report.chat.inputCount == 0) {
-            val scoped = scopedOffer(nodes)
+            val scoped = observedOffer ?: scopedOffer(nodes)
             val metricProbe = scoped.probe
             val result = offer(root, nodes, lines, scoped, now)
             // A brief missing-field frame does not authorize action. Preserve the
@@ -898,7 +994,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             val partial = metricProbe.metrics == null && !metricProbe.contradictory &&
                 result.offer == "Oferta incompleta: sin acción"
             if (result.offer != "Oferta verificada: esperando retraso" && !partial) offerGate.interrupt()
-            if (result.offer !in setOf("Oferta verificada: esperando retraso", "Oferta verificada: esperando voz", "Voz interrumpida: decisión manual") && !partial)
+            if (result.offer !in setOf("Oferta verificada: esperando retraso", "Oferta verificada: esperando voz", "Voz no confirmada: decisión manual") && !partial)
                 decisionSequence.reset()
             return result.copy(metricProbe = metricProbe, metricScope = scoped.source)
         }

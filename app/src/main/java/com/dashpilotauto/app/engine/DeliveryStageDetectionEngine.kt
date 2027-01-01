@@ -90,7 +90,7 @@ object DeliveryStageDetectionEngine {
 
     fun detect(texts: List<String>, realVariants: Boolean = false): DeliveryStageObservation {
 
-        val normalized = (if (realVariants) texts.flatMap { listOf(it) + it.lines() } else texts).map(::normalize).toSet()
+        val normalized = (if (realVariants) texts.flatMap { it.lines().map { line -> DoorDashLabels.clean(line) } + it } else texts).map(::normalize).toSet()
 
         val chat = normalized.any {
             it in setOf(
@@ -125,7 +125,7 @@ object DeliveryStageDetectionEngine {
         fun prefix(value: String): Boolean {
             val name = normalize(value)
             return normalized.any {
-                it == name || it.startsWith(name + " ")
+                it == name || it.startsWith(name + " ") || (realVariants && it.startsWith(name + ":"))
             }
         }
 
@@ -145,7 +145,7 @@ object DeliveryStageDetectionEngine {
 
         val receiptButton =
             exact("escanear recibo") ||
-            exact("scan receipt") || (realVariants && (exact("escanear el recibo") || exact("comenzar retiro") || exact("start pickup") || exact("confirmar recogida") || exact("confirm pickup") || exact("confirmar orden") || exact("confirm order") || exact("confirmar pedido") || exact("confirmar retiro")))
+            exact("scan receipt") || (realVariants && (exact("escanear el recibo") || exact("comenzar retiro") || exact("start pickup") || exact("iniciar retiro") || exact("comenzar recogida") || exact("begin pickup") || exact("confirmar recogida") || exact("confirm pickup") || exact("confirmar orden") || exact("confirm order") || exact("confirmar pedido") || exact("confirmar retiro")))
 
         val deliveryHeader =
             prefix("entregar a") ||
@@ -193,6 +193,10 @@ object DeliveryStageDetectionEngine {
                 exact("exit")
             )
 
+        if (realVariants && directions && pickupHeader && deliveryHeader) {
+            return DeliveryStageObservation(DeliveryObservedStage.UNKNOWN, chat, true,
+                setOf(DeliveryObservedStage.TO_STORE, DeliveryObservedStage.DELIVERY_CONTEXT))
+        }
         val realScreenStage = when {
 
             scanReceiptScreen ->

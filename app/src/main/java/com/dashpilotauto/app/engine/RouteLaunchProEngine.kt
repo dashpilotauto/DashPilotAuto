@@ -24,7 +24,8 @@ object RouteLaunchProEngine {
         "navigate",
         "empezar la ruta",
         "start route",
-        "start navigation"
+        "start navigation", "iniciar navegacion", "iniciar ruta", "obtener indicaciones",
+        "get directions", "iniciar indicaciones", "como llegar", "open directions", "start directions", "indicaciones, boton", "directions, button"
     )
 
     private val offerLabels = setOf(
@@ -42,20 +43,23 @@ object RouteLaunchProEngine {
         RegexOption.IGNORE_CASE
     )
 
+    private val marks2129 = Regex("\\p{M}+")
+    private val spaces2129 = Regex("\\s+")
     fun normalize(value: String): String {
+        if (value.isEmpty()) return ""
 
         return Normalizer.normalize(
             value,
             Normalizer.Form.NFD
         )
-            .replace(Regex("\\p{M}+"), "")
+            .replace(marks2129, "")
             .lowercase(Locale.ROOT)
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(spaces2129, " ")
     }
 
     fun isDirectionsLabel(value: String): Boolean {
-        return normalize(value) in directionLabels
+        return DoorDashLabels.clean(value) in directionLabels
     }
 
     fun createPlan(
@@ -86,7 +90,7 @@ object RouteLaunchProEngine {
             return null
         }
 
-        if (lines.none { it in directionLabels }) {
+        if (lines.none { isDirectionsLabel(it) }) {
             return null
         }
 
@@ -168,13 +172,13 @@ object RouteLaunchProEngine {
                         for (offset in 1..2) {
                             val cand = lines.getOrNull(i + offset)?.trim().orEmpty()
                             val cn = normalize(cand)
-                            if (cand.length in 2..80 && cn !in skipLabels && !cn.startsWith("lab pedido:") && !cn.startsWith("antes de")) {
+                            if (cand.length in 2..80 && !isDirectionsLabel(cn) && cn !in skipLabels && !cn.startsWith("lab pedido:") && !cn.startsWith("antes de")) {
                                 return cn
                             }
                         }
                     } else if (n.startsWith("$pref ")) {
                         val rest = n.removePrefix("$pref ").trim()
-                        if (rest.length in 2..80 && rest !in skipLabels) return rest
+                        if (rest.length in 2..80 && !isDirectionsLabel(rest) && rest !in skipLabels) return rest
                     }
                 }
             }

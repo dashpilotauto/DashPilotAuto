@@ -99,44 +99,115 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private var realProbeSignature = ""
     @Volatile private var offerBurstUntilMs = 0L
 
+    // Read only on a single worker. The main thread owns every decision and click.
+    private val readPool2129 = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var reading2129 = false
+    private var reread2129 = false
+    private var epoch2129 = 0L
+    private var slowLog2129 = -10000L
+    private data class Observation2129(
+        val root: AccessibilityNodeInfo,
+        val controls: List<com.dashpilotauto.app.engine.SmartChatControl>,
+        val visible: List<AccessibilityNodeInfo>,
+        val raw: com.dashpilotauto.app.engine.RealScreenProbe,
+        val verified: com.dashpilotauto.app.engine.RealScreenProbe,
+        val route: AccessibilityNodeInfo?,
+        val scope: com.dashpilotauto.app.engine.RealScopedOffer?
+    )
+
+    private fun read2129(root: AccessibilityNodeInfo): Observation2129? {
+        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
+        val links = HashMap<AccessibilityNodeInfo, AccessibilityNodeInfo?>()
+        val controls = mutableListOf<com.dashpilotauto.app.engine.SmartChatControl>()
+        val visible = mutableListOf<AccessibilityNodeInfo>()
+        queue.add(root)
+        links[root] = null
+        while (queue.isNotEmpty()) {
+            if (!scanServiceConnected || Thread.currentThread().isInterrupted) return null
+            val n = queue.removeFirst()
+            if (n.packageName?.toString() != "com.doordash.driverapp" || n.windowId != root.windowId) continue
+            val p = links[n]
+            if (n.isVisibleToUser) visible.add(n)
+            controls.add(com.dashpilotauto.app.engine.SmartChatControl(
+                text = n.text?.toString().orEmpty(),
+                description = verifiedRealAdapter.observedDescription(n),
+                resourceId = n.viewIdResourceName.orEmpty(),
+                clickable = realClickable(n) || (p != null && realClickable(p)) || hasRealOfferActionAncestor(n),
+                editable = n.isEditable || n.className?.toString()?.contains("EditText") == true,
+                enabled = n.isEnabled, visible = n.isVisibleToUser))
+            for (i in 0 until n.childCount) {
+                val child = n.getChild(i) ?: continue
+                if (links.containsKey(child)) continue
+                if (links.size >= 1000) return null
+                links[child] = n
+                queue.add(child)
+            }
+        }
+        if (visible.isEmpty()) return null
+        val raw = com.dashpilotauto.app.engine.RealScreenProbeEngine.inspect(controls, true, labImeVisible())
+        val target = if (!raw.ambiguous &&
+            (raw.directions > 0 || raw.stage in setOf("TO_STORE", "DELIVERY_CONTEXT")))
+            findExactDirectionsNodePro(root, "com.doordash.driverapp") else null
+        val checked = verifiedRealAdapter.dedupProbe(visible, raw)
+            .copy(directions = if (target != null) 1 else 0)
+        val scoped = if (checked.stage == "OFFER" && !checked.ambiguous)
+            verifiedRealAdapter.scopedOffer(visible, links) else null
+        return Observation2129(root, controls, visible, raw, checked, target, scoped)
+    }
+
     private fun observeRealScreen(root: AccessibilityNodeInfo) {
-        val now = SystemClock.elapsedRealtime()
-        val minProbeGap = if (now < offerBurstUntilMs) 220L else 650L
-        if (realProbeAt > 0L && now - realProbeAt < minProbeGap) {
-            if (now < offerBurstUntilMs || pendingRealRoute != null ||
-                verifiedRealAdapter.decisionInProgress(now) || verifiedRealAdapter.chatPending(now))
-                scheduleRealOfferRescan()
+        if (!scanServiceConnected || readPool2129.isShutdown) return
+        if (reading2129) { reread2129 = true; return }
+        val started = SystemClock.elapsedRealtime()
+        val gap = if (started < offerBurstUntilMs || pendingRealRoute != null ||
+            verifiedRealAdapter.chatPending(started)) 190L else 350L
+        if (realProbeAt > 0L && started - realProbeAt < gap) {
+            scheduleRealOfferRescan()
             return
         }
-        realProbeAt = now
-        val nodes = mutableListOf<com.dashpilotauto.app.engine.SmartChatControl>()
-        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
-        var scanned = 0
-        while (queue.isNotEmpty() && scanned < 1000) {
-            val node = queue.removeFirst()
-            scanned++
-            if (node.packageName?.toString() != "com.doordash.driverapp") continue
-            nodes.add(com.dashpilotauto.app.engine.SmartChatControl(
-                text = node.text?.toString().orEmpty(),
-                description = node.contentDescription?.toString().orEmpty(),
-                resourceId = node.viewIdResourceName.orEmpty(),
-                clickable = node.isClickable || node.parent?.isClickable == true || hasRealOfferActionAncestor(node),
-                editable = node.isEditable || node.className?.toString()?.contains("EditText") == true,
-                enabled = node.isEnabled,
-                visible = node.isVisibleToUser
-            ))
-            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        val epoch = epoch2129
+        realProbeAt = started
+        reading2129 = true
+        readPool2129.execute {
+            val outcome = runCatching { read2129(root) }
+            handler.post {
+                reading2129 = false
+                val again = reread2129
+                reread2129 = false
+                if (scanServiceConnected && epoch == epoch2129) {
+                    runCatching {
+                        val frame = outcome.getOrThrow()
+                        val active = rootInActiveWindow
+                        val elapsed = SystemClock.elapsedRealtime() - started
+                        if (frame == null || elapsed !in 0L..1500L) {
+                            if (started - slowLog2129 >= 5000L) {
+                                slowLog2129 = started
+                                com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                                    "REAL_SCAN_SKIPPED ms=$elapsed missing=${frame == null}")
+                            }
+                        } else if (active?.packageName?.toString() == "com.doordash.driverapp" &&
+                            active != null && active.windowId == root.windowId && !mainSimulatorActive &&
+                            frame.verified.imeVisible == labImeVisible() &&
+                            com.dashpilotauto.app.billing.LicenseManager.isFeatureAllowed(com.dashpilotauto.app.billing.LicenseTier.PRO)) {
+                            apply2129(frame, elapsed)
+                        }
+                    }.onFailure {
+                        verifiedRealAdapter.interrupt()
+                        android.util.Log.w("DashPilotRealPRO", "READ_ERROR " + it.javaClass.simpleName)
+                    }
+                }
+                if (again && scanServiceConnected) scheduleRealOfferRescan()
+            }
         }
-        val rawReport = com.dashpilotauto.app.engine.RealScreenProbeEngine.inspect(
-            nodes, queue.isEmpty(), labImeVisible()
-        )
-        // Count the actionable target, not duplicated parent/child labels.
-        val routeTarget = if (rawReport.completeTree && !rawReport.ambiguous &&
-            (rawReport.directions > 0 || rawReport.stage in setOf("TO_STORE", "DELIVERY_CONTEXT")))
-            findExactDirectionsNodePro(root, "com.doordash.driverapp") else null
-        val report = verifiedRealAdapter.verifiedProbe(root, rawReport)
-            .copy(directions = if (routeTarget != null) 1 else 0)
+    }
+
+    private fun apply2129(frame: Observation2129, readMs: Long) {
+        val now = SystemClock.elapsedRealtime()
+        val root = frame.root
+        val nodes = frame.controls
+        val routeTarget = frame.route
+        val rawReport = frame.raw
+        val report = frame.verified
         val visibleTexts = nodes.filter { it.visible && !it.editable }
             .flatMap { listOf(it.text, it.description) }
         val realIdentity = verifiedRealAdapter.identityFor(visibleTexts, report.stage, now)
@@ -184,12 +255,19 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val displayProbe = if (offerScreen)
             com.dashpilotauto.app.engine.RealOfferReadOnlyEngine.inspect(texts) else null
         if (rejectWasPending) reviewStatus = "Rechazo pendiente de confirmación"
-        val actionResult = if (realInteractionBusy(now)) {
+        val blocked2129 = (config.offersAllowed || config.messagesAllowed || config.routeAllowed) &&
+            (offerScreen || report.directions > 0 || report.chat.inputCount > 0 || report.chat.entryCount > 0) &&
+            !verifiedRealAdapter.allowedWindow(root)
+        val actionResult = if (blocked2129) {
+            realRouteGate.interrupt()
+            VerifiedRealActionAdapter.Result(busy = true, offer = "Ventana no activa o pantalla bloqueada",
+                message = "Esperando ventana activa de DoorDash")
+        } else if (realInteractionBusy(now)) {
             scheduleRealOfferRescan()
             AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.PAUSED_BY_HUMAN_TOUCH, "Pausa temporal; se revalidará la pantalla")
             VerifiedRealActionAdapter.Result(busy = true, offer = "Pausa breve por toque manual: reintentando...")
         } else if (config.offersAllowed || config.messagesAllowed || config.routeAllowed) {
-            runCatching { verifiedRealAdapter.tick(root, preview, report.imeVisible) }
+            runCatching { verifiedRealAdapter.tick(root, preview, report.imeVisible, frame.visible, report, frame.scope) }
                 .getOrElse {
                     verifiedRealAdapter.interrupt()
                     com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
@@ -202,7 +280,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
         }
         if (actionResult.offer.isNotBlank()) reviewStatus = actionResult.offer
         val fallbackScope = if (offerScreen && actionResult.metricProbe == null)
-            verifiedRealAdapter.offerReading(root) else null
+            frame.scope else null
         if (!rejectWasPending && offerScreen && !verifiedRealAdapter.acceptancePending(now) && !verifiedRealAdapter.rejectionPending(now) && !actionResult.offer.startsWith("Solicitud")) {
             val observed = actionResult.metricProbe ?: fallbackScope?.probe ?: displayProbe
             val metrics = observed?.metrics
@@ -338,12 +416,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 com.dashpilotauto.app.engine.RealRouteReservationPolicy.key(it.destinationKey, scope, texts)
             else it.destinationKey
         }
-        val sig = routeTarget?.let { routeSignature(it, rawReport.directions) }.orEmpty()
+        val sig = routeTarget?.let { routeSignature(it, report.directions) }.orEmpty()
         val prior = pendingRealRoute
         val navigation = report.stage == "NAVIGATION" && report.completeTree && !report.ambiguous
         var routeStatus = when {
             !config.routeAllowed -> "Indicaciones no armadas"
             navigation -> "Navegación observada"
+            report.chat.inputCount > 0 -> "Ruta en espera durante el chat"
+            plan == null && report.directions == 1 && report.stage == "UNKNOWN" -> "Indicaciones visibles, falta verificar etapa y destino"
             plan == null -> "Pantalla o configuración no válida para ruta"
             !eligible -> "Ruta pausada por estado operativo"
             routeKey == null -> "Ruta sin destino verificado"
@@ -410,8 +490,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
             } else null
             val target = if (freshKey == routeKey && active != null)
                 findExactDirectionsNodePro(active, "com.doordash.driverapp") else null
-            if (target != null && target.refresh() && target.isVisibleToUser && target.isEnabled && target.isClickable &&
-                routeSignature(target, rawReport.directions) == sig &&
+            if (target != null && target.refresh() && target.isVisibleToUser && target.isEnabled && realClickable(target) &&
+                verifiedRealAdapter.allowedWindow(active ?: return) && verifiedRealAdapter.consistentTarget(target) &&
+                routeSignature(target, report.directions) == sig &&
                 !labImeVisible() && !realInteractionBusy(SystemClock.elapsedRealtime()) && !DashPilotVoiceCopilot.isSpeaking &&
                 com.dashpilotauto.app.data.RealOperationSettings.state.value.routeAllowed &&
                 AppPrefs.isMasterAppActive(applicationContext) && !AppPrefs.isBotPaused(applicationContext) &&
@@ -469,6 +550,12 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 observedAtMs = now
             )
         )
+        val workMs = SystemClock.elapsedRealtime() - now
+        if ((readMs > 450L || workMs > 150L) && now - slowLog2129 >= 5000L) {
+            slowLog2129 = now
+            com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                "REAL_TIMING stage=${report.stage} readMs=$readMs mainMs=$workMs nodes=${nodes.size}")
+        }
         val signature = report.toString() + " " + preview.toString() +
             " routeArmed=" + config.routeAllowed + " offer=" + actionResult.offer + " message=" + actionResult.message
         if (signature != realProbeSignature) realProbeSignature = signature
@@ -481,7 +568,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "pickupHeader" to cue("recoger desde", "recoger en", "pick up from", "pickup from"),
             "arrivalButton" to cue("llegue a la tienda", "llegue al restaurante", "arrived at store"),
             "orderHeader" to cue("orden para", "pedido para", "order for"),
-            "pickupAction" to cue("escanear recibo", "scan receipt", "confirmar recogida", "confirm pickup"),
+            "pickupAction" to cue("comenzar retiro", "start pickup", "escanear recibo", "scan receipt", "confirmar recogida", "confirm pickup"),
             "deliveryHeader" to cue("entregar a", "entrega para", "entrega a", "deliver to"),
             "continue" to cue("continuar", "continue"),
             "navExit" to cue("salir", "exit")
@@ -490,6 +577,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "SCAN stage=${report.stage} complete=${report.completeTree} ambiguous=${report.ambiguous}" +
                 " ime=${report.imeVisible} entry=${report.chat.entryCount} input=${report.chat.inputCount}" +
                 " send=${report.chat.sendCount} directionsRaw=${rawReport.directions} directionsUnique=${report.directions}" +
+                " engine=2129R2 activeBlocked=$blocked2129 unlabeled=${report.unlabeledButtons} sendEnabled=${report.chat.enabledSendCount}" +
                 " cues=$cues roles=${report.roleTokens.joinToString(",")} identity=${preview.identity} candidate=${preview.candidate?.name ?: "NONE"} delayReady=${preview.delayReady}" +
                 " offers=${config.offersAllowed} messages=${config.messagesAllowed} route=${config.routeAllowed}" +
                 " routeReady=${preview.routeReady} routePlan=${plan != null} eligible=$eligible stable=$stable" +
@@ -513,7 +601,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun scheduleRealOfferRescan() {
         if (!scanServiceConnected || realRescanQueued) return
         realRescanQueued = true
-        if (!handler.postDelayed(realOfferRescan, 700L)) realRescanQueued = false
+        if (!handler.postDelayed(realOfferRescan, 215L)) realRescanQueued = false
     }
 
     private var lastRealSkipAt = -1L
@@ -669,7 +757,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (node.packageName?.toString() == "com.doordash.driverapp" && node.windowId == windowId) {
                 if (node.isVisibleToUser && !node.isEditable) {
                     texts.add(node.text?.toString().orEmpty())
-                    texts.add(node.contentDescription?.toString().orEmpty())
+                    texts.add(verifiedRealAdapter.observedDescription(node))
                 }
                 for (i in 0 until node.childCount) node.getChild(i)?.let(enqueue)
             }
@@ -775,6 +863,14 @@ class DashPilotAccessibilityService : AccessibilityService() {
         com.dashpilotauto.app.billing.LicenseManager.initAndSync(applicationContext)
 
         super.onServiceConnected()
+        if (isMainHost()) {
+            runCatching {
+                val info = serviceInfo ?: return@runCatching
+                info.eventTypes = info.eventTypes or AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                    AccessibilityEvent.TYPE_TOUCH_INTERACTION_START or AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+                serviceInfo = info
+            }.onFailure { android.util.Log.w("DashPilotRealPRO","EVENT_CONFIG " + it.javaClass.simpleName) }
+        }
 
         lastSmartChatProbeMs = 0L
         lastSmartChatSignature = ""
@@ -820,6 +916,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        epoch2129++
         scanServiceConnected = false
         handler.removeCallbacks(realOfferRescan)
         realRescanQueued = false
@@ -951,6 +1048,27 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "com.dashersim.pro"
         )
         val evPkg = event?.packageName?.toString().orEmpty()
+        if (isMainHost() && evPkg == "com.doordash.driverapp" && event != null &&
+            event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            if (realManualTouchActive || !AutoclickVisualAndRouteGuard.recentAutomaticClick()) {
+                lastManualTouchSeenMs = SystemClock.elapsedRealtime()
+                AutoclickVisualAndRouteGuard.registerHumanTouch(lastManualTouchSeenMs)
+                realRouteGate.interrupt()
+            }
+            scheduleRealOfferRescan()
+            return
+        }
+        if (isMainHost() && event != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (evPkg == packageName) return
+            if (evPkg == "com.doordash.driverapp" && scanServiceConnected) {
+                if (reading2129) reread2129 = true
+                else if (SystemClock.elapsedRealtime() - realProbeAt < 190L) scheduleRealOfferRescan()
+                else runCatching {
+                    rootInActiveWindow?.takeIf { it.packageName?.toString() == evPkg }?.let { evaluateScreen(it) }
+                }.onFailure { android.util.Log.w("DashPilotRealPRO", "EVENT_READ " + it.javaClass.simpleName) }
+                return
+            }
+        }
         val rootPkg = rootInActiveWindow?.packageName?.toString().orEmpty()
         if (evPkg !in allowedPackages && rootPkg !in allowedPackages) {
             return
@@ -1042,6 +1160,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        epoch2129++
+        readPool2129.shutdownNow()
         scanServiceConnected = false
         handler.removeCallbacksAndMessages(null)
         clearVoiceControllerCallbacks()
@@ -1069,6 +1189,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        epoch2129++
         AppPrefs.setBubbleTouchPassthrough(false)
     }
 
@@ -3055,7 +3176,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         while (
             queue.isNotEmpty() &&
-            scanned < 600
+            scanned < 1000
         ) {
 
             val node = queue.removeFirst()
@@ -3066,7 +3187,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 expectedPackage
             ) continue
 
-            val exactMatch =
+            val real = expectedPackage == "com.doordash.driverapp"
+            if (real && node.windowId != root.windowId) continue
+            val exactMatch = if (real) verifiedRealAdapter.hasDirections(node) else
                 com.dashpilotauto.app.engine
                     .RouteLaunchProEngine.isDirectionsLabel(
                         node.text?.toString().orEmpty()
@@ -3095,7 +3218,8 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     ) break
 
                     if (
-                        current.isClickable &&
+                        (if (real) realClickable(current) && verifiedRealAdapter.consistentTarget(current) &&
+                            !current.isEditable && current.windowId == root.windowId else current.isClickable) &&
                         current.isEnabled &&
                         current.isVisibleToUser
                     ) {
@@ -3122,7 +3246,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
 
         if (queue.isNotEmpty()) return null
 
-        val validTargets = targets.distinct().filter { it.isVisibleToUser && it.isEnabled && it.isClickable }
+        val validTargets = targets.distinct().filter { it.isVisibleToUser && it.isEnabled && (if (expectedPackage == "com.doordash.driverapp") realClickable(it) else it.isClickable) }
         if (validTargets.isEmpty()) return null
         if (expectedPackage == "com.doordash.driverapp") {
             val bounded = validTargets.filter { it.parent != null && it.windowId == root.windowId }
@@ -3448,6 +3572,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     }
 
     private fun evaluateScreen(root: AccessibilityNodeInfo?) {
+        if (reading2129 && root?.packageName?.toString() != "com.doordash.driverapp") epoch2129++
         val simScreen = root?.packageName?.toString() == "com.dashersim.pro" && simulatorHost()
         if (isMainHost() && !simScreen) {
             val activePackage = root?.packageName?.toString()

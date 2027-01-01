@@ -19,7 +19,8 @@ object RealActionEvidence {
         val adjacent = headers.mapIndexedNotNull { index, line ->
             if (line in setOf("tu cliente", "your customer")) headers.getOrNull(index + 1) else null
         }
-        val recipients = (lines.mapNotNull { chat.matchEntire(it)?.groupValues?.get(1)?.trim() } + adjacent)
+        val inline = headers.take(4).map { DoorDashLabels.customerHeader(it) }.filter { it.isNotBlank() }
+        val recipients = (lines.mapNotNull { chat.matchEntire(it)?.groupValues?.get(1)?.trim() } + adjacent + inline)
             .filter { it !in setOf("dasher", "tu cliente", "your customer", "llamar", "call", "mensaje", "message", "cerrar", "close", "escribir mensaje", "write message") }
             .filter { it.matches(Regex("""[\p{L}][\p{L}\p{M} .'-]{1,59}""")) }.distinct()
         return OrderIdentityEvidence(orders.singleOrNull(), recipients.singleOrNull())

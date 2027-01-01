@@ -10,7 +10,11 @@ object RealMessageVisibility {
         val normalized = lines.map(RouteLaunchProEngine::normalize).filter { it.isNotBlank() }
         val sent = Regex("""^(?:enviado (?:el )?(?:justo ahora|ahora mismo|hace .+)|sent (?:just now|now|.+ ago))$""")
         return normalized.indices.count { i ->
-            normalized[i] == expected && normalized.getOrNull(i + 1)?.let(sent::matches) == true
+            val line = normalized[i]
+            (line == expected && normalized.getOrNull(i + 1)?.let(sent::matches) == true) ||
+                listOf(" ", ", ", " · ").any { sep ->
+                    line.startsWith(expected + sep) && sent.matches(line.drop(expected.length + sep.length))
+                }
         }
     }
 

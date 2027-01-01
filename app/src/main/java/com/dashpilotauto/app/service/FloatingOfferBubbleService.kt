@@ -1210,7 +1210,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         mainHandler.post { Toast.makeText(applicationContext, "Mensaje copiado y listo para chat", Toast.LENGTH_SHORT).show() }
                     },
                     onToggleExpand = {
-                        val nextExp = !bubbleState.expanded
+                        val nextExp = !AppPrefs.bubbleState.value.expanded
                         AppPrefs.setBubbleExpanded(nextExp)
                         mainHandler.postDelayed({
                             snapBubbleToEdge(animate = false)
@@ -1588,6 +1588,11 @@ private fun CompactActionBubbleOverlay(
         label = "verdictBarColor"
     )
 
+    val live2129 by com.dashpilotauto.app.data.RealOperationSettings.state.collectAsState()
+    val paused2129 by AppPrefs.botPausedFlow.collectAsState()
+    val master2129 by AppPrefs.masterAppActiveFlow.collectAsState()
+    val animateLive2129 = master2129 && !paused2129 &&
+        (live2129.offersAllowed || live2129.messagesAllowed || live2129.routeAllowed)
     val dragModifier = Modifier.pointerInput(Unit) {
         detectDragGestures(
             onDragStart = { onDragStart() },
@@ -1853,7 +1858,7 @@ private fun CompactActionBubbleOverlay(
             },
             modifier = dragModifier,
             metricMotionEnabled = !isDragging && !nearDiscard && LocalCoreMotionAllowed.current,
-            limitIdleDecorations = true
+            limitIdleDecorations = !animateLive2129
         )
             if (liveAutoStep != com.dashpilotauto.app.service.AutomationLiveStep.IDLE) {
                 val shortStatus = when (liveAutoStep) {
@@ -1922,7 +1927,7 @@ private fun CompactActionBubbleOverlay(
                             panelMotionWindow = false
                         }
                     }
-                    val panelGemMoving = panelMotionAllowed && state.expanded && (hasActiveOffer || panelMotionWindow)
+                    val panelGemMoving = panelMotionAllowed && state.expanded && (animateLive2129 || hasActiveOffer || panelMotionWindow)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
