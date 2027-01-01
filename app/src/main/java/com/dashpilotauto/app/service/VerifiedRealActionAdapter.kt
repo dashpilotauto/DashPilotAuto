@@ -90,7 +90,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         var sent: Boolean = false, var imeRequested: Long = -1L,
         var postSendImeRequested: Boolean = false,
         var returnRequested: Boolean = false, var writeFailures: Int = 0,
-        var wroteAt: Long = -1L, var sendRequested: Boolean = false, var outgoingBefore: Int = 0, var seenChat: Boolean = false)
+        var sendReserved: Boolean = false, var wroteAt: Long = -1L, var sendRequested: Boolean = false, var outgoingBefore: Int = 0, var seenChat: Boolean = false)
     private data class RejectJob(val at: Long, val fingerprint: String, val metrics: RealOfferReadOnly, val record: OrderHistoryRecord,
         var closedAt: Long = -1L,
         var dialogAt: Long = -1L, var attempted: Boolean = false, var requestAccepted: Boolean = false)
@@ -103,7 +103,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     data class Result(val busy: Boolean = false, val offer: String = "", val message: String = "",
         val metricProbe: RealOfferMetricProbe? = null, val metricScope: String = "")
 
-    fun interrupt() {
+    fun interrupt(preserveOrder: Boolean = false) {
         offerGate.interrupt()
         decisionSequence.reset()
         lastRouteOfferKey = ""
@@ -113,7 +113,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         rejection = null
         acceptance = null
         manualOfferSnapshot = null
-        continuity.clear()
+        if (!preserveOrder) continuity.clear()
     }
 
     private fun active(): Boolean = AppPrefs.isMasterAppActive(context) && !AppPrefs.isBotPaused(context)
@@ -211,7 +211,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return DoorDashLabels.compatible(words.any(RealButtonSemantics::isAccept),
             words.any(RealRejectConfirmation::isConfirm), words.any(RouteLaunchProEngine::isDirectionsLabel),
             RealButtonSemantics.isEntryId(id) || words.any(RealButtonSemantics::isChatEntry),
-            RealButtonSemantics.isSendId(id) || words.any(RealButtonSemantics::isChatSend))
+            RealButtonSemantics.isSendId(id) || (!RealButtonSemantics.isEntryId(id) && words.any(RealButtonSemantics::isChatSend)))
     }
 
     fun hasDirections(n: AccessibilityNodeInfo): Boolean = !n.isEditable &&
@@ -234,6 +234,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             val header = norm(it.text).ifBlank { norm(it.contentDescription) }
             header == "orden para" || header.startsWith("orden para ") ||
                 header == "order for" || header.startsWith("order for ") ||
+                header == "pedido para" || header.startsWith("pedido para ") ||
                 header.startsWith("entregar a ") || header.startsWith("deliver to ")
         }
         val entryAliases = setOf("enviar mensaje", "send message", "enviar un mensaje", "send a message")
@@ -410,6 +411,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             it.totalMiles == metrics.miles && it.estimatedMinutes == metrics.minutes }
     }
     private fun click(root: AccessibilityNodeInfo, target: AccessibilityNodeInfo?, permitted: () -> Boolean,
+                      reserve: (() -> Boolean)? = null,
                       verify: ((List<AccessibilityNodeInfo>) -> Boolean)? = null): Boolean {
         val current = service.rootInActiveWindow ?: return false
         if (!permitted() || !allowedWindow(root) || current.packageName?.toString() != pkg || current.windowId != root.windowId ||
@@ -425,6 +427,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             RealDiagnosticJournal.record(context, "REAL_CANCEL_BEFORE_CLICK invalidWindowOrTouch=true")
             return false
         }
+        if (reserve != null && !reserve()) return false
         AutoclickVisualAndRouteGuard.markAutomaticClick()
         val clicked = runCatching { target.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
         if (clicked && !r.isEmpty) {
@@ -441,7 +444,6 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     }
     private fun offer(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>, lines: List<String>,
                       scoped: RealScopedOffer, now: Long): Result {
-        if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
         if (rejection != null || acceptancePending(now)) return Result(busy = true, offer = "Decisión en comprobación")
         AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.READING_ORDER, "Leyendo oferta en pantalla...")
         val metrics = scoped.probe.metrics ?: return Result(offer = "Oferta incompleta: sin acción")
@@ -458,7 +460,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 parsed.merchantName, parsed.fingerprint,
                 RealActionEvidence.singleVisitVerified(parsed.reportedStopsCount, manualMetrics.ordersCount, manualStack))
         }
-        continuity.checkOffer(parsed.fingerprint)
+        if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
         val review = RealBasicOfferReviewEngine.review(metrics, AppPrefs.realBasicFilterSnapshot(context))
         val stops = parsed.reportedStopsCount
         val globalMetrics = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(lines))
@@ -484,8 +486,8 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             (AppPrefs.isMinPerStopFilterEnabled(context) && (stops ?: 1) > 1 && perStop < AppPrefs.getMinPerStop(context)) ||
             (AppPrefs.isStackSmartFilterEnabled(context) && (stops ?: 1) >= AppPrefs.getStackMinStopsTrigger(context) &&
                 (perStop < AppPrefs.getStackMinPerStop(context) || mpm * 0.9 > AppPrefs.getStackMaxMpm(context)))
-        val rescue = addOnSniperHit ||
-            (!blacklisted && !shopRejected && AppPrefs.isHighRateOverrideEnabled(context) && dpm >= AppPrefs.getHighRateOverrideDpm(context))
+        val rescue = "pago" !in review.failed && (addOnSniperHit ||
+            (!blacklisted && !shopRejected && AppPrefs.isHighRateOverrideEnabled(context) && dpm >= AppPrefs.getHighRateOverrideDpm(context)))
         val action = RealActionEvidence.offerAction(review, extra, rescue, false,
             AppPrefs.isAutoAcceptEnabled(context), AppPrefs.isAutoRejectStep1Enabled(context))
             ?: return Result(offer = "Sin acción según filtros o interruptores")
@@ -572,7 +574,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return Result(offer = "Oferta verificada: esperando retraso")
         AppPrefs.clearPendingActionCountdown()
         var requested = false
-        val clicked = click(root, if (action == "ACCEPT") a else d, { allowOffers() && !com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking && (if (action == "ACCEPT") AppPrefs.isAutoAcceptEnabled(context) else AppPrefs.isAutoRejectStep1Enabled(context)) }) { fresh ->
+        val clicked = click(root, if (action == "ACCEPT") a else d, { allowOffers() && !com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking && (if (action == "ACCEPT") AppPrefs.isAutoAcceptEnabled(context) else AppPrefs.isAutoRejectStep1Enabled(context)) }, reserve = {
+            RealOperationSettings.reserveVerifiedAction(context, "offer", reservationKey, System.currentTimeMillis(), 120000L).also { requested = it }
+        }) { fresh ->
             val freshLines = texts(fresh)
             val freshScoped = scopedOffer(fresh)
             val freshGlobal = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(freshLines))
@@ -591,9 +595,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                         it !in 0..100 || it >= AppPrefs.getMinAr(context)
                     } != false) &&
                 offerPair(fresh) == pair &&
-                RealActionEvidence.offerReservationKey(fingerprint, freshLines) == reservationKey &&
-                RealOperationSettings.reserveVerifiedAction(context, "offer", reservationKey, System.currentTimeMillis(), 120000L)
-                    .also { requested = it }
+                RealActionEvidence.offerReservationKey(fingerprint, freshLines) == reservationKey
         }
         if (!requested) return Result(offer = "Oferta cambió o ya reservada; sin clic")
         if (clicked) AutoclickVisualAndRouteGuard.publishStep(
@@ -737,7 +739,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val clicked = click(root, target, {
             rejection === r && rejectionPending(SystemClock.elapsedRealtime()) &&
                 AppPrefs.isAutoRejectStep2Enabled(context)
-        }) { fresh ->
+        }, reserve = { r.attempted = true; true }) { fresh ->
             val f = texts(fresh)
             val freshScope = scopedOffer(fresh)
             val fingerprint = corroborate(freshScope)?.fingerprint
@@ -746,8 +748,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 ((freshScope.probe.metrics?.let { it != r.metrics } == true) ||
                  (fingerprint != null && fingerprint != r.fingerprint))
             !newOffer && !freshReport.ambiguous && freshReport.chat.inputCount == 0 &&
-                RealRejectConfirmation.dialog(f) && arPermits(f) && confirmTarget(fresh) == target &&
-                true.also { r.attempted = true }
+                RealRejectConfirmation.dialog(f) && arPermits(f) && confirmTarget(fresh) == target
         }
         if (!r.attempted) return Result(busy = true, offer = "Confirmación cambió; esperando nueva lectura")
         r.requestAccepted = clicked
@@ -774,12 +775,9 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         }
         val raw = if (rule.templateId != null) {
             AppPrefs.messageTemplates.value.firstOrNull { it.id == rule.templateId && it.enabled }?.body ?: return null
-        } else if (!classicTemplate.isNullOrBlank()) {
+        } else if (!rule.enabled && !classicTemplate.isNullOrBlank()) {
             classicTemplate
-        } else {
-            if (stage == AutoMessageProStage.COMPLETED) "Hola, ya llegué a tu ubicación. Gracias."
-            else LabDeliveryRecognition.defaultBody(stage)
-        }
+        } else return null
         return DynamicMessageResolver.resolve(raw, AppPrefs.isDynamicVarsEnabled(context), identity.recipientKey, null)
             .trim().takeIf { it.isNotBlank() && it.length <= 500 && '{' !in it && '}' !in it }
     }
@@ -788,7 +786,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                            lines: List<String>, report: RealScreenProbe, now: Long): Result? {
         val j = job ?: return null
         fun end(reason: String): Result {
-            if (j.wrote || j.sent) opening.terminal(j.reservation, now)
+            if (j.wrote || j.sent || j.sendReserved) opening.terminal(j.reservation, now)
             job = null
             RealDiagnosticJournal.record(context, "REAL_CHAT_END stage=${j.stage.name} reason=$reason")
             return Result(busy = true, message = reason)
@@ -801,7 +799,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return end("Retorno al pedido confirmado")
         }
         if (!allowMessages() || body(j.stage, j.identity) != j.body || now - j.started > 30000L)
-            return end(if (j.sent) "Envío sin confirmación; no se repite" else "Transacción pausada o vencida")
+            return end(if (j.sent || j.sendReserved) "Envío sin confirmación; no se repite" else "Transacción pausada o vencida")
         if (j.seenChat && report.chat.inputCount == 0 && !j.returnRequested && !report.imeVisible &&
             report.stage == "UNKNOWN" && report.chat.entryCount == 0 && now - j.started < 3000L)
             return Result(busy = true, message = "Verificando transición de chat")
@@ -820,7 +818,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val editors = nodes.filter { it.isEditable && it.isEnabled }
         val field = editors.singleOrNull()
         val send = chatTargets(nodes, true).filter { it.isEnabled }.singleOrNull()
-        if (report.imeVisible && !j.sent) {
+        if (report.imeVisible && !j.sent && !j.sendReserved) {
             if (j.imeRequested < 0L) {
                 val freshRoot = service.rootInActiveWindow
                 val fresh = freshRoot?.let { tree(it) }
@@ -835,8 +833,8 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return Result(busy = true, message = "Esperando cierre del teclado")
         }
         if (j.returnRequested) return Result(busy = true, message = "Esperando retorno al pedido")
-        if (!j.sent && j.wrote && field != null && draft(field).isBlank() &&
-            RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > 0) {
+        if (!j.sent && j.sendRequested && j.wrote && field != null && draft(field).isBlank() &&
+            RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > j.outgoingBefore) {
             j.sent = true
             RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
         }
@@ -879,7 +877,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 }
                 if (visibleMessages.size < 2048) visibleMessages.add(j.reservation)
                 RealOperationSettings.recordVisibleMessage(context, j.reservation, System.currentTimeMillis())
-                if (j.sendRequested) DriverGamificationEngine.recordAutoMessageSent(context)
+                if (j.sendRequested && !j.returnRequested) DriverGamificationEngine.recordAutoMessageSent(context)
                 AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.SENDING_STAGE_MESSAGE, "Mensaje enviado · volviendo a la orden...")
                 RealDiagnosticJournal.record(context, "REAL_MESSAGE_VISIBLE stage=${j.stage.name} returnRequested=$returned")
                 if (returned) {
@@ -890,6 +888,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             }
             return Result(busy = true, message = "Esperando evidencia de mensaje saliente")
         }
+        if (j.sendReserved) return Result(busy = true, message = "Envío reservado; esperando evidencia sin repetir")
         if (field == null || report.chat.inputCount != 1) return Result(busy = true, message = "Esperando editor único")
         val actual = draft(field)
         if (!j.wrote) {
@@ -937,15 +936,17 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         // Do not resend an already visible outgoing message with the same body.
         if (RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body) > 0)
             return end("Mensaje ya visible; no duplicar")
+        j.outgoingBefore = RealMessageVisibility.confirmedOutgoingCount(chatLines(nodes), j.body)
         var reserved = false
-        val clicked = click(root, send, ::allowMessages) { fresh ->
+        val clicked = click(root, send, ::allowMessages, reserve = {
+            RealOperationSettings.reserveVerifiedAction(context, "message", j.reservation, System.currentTimeMillis(), 4 * 60 * 60 * 1000L)
+                .also { reserved = it; j.sendReserved = it }
+        }) { fresh ->
             !imeVisible() && continuity.conversationMatches(j.identity, chatLines(fresh)) &&
                 draft(fresh.filter { it.isEditable && it.isEnabled }.singleOrNull()) == j.body &&
                 RealMessageVisibility.confirmedOutgoingCount(chatLines(fresh), j.body) == 0 &&
                 chatTargets(fresh, true).size == 1 &&
-                chatTargets(fresh, true).filter { it.isEnabled }.singleOrNull() == send &&
-                RealOperationSettings.reserveVerifiedAction(context, "message", j.reservation, System.currentTimeMillis(), 4 * 60 * 60 * 1000L)
-                    .also { reserved = it; j.sent = it; if (it) j.outgoingBefore = RealMessageVisibility.confirmedOutgoingCount(chatLines(fresh), j.body) }
+                chatTargets(fresh, true).filter { it.isEnabled }.singleOrNull() == send
         }
         if (!reserved) return Result(busy = true, message = "Envío no solicitado: control cambió o etapa reservada")
         j.sendRequested = clicked
@@ -999,7 +1000,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
             return result.copy(metricProbe = metricProbe, metricScope = scoped.source)
         }
         offerGate.interrupt()
-        decisionSequence.reset()
+        if (report.stage != "UNKNOWN" || !decisionSequence.retainAcrossGap(now)) decisionSequence.reset()
         if (!allowMessages()) return Result(message = "Mensajería real desactivada")
         var stage = preview.candidate ?: return Result()
         if (preview.identity != "IDENTIFIED" || report.chat.state != SmartChatState.ENTRY_CANDIDATE ||
@@ -1035,13 +1036,12 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (!opening.canOpen(key, now)) return Result(message = "Chat: espera de recuperación o límite de intentos")
         val entry = chatTargets(nodes, false).filter { it.isEnabled }.singleOrNull()
         if (entry == null) return Result(message = "Botón de chat no verificado")
-        if (!click(root, entry, ::allowMessages) { fresh ->
+        if (!click(root, entry, ::allowMessages, reserve = { opening.recordOpen(key, now) }) { fresh ->
             val freshLines = texts(fresh)
             val f = probe(fresh, false)
             f.stage == report.stage && !f.ambiguous && f.chat.state == SmartChatState.ENTRY_CANDIDATE &&
                 RealActionEvidence.sameIdentity(identity, identityFor(freshLines, f.stage, now)) &&
-                chatTargets(fresh, false).filter { it.isEnabled }.singleOrNull() == entry &&
-                opening.recordOpen(key, now)
+                chatTargets(fresh, false).filter { it.isEnabled }.singleOrNull() == entry
         }) {
             RealDiagnosticJournal.record(context, "REAL_CHAT_OPEN_NOT_ACCEPTED stage=${stage.name}")
             return Result(message = "Chat no abierto; recuperación limitada con identidad verificada")

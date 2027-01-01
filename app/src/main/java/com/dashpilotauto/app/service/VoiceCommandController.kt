@@ -171,7 +171,7 @@ object VoiceCommandController {
                 }
                 HandsFreeVoiceCommand.SEND_ARRIVAL -> {
                     onSendArrivalMessage?.invoke()
-                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Mensaje de llegada enviado", "Arrival message sent") }
+                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Solicitud de mensaje de llegada", "Arrival message requested") }
                 }
                 HandsFreeVoiceCommand.PAUSE_AUTOCLICK -> {
                     onPauseAutoclick?.invoke()

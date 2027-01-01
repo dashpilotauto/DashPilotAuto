@@ -87,8 +87,7 @@ class RealOrderContinuity {
      */
     fun resolveMultiStop(raw: OrderIdentityEvidence, stage: String, now: Long): OrderIdentityEvidence {
         if (stage == "OFFER") {
-            val active = acceptance ?: multiStopVisit
-            if (active == null || storeSeen || now - acceptanceAt > 12000L) clear()
+            // An observed offer is not evidence of a new accepted order.
             return raw
         }
         if (multiStopSeen >= 0L && (now < multiStopSeen || now - multiStopSeen > 60 * 60 * 1000L)) {

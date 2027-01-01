@@ -577,7 +577,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             "SCAN stage=${report.stage} complete=${report.completeTree} ambiguous=${report.ambiguous}" +
                 " ime=${report.imeVisible} entry=${report.chat.entryCount} input=${report.chat.inputCount}" +
                 " send=${report.chat.sendCount} directionsRaw=${rawReport.directions} directionsUnique=${report.directions}" +
-                " engine=2129R2 activeBlocked=$blocked2129 unlabeled=${report.unlabeledButtons} sendEnabled=${report.chat.enabledSendCount}" +
+                " engine=2129R3R3 readMs=$readMs mainMs=$workMs nodes=${nodes.size} activeBlocked=$blocked2129 unlabeled=${report.unlabeledButtons} sendEnabled=${report.chat.enabledSendCount}" +
                 " cues=$cues roles=${report.roleTokens.joinToString(",")} identity=${preview.identity} candidate=${preview.candidate?.name ?: "NONE"} delayReady=${preview.delayReady}" +
                 " offers=${config.offersAllowed} messages=${config.messagesAllowed} route=${config.routeAllowed}" +
                 " routeReady=${preview.routeReady} routePlan=${plan != null} eligible=$eligible stable=$stable" +
@@ -1895,7 +1895,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun labMessageBody(stage: ProStage): String? {
         val templateId = ProSettings.read(applicationContext, stage).templateId
         val body = if (templateId == null) {
-            com.dashpilotauto.app.engine.LabDeliveryRecognition.defaultBody(stage)
+            return null
         } else {
             val template = AppPrefs.messageTemplates.value.firstOrNull { it.id == templateId && it.enabled }
                 ?: return null
@@ -2985,7 +2985,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
         if (!stageEnabled) return false
 
         val tplBody = AppPrefs.getActiveTemplateForStage(applicationContext, detectedStage)?.body?.trim().orEmpty()
-            .ifBlank { defaultMessageForStage(detectedStage) }
         if (tplBody.isBlank()) return false
 
         val hasChatUiNow = findEditableChatField(root) != null ||
@@ -3258,7 +3257,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             val upper = bounded[0].second
             val lower = bounded[1].second
             return bounded[1].first.takeIf { lower.top >= upper.bottom &&
-                lower.width() > upper.width() && lower.height() >= upper.height() }
+                lower.width() >= upper.width() && lower.height() >= upper.height() }
         }
         // En DoorDash real y Dash Sim Pro pueden coexistir la píldora superior y el botón rojo inferior de Indicaciones:
         // priorizar siempre el botón principal inferior (mayor bottom / mayor área).
@@ -3625,7 +3624,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 pendingRealRoute = null
                 lastCandidateRoute = null
                 AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.IDLE)
-                verifiedRealAdapter.interrupt()
+                verifiedRealAdapter.interrupt(preserveOrder = true)
                 com.dashpilotauto.app.data.SmartChatProRuntime.clear()
             }
             return
@@ -3896,7 +3895,9 @@ class DashPilotAccessibilityService : AccessibilityService() {
             if (effectiveStackMpm > 0.0 && effectiveStackMpm > stackMaxMpm) failures.add("Ritmo stack ${"%.1f".format(effectiveStackMpm)}m/mi > max")
         }
 
-        val highRateOverride = !isBlacklisted && AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
+        val highRateOverride = !isBlacklisted &&
+                !(AppPrefs.isMinPayoutFilterEnabled(applicationContext) && payout < AppPrefs.getMinPayout(applicationContext)) &&
+                AppPrefs.isHighRateOverrideEnabled(applicationContext) &&
                 dpm >= AppPrefs.getHighRateOverrideDpm(applicationContext).toDouble()
         val shouldAccept = failures.isEmpty() || highRateOverride
         val aptBadge = if (aptFlag && AppPrefs.isAptFlagEnabled(applicationContext)) " • Apto/Edificio" else ""

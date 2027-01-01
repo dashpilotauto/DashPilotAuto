@@ -131,7 +131,7 @@ class RealDeliveryPreviewEngine {
         }
         if (candidate != lastCandidate || candidateSince < 0L) candidateSince = nowMs
         val rule = candidate?.let { rules[it] }
-        val body = candidate?.let { templateBodies[it] ?: if (rule?.templateId == null) LabDeliveryRecognition.defaultBody(it) else "" }.orEmpty()
+        val body = candidate?.let { templateBodies[it] ?: "" }.orEmpty()
         val templateReady = body.isNotBlank() && body.length <= 500 &&
             '{' !in body && '}' !in body
         val delayReady = identified && candidate != null && rule != null &&
