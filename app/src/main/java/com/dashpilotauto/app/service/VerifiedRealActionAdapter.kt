@@ -51,12 +51,13 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
 
     fun noteManualAcceptance(now: Long) {
         val candidate = manualOfferSnapshot ?: return
-        if (acceptancePending(now) || rejectionPending(now) || now - candidate.at !in 0L..5000L) return
-        acceptance = candidate.copy(at = now, record = candidate.record.copy(timestampMs = System.currentTimeMillis()))
         manualOfferSnapshot = null
+        if (!RealDecisionHistoryPolicy.manualCaptureValid(active(), candidate.at, now) ||
+            acceptancePending(now) || rejectionPending(now)) return
+        acceptance = candidate.copy(at = now, record = candidate.record.copy(timestampMs = System.currentTimeMillis()))
         RealDiagnosticJournal.record(context, "REAL_MANUAL_ACCEPT observed=true")
     }
-    private data class AcceptJob(val at: Long, val record: OrderHistoryRecord, val merchantEvidence: String, val fingerprint: String, val singleVisit: Boolean)
+    private data class AcceptJob(val at: Long, val record: OrderHistoryRecord, val merchantEvidence: String, val fingerprint: String, val singleVisit: Boolean, val rawFingerprint: String = fingerprint)
     fun acceptancePending(now: Long): Boolean = acceptance?.let { now - it.at in 0L..15000L } == true
     private fun saveObserved(record: OrderHistoryRecord, reason: String): Boolean {
         if (record.payout <= 0.0 || record.miles <= 0.0 || record.minutes <= 0) return true
@@ -103,6 +104,12 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
     data class Result(val busy: Boolean = false, val offer: String = "", val message: String = "",
         val metricProbe: RealOfferMetricProbe? = null, val metricScope: String = "")
 
+    private var observationOnly = false
+    fun setObservationOnly(enabled: Boolean) {
+        if (enabled && !observationOnly) interrupt(preserveOrder = true)
+        observationOnly = enabled
+    }
+
     fun interrupt(preserveOrder: Boolean = false) {
         offerGate.interrupt()
         decisionSequence.reset()
@@ -111,8 +118,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         job?.let { if (it.wrote || it.sent) opening.terminal(it.reservation, SystemClock.elapsedRealtime()) }
         job = null
         rejection = null
-        acceptance = null
-        manualOfferSnapshot = null
+        val now = SystemClock.elapsedRealtime()
+        if (!preserveOrder || !active() || !acceptancePending(now)) acceptance = null
+        if (!preserveOrder || !active() || manualOfferSnapshot?.let { now - it.at in 0L..5000L } != true)
+            manualOfferSnapshot = null
         if (!preserveOrder) continuity.clear()
     }
 
@@ -450,18 +459,6 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         AutoclickVisualAndRouteGuard.publishStep(AutomationLiveStep.READING_ORDER, "Leyendo oferta en pantalla...")
         val metrics = scoped.probe.metrics ?: return Result(offer = "Oferta incompleta: sin acción")
         val parsed = corroborate(scoped) ?: return Result(offer = "Lectura no corroborada")
-        val manualMetrics = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(lines))
-        val manualStack = parsed.isStacked || RouteLaunchProEngine.normalize(lines.joinToString(" ")).contains("varias entregas")
-        if (offerPair(nodes) != null) {
-            manualOfferSnapshot = AcceptJob(now, OrderHistoryRecord(
-                id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
-                timestampMs = System.currentTimeMillis(), merchant = parsed.merchantName.ifBlank { "Oferta DoorDash" },
-                address = "", payout = metrics.payout, miles = metrics.miles, minutes = metrics.minutes,
-                accepted = true, reason = "", stopsCount = parsed.reportedStopsCount ?: 1,
-                isShopAndDeliver = parsed.isShopAndDeliver),
-                parsed.merchantName, parsed.fingerprint,
-                RealActionEvidence.singleVisitVerified(parsed.reportedStopsCount, manualMetrics.ordersCount, manualStack))
-        }
         if (!allowOffers()) { offerGate.interrupt(); return Result(offer = "Ofertas automáticas desactivadas") }
         val review = RealBasicOfferReviewEngine.review(metrics, AppPrefs.realBasicFilterSnapshot(context))
         val stops = parsed.reportedStopsCount
@@ -618,7 +615,7 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         if (clicked && action == "DECLINE") rejection = RejectJob(now, fingerprint, metrics, record)
         if (clicked && action == "ACCEPT") {
             acceptance = AcceptJob(now, record, parsed.merchantName, fingerprint,
-                RealActionEvidence.singleVisitVerified(stops, globalMetrics.ordersCount, parsed.isStacked || stackCue))
+                RealActionEvidence.singleVisitVerified(stops, globalMetrics.ordersCount, parsed.isStacked || stackCue), parsed.fingerprint)
         }
         if (clicked) AppPrefs.updateBubbleOffer(true, "DESPUES_PENDIENTE", record.merchant, record.address,
             record.payout, record.miles, record.minutes, "DECISION_PENDIENTE",
@@ -959,12 +956,20 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return Result(busy = true, message = if (clicked) "Envío solicitado, verificando" else "Envío incierto, no repetir")
     }
 
-    fun tick(root: AccessibilityNodeInfo, preview: RealDeliveryPreview, ime: Boolean,
-             nodes: List<AccessibilityNodeInfo>, report: RealScreenProbe, observedOffer: RealScopedOffer?): Result {
-        if (!report.completeTree || nodes.isEmpty()) return Result(busy = true, offer = "Árbol incompleto", message = "Árbol incompleto")
-        val lines = texts(nodes)
+    // Observation only: no click, chat opening, route or voice dispatch.
+    fun observeManualDecision(root: AccessibilityNodeInfo, nodes: List<AccessibilityNodeInfo>,
+                              report: RealScreenProbe, observedOffer: RealScopedOffer?) {
         val now = SystemClock.elapsedRealtime()
-        if (!active()) { interrupt(); return Result() }
+        if (!active()) { interrupt(); return }
+        if (manualOfferSnapshot?.let { !RealDecisionHistoryPolicy.manualCaptureValid(true, it.at, now) } == true)
+            manualOfferSnapshot = null
+        if (!allowedWindow(root)) { manualOfferSnapshot = null; return }
+        if (!report.completeTree || nodes.isEmpty() || report.ambiguous || report.imeVisible) return
+        val lines = texts(nodes)
+        val offerFrame = report.stage == "OFFER" && report.chat.inputCount == 0
+        val verifiedOffer = if (offerFrame) (observedOffer ?: scopedOffer(nodes)) else null
+        val verifiedParsed = verifiedOffer?.let { corroborate(it) }
+        val verifiedFingerprint = verifiedParsed?.fingerprint?.takeIf { offerPair(nodes) != null }
         acceptance?.let { a ->
             if (!acceptancePending(now)) {
                 acceptance = null
@@ -978,11 +983,40 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                     continuity.accepted(a.fingerprint + "|" + a.record.timestampMs, a.singleVisit, now, verifiedStoreScreen = true)
                     acceptance = null
                 }
-            } else if (report.stage == "OFFER" && now - a.at > 5000L) {
+            } else if (offerFrame && (RealDecisionHistoryPolicy.differentOffer(a.rawFingerprint, verifiedFingerprint) || now - a.at > 5000L)) {
                 // Keep the existing reservation; do not block a fresh offer indefinitely.
                 acceptance = null
             }
         }
+        if (!offerFrame) {
+            if (report.stage != "UNKNOWN") manualOfferSnapshot = null
+            return
+        }
+        if (acceptancePending(now) || rejectionPending(now)) { manualOfferSnapshot = null; return }
+        if (verifiedOffer?.probe?.contradictory == true) { manualOfferSnapshot = null; return }
+        val metrics = verifiedOffer?.probe?.metrics ?: return
+        val parsed = verifiedParsed ?: return
+        manualOfferSnapshot = null
+        val manualMetrics = OfferMetricsParser.parse(RealOfferReadOnlyEngine.offerLines(lines))
+        val manualStack = parsed.isStacked || RouteLaunchProEngine.normalize(lines.joinToString(" ")).contains("varias entregas")
+        if (offerPair(nodes) != null) {
+            manualOfferSnapshot = AcceptJob(now, OrderHistoryRecord(
+                id = java.util.UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE,
+                timestampMs = System.currentTimeMillis(), merchant = parsed.merchantName.ifBlank { "Oferta DoorDash" },
+                address = "", payout = metrics.payout, miles = metrics.miles, minutes = metrics.minutes,
+                accepted = true, reason = "", stopsCount = parsed.reportedStopsCount ?: 1,
+                isShopAndDeliver = parsed.isShopAndDeliver),
+                parsed.merchantName, parsed.fingerprint,
+                RealActionEvidence.singleVisitVerified(parsed.reportedStopsCount, manualMetrics.ordersCount, manualStack))
+        }
+    }
+
+    fun tick(root: AccessibilityNodeInfo, preview: RealDeliveryPreview, ime: Boolean,
+             nodes: List<AccessibilityNodeInfo>, report: RealScreenProbe, observedOffer: RealScopedOffer?): Result {
+        if (!report.completeTree || nodes.isEmpty()) return Result(busy = true, offer = "Árbol incompleto", message = "Árbol incompleto")
+        val lines = texts(nodes)
+        val now = SystemClock.elapsedRealtime()
+        if (!active()) { interrupt(); return Result() }
         if (report.stage != "OFFER" && com.dashpilotauto.app.util.DashPilotVoiceCopilot.isSpeaking)
             return Result(busy = true, message = "Esperando fin de voz")
         handleChat(root, nodes, lines, report, now)?.let { return it }

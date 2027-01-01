@@ -2,6 +2,12 @@ package com.dashpilotauto.app.engine
 
 /** UI evidence after an already requested action; never implies funds received. */
 object RealDecisionHistoryPolicy {
+    fun manualCaptureValid(active: Boolean, capturedAt: Long, now: Long): Boolean =
+        active && now - capturedAt in 0L..5000L
+
+    fun differentOffer(previous: String, observed: String?): Boolean =
+        previous.isNotBlank() && !observed.isNullOrBlank() && previous != observed
+
     private fun safe(report: RealScreenProbe) =
         report.completeTree && !report.ambiguous && !report.imeVisible && report.chat.inputCount == 0
     fun acceptedScreen(report: RealScreenProbe, lines: List<String>, merchant: String): Boolean {

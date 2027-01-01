@@ -43,6 +43,52 @@ class OperationalRecovery2124Test {
         assertEquals(first, continuity.resolveMultiStop(OrderIdentityEvidence(null,"Cliente A"), "DELIVERY_CONTEXT", 2000))
         assertNotEquals(OperationalRecovery2124.identityKey(first), OperationalRecovery2124.identityKey(first.copy(orderKey="dd-54321")))
     }
+    @Test fun pendingFinalizationPreservesSingleVisit() {
+        val flow = RealOrderContinuity()
+        val first = OrderIdentityEvidence("dd-12345", "Cliente A")
+        flow.accepted("offer-a", true, 1000, verifiedStoreScreen = true)
+        flow.resolveMultiStop(first, "ARRIVED_STORE", 2000)
+        flow.resolveMultiStop(first, "FINALIZATION_PENDING", 3000)
+        assertEquals("offer-a", flow.routeScope())
+        flow.resolveMultiStop(first, "DELIVERED", 4000)
+        assertNull(flow.routeScope())
+    }
+    @Test fun completedStopDoesNotClearStack() {
+        val flow = RealOrderContinuity()
+        flow.accepted("stack", false, 1000, verifiedStoreScreen = true)
+        val a = OrderIdentityEvidence("dd-12345", "Cliente A")
+        val b = OrderIdentityEvidence("dd-54321", "Cliente B")
+        flow.resolveMultiStop(a, "ARRIVED_STORE", 2000)
+        flow.resolveMultiStop(b, "ARRIVED_STORE", 2100)
+        flow.resolveMultiStop(a, "DELIVERED", 3000)
+        assertEquals("stack", flow.routeScope())
+        assertEquals(b, flow.resolveMultiStop(OrderIdentityEvidence(null, "Cliente B"), "DELIVERY_CONTEXT", 4000))
+    }
+    @Test fun ambiguousSyntheticRecipientCannotMatchByName() {
+        val flow = RealOrderContinuity()
+        flow.accepted("stack", false, 1000, verifiedStoreScreen = true)
+        val synthetic = flow.resolveMultiStop(OrderIdentityEvidence(null, "Cliente A"), "ARRIVED_STORE", 1100)
+        flow.resolveMultiStop(OrderIdentityEvidence("dd-12345", "Cliente A"), "ARRIVED_STORE", 1200)
+        flow.resolveMultiStop(OrderIdentityEvidence("dd-54321", "Cliente A"), "ARRIVED_STORE", 1300)
+        assertFalse(flow.conversationMatches(synthetic, listOf("Chat con Cliente A")))
+    }
+    @Test fun expiredStackClearsEvenOnPendingFinalization() {
+        val flow = RealOrderContinuity()
+        flow.accepted("stack", false, 1000, verifiedStoreScreen = true)
+        val a = OrderIdentityEvidence("dd-12345", "Cliente A")
+        flow.resolveMultiStop(a, "ARRIVED_STORE", 2000)
+        flow.resolveMultiStop(a, "FINALIZATION_PENDING", 3602001)
+        assertNull(flow.routeScope())
+    }
+    @Test fun syntheticRecipientRejectsOtherCustomerId() {
+        val flow = RealOrderContinuity()
+        flow.accepted("stack", false, 1000, verifiedStoreScreen = true)
+        val a = flow.resolveMultiStop(OrderIdentityEvidence(null, "Cliente A"), "ARRIVED_STORE", 1100)
+        flow.resolveMultiStop(OrderIdentityEvidence("dd-12345", "Cliente A"), "ARRIVED_STORE", 1200)
+        flow.resolveMultiStop(OrderIdentityEvidence("dd-54321", "Cliente B"), "ARRIVED_STORE", 1300)
+        assertFalse(flow.conversationMatches(a, listOf("Chat con Cliente A", "Order ID: DD-54321")))
+        assertTrue(flow.conversationMatches(a, listOf("Chat con Cliente A", "Order ID: DD-12345")))
+    }
     @Test fun configuredDelayStartsAfterSpeech() {
         val sequence = RealDecisionSequence()
         assertEquals(RealDecisionSequence.State.START_VOICE, sequence.observe("offer", true, 3000, 1000))

@@ -46,7 +46,8 @@ class RealOrderContinuity {
     fun routeScope(): String? = (acceptance ?: multiStopVisit)?.takeIf { storeSeen } ?: explicitOrder?.let { "order:$it" }
 
     fun resolve(raw: OrderIdentityEvidence, stage: String, now: Long): OrderIdentityEvidence {
-        if (stage in setOf("DELIVERED", "FINALIZATION_PENDING")) { clear(); return raw }
+        if (stage == "FINALIZATION_PENDING") return raw
+        if (stage == "DELIVERED") { clear(); return raw }
         if (stage == "OFFER") {
             if (acceptance == null || storeSeen || now - acceptanceAt > 12000L) clear()
             return raw
@@ -86,12 +87,18 @@ class RealOrderContinuity {
      * - Asigna una clave única por destinatario individual para enviar mensajes a cada cliente sin duplicar.
      */
     fun resolveMultiStop(raw: OrderIdentityEvidence, stage: String, now: Long): OrderIdentityEvidence {
+        if (multiStopSeen >= 0L && (now < multiStopSeen || now - multiStopSeen > 60 * 60 * 1000L)) {
+            clear()
+        }
+        if (stage == "FINALIZATION_PENDING") return raw
+        if (stage == "DELIVERED") {
+            // A completed stop is not proof that an entire stack has ended.
+            if (multiStopVisit == null && acceptance != null && activeRecipients.size <= 1) clear()
+            return raw
+        }
         if (stage == "OFFER") {
             // An observed offer is not evidence of a new accepted order.
             return raw
-        }
-        if (multiStopSeen >= 0L && (now < multiStopSeen || now - multiStopSeen > 60 * 60 * 1000L)) {
-            clear()
         }
         if (stage == "TO_STORE") {
             if (acceptance != null || multiStopVisit != null) storeSeen = true
@@ -140,17 +147,19 @@ class RealOrderContinuity {
         if (expectedNorm.isBlank()) return false
 
         val key = expected.orderKey.orEmpty()
+        if ((key.startsWith("session:") || key.startsWith("visit:")) &&
+            (recipientOrderIds[expectedNorm]?.size ?: 0) > 1) return false
         val expectedId = when {
             key.startsWith("session:") -> {
                 if (key != "session:$expectedNorm" || expectedNorm !in activeRecipients) return false
-                explicitOrder
+                recipientOrderIds[expectedNorm]?.singleOrNull()
             }
             key.startsWith("visit:") -> {
                 val singleOk = acceptance != null && key == "visit:$acceptance" && expected.recipientKey == scopeRecipient
                 val batch = multiStopVisit ?: acceptance
                 val multiOk = batch != null && key == "visit:$batch|$expectedNorm" && expectedNorm in activeRecipients
                 if (!singleOk && !multiOk) return false
-                explicitOrder
+                recipientOrderIds[expectedNorm]?.singleOrNull()
             }
             else -> key
         }

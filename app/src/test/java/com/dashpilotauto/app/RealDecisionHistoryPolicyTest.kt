@@ -8,6 +8,19 @@ class RealDecisionHistoryPolicyTest {
     private fun screen(stage: String, ambiguous: Boolean = false, input: Int = 0, directions: Int = 0) =
         RealScreenProbe(stage, ambiguous, SmartChatRecognition(SmartChatState.UNKNOWN, 0, input, 0, 0),
             directions, 0, emptyList(), true, false)
+    @Test fun manualCaptureRequiresActiveAndFreshEvidence() {
+        assertTrue(RealDecisionHistoryPolicy.manualCaptureValid(true, 1000L, 6000L))
+        assertFalse(RealDecisionHistoryPolicy.manualCaptureValid(true, 1000L, 6001L))
+        assertFalse(RealDecisionHistoryPolicy.manualCaptureValid(true, 1000L, 999L))
+        assertFalse(RealDecisionHistoryPolicy.manualCaptureValid(false, 1000L, 1001L))
+    }
+    @Test fun onlyVerifiedDifferentFingerprintInvalidatesPendingOffer() {
+        assertTrue(RealDecisionHistoryPolicy.differentOffer("A", "B"))
+        assertFalse(RealDecisionHistoryPolicy.differentOffer("A", "A"))
+        assertFalse(RealDecisionHistoryPolicy.differentOffer("A", null))
+        assertFalse(RealDecisionHistoryPolicy.differentOffer("A", ""))
+        assertFalse(RealDecisionHistoryPolicy.differentOffer("", "B"))
+    }
     @Test fun matchingPickupScreenConfirmsAcceptanceObservation() {
         assertTrue(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Recoger desde", "Pizza Local"), "Pizza Local"))
         assertFalse(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Otra tienda"), "Pizza Local"))

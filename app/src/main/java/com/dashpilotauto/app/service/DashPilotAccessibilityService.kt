@@ -275,7 +275,16 @@ class DashPilotAccessibilityService : AccessibilityService() {
         val blocked2129 = (config.offersAllowed || config.messagesAllowed || config.routeAllowed) &&
             (offerScreen || report.directions > 0 || report.chat.inputCount > 0 || report.chat.entryCount > 0) &&
             !verifiedRealAdapter.allowedWindow(root)
-        val actionResult = if (blocked2129) {
+        val observationOnly = !(config.offersAllowed || config.messagesAllowed || config.routeAllowed)
+        val observationOk = runCatching {
+            verifiedRealAdapter.setObservationOnly(observationOnly)
+            verifiedRealAdapter.observeManualDecision(root, frame.visible, report, frame.scope)
+        }.onFailure {
+            verifiedRealAdapter.interrupt()
+            com.dashpilotauto.app.data.RealDiagnosticJournal.record(applicationContext,
+                "OBSERVATION_ERROR " + it.javaClass.simpleName)
+        }.isSuccess
+        val actionResult = if (!observationOk || blocked2129) {
             realRouteGate.interrupt()
             VerifiedRealActionAdapter.Result(busy = true, offer = "Ventana no activa o pantalla bloqueada",
                 message = "Esperando ventana activa de DoorDash")
@@ -293,7 +302,6 @@ class DashPilotAccessibilityService : AccessibilityService() {
                     VerifiedRealActionAdapter.Result(busy = true, offer = "Acción no verificada", message = "Acción no verificada")
                 }
         } else {
-            verifiedRealAdapter.interrupt()
             VerifiedRealActionAdapter.Result()
         }
         if (actionResult.offer.isNotBlank()) reviewStatus = actionResult.offer
