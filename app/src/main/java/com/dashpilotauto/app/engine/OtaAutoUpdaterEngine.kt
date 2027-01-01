@@ -229,7 +229,6 @@ object OtaAutoUpdaterEngine {
                 )
             }
             onDone?.invoke()
-            onDone?.invoke()
         }
     }
 
