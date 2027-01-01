@@ -102,9 +102,10 @@ object DashPilotVoiceCopilot {
     }
 
     private fun finishUtterance(utteranceId: String?, verified: Boolean = false) {
-        val targetId = utteranceId?.takeIf { it.isNotBlank() } ?: activeUtteranceId
+        val explicitId = utteranceId?.takeIf { it.isNotBlank() }
+        val targetId = explicitId ?: activeUtteranceId
         val verifiedCallback = verifiedCallbacks.remove(targetId)
-        if (verifiedCallback != null) mainHandler.post { verifiedCallback(verified) }
+        if (verifiedCallback != null) mainHandler.post { verifiedCallback(verified && explicitId != null) }
         val cb = if (targetId.isNotBlank()) {
             activeUtterances.remove(targetId)
             pendingCallbacks.remove(targetId)

@@ -246,15 +246,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
                 header == "pedido para" || header.startsWith("pedido para ") ||
                 header.startsWith("entregar a ") || header.startsWith("deliver to ")
         }
-        val entryAliases = setOf("enviar mensaje", "send message", "enviar un mensaje", "send a message")
+        if (send && nodes.count { it.isEditable && it.isEnabled } != 1) return emptyList()
         return RealButtonSemantics.targets(nodes, { n ->
-            val match: (String) -> Boolean = if (send) RealButtonSemantics::isChatSend else RealButtonSemantics::isChatEntry
-            val id = n.viewIdResourceName.orEmpty()
-            val role = if (send) RealButtonSemantics.isSendId(id) else RealButtonSemantics.isEntryId(id)
-            val labels = semanticLabels(n)
-            val shared = orderScreen && labels.any { norm(it) in entryAliases }
-            !n.isEditable && n.isEnabled && !RealButtonSemantics.forbiddenChatTarget(labels + id.substringAfterLast('/')) &&
-                (role || (labels.any(match) && !(send && shared)) || (!send && shared && !RealButtonSemantics.isSendId(id)))
+            !n.isEditable && n.isEnabled && RealButtonSemantics.chatRoleMatches(
+                semanticLabels(n), n.viewIdResourceName.orEmpty(), send, orderScreen)
         }, { it.parent }, { realClickable(it) && it.isVisibleToUser && !it.isEditable &&
             it.packageName?.toString() == pkg && !RealButtonSemantics.forbiddenChatTarget(semanticLabels(it)) })
     }

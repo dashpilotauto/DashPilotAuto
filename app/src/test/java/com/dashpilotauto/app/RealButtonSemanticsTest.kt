@@ -11,6 +11,15 @@ class RealButtonSemanticsTest {
         RealButtonSemantics.targets(nodes, { role(it.label) },
             { n -> nodes.firstOrNull { it.id == n.parentId } }, { it.clickable })
 
+    @Test fun chatRolesDoNotCrossEntryAndSend() {
+        val shared = listOf("Enviar mensaje")
+        assertTrue(RealButtonSemantics.chatRoleMatches(shared, "chat_icon", false, true))
+        assertFalse(RealButtonSemantics.chatRoleMatches(shared, "chat_icon", true, false))
+        assertTrue(RealButtonSemantics.chatRoleMatches(shared, "send_button", true, false))
+        assertFalse(RealButtonSemantics.chatRoleMatches(shared, "send_button", false, true))
+        assertTrue(RealButtonSemantics.chatRoleMatches(shared, "", false, true))
+        assertTrue(RealButtonSemantics.chatRoleMatches(shared, "", true, false))
+    }
     @Test fun acceptsCountdownAndLineBreak() {
         assertTrue(RealButtonSemantics.isAccept("Aceptar\n0:40"))
         assertTrue(RealButtonSemantics.isAccept("Accept 0:40"))

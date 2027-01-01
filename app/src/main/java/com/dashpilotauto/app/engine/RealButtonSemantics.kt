@@ -31,6 +31,19 @@ object RealButtonSemantics {
     fun isEntryId(value: String) = id(value) in entryIds
     fun isSendId(value: String) = id(value) in sendIds
 
+    // Explicit resource roles override only shared entry/send wording.
+    fun chatRoleMatches(labels: List<String>, resourceId: String, send: Boolean, orderScreen: Boolean): Boolean {
+        if (forbiddenChatTarget(labels + resourceId.substringAfterLast('/'))) return false
+        val entryId = isEntryId(resourceId)
+        val sendId = isSendId(resourceId)
+        if (entryId && sendId) return false
+        if (entryId) return !send && orderScreen
+        if (sendId) return send && !orderScreen
+        val shared = labels.any { DoorDashLabels.clean(it) in setOf("enviar mensaje", "send message", "enviar un mensaje", "send a message") }
+        return if (send) !orderScreen && labels.any(::isChatSend) && !labels.any(::isChatEntry)
+        else orderScreen && (labels.any(::isChatEntry) || shared)
+    }
+
     fun forbiddenChatTarget(labels: List<String>): Boolean = labels.any { DoorDashLabels.unrelated(it) }
 
     // Walk only a bounded chain inside the current visible tree.

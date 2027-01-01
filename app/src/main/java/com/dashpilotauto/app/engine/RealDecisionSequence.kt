@@ -25,7 +25,7 @@ class RealDecisionSequence {
     }
     fun observe(decision: String, voice: Boolean, delayMs: Long, now: Long): State {
         val identity = "$decision|$voice|$delayMs"
-        if (key != identity || now < startedAt) {
+        if (key != identity || now < startedAt || (lastObservedAt >= 0L && now < lastObservedAt)) {
             reset(); key = identity; startedAt = now
             lastObservedAt = now
             if (voice) return State.START_VOICE
