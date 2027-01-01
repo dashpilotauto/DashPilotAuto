@@ -13,12 +13,35 @@ object DoorDashParser {
     private val minutesRegex = Regex("""(\d+)\s*(?:min|mins?|minutes?)\b""", RegexOption.IGNORE_CASE)
     private val stopsRegex = Regex("""(\d+)\s*(?:paradas?|stops?)\b""", RegexOption.IGNORE_CASE)
     private val arPairRegex = Regex("""(\d{1,3})\s*%\s*(?:->|→|to|a)\s*(\d{1,3})\s*%""")
+    private val futureArRegex = Regex(
+        """(?:[ií]ndice|tasa|porcentaje) de aceptaci[oó]n\s+(?:pasar[aá]|bajar[aá]|cambiar[aá]|ser[aá])\s+(?:a|al|de|del)?\s*(\d{1,3})\s*%""" +
+            """|acceptance rate\s+(?:will|would)\s+(?:drop|go|change|decrease|be|fall|become)\s*(?:down\s+)?(?:to)?\s*(\d{1,3})\s*%""",
+        RegexOption.IGNORE_CASE)
     private val singleArRegex = Regex("""(\d{1,3})\s*%""")
     private val gateHashStarRegex = Regex("""[#*]\s*[A-Za-z0-9]{2,8}#?""")
     private val gateDigitRegex = Regex("""\b\d{3,8}#?\b""")
     private val unitRegex = Regex(
         """\b(?:apt|apartment|unit|bldg|building|suite|ste|edif|edificio)\s*#?\s*([A-Za-z0-9-]+)\b""",
         RegexOption.IGNORE_CASE
+    )
+
+    // Avisos de la tarjeta que aparecen junto al pago y que no son el nombre de la tienda.
+    // Una tienda mal leída impide confirmar la aceptación y, después, enviar los mensajes.
+    private val offerCardNotice = Regex(
+        """^(?:""" +
+            """(?:entregar|entrega|deliver|delivery|dropoff|drop off|recoger|recogida|pick ?up)\s+(?:antes|para|by|before)\b.*""" +
+            """|(?:total\s+)?(?:garantizado|guaranteed)(?:\s+(?:total|minimo|minimum|incl.*))?""" +
+            """|(?:el\s+)?total\s+(?:sera|puede|podria|may|will|could|estimado|estimated)\b.*""" +
+            """|(?:est\.?|estimated|estimado)\s+total""" +
+            """|\d+\s*(?:s|seg|sec|secs|segundos?|seconds?)?""" +
+            """|(?:pedido|orden|order)\s+para llevar""" +
+            """|entregas?|deliver(?:y|ies)|(?:nueva|nuevo|new)\s+(?:oferta|entrega|pedido|orden|order|offer|delivery)\b.*""" +
+            """|(?:red card|tarjeta roja)\b.*""" +
+            """|(?:restaurant|store|restaurante|tienda)\s+(?:pickup|recogida)""" +
+            """|(?:aceptar|accept|rechazar|decline)(?:\s+(?:order|offer|oferta|pedido|orden|entrega|delivery))?""" +
+            """|filtros?|filters?|menu|mapa|map|ayuda|help|ajustes|settings|seguridad|safety|atras|back|volver|cerrar|close""" +
+            """|(?:mi ubicacion|my location|recenter|recentrar|centrar mapa|ver mapa|view map|abrir menu|open menu)""" +
+            """)[.:]?$"""
     )
 
     data class SpatialTextNode(
@@ -182,13 +205,19 @@ object DoorDashParser {
             "pedido estándar", "standard order", "ver detalles", "view details",
             "recogida", "pickup", "entregar", "dropoff", "doordash"
         )
+        // DoorDash muestra la tienda debajo del pago; lo anterior son controles del mapa.
+        val firstPay = sanitizedTexts.indexOfFirst { currencyRegex.containsMatchIn(it) && !it.startsWith("+") }
+        val merchantLines = if (firstPay < 0) sanitizedTexts
+            else sanitizedTexts.drop(firstPay + 1) + sanitizedTexts.take(firstPay)
         val merchant = explicitMerchant.ifBlank {
-            sanitizedTexts.firstOrNull { line ->
+            merchantLines.firstOrNull { line ->
                 val clean = line.trim()
                 val low = clean.lowercase(Locale.US)
                 clean != address &&
-                    clean.length in 2..48 &&
+                    // Dos tiendas ("A + B") caben en una sola línea más larga.
+                    clean.length in 2..(if (" + " in clean) 96 else 48) &&
                     low !in uiNoiseExact &&
+                    !offerCardNotice.matches(RouteLaunchProEngine.normalize(clean)) &&
                     !clean.startsWith("$") &&
                     !clean.startsWith("+") &&
                     !low.contains("este dash") &&
@@ -280,6 +309,10 @@ object DoorDashParser {
             val curr = pair.groupValues.getOrNull(1)?.toIntOrNull()
             val proj = pair.groupValues.getOrNull(2)?.toIntOrNull()
             return ArProjection(curr, proj, pair.value)
+        }
+        // "Tu índice de aceptación pasará a 34%" / "Your acceptance rate will drop to 34%".
+        futureArRegex.find(joined)?.let {
+            return ArProjection(null, it.groupValues.drop(1).firstOrNull { v -> v.isNotEmpty() }?.toIntOrNull(), it.value)
         }
         val lower = joined.lowercase(Locale.US)
         if (lower.contains("no reduce el índice de aceptación") || lower.contains("won't lower your acceptance rate")) {

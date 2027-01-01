@@ -80,7 +80,11 @@ object DynamicMessageResolver {
         if (validStore.isNotEmpty()) {
             text = text.replace(Regex("""\{tienda\}""", RegexOption.IGNORE_CASE), validStore)
         } else {
+            // Sin nombre verificado el texto debe seguir siendo una frase completa.
             text = text.replace(Regex("""\b(en|de|del)\s+\{tienda\}""", RegexOption.IGNORE_CASE), "en el restaurante")
+            text = text.replace(Regex("""\ba\s+\{tienda\}""", RegexOption.IGNORE_CASE), "al restaurante")
+            text = text.replace(Regex("""\b(desde|hacia|con|por)\s+\{tienda\}""", RegexOption.IGNORE_CASE), "$1 el restaurante")
+            text = text.replace(Regex("""\b(at|from|to)\s+\{tienda\}""", RegexOption.IGNORE_CASE), "$1 the restaurant")
             text = text.replace(Regex("""\s*\{tienda\}\s*""", RegexOption.IGNORE_CASE), " ")
         }
 

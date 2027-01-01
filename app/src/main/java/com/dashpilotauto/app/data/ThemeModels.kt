@@ -1,6 +1,11 @@
 package com.dashpilotauto.app.data
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.dashpilotauto.app.theme.ProThemePalette
+import com.dashpilotauto.app.theme.ProThemePreset
+import com.dashpilotauto.app.theme.ThemePresetsPro
+import com.dashpilotauto.app.ui.VipStoreTheme222
 
 enum class AppThemeStyle(
     val title: String,
@@ -15,7 +20,10 @@ enum class AppThemeStyle(
     val textSecondary: Color,
     val cardCornerDp: Int = 18,
     val borderWidthDp: Float = 1.4f,
-    val switchStyle: String = "ONE_UI"
+    val switchStyle: String = "ONE_UI",
+    /** Preajuste PRO o tema VIP del que procede; los temas derivados no salen en la lista de paletas base. */
+    val proPreset: ProThemePreset? = null,
+    val vipStoreKey: String = ""
 ) {
     OBSIDIAN_TELEMETRY(
         title = "Obsidian Telemetry",
@@ -130,13 +138,77 @@ enum class AppThemeStyle(
         cardCornerDp = 12,
         borderWidthDp = 1.8f,
         switchStyle = "CYBER_TACTICAL"
-    );
+    ),
+    PRO_AMOLED(
+        title = "AMOLED Negro Puro",
+        subtitle = "Tema PRO",
+        pro = ThemePresetsPro.getPalette(ProThemePreset.AMOLED),
+        elevatedSurface = Color(0xFF161A22),
+        cardCornerDp = 14,
+        borderWidthDp = 1.2f,
+        switchStyle = "CYBER_TACTICAL"
+    ),
+    PRO_CARBON(
+        title = "Carbon Táctico",
+        subtitle = "Tema PRO",
+        pro = ThemePresetsPro.getPalette(ProThemePreset.CARBON),
+        elevatedSurface = Color(0xFF272D37),
+        cardCornerDp = 14,
+        borderWidthDp = 1.4f,
+        switchStyle = "ONE_UI"
+    ),
+    PRO_DAYLIGHT(
+        title = "Daylight Sol Directo",
+        subtitle = "Tema PRO",
+        pro = ThemePresetsPro.getPalette(ProThemePreset.DAYLIGHT),
+        elevatedSurface = Color(0xFFE2E8F0),
+        cardCornerDp = 18,
+        borderWidthDp = 1.2f,
+        switchStyle = "ONE_UI"
+    ),
+    PRO_GLASS(
+        title = "Glass Neón",
+        subtitle = "Tema PRO",
+        pro = ThemePresetsPro.getPalette(ProThemePreset.GLASS),
+        elevatedSurface = Color(0xFF1A3050),
+        cardCornerDp = 22,
+        borderWidthDp = 1.3f,
+        switchStyle = "IOS_PLATINUM"
+    ),
+    VIP_SOLAR_GOLD(VipStoreTheme222.SOLAR_GOLD),
+    VIP_CYBER_COBALT(VipStoreTheme222.CYBER_COBALT);
+
+    constructor(title: String, subtitle: String, pro: ProThemePalette, elevatedSurface: Color,
+                cardCornerDp: Int, borderWidthDp: Float, switchStyle: String) : this(
+        title, subtitle, pro.background, pro.surface.copy(alpha = 1f), elevatedSurface, pro.cardBorder.copy(alpha = 1f),
+        pro.accent, pro.positive, pro.textPrimary, pro.textSecondary, cardCornerDp, borderWidthDp, switchStyle,
+        proPreset = pro.preset)
+
+    constructor(vip: VipStoreTheme222) : this(
+        vip.title, vip.subtitle, vip.background, vip.cardSurface, vip.elevatedSurface, vip.borderColor,
+        vip.primaryAccent, vip.secondaryAccent, vip.textPrimary, vip.textSecondary, 18, 1.5f, "ONE_UI",
+        vipStoreKey = vip.storeItemKey)
+
+    val isBase: Boolean get() = proPreset == null && vipStoreKey.isEmpty()
+    val isLight: Boolean get() = background.luminance() > 0.5f
 
     companion object {
+        /** Único punto que decide el tema visible: manda la última elección del conductor. */
+        fun effective(base: AppThemeStyle, source: ThemeSource, preset: ProThemePreset,
+                      localVipKey: String, equippedVipKey: String): AppThemeStyle = when (source) {
+            ThemeSource.BASE -> base
+            ThemeSource.PRO -> entries.first { it.proPreset == preset }
+            ThemeSource.VIP_OR_BASE -> VipStoreTheme222.fromStoreKey(localVipKey.ifBlank { equippedVipKey })
+                ?.let { vip -> entries.firstOrNull { it.vipStoreKey == vip.storeItemKey } } ?: base
+        }
+
         fun fromName(name: String?): AppThemeStyle =
             entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: OBSIDIAN_TELEMETRY
     }
 }
+
+/** VIP_OR_BASE: tema VIP aplicado o equipado y, si no hay, la paleta base. */
+enum class ThemeSource { VIP_OR_BASE, BASE, PRO }
 
 enum class BubbleExpandEffect(val title: String, val description: String) {
     RIGHT_BANNER("Banner hacia la derecha", "Despliega lateralmente a la derecha como banner"),

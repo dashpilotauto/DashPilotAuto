@@ -48,10 +48,11 @@ object VoiceCommandController {
     private var isExecutingVoiceAction: Boolean = false
 
     @Volatile
-    var onAcceptOffer: (() -> Unit)? = null
+    /** null = solicitud enviada; texto = motivo por el que no se puede ejecutar. */
+    var onAcceptOffer: (() -> String?)? = null
 
     @Volatile
-    var onRejectOffer: (() -> Unit)? = null
+    var onRejectOffer: (() -> String?)? = null
 
     @Volatile
     var onSendArrivalMessage: (() -> Unit)? = null
@@ -80,6 +81,20 @@ object VoiceCommandController {
         return decomposed
             .replace(Regex("\\p{Mn}+"), "")
             .trim()
+    }
+
+    private fun realOfferOnScreen(): Boolean = AppPrefs.bubbleState.value.let {
+        it.hasOffer && it.phase == "ANTES" && it.verdict.startsWith("ANALISIS_REAL")
+    }
+
+    private fun decide(callback: (() -> String?)?, esRequested: String, enRequested: String) {
+        // Solo se anuncia la solicitud: el resultado lo confirma la pantalla de DoorDash.
+        val blocked = if (callback == null) "Servicio de accesibilidad no conectado" else callback()
+        lastStatusMessage = blocked ?: esRequested
+        appContext?.let {
+            VoiceCommandEngine.speakConfirmation(it, blocked ?: esRequested,
+                if (blocked == null) enRequested else "Not available: check DashPilot")
+        }
     }
 
     fun parseCommand(spokenText: String): HandsFreeVoiceCommand? {
@@ -134,7 +149,8 @@ object VoiceCommandController {
             lastStatusMessage = "Comando bloqueado por interruptor"
             return null
         }
-        if ((cmd == HandsFreeVoiceCommand.ACCEPT_OFFER || cmd == HandsFreeVoiceCommand.REJECT_OFFER) && !hasActiveOfferDetected) {
+        if ((cmd == HandsFreeVoiceCommand.ACCEPT_OFFER || cmd == HandsFreeVoiceCommand.REJECT_OFFER) &&
+            !hasActiveOfferDetected && !realOfferOnScreen()) {
             lastStatusMessage = "Sin oferta activa en pantalla"
             return null
         }
@@ -149,26 +165,8 @@ object VoiceCommandController {
             lastTriggeredCommand = cmd
             lastStatusMessage = "Ejecutado: ${cmd.name}"
             when (cmd) {
-                HandsFreeVoiceCommand.ACCEPT_OFFER -> {
-                    val offerPayout = AppPrefs.bubbleState.value.payout.takeIf { it > 0.0 } ?: 0.0
-                    val totalAccum = currentAcceptedAccumulated(offerPayout)
-                    onAcceptOffer?.invoke()
-                    val esMsg = String.format(
-                        Locale("es", "US"),
-                        "Oferta aceptada. Dinero acumulado: %.2f dólares",
-                        totalAccum
-                    )
-                    val enMsg = String.format(
-                        Locale.US,
-                        "Offer accepted. Accumulated earnings: %.2f dollars",
-                        totalAccum
-                    )
-                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, esMsg, enMsg) }
-                }
-                HandsFreeVoiceCommand.REJECT_OFFER -> {
-                    onRejectOffer?.invoke()
-                    appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Oferta rechazada", "Offer declined") }
-                }
+                HandsFreeVoiceCommand.ACCEPT_OFFER -> decide(onAcceptOffer, "Solicitando aceptar la oferta", "Requesting to accept the offer")
+                HandsFreeVoiceCommand.REJECT_OFFER -> decide(onRejectOffer, "Solicitando rechazar la oferta", "Requesting to decline the offer")
                 HandsFreeVoiceCommand.SEND_ARRIVAL -> {
                     onSendArrivalMessage?.invoke()
                     appContext?.let { VoiceCommandEngine.speakConfirmation(it, "Solicitud de mensaje de llegada", "Arrival message requested") }

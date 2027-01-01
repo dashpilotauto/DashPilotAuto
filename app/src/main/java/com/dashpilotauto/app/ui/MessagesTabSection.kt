@@ -32,7 +32,7 @@ import com.dashpilotauto.app.data.QuickMessageTemplate
 fun MessagesTabSection(theme: AppThemeStyle? = null) {
     val context = LocalContext.current
     val templates by AppPrefs.messageTemplates.collectAsState()
-    val activeTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val activeTheme = rememberActiveTheme()
     val uiTheme = theme ?: activeTheme
 
     var autoMasterOn by remember { mutableStateOf(AppPrefs.isAutoMessagesMasterEnabled(context)) }

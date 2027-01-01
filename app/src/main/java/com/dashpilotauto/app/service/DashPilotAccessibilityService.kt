@@ -259,6 +259,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
             OperationalRecovery2124.identityKey(realIdentity)?.let { it in confirmedCustomerRoutes } == true
         )
         val config = com.dashpilotauto.app.data.RealOperationSettings.state.value
+        AppPrefs.consumeManualOffer()?.let(verifiedRealAdapter::requestManualDecision)
         val texts = nodes.filter { it.visible && !it.editable }
             .flatMap { listOf(it.text, it.description) }
         com.dashpilotauto.app.engine.AutoclickPowerEngines.processRealScreenAuxiliaries(
@@ -398,7 +399,7 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 scheduleRealOfferRescan()
         }
         if (verifiedRealAdapter.rejectionPending(now) || verifiedRealAdapter.acceptancePending(now) ||
-            verifiedRealAdapter.chatPending(now))
+            verifiedRealAdapter.chatPending(now) || verifiedRealAdapter.manualDecisionPending(now))
             scheduleRealOfferRescan()
         if (verifiedRealAdapter.rejectionPending(now)) {
             AppPrefs.updateRealRejectBubbleStatus(reviewStatus,
@@ -849,16 +850,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
     private fun bindVoiceControllerCallbacks() {
         VoiceCommandController.hasActiveOfferDetected = pendingEval != null
         VoiceCommandController.onAcceptOffer = {
-            handler.post { executeSafeManualDecision(rootInActiveWindow, "ACCEPT") }
+            requestVoiceDecision("ACCEPT")
         }
         VoiceCommandController.onRejectOffer = {
-            handler.post { executeSafeManualDecision(rootInActiveWindow, "REJECT") }
+            requestVoiceDecision("REJECT")
         }
         VoiceCommandController.onSendArrivalMessage = {
             handler.post {
                 val rootNow = rootInActiveWindow
                 val pkgNow = rootNow?.packageName?.toString().orEmpty()
-                if (isMainHost() && !labEnabled()) return@post
+                if (isMainHost() && !labEnabled()) {
+                    // En DoorDash real el envío depende de la etapa y el cliente verificados, no de la voz.
+                    AppPrefs.requestImmediateScan()
+                    return@post
+                }
                 val msg = defaultMessageForStage(MessageStage.ARRIVE_STORE)
                 if (rootNow != null && pkgNow.isNotBlank()) {
                     pasteAndSendInDoorDashChat(rootNow, msg, "VOICE_ARRIVAL")
@@ -875,6 +880,20 @@ class DashPilotAccessibilityService : AccessibilityService() {
                 evaluateScreen(rootInActiveWindow)
             }
         }
+    }
+
+    /** Devuelve null si la orden se solicitó, o el motivo por el que no puede ejecutarse. */
+    private fun requestVoiceDecision(action: String): String? {
+        if (AppPrefs.bubbleState.value.verdict.startsWith("ANALISIS_REAL")) {
+            AppPrefs.manualOfferBlock(applicationContext)?.let { return it }
+            AppPrefs.queueManualBubbleAction(action)
+            AppPrefs.requestImmediateScan()
+            handler.post { scheduleRealOfferRescan() }
+            return null
+        }
+        if (isMainHost() && !labEnabled()) return "No hay una oferta activa verificada"
+        handler.post { executeSafeManualDecision(rootInActiveWindow, action) }
+        return null
     }
 
     private fun clearVoiceControllerCallbacks() {

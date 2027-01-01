@@ -18,6 +18,16 @@ object RealMessageVisibility {
         }
     }
 
+    private val failure = Regex("""^(?:mensaje )?(?:no enviado|no se (?:pudo )?envi(?:o|ar).*|error al enviar.*|not (?:sent|delivered).*|(?:message )?failed to send.*|couldn't send.*|(?:toca|tap) (?:para reintentar|to retry).*)$""")
+
+    /**
+     * El chat de DoorDash no siempre añade "Tú:" o "Enviado". Tras pulsar Enviar, que el mismo borrador
+     * pase a ser un texto nuevo no editable es la evidencia del envío; el historial previo no cuenta.
+     */
+    fun appearedAfterSend(visibleBefore: Int, lines: List<String>, body: String): Boolean =
+        visibleBefore >= 0 && lines.none { failure.matches(RouteLaunchProEngine.normalize(it)) } &&
+            outgoingOrSentInChatCount(lines, body) > visibleBefore
+
     fun explicitOutgoingCount(lines: List<String>, body: String): Int {
         val expected = RouteLaunchProEngine.normalize(body)
         if (expected.isBlank()) return 0

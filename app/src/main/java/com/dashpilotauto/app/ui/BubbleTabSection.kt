@@ -192,7 +192,7 @@ private fun BubbleSectionCard(
 @Composable
 fun BubbleTabSection(theme: AppThemeStyle? = null) {
     val context = LocalContext.current
-    val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val flowTheme = rememberActiveTheme()
     val uiTheme = theme ?: flowTheme
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
     val bFeatures by VoiceCommandEngine.bubbleFeatures.collectAsState()
@@ -536,7 +536,7 @@ private fun BubbleScaleAdjusterRow(label: String, valueText: String, theme: AppT
 @Composable
 private fun BubbleDesignModelSelectorCard() {
     val context = LocalContext.current
-    val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val flowTheme = rememberActiveTheme()
     val selectedIdx = AppPrefs.bubbleThemeIndex
 
     val previewConfigVersion =

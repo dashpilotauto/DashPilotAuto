@@ -63,7 +63,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.billing.WalletManager220
+import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
+import com.dashpilotauto.app.data.ThemeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -162,6 +164,17 @@ data class SemanticBadgeSpec222(
     val color: Color
 )
 
+/** Tema que deben pintar todas las pantallas y la burbuja. */
+@Composable
+fun rememberActiveTheme(): AppThemeStyle {
+    val base by AppPrefs.themeStyleFlow.collectAsState()
+    val source by AppPrefs.themeSourceFlow.collectAsState()
+    val preset by AppPrefs.proThemePresetFlow.collectAsState()
+    val design by VisualDesignPrefs222.state.collectAsState()
+    val wallet by WalletManager220.state.collectAsState()
+    return AppThemeStyle.effective(base, source, preset, design.localVipThemeKey, wallet.account.equippedTheme)
+}
+
 object VisualDesignPrefs222 {
     private const val PREFS = "dp_visual_design_222"
     private const val KEY_FX = "title_fx_id"
@@ -196,6 +209,7 @@ object VisualDesignPrefs222 {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_VIP_THEME, storeKey).apply()
         _state.value = _state.value.copy(localVipThemeKey = storeKey)
+        AppPrefs.setThemeSource(context, ThemeSource.VIP_OR_BASE)
     }
 
     fun isBatterySaverActive(context: Context): Boolean = runCatching {
@@ -237,7 +251,7 @@ object VisualDesignPrefs222 {
                 textSecondary = base.textSecondary,
                 cardCornerDp = base.cardCornerDp,
                 borderWidthDp = base.borderWidthDp,
-                isLight = base == AppThemeStyle.IOS_PLATINUM_LIGHT,
+                isLight = base.isLight,
                 vipTheme = null
             )
         }
@@ -426,7 +440,8 @@ fun DesignStudio222Panel(
     val context = LocalContext.current
     val designState by VisualDesignPrefs222.state.collectAsState()
     val walletUi by WalletManager220.state.collectAsState()
-    val palette = VisualDesignPrefs222.resolvePalette(theme, walletUi.account.equippedTheme, designState.localVipThemeKey)
+    val baseTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val palette = VisualDesignPrefs222.resolvePalette(theme, theme.vipStoreKey)
 
     Surface(
         color = palette.cardSurface,
@@ -507,7 +522,8 @@ fun DesignStudio222Panel(
                         .border(if (active) 2.dp else 1.dp, if (active) vip.borderColor else vip.borderColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                         .clickable {
                             if (owned) {
-                                VisualDesignPrefs222.setLocalVipTheme(context, if (active) "" else vip.storeItemKey)
+                                if (active) AppPrefs.setThemeStyle(context, AppPrefs.themeStyleFlow.value)
+                                else VisualDesignPrefs222.setLocalVipTheme(context, vip.storeItemKey)
                             } else {
                                 onOpenWallet()
                             }
@@ -541,11 +557,11 @@ fun DesignStudio222Panel(
 
             if (palette.vipTheme != null) {
                 OutlinedButton(
-                    onClick = { VisualDesignPrefs222.setLocalVipTheme(context, "") },
+                    onClick = { AppPrefs.setThemeStyle(context, AppPrefs.themeStyleFlow.value) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Volver a paleta estándar (${theme.title})", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Volver a paleta estándar (${baseTheme.title})", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 

@@ -181,6 +181,8 @@ object AppPrefs {
     val savedBubbleSnapshots: StateFlow<List<BubbleLiveOfferState>> = _savedBubbleSnapshots.asStateFlow()
     private val _themeStyleFlow = MutableStateFlow(AppThemeStyle.entries.first())
     val themeStyleFlow: StateFlow<AppThemeStyle> = _themeStyleFlow.asStateFlow()
+    private val _themeSourceFlow = MutableStateFlow(ThemeSource.VIP_OR_BASE)
+    val themeSourceFlow: StateFlow<ThemeSource> = _themeSourceFlow.asStateFlow()
     private val _proThemePresetFlow = MutableStateFlow(ProThemePreset.AMOLED)
     val proThemePresetFlow: StateFlow<ProThemePreset> = _proThemePresetFlow.asStateFlow()
     private val _microHudEnabledFlow = MutableStateFlow(false)
@@ -432,6 +434,7 @@ object AppPrefs {
         ).coerceIn(10, 180)
 
         _themeStyleFlow.value = loadThemeFromPrefs()
+        _themeSourceFlow.value = ThemeSource.entries.firstOrNull { it.name == prefs.getString("theme_source", null) } ?: ThemeSource.VIP_OR_BASE
         _proThemePresetFlow.value = ThemePresetsPro.fromId(prefs.getString("pro_theme_preset", "amoled"))
         if (!prefs.getBoolean("micro_hud_unified_2124", false)) {
             val legacy = context.applicationContext.getSharedPreferences("dashpilot_prefs", Context.MODE_PRIVATE)
@@ -1220,7 +1223,25 @@ object AppPrefs {
     fun setMasterAppActive(context: Context, active: Boolean) { init(context); prefs.edit().putBoolean("master_app_active", active).apply(); _masterAppActiveFlow.value = active }
     fun setBubbleTouchPassthrough(passthrough: Boolean) { _bubbleTouchPassthrough.value = passthrough }
     fun requestImmediateScan() { _manualScanTrigger.value = System.nanoTime() }
-    fun queueManualBubbleAction(action: String) { _pendingBubbleAction.value = action }
+    fun queueManualBubbleAction(action: String) {
+        val shown = _bubbleState.value
+        pendingManualOffer = com.dashpilotauto.app.engine.ManualOfferDecision.from(action, shown.hasOffer, shown.phase,
+            shown.verdict, shown.payout, shown.miles, shown.minutes, android.os.SystemClock.elapsedRealtime())
+        // Una orden para DoorDash real nunca queda en la cola del simulador.
+        _pendingBubbleAction.value = if (pendingManualOffer == null) action else null
+    }
+    @Volatile private var pendingManualOffer: com.dashpilotauto.app.engine.ManualOfferDecision? = null
+    fun consumeManualOffer(): com.dashpilotauto.app.engine.ManualOfferDecision? { val c = pendingManualOffer; pendingManualOffer = null; return c }
+    /** Motivo por el que una orden manual no puede ejecutarse en DoorDash real; null si puede o si es el simulador. */
+    fun manualOfferBlock(context: Context): String? {
+        if (!_bubbleState.value.verdict.startsWith("ANALISIS_REAL")) return null
+        return when {
+            !isMasterAppActive(context) -> "Activa el motor principal"
+            isBotPaused(context) -> "Autoclick en pausa: reanúdalo primero"
+            !RealOperationSettings.state.value.offersAllowed -> "Activa las ofertas reales en Inicio"
+            else -> null
+        }
+    }
     fun consumeManualBubbleAction(): String? { val c = _pendingBubbleAction.value; if (c != null) _pendingBubbleAction.value = null; return c }
     fun queueBubbleManualMessage(text: String) { if (text.isNotBlank()) _pendingBubbleMessage.value = text.trim() }
     fun consumePendingBubbleMessage(): String? { val c = _pendingBubbleMessage.value; if (c != null) _pendingBubbleMessage.value = null; return c }
@@ -1519,10 +1540,11 @@ object AppPrefs {
             }.getOrDefault(emptyList())
         }
     }
-    fun setThemeStyle(context: Context, style: AppThemeStyle) { init(context); prefs.edit().putString("theme_name", style.name).apply(); _themeStyleFlow.value = style }
-    fun setProThemePreset(context: Context, preset: ProThemePreset) { init(context); prefs.edit().putString("pro_theme_preset", preset.id).apply(); _proThemePresetFlow.value = preset }
+    fun setThemeStyle(context: Context, style: AppThemeStyle) { init(context); if (!style.isBase) return; prefs.edit().putString("theme_name", style.name).apply(); _themeStyleFlow.value = style; setThemeSource(context, ThemeSource.BASE) }
+    fun setThemeSource(context: Context, source: ThemeSource) { init(context); prefs.edit().putString("theme_source", source.name).apply(); _themeSourceFlow.value = source }
+    fun setProThemePreset(context: Context, preset: ProThemePreset) { init(context); prefs.edit().putString("pro_theme_preset", preset.id).apply(); _proThemePresetFlow.value = preset; setThemeSource(context, ThemeSource.PRO) }
     fun setMicroHudEnabled(context: Context, enabled: Boolean) { init(context); prefs.edit().putBoolean("micro_hud_enabled", enabled).apply(); _microHudEnabledFlow.value = enabled }
-    private fun loadThemeFromPrefs(): AppThemeStyle = if (!::prefs.isInitialized) AppThemeStyle.entries.first() else AppThemeStyle.entries.firstOrNull { it.name == prefs.getString("theme_name", AppThemeStyle.entries.first().name) } ?: AppThemeStyle.entries.first()
+    private fun loadThemeFromPrefs(): AppThemeStyle = if (!::prefs.isInitialized) AppThemeStyle.entries.first() else AppThemeStyle.entries.firstOrNull { it.isBase && it.name == prefs.getString("theme_name", AppThemeStyle.entries.first().name) } ?: AppThemeStyle.entries.first()
     fun setBubbleExpandEffect(context: Context, effect: BubbleExpandEffect) { init(context); prefs.edit().putString("bubble_effect", effect.name).apply(); _bubbleEffectFlow.value = effect }
     private fun loadBubbleEffectFromPrefs(): BubbleExpandEffect = if (!::prefs.isInitialized) BubbleExpandEffect.RIGHT_BANNER else BubbleExpandEffect.entries.firstOrNull { it.name == prefs.getString("bubble_effect", BubbleExpandEffect.RIGHT_BANNER.name) } ?: BubbleExpandEffect.RIGHT_BANNER
 

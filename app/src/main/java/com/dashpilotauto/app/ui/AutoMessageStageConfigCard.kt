@@ -187,10 +187,10 @@ fun AutoMessageStageConfigCard() {
                         )
 
                         Text(
-                            if (itemRule.enabled) {
-                                "Configurada"
-                            } else {
-                                "Desactivada"
+                            when {
+                                !itemRule.enabled -> "Desactivada"
+                                simulatorProfile || templates.any { it.id == itemRule.templateId && it.enabled } -> "Configurada"
+                                else -> "Falta plantilla"
                             },
                             style = MaterialTheme.typography.labelSmall
                         )

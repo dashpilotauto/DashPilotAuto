@@ -45,7 +45,7 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
 fun CustomersTabSection() {
     val context = LocalContext.current
     val customers by AppPrefs.customerProfiles.collectAsState()
-    val uiTheme by AppPrefs.themeStyleFlow.collectAsState()
+    val uiTheme = rememberActiveTheme()
     val selectedKey by AppPrefs.selectedCustomerKey.collectAsState()
     var rejectBlacklistedOn by remember { mutableStateOf(AppPrefs.isAutoRejectBlacklistEnabled(context)) }
 

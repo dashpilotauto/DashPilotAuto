@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.28",
-  "tag": "v2.1.28",
-  "releasedAt": "2026-12-31T14:20:36Z",
+  "versionName": "2.1.30",
+  "tag": "v2.1.30",
+  "releasedAt": "2027-01-01T23:40:44Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32644,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.28/DashPilotAuto-v2.1.28.apk",
-  "changelog": "v2.1.28: Visual Experience PRO: diamante 3D, seis burbujas, panel expandido, temas Android y Admin, navegacion y reinicio independiente de contadores",
-  "sha256": "6deaf8e15890cba97f388729e1290ab354a0053315b890068c32f808dafde7fa"
+  "versionCode": 32646,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.30/DashPilotAuto-v2.1.30.apk",
+  "changelog": "v2.1.30: Lectura de ofertas, aceptar y rechazar, rutas, mensajes automáticos, botones de la burbuja y temas corregidos",
+  "sha256": "a359baa1359537e51007ebebe8cf92e62a5931fd1a4fc2140b2af9056f94b816"
 }

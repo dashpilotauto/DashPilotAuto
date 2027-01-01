@@ -696,7 +696,7 @@ fun DashPilotScreen(
             normalizeProSearch(it.title + " " + it.detail + " " + it.area.label).contains(normalizeProSearch(query))
         }
     }
-    val theme by AppPrefs.themeStyleFlow.collectAsState()
+    val theme = rememberActiveTheme()
     val bubbleEnabled by AppPrefs.bubbleEnabledFlow.collectAsState()
     val botPaused by AppPrefs.botPausedFlow.collectAsState()
     val masterActive by AppPrefs.masterAppActiveFlow.collectAsState()
@@ -741,7 +741,7 @@ fun DashPilotScreen(
     val uxManualSig222 by OnboardingUxManager222.manualOpenSignal.collectAsState()
     var showOnboarding222 by remember { mutableStateOf(false) }
     val permSnap222 = remember(page, area, showOnboarding222) { OnboardingUxManager222.checkPermissions(context) }
-    val palette222 = VisualDesignPrefs222.resolvePalette(theme, walletUi222.account.equippedTheme, designPrefs222.localVipThemeKey)
+    val palette222 = VisualDesignPrefs222.resolvePalette(theme, theme.vipStoreKey)
     val effectiveReduceMotion222 = designPrefs222.reduceMotion || VisualDesignPrefs222.isBatterySaverActive(context)
     LaunchedEffect(authUi.isLoggedIn, uxCfg222.tourVersion, uxCfg222.enabled, uxCompletedVer222) {
         if (authUi.isLoggedIn && OnboardingUxManager222.shouldAutoShow(uxCompletedVer222, uxCfg222)) {
@@ -789,6 +789,8 @@ fun DashPilotScreen(
         }
     }
     MaterialTheme(colorScheme = colors) {
+        // Sin esto, el texto sin color explícito hereda negro sobre los fondos oscuros.
+        CompositionLocalProvider(LocalContentColor provides palette222.textPrimary) {
         Column(Modifier.fillMaxSize().background(palette222.background).statusBarsPadding().imePadding().then(if(navAtTop) Modifier.navigationBarsPadding() else Modifier)) {
             com.dashpilotauto.app.billing.MembershipCountdownHeader(auth = authUi, license = licenseUi)
             Surface(
@@ -1225,6 +1227,7 @@ fun DashPilotScreen(
             }
             if(!navAtTop) nav()
         }
+        }
     }
 }
 
@@ -1237,7 +1240,7 @@ private fun ProMenuRow(theme: AppThemeStyle, target: ProPage, onClick: () -> Uni
     val context = LocalContext.current
     val designPrefs by VisualDesignPrefs222.state.collectAsState()
     val walletUi by com.dashpilotauto.app.billing.WalletManager220.state.collectAsState()
-    val palette = VisualDesignPrefs222.resolvePalette(theme, walletUi.account.equippedTheme, designPrefs.localVipThemeKey)
+    val palette = VisualDesignPrefs222.resolvePalette(theme, theme.vipStoreKey)
     val perms = remember(target) { OnboardingUxManager222.checkPermissions(context) }
     val rawBadge = OnboardingUxManager222.badgeForPage(target.name, perms)
     val badgeSpec = VisualDesignPrefs222.resolveSemanticBadge(rawBadge)
@@ -2868,6 +2871,12 @@ private fun shellId(theme:AppThemeStyle,p:ResolvedVisualPalette222):Int = when(p
         AppThemeStyle.STEALTH_OLED_PURE -> 5
         AppThemeStyle.LIQUID_GLASS_PRO -> 6
         AppThemeStyle.HYPER_RACING_HUD -> 7
+        AppThemeStyle.PRO_AMOLED -> 5
+        AppThemeStyle.PRO_CARBON -> 2
+        AppThemeStyle.PRO_DAYLIGHT -> 4
+        AppThemeStyle.PRO_GLASS -> 6
+        AppThemeStyle.VIP_SOLAR_GOLD -> 8
+        AppThemeStyle.VIP_CYBER_COBALT -> 9
     }
 }
 private fun shellShape(id:Int):androidx.compose.ui.graphics.Shape = when(id) {

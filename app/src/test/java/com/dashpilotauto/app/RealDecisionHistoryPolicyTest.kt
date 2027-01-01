@@ -36,4 +36,13 @@ class RealDecisionHistoryPolicyTest {
         assertFalse(RealDecisionHistoryPolicy.closedRejectScreen(screen("OFFER"), listOf("Buscando ofertas")))
         assertFalse(RealDecisionHistoryPolicy.closedRejectScreen(screen("UNKNOWN", input = 1), listOf("Buscando ofertas")))
     }
+    @Test fun stackedOfferIsConfirmedByItsFirstStore() {
+        val stack = "Zalat Pizza + Wingstop"
+        assertTrue(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Recoger desde", "Zalat Pizza"), stack))
+        assertTrue(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Recoger desde", "Wingstop (Main St)"), stack))
+        assertTrue(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Wingstop"), "Wingstop (Main St)"))
+        assertFalse(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Recoger desde", "Pizza"), stack))
+        assertFalse(RealDecisionHistoryPolicy.acceptedScreen(screen("TO_STORE"), listOf("Recoger desde", "Chipotle"), stack))
+        assertFalse(RealDecisionHistoryPolicy.acceptedScreen(screen("OFFER"), listOf("Zalat Pizza"), stack))
+    }
 }

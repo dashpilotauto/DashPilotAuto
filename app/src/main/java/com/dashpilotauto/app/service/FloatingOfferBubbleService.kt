@@ -858,7 +858,7 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                 val dynVarsOn by AppPrefs.dynamicVarsEnabledFlow.collectAsState()
                 val activeCust by AppPrefs.activeCustomerName.collectAsState()
                 val activeStore by AppPrefs.activeStoreName.collectAsState()
-                val currentTheme by AppPrefs.themeStyleFlow.collectAsState()
+                val currentTheme = com.dashpilotauto.app.ui.rememberActiveTheme()
                 val currentEffect by AppPrefs.bubbleEffectFlow.collectAsState()
                 val ringHex by AppPrefs.tenMinRingColorHex.collectAsState()
                 val isVoiceListening by VoiceCommandEngine.isListening.collectAsState()
@@ -1161,14 +1161,20 @@ class FloatingOfferBubbleService : Service(), LifecycleOwner, ViewModelStoreOwne
                         AppPrefs.setBotPaused(applicationContext, !activeNow)
                     },
                     onManualAcceptOffer = {
-                        AppPrefs.queueManualBubbleAction("ACCEPT")
-                        AppPrefs.requestImmediateScan()
-                        mainHandler.post { Toast.makeText(applicationContext, "Comando: Aceptar orden", Toast.LENGTH_SHORT).show() }
+                        val blocked = AppPrefs.manualOfferBlock(applicationContext)
+                        if (blocked == null) {
+                            AppPrefs.queueManualBubbleAction("ACCEPT")
+                            AppPrefs.requestImmediateScan()
+                        }
+                        mainHandler.post { Toast.makeText(applicationContext, blocked ?: "Comando: Aceptar orden", Toast.LENGTH_SHORT).show() }
                     },
                     onManualRejectOffer = {
-                        AppPrefs.queueManualBubbleAction("REJECT")
-                        AppPrefs.requestImmediateScan()
-                        mainHandler.post { Toast.makeText(applicationContext, "Comando: Rechazar orden", Toast.LENGTH_SHORT).show() }
+                        val blocked = AppPrefs.manualOfferBlock(applicationContext)
+                        if (blocked == null) {
+                            AppPrefs.queueManualBubbleAction("REJECT")
+                            AppPrefs.requestImmediateScan()
+                        }
+                        mainHandler.post { Toast.makeText(applicationContext, blocked ?: "Comando: Rechazar orden", Toast.LENGTH_SHORT).show() }
                     },
                     onToggleRainNightMode = {
                         if (currentStoreCandidate.isNotBlank()) {
@@ -2286,6 +2292,18 @@ private fun CompactActionBubbleOverlay(
                             animationSpec = tween(durationMillis = if (LocalCoreMotionAllowed.current) 550 else 0),
                             label = "rollUpRejectedSum"
                         )
+                    if (hasActiveOffer && !freshness.hideMetrics && !isAcceptedDecision && !isRejectedDecision &&
+                        (cmdAccept || cmdReject)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (cmdReject) BubbleDecisionButton("Rechazar", Color(0xFFB91C1C),
+                                structStyle.pillCornerDp, fontScale, buttonScale, Modifier.weight(1f), onManualRejectOffer)
+                            if (cmdAccept) BubbleDecisionButton("Aceptar", Color(0xFF15803D),
+                                structStyle.pillCornerDp, fontScale, buttonScale, Modifier.weight(1f), onManualAcceptOffer)
+                        }
+                    }
                     PrismDashboard(activeDesign, offer = {
                     BubbleProOfferCard(
                         state = state,
@@ -4385,3 +4403,15 @@ private fun Modifier.prismEntrance(design: BubbleDesign, pulse: State<Float>, en
             BubbleDesign.HYPER_RACING -> translationX = 4.dp.toPx()*f
         }
     }
+
+@Composable
+private fun BubbleDecisionButton(
+    label: String, color: Color, corner: androidx.compose.ui.unit.Dp,
+    fontScale: Float, buttonScale: Float, modifier: Modifier, onClick: () -> Unit
+) {
+    Surface(onClick = onClick, color = color, shape = RoundedCornerShape(corner), modifier = modifier) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = scaledDp(9f, buttonScale))) {
+            Text(label, color = Color.White, fontSize = scaledSp(12f, fontScale), fontWeight = FontWeight.Bold)
+        }
+    }
+}

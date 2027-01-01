@@ -16,9 +16,21 @@ object RealDecisionHistoryPolicy {
         val expected = RouteLaunchProEngine.normalize(merchant)
         val normalized = lines.flatMap { listOf(it) + it.lines() }.map(RouteLaunchProEngine::normalize)
         return if (expected.isNotBlank() && expected !in setOf("comercio doordash", "oferta doordash", "tienda"))
-            normalized.any { it == expected || it.contains(expected) }
+            normalized.any { it == expected || it.contains(expected) } ||
+                storeNames(merchant).let { names -> normalized.any { withoutBranch(it) in names } }
         else report.stage == "TO_STORE" && report.directions > 0
     }
+    private fun withoutBranch(line: String) = line.substringBefore('(').trim()
+
+    /**
+     * La tarjeta puede decir "Tienda A + Tienda B" o "Tienda (sucursal)", mientras que la pantalla de
+     * recogida nombra solo la primera parada. Cada nombre exige igualdad completa, no coincidencia parcial.
+     */
+    private fun storeNames(merchant: String): Set<String> =
+        merchant.split(Regex("""\s*[+•·|,]\s*|\s+(?:y|and|&)\s+""", RegexOption.IGNORE_CASE))
+            .map { withoutBranch(RouteLaunchProEngine.normalize(it)) }
+            .filter { it.length >= 3 }.toSet()
+
     fun closedRejectScreen(report: RealScreenProbe, lines: List<String>): Boolean {
         if (!safe(report) || report.stage != "UNKNOWN" || report.chat.entryCount > 0 ||
             RealRejectConfirmation.dialog(lines) ||

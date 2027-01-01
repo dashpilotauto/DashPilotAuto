@@ -545,6 +545,8 @@ fun WalletHubScreen(
                                         onClick = {
                                             busy = true
                                             WalletManager220.equipStoreItem(equipKind, item.itemKey) { ok, msg ->
+                                                // El tema recién equipado manda sobre la paleta elegida antes.
+                                                if (ok && equipKind == "theme") com.dashpilotauto.app.ui.VisualDesignPrefs222.setLocalVipTheme(context, "")
                                                 busy = false
                                                 showResult(ok, msg)
                                             }

@@ -29,12 +29,14 @@ import androidx.compose.ui.unit.sp
 import com.dashpilotauto.app.data.AppPrefs
 import com.dashpilotauto.app.data.AppThemeStyle
 import com.dashpilotauto.app.data.BubbleExpandEffect
+import com.dashpilotauto.app.data.ThemeSource
 
 @Composable
 fun ThemesTabSection(theme: AppThemeStyle? = null, onOpenWallet: () -> Unit = {}) {
     val context = LocalContext.current
     val flowTheme by AppPrefs.themeStyleFlow.collectAsState()
-    val selectedTheme = theme ?: flowTheme
+    val activeTheme = rememberActiveTheme()
+    val selectedTheme = theme ?: activeTheme
     val selectedEffect by AppPrefs.bubbleEffectFlow.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -46,12 +48,12 @@ fun ThemesTabSection(theme: AppThemeStyle? = null, onOpenWallet: () -> Unit = {}
                         Icon(Icons.Rounded.Palette, contentDescription = null, tint = selectedTheme.primaryAccent)
                         Text("Paletas de Diseño", color = selectedTheme.textPrimary, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     }
-                    OutlinedButton(onClick = { AppPrefs.setThemeStyle(context, selectedTheme); AppPrefs.setBubbleExpandEffect(context, selectedEffect) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), shape = RoundedCornerShape(10.dp)) {
+                    OutlinedButton(onClick = { AppPrefs.setThemeStyle(context, flowTheme); AppPrefs.setBubbleExpandEffect(context, selectedEffect) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), shape = RoundedCornerShape(10.dp)) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = selectedTheme.secondaryAccent); Spacer(Modifier.width(4.dp))
                         Text("Forzar", fontSize = 11.sp, color = selectedTheme.textPrimary)
                     }
                 }
-                AppThemeStyle.entries.forEach { style ->
+                AppThemeStyle.entries.filter { it.isBase }.forEach { style ->
                     val isSelected = selectedTheme == style
                     Card(colors = CardDefaults.cardColors(containerColor = style.elevatedSurface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().border(if (isSelected) 2.dp else 1.dp, if (isSelected) style.primaryAccent else style.borderColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).clickable { AppPrefs.setThemeStyle(context, style) }) {
                         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -95,6 +97,7 @@ fun ThemesTabSection(theme: AppThemeStyle? = null, onOpenWallet: () -> Unit = {}
         }
     
         // Fase 4: 4 Temas PRO (AMOLED, Carbon, Daylight, Glass)
+        val themeSource by AppPrefs.themeSourceFlow.collectAsState()
         val selectedProPreset by AppPrefs.proThemePresetFlow.collectAsState()
         val microHudEnabled by AppPrefs.microHudEnabledFlow.collectAsState()
         Card(
@@ -123,7 +126,7 @@ fun ThemesTabSection(theme: AppThemeStyle? = null, onOpenWallet: () -> Unit = {}
                     )
                 }
                 ThemePresetsPro.allPalettes().forEach { palette ->
-                    val active = selectedProPreset == palette.preset
+                    val active = themeSource == ThemeSource.PRO && selectedProPreset == palette.preset
                     Card(
                         colors = CardDefaults.cardColors(containerColor = palette.surface),
                         shape = RoundedCornerShape(12.dp),
