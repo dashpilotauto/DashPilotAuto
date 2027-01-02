@@ -84,6 +84,8 @@ fun RealWorkReadinessCard() {
                 "Ruta: ${last.routeStatus}",
                 "Mensajes: ${if (config.messagesAllowed) last.messageStatus.removePrefix("SOLO OBSERVACION: ") else last.messageStatus}",
                 "Ofertas automáticas: ${config.offersAllowed}; mensajes: ${config.messagesAllowed}",
+                "Botones de chat sin reconocer: " +
+                    com.dashpilotauto.app.data.RealDiagnosticJournal.chatHint(context).ifBlank { "ninguno" },
                 "Registro persistente (últimos 15):",
                 com.dashpilotauto.app.data.RealDiagnosticJournal.recent(context)
             ).joinToString("\n")

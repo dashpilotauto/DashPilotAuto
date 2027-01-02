@@ -245,20 +245,33 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         return if (description.isBlank()) extra else description
     }
 
-    private fun chatTargets(nodes: List<AccessibilityNodeInfo>, send: Boolean): List<AccessibilityNodeInfo> {
-        val orderScreen = nodes.none { it.isEditable } && nodes.any {
+    private fun isOrderScreen(nodes: List<AccessibilityNodeInfo>) =
+        nodes.none { it.isEditable } && nodes.any {
             val header = norm(it.text).ifBlank { norm(it.contentDescription) }
             header == "orden para" || header.startsWith("orden para ") ||
                 header == "order for" || header.startsWith("order for ") ||
                 header == "pedido para" || header.startsWith("pedido para ") ||
                 header.startsWith("entregar a ") || header.startsWith("deliver to ")
         }
+
+    private fun noteUnknownChatButtons(nodes: List<AccessibilityNodeInfo>, screen: String) {
+        val buttons = nodes.filter { !it.isEditable && it.isVisibleToUser && realClickable(it) }.map {
+            com.dashpilotauto.app.engine.RealChatDiagnostics.Button(
+                it.viewIdResourceName.orEmpty(), it.text?.toString().orEmpty(), it.contentDescription?.toString().orEmpty())
+        }
+        RealDiagnosticJournal.setChatHint(context,
+            "$screen ${com.dashpilotauto.app.engine.RealChatDiagnostics.describe(buttons)}")
+    }
+
+    private fun chatTargets(nodes: List<AccessibilityNodeInfo>, send: Boolean): List<AccessibilityNodeInfo> {
+        val orderScreen = isOrderScreen(nodes)
         if (send && nodes.count { it.isEditable && it.isEnabled } != 1) return emptyList()
-        return RealButtonSemantics.targets(nodes, { n ->
-            !n.isEditable && n.isEnabled && RealButtonSemantics.chatRoleMatches(
-                semanticLabels(n), n.viewIdResourceName.orEmpty(), send, orderScreen)
+        fun find(match: (List<String>, String, Boolean, Boolean) -> Boolean) = RealButtonSemantics.targets(nodes, { n ->
+            !n.isEditable && n.isEnabled && match(semanticLabels(n), n.viewIdResourceName.orEmpty(), send, orderScreen)
         }, { it.parent }, { realClickable(it) && it.isVisibleToUser && !it.isEditable &&
-            it.packageName?.toString() == pkg && !RealButtonSemantics.forbiddenChatTarget(semanticLabels(it)) })
+            it.packageName?.toString() == pkg && !RealButtonSemantics.forbiddenChatTarget(semanticLabels(it) +
+                it.viewIdResourceName.orEmpty().substringAfterLast('/')) })
+        return find(RealButtonSemantics::chatRoleMatches).ifEmpty { find(RealButtonSemantics::chatIdFallback) }
     }
 
     fun verifiedProbe(root: AccessibilityNodeInfo, raw: RealScreenProbe): RealScreenProbe {
@@ -269,6 +282,10 @@ internal class VerifiedRealActionAdapter(private val service: AccessibilityServi
         val input = nodes.count { it.isEditable && it.isEnabled }
         val send = chatTargets(nodes, true)
         val entry = chatTargets(nodes, false).filter { it.isEnabled }
+        runCatching {
+            if (entry.size != 1 && isOrderScreen(nodes)) noteUnknownChatButtons(nodes, "pedido entry=${entry.size}")
+            else if (input == 1 && send.size != 1) noteUnknownChatButtons(nodes, "chat send=${send.size}")
+        }
         val state = when {
             raw.chat.state == SmartChatState.PROTECTED_SCREEN -> SmartChatState.PROTECTED_SCREEN
             !raw.completeTree || input > 1 || send.size > 1 -> SmartChatState.AMBIGUOUS

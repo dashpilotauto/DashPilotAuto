@@ -15,6 +15,18 @@ object RealDiagnosticJournal {
             .getString("journal", "").orEmpty().lines().takeLast(limit.coerceIn(1, LIMIT)).joinToString("\n")
     }.getOrDefault("")
 
+    /** Última descripción de botones sin reconocer; aparte para que los SCAN no la desplacen. */
+    fun chatHint(context: Context): String = runCatching {
+        context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getString("chat_hint", "").orEmpty()
+    }.getOrDefault("")
+
+    fun setChatHint(context: Context, value: String) {
+        if (value == chatHint(context)) return
+        context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putString("chat_hint", value.take(1500)).apply()
+    }
+
     @Synchronized fun record(context: Context, value: String) {
         val now = SystemClock.elapsedRealtime()
         if (value == last && lastAt >= 0L && now - lastAt < 60000L) return

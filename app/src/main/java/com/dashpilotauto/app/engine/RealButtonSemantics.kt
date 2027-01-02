@@ -44,6 +44,20 @@ object RealButtonSemantics {
         else orderScreen && (labels.any(::isChatEntry) || shared)
     }
 
+    private val chatWords = setOf("chat", "message", "messages", "messaging")
+    private val menuWords = setOf("nav", "navigation", "tab", "inbox", "menu", "dasher", "support", "help", "send")
+
+    /**
+     * DoorDash real puede nombrar el botón de otra forma y dejarlo sin texto. Solo sirve para abrir
+     * el chat desde un pedido; antes de escribir se sigue verificando el cliente de la conversación.
+     */
+    fun chatIdFallback(labels: List<String>, resourceId: String, send: Boolean, orderScreen: Boolean): Boolean {
+        if (send || !orderScreen || isSendId(resourceId)) return false
+        val words = id(resourceId).split(Regex("[^a-z0-9]+"))
+        if (words.none { it in chatWords } || words.any { it in menuWords }) return false
+        return !forbiddenChatTarget(labels + words.joinToString(" "))
+    }
+
     fun forbiddenChatTarget(labels: List<String>): Boolean = labels.any { DoorDashLabels.unrelated(it) }
 
     // Walk only a bounded chain inside the current visible tree.

@@ -16,7 +16,7 @@ REPO="dashpilotauto/DashPilotAuto"
 PKG="com.dashpilotauto.app"
 # Certificado de las versiones ya instaladas. Con otra firma, nadie podría actualizar.
 CERT="11d6e4a838692ca42f8f6c996ae185a9b9c64354f499e63e4683eb569c0ba9fa"
-CAMBIOS="${CAMBIOS:-Lectura de ofertas, aceptar y rechazar, rutas, mensajes automáticos, botones de la burbuja y temas corregidos}"
+CAMBIOS="${CAMBIOS:-Reconocimiento del botón de chat en DoorDash real para los mensajes automáticos}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 STUDIO_JAVA="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$STUDIO_JAVA" ]; then export JAVA_HOME="$STUDIO_JAVA"; fi

@@ -1,10 +1,10 @@
 {
-  "versionName": "2.1.30",
-  "tag": "v2.1.30",
-  "releasedAt": "2027-01-01T23:40:44Z",
+  "versionName": "2.1.31",
+  "tag": "v2.1.31",
+  "releasedAt": "2027-01-02T05:35:13Z",
   "repo": "https://github.com/dashpilotauto/DashPilotAuto",
-  "versionCode": 32646,
-  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.30/DashPilotAuto-v2.1.30.apk",
-  "changelog": "v2.1.30: Lectura de ofertas, aceptar y rechazar, rutas, mensajes automáticos, botones de la burbuja y temas corregidos",
-  "sha256": "a359baa1359537e51007ebebe8cf92e62a5931fd1a4fc2140b2af9056f94b816"
+  "versionCode": 32647,
+  "apkUrl": "https://github.com/dashpilotauto/DashPilotAuto/releases/download/v2.1.31/DashPilotAuto-v2.1.31.apk",
+  "changelog": "v2.1.31: Reconocimiento del botón de chat en DoorDash real para los mensajes automáticos",
+  "sha256": "a2f6b90cb069184bd63d76c6aed600b61a497298f4cf8049c0194d0261ad8da4"
 }
